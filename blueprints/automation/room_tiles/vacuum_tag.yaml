@@ -1,0 +1,56 @@
+blueprint:
+  name: "Room Tiles: an NFC tag vacuums a room"
+  description: >-
+    Scanning the tag adds a room to a robot vacuum's Room Tiles queue, and
+    starts cleaning if the vacuum is free.
+
+
+    Works with tags written by the Home Assistant app, ESPHome NFC readers
+    and anything else that reports a tag to Home Assistant. Copy the tag's
+    ID from Settings > Tags.
+  domain: automation
+  author: Room Tiles
+  source_url: https://rustyk0-byte.github.io/room-tiles/blueprints/vacuum_tag.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    tag_id:
+      name: Tag ID
+      description: From Settings > Tags.
+      selector:
+        text:
+    vacuum:
+      name: Robot vacuum
+      description: A robot vacuum set up in Room Tiles.
+      selector:
+        entity:
+          filter:
+            - domain: vacuum
+    room:
+      name: Room
+      selector:
+        area:
+    start:
+      name: Start cleaning
+      description: Off - the room just joins the queue.
+      default: true
+      selector:
+        boolean:
+
+triggers:
+  - trigger: tag
+    tag_id: !input tag_id
+
+actions:
+  - action: room_tiles.vacuum_queue
+    data:
+      vacuum: !input vacuum
+      action: add
+      area: !input room
+      start: !input start
+
+# one after another (two tags scanned in a row both count); a burst
+# beyond 10 waiting is dropped
+mode: queued
+max: 10
+max_exceeded: silent

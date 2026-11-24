@@ -592,14 +592,20 @@ SET_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): dict})
 REMOVE_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string})
 CLEAR_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string, vol.Optional("unit"): cv.string})
 QUEUE_ACTIONS = ("add", "remove", "move", "clear", "start", "pause", "skip", "stop")
-VACUUM_QUEUE_SCHEMA = vol.Schema(
-    {
-        vol.Required("robot"): cv.string,
-        vol.Required("action"): vol.In(QUEUE_ACTIONS),
-        vol.Optional("area"): cv.string,
-        vol.Optional("index"): vol.Coerce(int),
-        vol.Optional("start", default=False): cv.boolean,
-    }
+VACUUM_QUEUE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            # the robot: Room Tiles' id, or its HA vacuum (blueprints pick
+            # it with HA's vacuum picker)
+            vol.Optional("robot"): cv.string,
+            vol.Optional("vacuum"): cv.entity_id,
+            vol.Required("action"): vol.In(QUEUE_ACTIONS),
+            vol.Optional("area"): cv.string,
+            vol.Optional("index"): vol.Coerce(int),
+            vol.Optional("start", default=False): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key("robot", "vacuum"),
 )
 
 
@@ -607,9 +613,13 @@ async def _vacuum_queue(call: ServiceCall) -> None:
     """A robot vacuum's room queue: add / remove / move an area, clear,
     start / pause / skip (the next room) / stop (and clear)."""
     d = call.data
-    ent = _store(call.hass).robot_entities.get(d["robot"])
+    robots = _store(call.hass).robot_entities
+    if "robot" in d:
+        ent = robots.get(d["robot"])
+    else:
+        ent = next((r for r in robots.values() if r.vacuum_entity == d["vacuum"]), None)
     if ent is None:
-        raise ServiceValidationError(f"no robot vacuum '{d['robot']}'")
+        raise ServiceValidationError(f"no Room Tiles robot vacuum '{d.get('robot') or d.get('vacuum')}'")
     if d["action"] in ("add", "remove", "move") and not d.get("area"):
         raise ServiceValidationError("an area is needed")
     await ent.queue_action(d["action"], d.get("area"), d.get("index"), d["start"])

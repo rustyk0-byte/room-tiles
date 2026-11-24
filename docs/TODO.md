@@ -272,7 +272,9 @@ settings). Nothing left.
   settings: heat or chill, the "pump with heater" setting, spa mode on a
   shared system; a press elsewhere on the tile keeps opening the HA Card
   (the heater's thermostat dialog) like now.
-- **Blueprints: the vacuum queue from an NFC tag or a link** (instead of
+- **Blueprints: the vacuum queue from an NFC tag or a link** - BUILT on
+  the `blueprints` branch (2026-11-24), held for a release decision; left:
+  try on the house (an HA tag, an iPhone Shortcut via POST). (Instead of
   Room Tiles' own webhooks and tags - HA already runs any action from a
   tag or a webhook; what Room Tiles adds is ready-made automations for its
   own action, the vacuum queue). No new endpoint, listener or storage in

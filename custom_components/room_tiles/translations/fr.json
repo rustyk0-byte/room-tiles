@@ -679,8 +679,12 @@
       "description": "La file de pièces d'un aspirateur robot : ajouter, retirer ou déplacer une pièce (une zone), vider la file, démarrer, mettre en pause, passer à la pièce suivante, ou arrêter et vider.",
       "fields": {
         "robot": {
+          "name": "Aspirateur robot (ID Room Tiles)",
+          "description": "L'ID Room Tiles de l'aspirateur robot, ou choisissez l'aspirateur."
+        },
+        "vacuum": {
           "name": "Aspirateur robot",
-          "description": "L'ID Room Tiles de l'aspirateur robot."
+          "description": "L'aspirateur robot, au lieu de son ID Room Tiles."
         },
         "action": {
           "name": "Action",

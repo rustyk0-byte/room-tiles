@@ -631,8 +631,12 @@
       "description": "A robot vacuum's room queue: add, remove or move a room (an area), clear the queue, start, pause, skip to the next room, or stop and clear.",
       "fields": {
         "robot": {
+          "name": "Robot vacuum (Room Tiles id)",
+          "description": "The robot vacuum's Room Tiles id - or pick the vacuum instead."
+        },
+        "vacuum": {
           "name": "Robot vacuum",
-          "description": "The robot vacuum's Room Tiles id."
+          "description": "The robot vacuum - instead of its Room Tiles id."
         },
         "action": {
           "name": "Action",

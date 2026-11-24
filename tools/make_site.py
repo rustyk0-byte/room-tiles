@@ -4,6 +4,8 @@
     <out>/            the landing page (tools/site/)
     <out>/demo/       the browser demo (frontend/build-demo.mjs)
     <out>/install/    the firmware install page (tools/make_install_site.py)
+    <out>/blueprints/ the blueprints (blueprints/automation/room_tiles/),
+                      where HA's "Import blueprint" and "Re-import" fetch them
 
     tools/make_site.py <out> --demo-data <dir> [--images <dir>]
 
@@ -104,6 +106,11 @@ def main() -> int:
     shutil.copy2(ROOT / "custom_components" / "room_tiles" / "brand" / "icon.png", out / "icon.png")
     (out / ".nojekyll").write_text("")
     fill_gallery(out)
+    bps = ROOT / "blueprints" / "automation" / "room_tiles"
+    if bps.is_dir():
+        (out / "blueprints").mkdir()
+        for bp in sorted(bps.glob("*.yaml")):
+            shutil.copy2(bp, out / "blueprints" / bp.name)
     for page in (out / "index.html", out / "gallery" / "index.html"):
         version_files(page)
     subprocess.run(["node", "build-demo.mjs", str(a.demo_data.resolve()), str((out / "demo").resolve())], cwd=ROOT / "frontend", check=True)

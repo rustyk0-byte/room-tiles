@@ -679,8 +679,12 @@
       "description": "A fila de divisões de um robô aspirador: adicionar, remover ou mover uma divisão (uma área), esvaziar a fila, iniciar, pausar, saltar para a divisão seguinte, ou parar e esvaziar.",
       "fields": {
         "robot": {
+          "name": "Robô aspirador (ID do Room Tiles)",
+          "description": "O ID do Room Tiles do robô aspirador, ou escolha o aspirador."
+        },
+        "vacuum": {
           "name": "Robô aspirador",
-          "description": "O ID do Room Tiles do robô aspirador."
+          "description": "O robô aspirador, em vez do seu ID do Room Tiles."
         },
         "action": {
           "name": "Ação",

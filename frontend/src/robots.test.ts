@@ -37,4 +37,47 @@ describe("rt-robot-editor", () => {
     expect(asked).toEqual([{ areas: ["office"], name: "Matic" }]);
     el.remove();
   });
+
+  it("NFC tags and shortcuts: only for a vacuum with its rooms set up; Set up opens HA's blueprint import", async () => {
+    const matic: RobotProfile = { id: "matic", name: "Matic", vacuum: "vacuum.matic", error: null, preset: "matter" };
+    const el = document.createElement("rt-robot-editor") as HTMLElement & {
+      updateComplete: Promise<boolean>;
+      hass: unknown;
+      doc: unknown;
+      profile: RobotProfile;
+    };
+    const sent: unknown[] = [];
+    el.hass = {
+      states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: { supported_features: 29212 } } },
+      areas: { kitchen: { area_id: "kitchen", name: "Kitchen" }, hall: { area_id: "hall", name: "Hall" } },
+      callService: async () => undefined,
+      connection: {
+        subscribeMessage: async () => async () => undefined,
+        sendMessagePromise: async (m: unknown) => (sent.push(m), { internal: "http://192.168.1.5:8123" }),
+      },
+    };
+    el.doc = { areas: [], vacuums: { "vacuum.matic": { name: "Matic", areas: [] } } };
+    el.profile = matic;
+    document.body.append(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).not.toContain("NFC tags and shortcuts"); // no rooms set up yet
+
+    el.doc = { areas: [], vacuums: { "vacuum.matic": { name: "Matic", areas: ["kitchen", "hall"] } } };
+    await el.updateComplete;
+    await Promise.resolve();
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("NFC tags and shortcuts");
+    expect(sent).toEqual([{ type: "network/url" }]);
+    expect([...root.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Kitchen", "Hall"]);
+
+    const paths: string[] = [];
+    window.addEventListener("location-changed", () => paths.push(location.pathname + location.search), { once: true });
+    const setUp = [...root.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Set up");
+    expect(setUp.length).toBe(2);
+    setUp[0].click();
+    expect(paths[0]).toContain("/config/blueprint/dashboard/import?blueprint_url=");
+    expect(decodeURIComponent(paths[0])).toContain("/blueprints/vacuum_tag.yaml");
+    el.remove();
+  });
 });

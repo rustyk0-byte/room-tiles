@@ -7,6 +7,7 @@ name: Site
 #                integration (tools/demo/make_demo.py)
 #   /gallery/    Room Tiles in the wild (tools/site/gallery/)
 #   /install/    the firmware install page, with each board's factory image
+#   /blueprints/ the blueprints (HA imports them from here)
 # - a published release (release.yml calls it): from the release, with the
 #   firmware its own run just built - the demo matches what people install;
 # - by hand (Actions > Site > Run workflow, from main): the site as it is on
@@ -38,6 +39,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download --repo "${{ github.repository }}" --pattern "room-tiles-*.factory.bin" --dir images
+      # the blueprints: always a release's - a run by hand from main must
+      # not publish blueprints that need an integration not out yet
+      - if: github.event_name != 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "${{ github.repository }}" --json tagName -q .tagName)
+          git fetch --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+          rm -rf blueprints
+          git checkout "$tag" -- blueprints 2>/dev/null || echo "no blueprints in $tag"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"

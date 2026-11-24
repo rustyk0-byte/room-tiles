@@ -679,8 +679,12 @@
       "description": "De kamerwachtrij van een robotstofzuiger: een kamer (een ruimte) toevoegen, verwijderen of verplaatsen, de wachtrij leegmaken, starten, pauzeren, naar de volgende kamer gaan, of stoppen en leegmaken.",
       "fields": {
         "robot": {
+          "name": "Robotstofzuiger (Room Tiles-ID)",
+          "description": "De Room Tiles-ID van de robotstofzuiger, of kies de stofzuiger."
+        },
+        "vacuum": {
           "name": "Robotstofzuiger",
-          "description": "De Room Tiles-ID van de robotstofzuiger."
+          "description": "De robotstofzuiger, in plaats van zijn Room Tiles-ID."
         },
         "action": {
           "name": "Actie",

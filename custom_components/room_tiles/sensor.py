@@ -533,6 +533,11 @@ class RobotSensor(SensorEntity, RestoreEntity):
         self.entity_id = f"sensor.room_tiles_{rb.id}"
         self._attr_name = rb.name
 
+    @property
+    def vacuum_entity(self) -> str:
+        """Its HA vacuum entity (the room queue's service finds it by that too)."""
+        return self._rb.vacuum
+
     @callback
     def configure(self, rb) -> None:
         if rb.as_dict() == self._rb.as_dict():

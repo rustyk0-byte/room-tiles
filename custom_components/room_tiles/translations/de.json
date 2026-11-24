@@ -679,8 +679,12 @@
       "description": "Die Raum-Warteschlange eines Saugroboters: einen Raum (einen Bereich) hinzufügen, entfernen oder verschieben, die Warteschlange leeren, starten, pausieren, zum nächsten Raum springen oder stoppen und leeren.",
       "fields": {
         "robot": {
+          "name": "Saugroboter (Room-Tiles-ID)",
+          "description": "Die Room-Tiles-ID des Saugroboters - oder stattdessen den Saugroboter wählen."
+        },
+        "vacuum": {
           "name": "Saugroboter",
-          "description": "Die Room-Tiles-ID des Saugroboters."
+          "description": "Der Saugroboter - statt seiner Room-Tiles-ID."
         },
         "action": {
           "name": "Aktion",

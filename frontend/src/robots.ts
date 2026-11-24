@@ -1,14 +1,17 @@
 // <rt-robot-editor>: a robot vacuum's settings (Add and the pencil on the
 // Appliances page) - its name, and what it can do: alerts (Matter robots) and
-// room cleaning (needs HA's clean_area and its rooms linked to HA areas; the tile opens its room queue).
+// room cleaning (needs HA's clean_area and its rooms linked to HA areas; the tile opens its room queue),
+// and for such a vacuum: NFC tags and phone shortcuts (vacuum-links.ts - HA's blueprint import).
 // A draft: nothing is stored until Add / Save changes.
 
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
 import type { HomeAssistant, RobotProfile, RoomTilesDoc } from "./types";
+import { areaName } from "./picker";
 import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
+import { copyText, importPath, linkUrl, newLinkId, openInHa, type VacuumBlueprint } from "./vacuum-links";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -28,6 +31,9 @@ export class RtRobotEditor extends LitElement {
     _confirmRemove: { state: true },
     _busy: { state: true },
     _error: { state: true },
+    _room: { state: true },
+    _copied: { state: true },
+    _base: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -40,6 +46,75 @@ export class RtRobotEditor extends LitElement {
   private _busy = false;
   private _error = "";
   private _opened = Date.now();
+  /** NFC tags and shortcuts: a new link ID each time the settings open (it's
+   *  kept only in the automation the user makes with it) */
+  private readonly _linkId = newLinkId();
+  private _room = "";
+  private _copied = "";
+  /** HA's address on the home network (HA's network/url), else this page's */
+  private _base = location.origin;
+
+  private _asked = false;
+
+  /** HA's home-network address, asked once when the links show */
+  private _askBase(): void {
+    const ask = this.hass?.connection?.sendMessagePromise;
+    if (this._asked || !ask) return;
+    this._asked = true;
+    ask
+      .call(this.hass!.connection, { type: "network/url" })
+      .then((u) => {
+        const internal = (u as { internal?: string | null } | undefined)?.internal;
+        if (internal) this._base = internal;
+      })
+      .catch(() => undefined);
+  }
+
+  private _setUp(bp: VacuumBlueprint): void {
+    this._close();
+    openInHa(importPath(bp));
+  }
+
+  private async _copy(what: string, text: string): Promise<void> {
+    if (await copyText(text)) {
+      this._copied = what;
+      setTimeout(() => this._copied === what && (this._copied = ""), 2000);
+    }
+  }
+
+  private _links(rooms: string[]) {
+    this._askBase();
+    const room = this._room || rooms[0];
+    const copyBtn = (what: string, text: string) =>
+      html`<button class="btn" @click=${() => this._copy(what, text)}>${this._copied === what ? t("robot.copied") : t("robot.copy")}</button>`;
+    return html`<div class="group">
+      <div class="group-head"><ha-icon icon="mdi:nfc-variant"></ha-icon>${t("robot.links_title")}</div>
+      <div class="info">${t("robot.links_info")}</div>
+      <div class="setting">
+        <span class="label">${t("robot.tag_automation")}</span>
+        <button class="btn" @click=${() => this._setUp("vacuum_tag")}>${t("robot.set_up")}</button>
+      </div>
+      <div class="setting">
+        <span class="label">${t("robot.link_automation")}</span>
+        <button class="btn" @click=${() => this._setUp("vacuum_link")}>${t("robot.set_up")}</button>
+      </div>
+      <div class="setting">
+        <span class="label">${t("robot.link_id")}</span>
+        ${copyBtn("id", this._linkId)}
+      </div>
+      <div class="setting">
+        <span class="label">${t("robot.link")}</span>
+        <select
+          aria-label=${t("robot.link_room")}
+          @change=${(e: Event) => (this._room = (e.target as HTMLSelectElement).value)}
+        >
+          ${rooms.map((a) => html`<option value=${a} ?selected=${a === room}>${areaName(this.hass, this.doc, a)}</option>`)}
+        </select>
+        ${copyBtn("link", linkUrl(this._base, this._linkId, room))}
+      </div>
+      <div class="info">${t("robot.links_how")}</div>
+    </div>`;
+  }
 
   private get _view(): RobotProfile {
     return this._draft ?? this.profile!;
@@ -129,6 +204,11 @@ export class RtRobotEditor extends LitElement {
               : html`<div class="info">${t("robot.rooms_supported")}</div>`;
           })()}
           </div>
+          ${(() => {
+            const vac = this.doc?.vacuums?.[p.vacuum];
+            const rooms = vac?.areas ?? [];
+            return !this.adding && this._cleanArea && rooms.length && !vac?.unmapped ? this._links(rooms) : nothing;
+          })()}
           ${!this.adding
             ? html`<div class="group">
                   <div class="group-head"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${t("common.ignore")}</div>
@@ -181,6 +261,18 @@ export class RtRobotEditor extends LitElement {
       }
       input:not([type]) {
         width: 11em;
+      }
+      .btn {
+        min-height: 48px;
+        min-width: 5em;
+        border: 1px solid var(--rt-tile-border);
+        background: var(--rt-button);
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      select {
+        min-height: 48px;
+        max-width: 10em;
       }
       .danger {
         border: 1px solid var(--rt-tile-border);

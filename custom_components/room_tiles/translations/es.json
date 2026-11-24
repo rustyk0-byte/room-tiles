@@ -679,8 +679,12 @@
       "description": "La cola de habitaciones de un robot aspirador: añadir, quitar o mover una habitación (un área), vaciar la cola, empezar, pausar, saltar a la siguiente habitación, o parar y vaciar.",
       "fields": {
         "robot": {
+          "name": "Robot aspirador (ID de Room Tiles)",
+          "description": "El ID de Room Tiles del robot aspirador, o elige el aspirador."
+        },
+        "vacuum": {
           "name": "Robot aspirador",
-          "description": "El ID de Room Tiles del robot aspirador."
+          "description": "El robot aspirador, en lugar de su ID de Room Tiles."
         },
         "action": {
           "name": "Acción",

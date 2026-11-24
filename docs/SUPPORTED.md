@@ -212,6 +212,7 @@ its own cleaning zones drawn on the house map.
 | Vacuum tile (state, start / dock) | ✓ | ? | ? | ? | ? |
 | Clean chosen rooms (`clean_area`) | ✓ | ~ ¹ | ? | ? | ✗ ² |
 | Room queue | ✓ | ~ ¹ | ? | ? | ✗ ² |
+| A room from an NFC tag or a shortcut (blueprints) | ✓ | ~ ¹ | ? | ? | ✗ ² |
 | Queue lets go when HA controls the vacuum | ✓ | ~ ¹ | ? | ? | ✗ ² |
 | Queue lets go when the vacuum's own app controls it | ✓ | ? ⁴ | ? ⁴ | ? ⁴ | ✗ ² |
 | Cleaning zones on the map | ✓ | ~ ¹ | ? | ? | ✗ ² |

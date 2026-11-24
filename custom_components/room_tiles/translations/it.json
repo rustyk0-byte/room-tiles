@@ -679,8 +679,12 @@
       "description": "La coda delle stanze di un robot aspirapolvere: aggiungere, rimuovere o spostare una stanza (un'area), svuotare la coda, avviare, mettere in pausa, passare alla stanza successiva, o fermare e svuotare.",
       "fields": {
         "robot": {
+          "name": "Robot aspirapolvere (ID Room Tiles)",
+          "description": "L'ID Room Tiles del robot aspirapolvere, oppure scegli l'aspirapolvere."
+        },
+        "vacuum": {
           "name": "Robot aspirapolvere",
-          "description": "L'ID Room Tiles del robot aspirapolvere."
+          "description": "Il robot aspirapolvere, invece del suo ID Room Tiles."
         },
         "action": {
           "name": "Azione",

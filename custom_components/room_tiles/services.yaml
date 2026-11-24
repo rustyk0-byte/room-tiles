@@ -454,10 +454,15 @@ remove_appliance:
 vacuum_queue:
   fields:
     robot:
-      required: true
       example: matic
       selector:
         text:
+    vacuum:
+      example: vacuum.downstairs
+      selector:
+        entity:
+          filter:
+            - domain: vacuum
     action:
       required: true
       example: add

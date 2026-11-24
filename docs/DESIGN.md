@@ -1305,6 +1305,23 @@ show and use what the integration holds; nothing about a house is compiled in.
   The panel firmware port needs the same rule.
   A vacuum tile on a SENSOR (e.g. a queue status sensor) names its vacuum
   in a `vacuum` attribute; the icon follows that vacuum's device.
+- **NFC tags and shortcut links are HA blueprints, not Room Tiles code**
+  (decided 2026-11-24 after a security review of a Room Tiles webhook / tag
+  feature: HA already runs any action from a tag or a webhook, and its
+  webhook helper is the reviewed way in). `blueprints/automation/room_tiles/`:
+  `vacuum_tag` (HA's tag trigger) and `vacuum_link` (HA's webhook trigger,
+  `local_only: true` and POST / PUT only written into the blueprint - a GET
+  from a browser or a link preview never runs it; the room comes in the
+  request and must be one of the rooms picked). Both call
+  `room_tiles.vacuum_queue` with the vacuum entity (the action takes it
+  instead of the robot id). Published on the landing page with each release
+  only (site.yml: a run by hand publishes the latest release's), the URL HA
+  keeps for "Re-import". The dashboard (a vacuum's settings, vacuum-links.ts)
+  opens HA's own import (`/config/blueprint/dashboard/import`), makes a
+  random link ID (stored nowhere but the user's automation) and the link
+  (HA's home-network URL from `network/url`). Nothing that unlocks or opens
+  an entry cover is offered. tests/test_blueprints.py runs both in a test
+  HA (incl. remote / GET / unknown room refused).
 
 ## Storage compatibility (people restore backups and downgrade at any time)
 
