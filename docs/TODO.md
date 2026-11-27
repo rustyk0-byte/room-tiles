@@ -255,6 +255,10 @@ settings). Nothing left.
 ## 4. Panels - smaller items
 
 - Measure what the 8-bit (I8) animations cost to draw.
+- Maybe: on boards with 32 MB of PSRAM, copy the theme's animations from
+  the asset area into PSRAM (PSRAM reads ~85-100 MB/s measured; flash is
+  quad SPI, likely slower on cache misses). First time 1 MB from each,
+  cold and warm cache. Not on the round panel (8 MB, ~4.4 MB free).
 - Offer ESPHome the one-line mipi_dsi change upstream (its refresh callback
   in IRAM - CONFIG_LCD_DSI_ISR_CACHE_SAFE, no blue flash while flash is
   written), then drop the copy in firmware/components/mipi_dsi.
