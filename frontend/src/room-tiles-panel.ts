@@ -431,6 +431,22 @@ export class RoomTilesPanel extends LitElement {
     }
     e.preventDefault();
   };
+  // a dialog / menu open: a drag scrolls only what can scroll inside it -
+  // never the board or the page behind (a phone hands a drag on something
+  // that can't scroll to whatever can, behind it)
+  private _onTouchMove = (e: TouchEvent) => {
+    if (!this._modalOpen()) return;
+    for (const n of e.composedPath()) {
+      if (n === this) break;
+      if (!(n instanceof HTMLElement)) continue;
+      if (n instanceof HTMLInputElement && n.type === "range") return; // (a slider)
+      const st = getComputedStyle(n);
+      const scrolls = (o: string) => o === "auto" || o === "scroll";
+      if (scrolls(st.overflowY) && n.scrollHeight > n.clientHeight + 1) return;
+      if (scrolls(st.overflowX) && n.scrollWidth > n.clientWidth + 1) return;
+    }
+    if (e.cancelable) e.preventDefault();
+  };
   private _onContextMenu = (e: Event) => {
     const t = e.composedPath()[0] as HTMLElement | undefined;
     if (t?.closest?.("input, textarea, select, a[href], [contenteditable]")) return;
@@ -510,6 +526,7 @@ export class RoomTilesPanel extends LitElement {
     this.addEventListener("click", this._onTapClick, true);
     this.addEventListener("contextmenu", this._onContextMenu);
     this.addEventListener("wheel", this._onWheel, { passive: false });
+    this.addEventListener("touchmove", this._onTouchMove, { passive: false });
     // a newer dashboard installed (an update, a rebuild): checked every minute while on screen
     this._versionTimer = window.setInterval(() => {
       if (document.visibilityState === "visible") void this._checkVersion();
@@ -570,6 +587,7 @@ export class RoomTilesPanel extends LitElement {
     this.removeEventListener("click", this._onTapClick, true);
     this.removeEventListener("contextmenu", this._onContextMenu);
     this.removeEventListener("wheel", this._onWheel);
+    this.removeEventListener("touchmove", this._onTouchMove);
     window.clearInterval(this._versionTimer);
     window.clearTimeout(this._subscribeTimer);
     window.clearTimeout(this._versionRetryTimer);
