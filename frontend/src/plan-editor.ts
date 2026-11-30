@@ -242,6 +242,7 @@ export class RtPlanEditor extends LitElement {
   /** Map settings' Backups: this map's (map_backups.py), newest first */
   private _backups?: MapBackup[];
   private _confirmRestore?: string; // a backup's Restore: asking (tap again)
+  private _restoring = false; // a Restore sent: the next map from HA is the restored one - taken whatever the state
   private _newMap = "";
   /** a room / shape corner picked by tapping its dot (Delete corner) */
   private _corner?: { ref: string; vi: number };
@@ -283,7 +284,10 @@ export class RtPlanEditor extends LitElement {
     // Select all...) becomes the row
     if (changed.has("_sel") && this._sel.length && !(this._stack && this._sel.every((r) => this._stack!.includes(r))))
       this._stack = [...this._sel];
-    if (changed.has("map") && this.map && this._draft?.id === this.map.id && !this._undo.length && !this._busy && !this._chain &&
+    if (changed.has("map") && this.map && this._restoring && this._draft?.id === this.map.id) {
+      // a Restore's map (it may come while Restore is still busy): taken
+      this._takeRestored();
+    } else if (changed.has("map") && this.map && this._draft?.id === this.map.id && !this._undo.length && !this._busy && !this._chain &&
       !this._press && !this._pointers.size) {
       // saved somewhere else (or this save came back) with nothing unsaved
       // here: the draft follows it
@@ -1491,7 +1495,8 @@ export class RtPlanEditor extends LitElement {
 
   /** Restore (tap again to confirm): the map as it is is backed up first by
    *  the integration ("Before restoring"), so this can be undone the same
-   *  way. The drawing follows the restored map (willUpdate). */
+   *  way. The drawing follows the restored map - whether HA's update comes
+   *  while the call runs or after it (willUpdate, `_restoring`). */
   private async _restoreBackup(id: string): Promise<void> {
     if (this._confirmRestore !== id) {
       this._confirmRestore = id;
@@ -1501,16 +1506,33 @@ export class RtPlanEditor extends LitElement {
     if (!this.hass || !this._draft) return;
     if (this.dirty && !(await this._save())) return;
     this._busy = true;
+    this._restoring = true;
     try {
       await this.hass.callService("room_tiles", "restore_map_backup", { backup: id });
-      this._sel = [];
-      this._chain = undefined;
+      // (a backup the same as the map: no update comes - stop waiting)
+      window.setTimeout(() => (this._restoring = false), 5000);
       await this._loadBackups();
     } catch (err) {
+      this._restoring = false;
       this._error = tr("editor.err_restore", { error: String((err as { message?: string })?.message ?? err) });
     } finally {
       this._busy = false;
     }
+  }
+
+  /** The restored map as HA has it now: the drawing, a fresh undo history
+   *  (its steps were of the map before), nothing selected. */
+  private _takeRestored(): void {
+    this._restoring = false;
+    if (!this.map) return;
+    this._draft = cloneMap(this.map);
+    this._draft.layers = this._draft.layers?.length ? this._draft.layers : [{ id: "house", name: tr("editor.layer_main"), min_zoom: 1 }];
+    this._base = cloneMap(this.map);
+    this._undo = [];
+    this._redo = [];
+    this._sel = [];
+    this._stack = undefined;
+    this._chain = undefined;
   }
 
   private async _deleteBackup(id: string): Promise<void> {
