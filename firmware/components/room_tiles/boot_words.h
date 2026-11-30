@@ -131,7 +131,7 @@ static const char *const BOOT_WORDS[BOOT_LANG_COUNT][BOOT_KEY_COUNT] = {
         "WLAN ändern",
         "Zum Bestätigen erneut tippen",
         "Der WLAN-Chip wird aktualisiert…",
-        "WLAN einrichten: Das Telefon mit dem Netzwerk „{name}“ verbinden",
+        "WLAN einrichten: Das Handy mit dem Netzwerk „{name}“ verbinden",
         "Zurück",
         "Abbrechen",
         "Erneut suchen",
