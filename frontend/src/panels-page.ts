@@ -38,6 +38,7 @@ export class RtPanels extends LitElement {
     _busy: { state: true },
     _message: { state: true },
     _error: { state: true },
+    _more: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -46,6 +47,7 @@ export class RtPanels extends LitElement {
   private _busy = false;
   private _message = "";
   private _error = "";
+  private _more = false; // "More": Upload firmware shown (few need it)
   private _opened = Date.now();
 
   private _close(): void {
@@ -116,7 +118,6 @@ export class RtPanels extends LitElement {
   render() {
     const fw = this.doc?.panel_firmware;
     const panels = fw?.panels ?? [];
-    const images = fw?.images ?? [];
     const auto = this.doc?.settings.auto_update_panels ?? true;
     const admin = this.hass?.user?.is_admin !== false;
     return html`
@@ -138,10 +139,10 @@ export class RtPanels extends LitElement {
               ${toggle(auto, (on) => this._setAuto(on), t("panels.auto"), this.theme)}
             </div>
             <div class="hint">${t("panels.auto_hint")}</div>
-            ${images.length
-              ? images.map((i) => html`<div class="image"><span class="board">${boardName(i.board)}</span><span class="label">${i.label}</span></div>`)
-              : html`<div class="hint">${t("panels.no_firmware")}</div>`}
-            ${admin && this.hass?.fetchWithAuth
+            ${admin && this.hass?.fetchWithAuth && !(this._more || this._busy || this._message || this._error)
+              ? html`<button class="link more" @click=${() => (this._more = true)}>${t("panels.more")}</button>`
+              : nothing}
+            ${admin && this.hass?.fetchWithAuth && (this._more || this._busy || this._message || this._error)
               ? html`<div class="upload">
                   <label class="button ${this._busy ? "disabled" : ""}">
                     <ha-icon icon="mdi:upload"></ha-icon>
@@ -196,8 +197,7 @@ export class RtPanels extends LitElement {
         font-weight: 600;
       }
       .where,
-      .hint,
-      .image .label {
+      .hint {
         font-size: 0.85rem;
         color: var(--rt-text-secondary);
       }
@@ -216,11 +216,9 @@ export class RtPanels extends LitElement {
       .state.busy {
         color: var(--rt-accent);
       }
-      .image {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 4px 2px;
+      .more {
+        align-self: flex-start;
+        min-height: 44px; /* (a finger's size) */
       }
       .upload {
         display: flex;

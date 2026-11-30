@@ -837,7 +837,7 @@
     "panels.hand_built": "Zelf gebouwd: bijwerken met ESPHome",
     "panels.install": "Installeren",
     "panels.list": "Panelen",
-    "panels.no_firmware": "Nog geen firmware hier.",
+    "panels.more": "Meer",
     "panels.none": "Nog geen panelen.",
     "panels.round": "{size}\" rond",
     "panels.title": "Panelen",

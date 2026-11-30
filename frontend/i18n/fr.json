@@ -840,7 +840,7 @@
     "panels.hand_built": "Compilé à la main : à mettre à jour avec ESPHome",
     "panels.install": "Installer",
     "panels.list": "Panneaux",
-    "panels.no_firmware": "Pas encore de firmware ici.",
+    "panels.more": "Plus",
     "panels.none": "Aucun panneau pour l'instant.",
     "panels.round": "{size}\" rond",
     "panels.title": "Panneaux",

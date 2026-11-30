@@ -843,7 +843,7 @@
     "panels.hand_built": "Built by hand: update this panel with ESPHome",
     "panels.install": "Install",
     "panels.list": "Panels",
-    "panels.no_firmware": "No firmware here yet.",
+    "panels.more": "More",
     "panels.none": "No panels yet.",
     "panels.round": "{size}\" round",
     "panels.title": "Panels",
