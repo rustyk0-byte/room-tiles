@@ -841,7 +841,7 @@
     "panels.more": "Altro",
     "panels.none": "Nessun pannello per ora.",
     "panels.round": "{size}\" rotondo",
-    "panels.title": "Pannelli",
+    "panels.title": "Pannelli ESP32",
     "panels.unknown": "Non connesso",
     "panels.updating": "Aggiornamento…",
     "panels.upload": "Carica firmware",

@@ -837,7 +837,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   ("0.1.0"), any other build by its build time and id
   ("2026-11-18 09:54 (88d578)"); an update is there when the builds differ. Images:
   `firmware_images/` (a release's) and `<config>/room_tiles_firmware/`
-  (uploads from the dashboard's Panels page; in a developer build also
+  (uploads from the dashboard's ESP32 Panels page; in a developer build also
   ESPHome "OTA format" files dropped in). The folder keeps one image per
   board, named for it (`room-tiles-<board>.ota.bin`): a newer build
   replaces the older. An image for another panel format is never offered.
@@ -849,7 +849,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   generic panels: a hand-built image holds its panel's name and key (those
   keep ESPHome's own updates).
 - **Update panels automatically** (Room Tiles' setting, on by default; the
-  Panels page and `room_tiles.set_settings`): Room Tiles offers each panel
+  ESP32 Panels page and `room_tiles.set_settings`): Room Tiles offers each panel
   a newer image for its board by itself, marked `"auto"`; the panel installs
   it once nobody's using it - by idle time only, whatever is on screen:
   idle (dark, the clock, or dimmed - also a board an animation keeps up),
@@ -870,12 +870,15 @@ show and use what the integration holds; nothing about a house is compiled in.
   answer carries its board's image (whatever the setting says); its
   firmware download stays open to it, so it gets out of the mismatch on its
   own.
-- **Panels page** (dashboard settings menu, shown once there's a panel):
+- **ESP32 Panels page** (dashboard settings menu, shown once there's a panel):
   each panel's name, area, board and firmware state (up to date, an update
   with Install, updating, built by hand, not connected), the auto-update
-  switch, the images Room Tiles has, and Upload firmware (admins; a file
-  for one panel, another format or something else is refused with a
-  reason). Live from the feed's `panel_firmware`.
+  switch, and - behind "More" (few need it) - Upload firmware (admins; a
+  file for one panel, another format or something else is refused with a
+  reason). No list of the images Room Tiles has (it read like an update
+  waiting); each panel's row says up to date or Install. Named "ESP32
+  Panels": a tablet showing the dashboard is a panel too. Live from the
+  feed's `panel_firmware`.
 - **Firmware and integration must match:** one format number
   (`PANEL_SCHEMA`, panels.py and the firmware's signing.h) covers
   everything between them - payload, packs, taps, screenshots - and is

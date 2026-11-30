@@ -846,7 +846,7 @@
     "panels.more": "More",
     "panels.none": "No panels yet.",
     "panels.round": "{size}\" round",
-    "panels.title": "Panels",
+    "panels.title": "ESP32 Panels",
     "panels.unknown": "Not connected",
     "panels.updating": "Updating…",
     "panels.upload": "Upload firmware",

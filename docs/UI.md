@@ -233,7 +233,7 @@ system; Option on a Mac means "duplicate" elsewhere).
   where nothing can be done on a panel): opening the settings clears the
   dot until another device is found; the line stays while one waits.
 
-- **The Panels dot** (settings menu, shown once there's a panel): a panel
+- **The ESP32 Panels dot** (settings menu, shown once there's a panel): a panel
   update waiting for Install - only with "Update panels automatically" off
   (on, the panels take it themselves).
 

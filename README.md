@@ -143,7 +143,7 @@ map. Some things live in only one place:
 - Areas (with each area's **Area lights**) and Short names
 - Appliances - setting up washers, dryers, dishwashers, pools and vacuums,
   and **Report a problem** with one
-- Panels - your panels' updates, and **Update panels automatically**
+- ESP32 Panels - your panels' updates, and **Update panels automatically**
 - Send feedback
 - **Add a theme from a link** (under Theme; administrators)
 - Animations, full screen, and **Turn the tiles in portrait** - on a phone
@@ -296,7 +296,7 @@ again.
 ### Updates
 
 Panels update themselves when you update Room Tiles - this is the
-dashboard's **Update panels automatically** (gear › **Panels**), on unless
+dashboard's **Update panels automatically** (gear › **ESP32 Panels**), on unless
 you turn it off. Each panel waits until nobody's using it:
 - it goes idle (its screen off, or its clock or dimmed tiles showing) - the
   update starts then;
@@ -304,7 +304,7 @@ you turn it off. Each panel waits until nobody's using it:
   with no touch (and, on the round panel, no turn of the knob) - each use
   starts the 10 minutes over.
 
-Until then, the Panels page shows **Updates when nobody's using it** beside
+Until then, the ESP32 Panels page shows **Updates when nobody's using it** beside
 the panel.
 
 Then it shows "Downloading the update…" and "Installing the update…",
@@ -319,7 +319,7 @@ Assistant is still away after 10 minutes, the screen goes dark until it's
 back.
 
 To update a panel now, while it's in use, press **Install** - on the
-Panels page, or on its card under Settings › **Updates** - it starts right
+ESP32 Panels page, or on its card under Settings › **Updates** - it starts right
 away. With automatic updates turned off, a panel waits for that
 **Install**. The card is **Room Tiles firmware**, with the Room Tiles
 version it brings, like 0.1.1. (A panel too old to work with your Room

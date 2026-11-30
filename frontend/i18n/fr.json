@@ -843,7 +843,7 @@
     "panels.more": "Plus",
     "panels.none": "Aucun panneau pour l'instant.",
     "panels.round": "{size}\" rond",
-    "panels.title": "Panneaux",
+    "panels.title": "Panneaux ESP32",
     "panels.unknown": "Non connecté",
     "panels.updating": "Mise à jour…",
     "panels.upload": "Envoyer un firmware",
