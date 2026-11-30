@@ -722,11 +722,15 @@
     },
     "restore_map_backup": {
       "name": "Ripristina backup della mappa",
-      "description": "Rimette un backup sulla sua mappa. Prima viene salvato un backup della mappa attuale.",
+      "description": "Ripristina un backup sulla sua mappa. Prima viene salvato un backup della mappa così com'è ora, a meno che sia disattivato o la mappa sia già uno dei suoi backup.",
       "fields": {
         "backup": {
           "name": "Backup",
           "description": "ID del backup."
+        },
+        "backup_first": {
+          "name": "Prima fare un backup",
+          "description": "Fare un backup della mappa così com'è ora prima del ripristino (saltato se la mappa è già uno dei suoi backup)."
         }
       }
     },

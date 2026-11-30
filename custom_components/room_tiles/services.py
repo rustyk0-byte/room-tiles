@@ -443,6 +443,9 @@ async def _remove_map(call: ServiceCall) -> None:
 # ---- map backups (Map settings > Backups - map_backups.py) ----
 MAP_BACKUP_SCHEMA = vol.Schema({vol.Required("map"): cv.string})
 BACKUP_ID_SCHEMA = vol.Schema({vol.Required("backup"): cv.string})
+RESTORE_BACKUP_SCHEMA = vol.Schema(
+    {vol.Required("backup"): cv.string, vol.Optional("backup_first", default=True): cv.boolean}
+)
 
 
 async def _backup_map(call: ServiceCall) -> dict[str, Any]:
@@ -460,7 +463,13 @@ async def _backup_map(call: ServiceCall) -> dict[str, Any]:
 async def _map_backups(call: ServiceCall) -> dict[str, Any]:
     from . import map_backups
 
-    return {"backups": [map_backups.summary(b) for b in _store(call.hass).map_backups.of_map(call.data["map"])]}
+    store = _store(call.hass)
+    backups = store.map_backups.of_map(call.data["map"])
+    return {
+        "backups": [map_backups.summary(b) for b in backups],
+        # the map as it is now is one of them: restoring loses nothing
+        "backed_up": map_backups.is_backed_up(store.data, call.data["map"], backups),
+    }
 
 
 def _backup(call: ServiceCall) -> dict[str, Any]:
@@ -471,8 +480,9 @@ def _backup(call: ServiceCall) -> dict[str, Any]:
 
 
 async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
-    """The backup back on its map; the map as it was is backed up first
-    (its id returned: Restore of that one undoes this)."""
+    """The backup back on its map. `backup_first` (on by default): the map as
+    it was is backed up first (its id returned: Restore of that one undoes
+    this) - unless it's already one of its backups (no duplicate)."""
     from . import map_backups
 
     store = _store(call.hass)
@@ -480,7 +490,12 @@ async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
     if store.data.map(b["map"]) is None:
         raise ServiceValidationError(f"no map '{b['map']}'")
     before = map_backups.snapshot(store.data, b["map"], auto=True)
+    keep = call.data["backup_first"] and not any(
+        map_backups.same(before, old) for old in store.map_backups.of_map(b["map"])
+    )
     _edit(call, lambda w: map_backups.restore(w, b))
+    if not keep:
+        return {"before": None}
     store.map_backups.add(before)
     return {"before": before["id"]}
 
@@ -931,7 +946,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         ("order_maps", _order_maps, ORDER_MAPS_SCHEMA, SupportsResponse.NONE),
         ("backup_map", _backup_map, MAP_BACKUP_SCHEMA, optional),
         ("map_backups", _map_backups, MAP_BACKUP_SCHEMA, SupportsResponse.ONLY),
-        ("restore_map_backup", _restore_map_backup, BACKUP_ID_SCHEMA, optional),
+        ("restore_map_backup", _restore_map_backup, RESTORE_BACKUP_SCHEMA, optional),
         ("delete_map_backup", _delete_map_backup, BACKUP_ID_SCHEMA, SupportsResponse.NONE),
         ("set_appliance", _set_appliance, SET_APPLIANCE_SCHEMA, optional),
         ("remove_appliance", _remove_appliance, REMOVE_APPLIANCE_SCHEMA, SupportsResponse.NONE),

@@ -75,3 +75,32 @@ async def test_restore_drops_links_to_gone_maps(hass: HomeAssistant, entry) -> N
     await _call(hass, "remove_map", map=shed)
     await _call(hass, "restore_map_backup", backup=b)
     assert entry.runtime_data.data.map(yard).links == []
+
+
+async def test_restore_without_backup_first(hass: HomeAssistant, entry) -> None:
+    yard = await _yard(hass, entry)
+    first = (await _call(hass, "backup_map", response=True, map=yard))["backup"]
+    await _call(hass, "set_map", map=yard, walls=[])  # (changes to throw away)
+    assert (await _call(hass, "map_backups", response=True, map=yard))["backed_up"] is False
+    res = await _call(hass, "restore_map_backup", response=True, backup=first, backup_first=False)
+    assert res["before"] is None
+    assert [b["id"] for b in entry.runtime_data.map_backups.of_map(yard)] == [first]
+    assert entry.runtime_data.data.map(yard).walls == [(0.0, 0.0, 50.0, 0.0)]
+
+
+async def test_no_duplicate_backup_when_nothing_changed(hass: HomeAssistant, entry) -> None:
+    yard = await _yard(hass, entry)
+    old = (await _call(hass, "backup_map", response=True, map=yard))["backup"]
+    await _call(hass, "set_map", map=yard, walls=[])
+    mine = (await _call(hass, "backup_map", response=True, map=yard))["backup"]  # (backed up by hand)
+    listed = await _call(hass, "map_backups", response=True, map=yard)
+    assert listed["backed_up"] is True  # (the dashboard doesn't ask)
+    # restoring the older one: the map is already `mine` - no "Before restoring" copy
+    res = await _call(hass, "restore_map_backup", response=True, backup=old)
+    assert res["before"] is None
+    assert [b["id"] for b in entry.runtime_data.map_backups.of_map(yard)] == [mine, old]
+    # markers in another order are the same map too
+    a = {"drawing": {"walls": [[0, 0, 1, 1]]}, "markers": [{"entity": "light.a", "x": 1, "y": 1, "layer": "l"}, {"entity": "light.b", "x": 2, "y": 2, "layer": "l"}]}
+    b = {"drawing": {"walls": [[0, 0, 1, 1]]}, "markers": list(reversed(a["markers"]))}
+    assert map_backups.same(a, b)
+    assert not map_backups.same(a, {**b, "drawing": {"walls": []}})

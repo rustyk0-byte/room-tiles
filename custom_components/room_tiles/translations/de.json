@@ -722,11 +722,15 @@
     },
     "restore_map_backup": {
       "name": "Kartensicherung wiederherstellen",
-      "description": "Stellt eine Sicherung auf ihrer Karte wieder her. Die Karte, wie sie jetzt ist, wird vorher gesichert.",
+      "description": "Stellt eine Sicherung auf ihrer Karte wieder her. Die Karte wird vorher in ihrem jetzigen Zustand gesichert, außer dies ist ausgeschaltet oder die Karte ist bereits eine ihrer Sicherungen.",
       "fields": {
         "backup": {
           "name": "Sicherung",
           "description": "Sicherungs-ID."
+        },
+        "backup_first": {
+          "name": "Vorher sichern",
+          "description": "Die Karte in ihrem jetzigen Zustand vor dem Wiederherstellen sichern (entfällt, wenn die Karte bereits eine ihrer Sicherungen ist)."
         }
       }
     },

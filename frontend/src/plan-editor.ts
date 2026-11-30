@@ -172,6 +172,7 @@ export class RtPlanEditor extends LitElement {
     _confirmClear: { state: true },
     _backups: { state: true },
     _confirmRestore: { state: true },
+    _restoreFirst: { state: true },
     _newMap: { state: true },
     _newFloor: { state: true },
     _vacuum: { state: true },
@@ -241,7 +242,9 @@ export class RtPlanEditor extends LitElement {
   private _confirmClear = false; // Map settings' Clear map: asking
   /** Map settings' Backups: this map's (map_backups.py), newest first */
   private _backups?: MapBackup[];
-  private _confirmRestore?: string; // a backup's Restore: asking (tap again)
+  private _confirmRestore?: string; // a backup's Restore: its dialog is open
+  private _restoreFirst = true; // ...its "Back up the map as it is now first"
+  private _backedUp = false; // the saved map is already one of its backups (map_backups' backed_up)
   private _restoring = false; // a Restore sent: the next map from HA is the restored one - taken whatever the state
   private _newMap = "";
   /** a room / shape corner picked by tapping its dot (Delete corner) */
@@ -1464,16 +1467,20 @@ export class RtPlanEditor extends LitElement {
     const id = this._draft?.id;
     if (!this.hass || !id) return;
     try {
-      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { backups?: MapBackup[] } }>({
+      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { backups?: MapBackup[]; backed_up?: boolean } }>({
         type: "call_service",
         domain: "room_tiles",
         service: "map_backups",
         service_data: { map: id },
         return_response: true,
       });
-      if (this._draft?.id === id) this._backups = res?.response?.backups ?? [];
+      if (this._draft?.id === id) {
+        this._backups = res?.response?.backups ?? [];
+        this._backedUp = res?.response?.backed_up === true;
+      }
     } catch {
       this._backups = []; // (an older Room Tiles: no backups yet)
+      this._backedUp = false;
     }
   }
 
@@ -1493,22 +1500,33 @@ export class RtPlanEditor extends LitElement {
     }
   }
 
-  /** Restore (tap again to confirm): the map as it is is backed up first by
-   *  the integration ("Before restoring"), so this can be undone the same
-   *  way. The drawing follows the restored map - whether HA's update comes
-   *  while the call runs or after it (willUpdate, `_restoring`). */
-  private async _restoreBackup(id: string): Promise<void> {
-    if (this._confirmRestore !== id) {
-      this._confirmRestore = id;
-      return;
-    }
+  /** Restore asks first (its dialog): restore the backup, and whether to
+   *  back up the map as it is now - asked only when there is something to
+   *  lose (unsaved changes, or a map none of its backups holds). Backing up
+   *  saves unsaved changes first; not backing up throws them away. The
+   *  drawing follows the restored map - whether HA's update comes while the
+   *  call runs or after it (willUpdate, `_restoring`). */
+  private _askRestore(id: string): void {
+    this._confirmRestore = id;
+    this._restoreFirst = true;
+  }
+
+  /** Something the restore would lose: unsaved changes, or a saved map that
+   *  isn't one of its backups. */
+  private get _restoreLoses(): boolean {
+    return this.dirty || !this._backedUp;
+  }
+
+  private async _restoreBackup(): Promise<void> {
+    const id = this._confirmRestore;
     this._confirmRestore = undefined;
-    if (!this.hass || !this._draft) return;
-    if (this.dirty && !(await this._save())) return;
+    if (!id || !this.hass || !this._draft) return;
+    const first = this._restoreLoses ? this._restoreFirst : true; // (nothing to lose: HA skips the copy)
+    if (first && this.dirty && !(await this._save())) return;
     this._busy = true;
     this._restoring = true;
     try {
-      await this.hass.callService("room_tiles", "restore_map_backup", { backup: id });
+      await this.hass.callService("room_tiles", "restore_map_backup", { backup: id, backup_first: first });
       // (a backup the same as the map: no update comes - stop waiting)
       window.setTimeout(() => (this._restoring = false), 5000);
       await this._loadBackups();
@@ -1518,6 +1536,27 @@ export class RtPlanEditor extends LitElement {
     } finally {
       this._busy = false;
     }
+  }
+
+  private _renderRestoreConfirm(): TemplateResult {
+    const b = this._backups?.find((x) => x.id === this._confirmRestore);
+    const at = b ? when(this.hass, Date.parse(b.at) / 1000, true) : "";
+    return html`
+      <div class="scrim" style="--z:40" @click=${() => (this._confirmRestore = undefined)}></div>
+      <div class="dialog" style="--z:40;--dialog-w:400px" role="alertdialog" aria-label=${tr("editor.backup_restore")}>
+        <div class="head"><div class="title">${tr("editor.restore_title", { when: at })}</div></div>
+        ${this._restoreLoses
+          ? html`<div class="setting">
+              <span class="label">${tr("editor.restore_backup_first")}</span>
+              ${toggle(this._restoreFirst, (on) => (this._restoreFirst = on), tr("editor.restore_backup_first"), this.theme)}
+            </div>`
+          : nothing}
+        <div class="footer">
+          <button @click=${() => (this._confirmRestore = undefined)}>${tr("common.cancel")}</button>
+          <button class="primary" @click=${() => this._restoreBackup()}>${tr("editor.backup_restore")}</button>
+        </div>
+      </div>
+    `;
   }
 
   /** The restored map as HA has it now: the drawing, a fresh undo history
@@ -1556,9 +1595,7 @@ export class RtPlanEditor extends LitElement {
             ${when(this.hass, Date.parse(b.at) / 1000, true)}
             <span class="backup-what">${b.auto ? tr("editor.backup_auto") + " · " : ""}${tn("editor.backup_layers", b.layers)} · ${tn("editor.n_markers", b.markers)}</span>
           </span>
-          <button class=${this._confirmRestore === b.id ? "pill primary" : "pill"} ?disabled=${this._busy} @click=${() => this._restoreBackup(b.id)}>
-            ${this._confirmRestore === b.id ? tr("editor.backup_restore_again") : tr("editor.backup_restore")}
-          </button>
+          <button class="pill" ?disabled=${this._busy} @click=${() => this._askRestore(b.id)}>${tr("editor.backup_restore")}</button>
           <button class="icon" title=${tr("editor.backup_delete")} ?disabled=${this._busy} @click=${() => this._deleteBackup(b.id)}>
             <ha-icon icon="mdi:delete"></ha-icon>
           </button>
@@ -1714,6 +1751,7 @@ export class RtPlanEditor extends LitElement {
       ${this._mapMenu ? this._renderMapMenu(d) : nothing}
       ${this._dialog === "settings" ? this._renderSettings(d) : nothing}
       ${this._dialog === "settings" && this._confirmClear ? this._renderClearConfirm(d) : nothing}
+      ${this._dialog === "settings" && this._confirmRestore ? this._renderRestoreConfirm() : nothing}
       ${this._dialog === "new-map" ? this._renderNewMap() : nothing}
       ${this._dialog === "help" ? html`<rt-map-help mode="plan" @close=${() => (this._dialog = undefined)}></rt-map-help>` : nothing}
       ${this._dialog === "unsaved"

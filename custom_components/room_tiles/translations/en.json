@@ -674,11 +674,15 @@
     },
     "restore_map_backup": {
       "name": "Restore map backup",
-      "description": "Puts a backup back on its map. The map as it is now is backed up first.",
+      "description": "Puts a backup back on its map. The map as it is now is backed up first, unless that is turned off or the map is already one of its backups.",
       "fields": {
         "backup": {
           "name": "Backup",
           "description": "Backup id."
+        },
+        "backup_first": {
+          "name": "Back up first",
+          "description": "Back up the map as it is now before restoring (skipped when the map is already one of its backups)."
         }
       }
     },

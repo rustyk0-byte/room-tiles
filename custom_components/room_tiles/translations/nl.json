@@ -722,11 +722,15 @@
     },
     "restore_map_backup": {
       "name": "Kaartback-up terugzetten",
-      "description": "Zet een back-up terug op zijn kaart. Eerst wordt de huidige kaart geback-upt.",
+      "description": "Zet een back-up terug op de kaart. De kaart zoals die nu is wordt eerst geback-upt, tenzij dat is uitgeschakeld of de kaart al een van de back-ups is.",
       "fields": {
         "backup": {
           "name": "Back-up",
           "description": "Back-up-ID."
+        },
+        "backup_first": {
+          "name": "Eerst back-up maken",
+          "description": "Maak een back-up van de kaart zoals die nu is voordat u terugzet (overgeslagen als de kaart al een van de back-ups is)."
         }
       }
     },

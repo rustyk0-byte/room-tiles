@@ -48,6 +48,26 @@ def snapshot(data: RoomTilesData, map_id: str, auto: bool = False) -> dict[str, 
     }
 
 
+def _content(b: dict[str, Any]) -> tuple[Any, list[Any]]:
+    """What a backup holds, comparable: the drawing and the markers (in any order)."""
+    markers = sorted(b.get("markers") or [], key=lambda mk: (mk.get("entity"), mk.get("layer"), mk.get("x"), mk.get("y")))
+    return b.get("drawing") or {}, markers
+
+
+def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Do two backups hold the same map?"""
+    return _content(a) == _content(b)
+
+
+def is_backed_up(data: RoomTilesData, map_id: str, backups: list[dict[str, Any]]) -> bool:
+    """Is the map as it is now already one of these backups (nothing to lose
+    by restoring another)?"""
+    if data.map(map_id) is None:
+        return False
+    now = snapshot(data, map_id)
+    return any(same(now, b) for b in backups)
+
+
 def restore(data: RoomTilesData, backup: dict[str, Any]) -> tuple[str, ...]:
     """Put a backup back on its map (ops-style: changes `data`, returns the
     sections). Links to maps that are gone since are left out."""

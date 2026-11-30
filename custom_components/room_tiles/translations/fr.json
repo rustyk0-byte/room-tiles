@@ -722,11 +722,15 @@
     },
     "restore_map_backup": {
       "name": "Restaurer une sauvegarde de carte",
-      "description": "Remet une sauvegarde sur sa carte. La carte actuelle est sauvegardée avant.",
+      "description": "Remet une sauvegarde sur sa carte. La carte telle qu'elle est maintenant est d'abord sauvegardée, sauf si c'est désactivé ou si la carte est déjà l'une de ses sauvegardes.",
       "fields": {
         "backup": {
           "name": "Sauvegarde",
           "description": "ID de la sauvegarde."
+        },
+        "backup_first": {
+          "name": "Sauvegarder d'abord",
+          "description": "Sauvegardez la carte telle qu'elle est maintenant avant de restaurer (ignoré si la carte est déjà l'une de ses sauvegardes)."
         }
       }
     },

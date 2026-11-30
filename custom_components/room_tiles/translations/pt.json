@@ -722,11 +722,15 @@
     },
     "restore_map_backup": {
       "name": "Restaurar cópia do mapa",
-      "description": "Repõe uma cópia no seu mapa. Antes é guardada uma cópia do mapa atual.",
+      "description": "Repõe uma cópia de segurança no seu mapa. Antes é feita uma cópia do mapa como está agora, a menos que isso esteja desativado ou o mapa já seja uma das suas cópias.",
       "fields": {
         "backup": {
           "name": "Cópia",
           "description": "ID da cópia."
+        },
+        "backup_first": {
+          "name": "Fazer cópia antes",
+          "description": "Faça uma cópia do mapa como está agora antes de restaurar (ignorado se o mapa já for uma das suas cópias)."
         }
       }
     },

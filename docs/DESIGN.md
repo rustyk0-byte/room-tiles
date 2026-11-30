@@ -1186,9 +1186,14 @@ show and use what the integration holds; nothing about a house is compiled in.
   second tap). Removing a layer moves its markers to the first layer.
 - **Map backups** (Map settings > Backups; map_backups.py): "Back up this
   map" saves the drawing, layers and markers as they are (unsaved changes
-  saved first); each backup's Restore (a second tap confirms) puts them
-  back - the map as it is then is backed up first ("Before restoring"), so
-  a restore is undone the same way. Name and HA floor stay (settings, not
+  saved first); each backup's Restore asks in a dialog, then puts them
+  back. The dialog's "Back up the map as it is now first" (on) keeps the
+  map as it is then ("Before restoring", unsaved changes saved first), so a
+  restore is undone the same way; off throws the changes away. The switch
+  only shows when there is something to lose (unsaved changes, or a map
+  none of its backups holds - map_backups' `backed_up`), and HA never makes
+  a copy that's the same as one of the map's backups (restore_map_backup
+  `backup_first`, on by default). Name and HA floor stay (settings, not
   the drawing); links to maps gone since are left out. 10 per map, the
   oldest going; a deleted map's go with it. Their own file
   (.storage/room_tiles.map_backups): in HA's backups, never in exports or
