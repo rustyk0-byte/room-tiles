@@ -667,6 +667,7 @@ void Board::confirm_restart_() {
 }
 
 // The panel's language: Home Assistant's, or one with wording (its setting in HA)
+// MIRRORED: board_strip.cpp open_strip_settings_ (the round panel's Language) - a change here must be made there too.
 void Board::open_languages_() {
   if (this->model_ == nullptr)
     return;

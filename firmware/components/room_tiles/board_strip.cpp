@@ -269,8 +269,8 @@ void Board::open_strip_areas_() {
   }
 }
 
-// Settings (round): brightness, the screen's sleep, the theme - as on the
-// wall panels' menu, one column. (Language, restart: the dashboard.)
+// Settings (round): brightness, the screen's sleep, the theme, the language
+// - as on the wall panels' menu, one column.
 void Board::open_strip_settings_() {
   if (this->model_ == nullptr)
     return;
@@ -530,6 +530,55 @@ void Board::open_strip_settings_() {
       lv_obj_t *l = lv_label_create(b);
       lv_label_set_text(l, label.c_str());
       lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);  // (an installed theme's long name: cut with "…")
+      lv_obj_set_width(l, 300 - 32);
+      lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_set_style_text_font(l, this->fonts_.name, 0);
+      lv_obj_set_style_text_color(l, lv_color_hex(on ? on_accent : text), 0);
+      lv_obj_center(l);
+      y += 60;
+    }
+  }
+  // the language: Home Assistant's, or one with wording - one button each
+  // MIRRORED: board_edit.cpp open_languages_ (the wall panels' Language) - a change here must be made there too.
+  if (m.languages.size() > 1) {
+    y += 12;
+    lv_obj_t *h = lv_label_create(list);
+    lv_label_set_text(h, this->rt_->t("menu.language").c_str());
+    lv_obj_set_style_text_font(h, this->fonts_.name, 0);
+    lv_obj_set_style_text_color(h, lv_color_hex(text), 0);
+    lv_obj_set_pos(h, 6, y);
+    y += 36;
+    static std::vector<std::string> codes;  // (the buttons' choices: this page's)
+    codes.clear();
+    codes.push_back("");
+    for (auto &kv : m.languages)
+      codes.push_back(kv.first);
+    for (size_t i = 0; i < codes.size(); i++) {
+      const bool on = codes[i] == m.own_language;
+      lv_obj_t *b = lv_obj_create(list);
+      lv_obj_remove_style_all(b);
+      lv_obj_set_size(b, 300, 52);
+      lv_obj_set_pos(b, 0, y);
+      lv_obj_set_style_radius(b, 10, 0);
+      lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+      lv_obj_set_style_bg_color(b, lv_color_hex(on ? accent : this->color_("button", 0x333333)), 0);
+      lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+      lv_obj_set_user_data(b, (void *) (uintptr_t) i);
+      lv_obj_add_event_cb(
+          b,
+          [](lv_event_t *e) {
+            auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+            const size_t k = (size_t) (uintptr_t) lv_obj_get_user_data(lv_event_get_current_target_obj(e));
+            if (k < codes.size())
+              self->rt_->choose_language(codes[k]);
+            lv_async_call([](void *p) { static_cast<Board *>(p)->close_dialog_(); }, self);
+          },
+          LV_EVENT_CLICKED, this);
+      const std::string name = i == 0 ? this->rt_->t("menu.language_ha") : m.languages.at(codes[i]);
+      lv_obj_t *l = lv_label_create(b);
+      lv_label_set_text(l, name.c_str());
+      lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
       lv_obj_set_width(l, 300 - 32);
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
       lv_obj_set_style_text_font(l, this->fonts_.name, 0);
