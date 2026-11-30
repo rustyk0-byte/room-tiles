@@ -3334,7 +3334,10 @@ export class RoomTilesPanel extends LitElement {
       position: relative;
       display: flex;
       flex-direction: column;
-      height: 100dvh;
+      /* the screen below where this page starts (a phone's status bar in the
+         HA app - --rt-top, measured): never taller than what shows, or its
+         bottom - the last row, the position indicator - is off screen */
+      height: calc(100dvh - var(--rt-top, 0px));
       overflow: hidden;
       background: var(--rt-page);
       color: var(--rt-text);
@@ -3660,6 +3663,7 @@ export class RoomTilesPanel extends LitElement {
     :host([data-cover]) {
       position: fixed;
       inset: 0;
+      height: auto; /* (the whole screen: inset) */
       z-index: 10;
     }
     .grid-wrap {
