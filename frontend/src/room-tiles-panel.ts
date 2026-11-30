@@ -599,6 +599,12 @@ export class RoomTilesPanel extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     this._fitClock(); // (the top bar's time: shown only when it fits)
+    // the update / restart bar on top: the board fits under it
+    const barH = this.renderRoot.querySelector<HTMLElement>(".outdated")?.offsetHeight ?? 0;
+    if (barH !== this._barH) {
+      this._barH = barH;
+      this.requestUpdate();
+    }
     if (changed.has("hass") && this.hass && !this._unsub && Date.now() >= this._subscribeAt) this._subscribe();
     if (changed.has("_mapOpen") && this._mapOpen && this._mapRemember) save(STORE_LAST_MAP, this._mapOpen);
     if (changed.has("theme")) {
@@ -835,11 +841,12 @@ export class RoomTilesPanel extends LitElement {
       return Math.max(100, (w - 2 * PAD - GAP - peek) / 2);
     }
     const byWidth = (w - 2 * PAD - (cols - 1) * GAP) / cols;
-    const byHeight = ((h - TOOLBAR_H - PAD - (rows - 1) * GAP) / rows) * TILE_ASPECT;
+    const byHeight = ((h - this._barH - TOOLBAR_H - PAD - (rows - 1) * GAP) / rows) * TILE_ASPECT;
     return Math.max(80, Math.min(byWidth, byHeight));
   }
 
   private _grid = { tileW: 0, cols: 1, rows: 1 }; // from the last render
+  private _barH = 0; // the update / restart bar's height (it takes room from the board)
 
   private _updateView(): void {
     const el = this.renderRoot.querySelector<HTMLElement>(".grid-wrap");
@@ -880,7 +887,7 @@ export class RoomTilesPanel extends LitElement {
     if (!this._portrait || !tileW) return nothing;
     const { w, h } = this._box;
     const fitsX = cols * tileW + (cols - 1) * GAP + 2 * PAD <= w;
-    const fitsY = rows * (tileW / TILE_ASPECT) + (rows - 1) * GAP + (this._stacked ? STACKED_H : TOOLBAR_H) + PAD <= h;
+    const fitsY = rows * (tileW / TILE_ASPECT) + (rows - 1) * GAP + (this._stacked ? STACKED_H : TOOLBAR_H) + PAD + this._barH <= h;
     if (fitsX && fitsY) return nothing;
     const v = this._view;
     return html`<div class="where" style="--cols:${cols}" aria-hidden="true">
@@ -3713,7 +3720,7 @@ export class RoomTilesPanel extends LitElement {
       /* over the board, not above it: the tiles don't move when it shows */
       position: fixed;
       left: calc(var(--rt-left, 0px) + var(--rt-width, 100vw) / 2); /* this page's middle */
-      bottom: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px)); /* (above a phone's home bar) */
       transform: translateX(-50%);
       z-index: 4;
       max-width: calc(100% - 32px);
@@ -4107,7 +4114,7 @@ export class RoomTilesPanel extends LitElement {
       position: absolute;
       z-index: 9;
       left: 50%;
-      bottom: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
       transform: translate(calc(-50% + var(--sheet-dx, 0px)), var(--sheet-dy, 0px));
       width: min(380px, calc(100% - 24px));
       display: flex;
@@ -4224,7 +4231,7 @@ export class RoomTilesPanel extends LitElement {
     .where {
       position: absolute;
       left: 50%;
-      bottom: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px)); /* (above a phone's home bar) */
       transform: translateX(-50%);
       z-index: 2;
       padding: 6px 8px;
