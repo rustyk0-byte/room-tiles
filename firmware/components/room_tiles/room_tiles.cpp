@@ -406,7 +406,18 @@ void RoomTiles::apply_screen_() {
   }
 }
 
-void RoomTiles::choose_language(const std::string &code) { this->pick_("language", code); }
+void RoomTiles::choose_language(const std::string &code) {
+  this->pick_("language", code);
+  // (Home Assistant's language or this one already: maybe nothing comes -
+  // the board stays up)
+  if (code.empty() || code == this->model_.language)
+    return;
+  this->strings_tries_.reset();  // (asked for: right away, not after an earlier failure's wait)
+  // straight to the boot screen, as a theme picked here (loop() takes the
+  // board down - this runs in the settings' own tap)
+  this->theme_asked_ms_ = millis() | 1;
+  this->say_("panel.getting_wording", "Getting the wording…");
+}
 
 void RoomTiles::choose_theme(const std::string &name) {
   this->pick_("theme", name);
@@ -629,7 +640,7 @@ void RoomTiles::maybe_show_board_() {
   // bar stay up until it's done - nothing may draw from the old pack while
   // it's rewritten (loop's "the maps' pictures made" check would otherwise
   // put the board straight back, and the idle clock come and go over it)
-  if (this->job_ == JOB_FIRMWARE || this->job_ == JOB_THEME || this->hold_boot_screen_)
+  if (this->job_ == JOB_FIRMWARE || this->job_ == JOB_THEME || this->hold_boot_screen_ || (this->job_ == JOB_STRINGS && this->wording_hold_))
     return;  // (and a factory reset / the Wi-Fi chip's update the same way)
   if (!this->main_shown_) {
     // the maps' pictures made while the boot screen is up (a few a loop: its
@@ -1490,6 +1501,12 @@ void RoomTiles::start_job_(Job job) {
     if (this->theme_tries_.failed != this->want_theme_)
       this->take_board_down_();
   }
+  if (job == JOB_STRINGS && this->theme_asked_ms_ != 0) {
+    // a language picked here: its boot screen and progress bar until saved
+    this->theme_asked_ms_ = 0;
+    this->wording_hold_ = true;
+    this->take_board_down_();
+  }
   this->step_.store(BUSY);
   // downloads block (DNS, connect, read) and so do flash writes: own task
   if (xTaskCreate(&RoomTiles::job_task_, "rt_job", 6144, this, 5, nullptr) != pdPASS) {
@@ -2024,6 +2041,8 @@ void RoomTiles::finish_pack_() {
   this->step_.store(IDLE);
   this->job_ = JOB_NONE;
   this->percent_.store(-1);
+  if (kind == PACK_STRINGS)
+    this->wording_hold_ = false;  // (the board may come back: rebuilt in the new wording)
   if (written) {
     ESP_LOGI(TAG, "%s pack %s: %u KB, downloaded in %" PRIu32 " ms, saved in %" PRIu32 " ms", what,
              this->pack_id_.c_str(), (unsigned) (this->body_len_ / 1024), this->write_started_ms_ - this->job_started_ms_,

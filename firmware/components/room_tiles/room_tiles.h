@@ -381,9 +381,13 @@ class RoomTiles : public Component {
   // HA's Room Tiles and this firmware don't match (signing.h PANEL_SCHEMA):
   // the boot screen says which needs an update until a payload is accepted
   bool mismatched_{false};
-  // a theme picked on this panel: the boot screen ("Requesting the theme…")
-  // until its download starts - or, if none comes, a while (millis; 0 = none)
+  // a theme or a language picked on this panel: the boot screen
+  // ("Requesting the theme…" / "Getting the wording…") until its download
+  // starts - or, if none comes, a while (millis; 0 = none)
   uint32_t theme_asked_ms_{0};
+  // the wording for a language picked here downloading: the boot screen and
+  // its progress bar stay up until it's saved (like a theme's)
+  bool wording_hold_{false};
   // Home Assistant gone (a restart, the router, an outage): since when
   // (millis; 0 = connected), and whether the boot screen says so - after
   // OFFLINE_AFTER_MS, so a short blip doesn't flip the screen
