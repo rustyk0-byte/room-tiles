@@ -45,9 +45,36 @@ void ActionSender::send_(std::string body) {
   }
 }
 
+// One try: a new connection, closed after the reply (nothing left idle to
+// go stale - a kept-alive one is closed by HA, a proxy or the network after
+// a quiet while, and the next tap would be lost on it). Signed per try (a
+// signature is used once).
+esp_err_t ActionSender::post_(const std::string &base, const std::string &body, int &status) {
+  status = 0;
+  std::string query;
+  if (sign_request("POST", ACTION_PATH, "", &body, query) != SignResult::OK)
+    return ESP_ERR_INVALID_STATE;
+  const std::string url = base + ACTION_PATH + query;
+  esp_http_client_config_t cfg = {};
+  cfg.url = url.c_str();
+  cfg.method = HTTP_METHOD_POST;
+  cfg.timeout_ms = 5000;
+  cfg.disable_auto_redirect = true;
+  esp_http_client_handle_t client = esp_http_client_init(&cfg);
+  if (client == nullptr)
+    return ESP_ERR_NO_MEM;
+  esp_http_client_set_header(client, "Content-Type", "application/json");
+  esp_http_client_set_header(client, "Connection", "close");
+  esp_http_client_set_post_field(client, body.data(), body.size());
+  const esp_err_t err = esp_http_client_perform(client);
+  if (err == ESP_OK)
+    status = esp_http_client_get_status_code(client);
+  esp_http_client_cleanup(client);
+  return err;
+}
+
 void ActionSender::worker_(void *arg) {
   auto *self = static_cast<ActionSender *>(arg);
-  esp_http_client_handle_t client = nullptr;
   std::string *item = nullptr;
   for (;;) {
     if (xQueueReceive(self->queue_, &item, portMAX_DELAY) != pdTRUE)
@@ -57,41 +84,25 @@ void ActionSender::worker_(void *arg) {
       std::lock_guard<std::mutex> g(self->lock_);
       base = self->base_url_;
     }
-    std::string query;
-    SignResult signed_ok = base.empty() ? SignResult::NO_KEY : sign_request("POST", ACTION_PATH, "", item, query);
-    if (signed_ok != SignResult::OK) {
-      ESP_LOGW(TAG, "Not sent (not connected to Room Tiles yet): %s", item->c_str());
-      delete item;
-      continue;
-    }
-    const std::string url = base + ACTION_PATH + query;
     const uint32_t start = xTaskGetTickCount();
-    if (client == nullptr) {
-      esp_http_client_config_t cfg = {};
-      cfg.url = url.c_str();
-      cfg.method = HTTP_METHOD_POST;
-      cfg.timeout_ms = 5000;
-      cfg.keep_alive_enable = true;
-      cfg.disable_auto_redirect = true;
-      client = esp_http_client_init(&cfg);
-      if (client == nullptr) {
-        ESP_LOGW(TAG, "Couldn't send (no HTTP client): %s", item->c_str());
-        delete item;
-        continue;
-      }
-    } else {
-      esp_http_client_set_url(client, url.c_str());
+    int status = 0;
+    esp_err_t err = base.empty() ? ESP_ERR_INVALID_STATE : self->post_(base, *item, status);
+    // once more only when it can't have reached Room Tiles (no connection,
+    // the request not written - a tap is never done twice) and it failed
+    // at once (refused, reset): a timeout means the network is gone, and a
+    // second one would hold up the taps behind it and land after the tile
+    // has stopped showing it (board.cpp hold_ms: 3 s for a light)
+    const uint32_t first_ms = (xTaskGetTickCount() - start) * portTICK_PERIOD_MS;
+    if ((err == ESP_ERR_HTTP_CONNECT || err == ESP_ERR_HTTP_WRITE_DATA) && first_ms < 1000) {
+      ESP_LOGW(TAG, "Couldn't send (%s) - trying once more: %s", esp_err_to_name(err), item->c_str());
+      vTaskDelay(pdMS_TO_TICKS(250));
+      err = self->post_(base, *item, status);
     }
-    esp_http_client_set_method(client, HTTP_METHOD_POST);
-    esp_http_client_set_header(client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(client, item->data(), item->size());
-    esp_err_t err = esp_http_client_perform(client);
-    const int status = err == ESP_OK ? esp_http_client_get_status_code(client) : 0;
     const uint32_t ms = (xTaskGetTickCount() - start) * portTICK_PERIOD_MS;
-    if (err != ESP_OK) {
+    if (err == ESP_ERR_INVALID_STATE) {
+      ESP_LOGW(TAG, "Not sent (not connected to Room Tiles yet): %s", item->c_str());
+    } else if (err != ESP_OK) {
       ESP_LOGW(TAG, "Couldn't send (%s): %s", esp_err_to_name(err), item->c_str());
-      esp_http_client_cleanup(client);  // a fresh connection next time
-      client = nullptr;
     } else if (status != 200) {
       ESP_LOGW(TAG, "Room Tiles refused (%d): %s", status, item->c_str());
     } else {

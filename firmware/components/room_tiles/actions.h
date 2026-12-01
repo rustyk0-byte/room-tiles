@@ -1,11 +1,12 @@
 // Room Tiles panel: what the user does goes to the Room Tiles integration
 // (signed POSTs, docs/DESIGN.md "Panel firmware"), which calls HA. In order,
-// on one worker task with one kept-alive connection (a tap is quick).
+// on one worker task, each on a new connection (actions.cpp post_).
 #pragma once
 
 #include <mutex>
 #include <string>
 
+#include <esp_err.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -22,6 +23,7 @@ class ActionSender {
  protected:
   void send_(std::string body);
   static void worker_(void *arg);
+  esp_err_t post_(const std::string &base, const std::string &body, int &status);
 
   std::mutex lock_;
   std::string base_url_;
