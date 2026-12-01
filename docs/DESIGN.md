@@ -324,6 +324,15 @@ and tile. Room Tiles must do all of this itself, behind the scenes:
 - Existing hand-made sensors keep working: a tile can still point at any sensor
   whose `tile` attribute follows the documented contract (the escape hatch).
 
+## Short names follow renames in HA
+
+A short name edited by hand sticks - until the entity, its device or the
+area is renamed in HA by the user (an entity's `name`, a device's
+`name_by_user`, an area's name): then it's suggested again from the new
+name (ops.follow_entity_name, sync.py), review only if it had to be
+shortened. A new entity id, or a name the integration changes
+(`original_name`, the device's own `name`), leaves it as it is.
+
 ## Short names are shortened per language
 
 The short names THEMSELVES are per installation (Room Tiles' data, one per

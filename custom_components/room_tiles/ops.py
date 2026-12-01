@@ -849,6 +849,21 @@ def split_appliance(data: RoomTilesData, appliance_id: str, unit_id: str) -> tup
     return (SECTION_APPLIANCES,), new_id
 
 
+def follow_entity_name(data: RoomTilesData, entity: str, full_name: str) -> tuple[str, ...]:
+    """An entity (or its device) was renamed in HA by the user: its catalog
+    entry takes a short name suggested from the new name - also one edited
+    by hand (a hand-edited short name stays until the next rename in HA).
+    Review only if it had to be shortened."""
+    entry = data.catalog.get(entity)
+    if entry is None:
+        return ()
+    short, review = suggest(full_name or entity)
+    if (short, review) == (entry.short_name, entry.review):
+        return ()
+    entry.short_name, entry.review = short, review
+    return (SECTION_CATALOG,)
+
+
 def follow_appliance_name(data: RoomTilesData, entity: str, old: str | None, new: str) -> tuple[str, ...]:
     """An appliance was renamed: its tile-picker entry (what tiles show) takes
     the new name - renaming is renaming the tile. Shortened if needed (and

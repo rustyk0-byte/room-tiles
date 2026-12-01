@@ -70,8 +70,9 @@ def sync_areas(
     for a in data.areas:
         h = by_id[a.id]
         if (a.name, a.floor) != (h.name, h.floor):
-            if a.name != h.name and a.short_name == suggest(a.name)[0]:
-                # the short name was the automatic one: follow the rename
+            if a.name != h.name:
+                # renamed in HA: a short name suggested from the new name -
+                # also one edited by hand (it stays until the next rename)
                 a.short_name, a.review = suggest(h.name)
             a.name, a.floor = h.name, h.floor
             changed = True

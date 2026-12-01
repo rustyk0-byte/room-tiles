@@ -19,7 +19,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_added_domain, async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_state_added_domain, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -41,6 +41,7 @@ from .repairs import (
     review_keys,
     async_update_missing,
 )
+from .services import _full_name as full_name
 from .services import async_register_services
 from .sync import sync_areas
 from .vacuums import vacuum_areas
@@ -251,6 +252,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
     entry.async_on_unload(async_track_state_added_domain(hass, TILE_DOMAINS | {"sensor"}, state_added))
 
     @callback
+    def follow_names(entities: set[str]) -> None:
+        """Renamed in HA by the user (an entity's name, or its device's):
+        their short names suggested from the new names (ops.follow_entity_name)
+        - a moment later, once the entities have written their new names."""
+
+        @callback
+        def later(_now: Any) -> None:
+            work = RoomTilesData.from_dict(store.data.as_dict())
+            sections: set[str] = set()
+            for eid in sorted(entities):
+                e = er.async_get(hass).async_get(eid)
+                if e is not None and e.platform != DOMAIN:  # (Room Tiles names its own)
+                    sections.update(ops.follow_entity_name(work, eid, full_name(hass, eid)))
+            if sections:
+                store.data = work
+                store.async_changed(tuple(sorted(sections)))
+
+        entry.async_on_unload(async_call_later(hass, 1, later))
+
+    @callback
     def refresh(sections: set[str], gone: frozenset[str] = frozenset()) -> None:
         """After any HA registry change: follow areas, prune Area Lights
         exceptions, recompute light sets, check for missing entities."""
@@ -304,9 +325,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
     @callback
     def registry_changed(event: Event) -> None:
         data = event.data
-        if event.event_type == dr.EVENT_DEVICE_REGISTRY_UPDATED and "area_id" in (data.get("changes") or {}):
+        changes = data.get("changes") or {}
+        if event.event_type == dr.EVENT_DEVICE_REGISTRY_UPDATED and "area_id" in changes:
             # a device moved into an area: its entities may be new there
             new_entities.update(e.entity_id for e in er.async_entries_for_device(er.async_get(hass), data["device_id"]))
+        if event.event_type == dr.EVENT_DEVICE_REGISTRY_UPDATED and "name_by_user" in changes:
+            # the user renamed a device: its entities named after it follow
+            ents = er.async_entries_for_device(er.async_get(hass), data["device_id"])
+            follow_names({e.entity_id for e in ents if e.has_entity_name})
         refresh(set())
 
     @callback
@@ -315,6 +341,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         action, changes = event.data.get("action"), event.data.get("changes") or {}
         if action == "create" or (action == "update" and {"disabled_by", "area_id", "device_id"} & set(changes)):
             new_entities.add(event.data["entity_id"])
+        if action == "update" and "name" in changes:
+            follow_names({event.data["entity_id"]})  # the user renamed it in HA
         # (on a copy, swapped in: the sensors compare the old objects with
         # the new to see an edit - changed in place, they'd look the same)
         old = event.data.get("old_entity_id")

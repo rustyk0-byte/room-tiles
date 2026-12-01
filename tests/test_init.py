@@ -119,7 +119,7 @@ async def test_setup_keeps_existing_data(hass: HomeAssistant, hass_storage) -> N
         "minor_version": 1,
         "key": DOMAIN,
         "data": {
-            "areas": [{"id": kitchen.id, "name": "Old name", "short_name": "K"}],
+            "areas": [{"id": kitchen.id, "name": "Kitchen", "short_name": "K"}],
             "maps": [{"id": "home", "name": "Home", "bounds": [0, 0, 10, 10]}],
         },
     }
