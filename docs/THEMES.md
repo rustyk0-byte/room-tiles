@@ -48,6 +48,7 @@ default theme - so a theme can be just a few colors.
 | `colors` | optional | colors as `#rrggbb`, by the names below (letters and digits only) |
 | `off` | optional | `"gray"`: Room Tiles makes the "off" picture of every icon (see [Off pictures](#off-pictures)) |
 | `order` | optional | its place among the installed themes (lower first) |
+| `panelDetail` | optional | `0` to `1` (default `0`): ESP32 panels only - their screens show fewer shades than a phone or computer, so a dark appliance picture's fine shading can run together there. Higher brings it out: dark tones a little lighter, fine detail in the dark and middle tones stronger. Light pictures and the outline stay as drawn; the dashboard always shows the pictures as drawn |
 
 ## Colors
 

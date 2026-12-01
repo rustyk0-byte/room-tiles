@@ -75,6 +75,8 @@ def test_the_checker_says_what_is_wrong(tmp_path):
         ({"format": 1, "id": "other", "name": {"en": "Candy"}}, "must be the folder's name"),
         ({"format": 1, "id": "candy", "name": {"de": "Süß"}}, "English"),
         ({"format": 1, "id": "candy", "name": {"en": "Candy"}, "colors": {"accent": "pink"}}, "#rrggbb"),
+        ({"format": 1, "id": "candy", "name": {"en": "Candy"}, "panelDetail": 2}, "panelDetail"),
+        ({"format": 1, "id": "candy", "name": {"en": "Candy"}, "panelDetail": "high"}, "panelDetail"),
     ],
 )
 def test_a_bad_theme_json_is_refused(tmp_path, doc, says):

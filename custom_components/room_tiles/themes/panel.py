@@ -35,7 +35,7 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, features
+from PIL import Image, ImageChops, ImageFilter, features
 
 from ..const import PANEL_SCHEMA
 from . import fmt
@@ -120,6 +120,7 @@ class Source:
     folder: Path | None
     colours: dict[str, str]
     clock: dict | None = None  # its clock.json, checked (fmt.clock)
+    detail: float = 0.0  # its theme.json panelDetail (panel_detail)
 
 
 def art(src: Source, sub: str, file: str) -> Path:
@@ -156,7 +157,10 @@ def panel_images(src: Source) -> list[tuple[str, Image.Image, int]]:
         sheet = img.width == 2 * img.height
         for suffix, frame in SPRITE_SIZES.items():
             size = (frame * COLS, frame * ROWS) if sheet else (frame, frame)
-            out.append((f"{master.stem}_{suffix}", shrink(img, size), I8))
+            small = shrink(img, size)
+            if src.detail > 0:
+                small = panel_detail(small, src.detail, frame)
+            out.append((f"{master.stem}_{suffix}", small, I8))
     for master in sorted((MASTERS / "ui").glob("*.png")):
         stem = master.stem
         msize = _master_size("ui", master.name)
@@ -250,6 +254,36 @@ def off_gray(img: Image.Image, brightness: float) -> Image.Image:
         lambda v: min(255, round(v * brightness)),
     )
     return Image.merge("RGBA", (lum, lum, lum, a))
+
+
+def panel_detail(img: Image.Image, strength: float, frame: int) -> Image.Image:
+    """An appliance picture made to read on a panel's screen (theme.json
+    panelDetail, 0-1): the panels draw in 16-bit color (red and blue in 32
+    steps) on a modest screen that darkens the shadows, so a dark picture's
+    fine shading (a sweater's knit) runs together there. Its dark tones a
+    little lighter (whites kept) and, in its dark and middle tones only, its
+    fine detail stronger - inside the picture, never along its outline (no
+    glow around it). Measured at the size the panel shows it (`frame`: one
+    frame's side, px); light pictures stay as drawn."""
+    k = frame / 196  # (tuned on 196 px frames)
+    lift, amount = 0.45 * strength, 3.2 * strength
+    alpha = img.getchannel("A")
+    rgb = img.convert("RGB")
+    lum0 = rgb.convert("L")
+    # x + lift * x * (1 - x)^2: the shadows up, white stays white
+    rgb = rgb.point([round(255 * min(1.0, (v / 255) + lift * (v / 255) * (1 - v / 255) ** 2)) for v in range(256)] * 3)
+    lum = rgb.convert("L")
+    blur = lum.filter(ImageFilter.GaussianBlur(max(0.8, 2.5 * k)))
+    up = ImageChops.subtract(lum, blur).point(lambda v: min(255, round(v * amount)))
+    down = ImageChops.subtract(blur, lum).point(lambda v: min(255, round(v * amount)))
+    # where: inside the outline, in the dark and middle tones
+    inset = max(1, round(3 * k))
+    inner = alpha.filter(ImageFilter.MinFilter(2 * inset + 1)).filter(ImageFilter.GaussianBlur(max(0.6, 1.5 * k)))
+    dark = lum0.point(lambda v: round(255 * min(1.0, max(0.0, (0.7 * 255 - v) / (0.3 * 255)))))
+    where = ImageChops.multiply(inner, dark)
+    up, down = ImageChops.multiply(up, where), ImageChops.multiply(down, where)
+    bands = [ImageChops.subtract(ImageChops.add(c, up), down) for c in rgb.split()]
+    return Image.merge("RGBA", (*bands, alpha))
 
 
 def shrink(img: Image.Image, size: tuple[int, int], snap: bool = True) -> Image.Image:

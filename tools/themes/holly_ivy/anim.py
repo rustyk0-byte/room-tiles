@@ -26,6 +26,7 @@ import art  # noqa: E402  (its gradients and holly)
 NF = 32
 TAU = 2 * math.pi
 EXTRA = """
+<filter id="flakeShadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.1"/></filter>
 <radialGradient id="night" cx="0.45" cy="0.35" r="0.75"><stop offset="0" stop-color="#24485A"/><stop offset="1" stop-color="#0B1C24"/></radialGradient>
 <radialGradient id="hearth" cx="0.5" cy="0.95" r="0.9"><stop offset="0" stop-color="#FF9A2E" stop-opacity="0.85"/><stop offset="0.45" stop-color="#7A2A0E" stop-opacity="0.6"/><stop offset="1" stop-color="#140806" stop-opacity="1"/></radialGradient>
 <linearGradient id="brick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A3426"/><stop offset="1" stop-color="#4E1F17"/></linearGradient>
@@ -39,10 +40,18 @@ def frame(body):
             f'<defs>{art.DEFS}{EXTRA}</defs>{body}</svg>')
 
 
+# A flake's edge, for light pictures (the holly plate) and dark ones alike: a
+# deep blue-gray outline and a soft shadow under it
+EDGE = "#22384A"
+
+
 def flake(x, y, r, rot, op=1.0, edge=False):
-    """A snowflake; with edge, a thin blue-gray outline so it reads on light pictures too."""
+    """A snowflake; with edge, a deep blue-gray outline and a soft shadow so it reads on light pictures too."""
     if r < 3.2:
-        return f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r * 0.6:.2f}" fill="#F4FAFF" stroke="#5F7F98" stroke-width="{0.8 if edge else 0}" opacity="{op:.2f}"/>'
+        c = f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r * 0.6:.2f}" fill="#F4FAFF" stroke="{EDGE}" stroke-width="{1.1 if edge else 0}"/>'
+        sh = (f'<circle cx="{x + 0.6:.2f}" cy="{y + 0.9:.2f}" r="{r * 0.6 + 0.8:.2f}" fill="#0B1620" opacity="0.5" filter="url(#flakeShadow)"/>'
+              if edge else "")
+        return f'<g opacity="{op:.2f}">{sh}{c}</g>'
     w = max(1.1, r * 0.2)
     d = ""
     for k in range(6):
@@ -54,7 +63,10 @@ def flake(x, y, r, rot, op=1.0, edge=False):
         for s in (-1, 1):
             b = a + s * math.radians(50)
             d += f"M{bx:.2f},{by:.2f} L{bx + r * 0.32 * math.cos(b):.2f},{by + r * 0.32 * math.sin(b):.2f} "
-    under = f'<path d="{d}" stroke="#5F7F98" stroke-width="{w + 1.6:.2f}" stroke-linecap="round" fill="none"/>' if edge else ""
+    under = ""
+    if edge:
+        under = (f'<path d="{d}" transform="translate(0.6 0.9)" stroke="#0B1620" stroke-width="{w + 3:.2f}" stroke-linecap="round" fill="none" opacity="0.5" filter="url(#flakeShadow)"/>'
+                 f'<path d="{d}" stroke="{EDGE}" stroke-width="{w + 2.2:.2f}" stroke-linecap="round" fill="none"/>')
     return f'<g opacity="{op:.2f}">{under}<path d="{d}" stroke="#F4FAFF" stroke-width="{w:.2f}" stroke-linecap="round" fill="none"/></g>'
 
 

@@ -48,3 +48,36 @@ def test_prune_leaves_work_in_progress_alone(tmp_path):
     os.utime(old, (0, 0))  # (left behind by a restart, long ago)
     prune(tmp_path, {"kept-1"})
     assert sorted(p.name for p in tmp_path.iterdir()) == [".kept-3.tmp", ".link-abc", "kept-1"]
+
+
+
+def _sweater() -> "Image.Image":
+    """A dark red picture with faint knit lines (8 levels of red apart), on transparent."""
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((10, 10, 85, 85), fill=(120, 20, 30, 255))
+    for x in range(30, 70, 8):
+        d.line((x, 20, x, 75), fill=(112, 18, 28, 255), width=2)
+    return img
+
+
+def test_panel_detail_brings_out_dark_detail():
+    """panelDetail: a dark picture's faint shading comes apart (the knit
+    reads on a panel); the shape stays as drawn and white stays white."""
+    from PIL import Image
+
+    img = _sweater()
+    out = panel.panel_detail(img, 1.0, 96)
+    lum, lum_out = img.convert("L"), out.convert("L")
+    knit = abs(lum.getpixel((30, 50)) - lum.getpixel((34, 50)))
+    knit_out = abs(lum_out.getpixel((30, 50)) - lum_out.getpixel((34, 50)))
+    assert knit_out >= 1.5 * knit  # (a 2 px line: 4 -> 7 levels)
+    assert out.getchannel("A").tobytes() == img.getchannel("A").tobytes()
+    white = Image.new("RGBA", (96, 96), (255, 255, 255, 255))
+    assert panel.panel_detail(white, 1.0, 96).tobytes() == white.tobytes()
+
+
+def test_panel_detail_off_by_default():
+    assert panel.Source("x", None, {}).detail == 0.0

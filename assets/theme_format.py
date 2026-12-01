@@ -68,7 +68,8 @@ def source(theme: str):
         clock = fmt.clock(folder, c)
     except fmt.ThemeError as err:
         raise SystemExit(str(err)) from None
-    return _panel().Source(theme, folder, c, clock)
+    detail = float({t["id"]: t for t in themes()}[theme].get("panelDetail", 0))
+    return _panel().Source(theme, folder, c, clock, detail)
 
 
 def _panel():

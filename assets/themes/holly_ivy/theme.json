@@ -11,6 +11,7 @@
     "pt": "Azevinho e hera"
   },
   "order": 4,
+  "panelDetail": 1,
   "colors": {
     "page": "#0A120E",
     "tile": "#13201A",

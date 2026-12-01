@@ -77,6 +77,9 @@ def read(folder: Path, where: str | None = None) -> dict:
         raise ThemeError(f"{where}: order must be a number")
     if doc.get("off") not in (None, "gray"):
         raise ThemeError(f'{where}: off must be "gray"')
+    pd = doc.get("panelDetail", 0)
+    if isinstance(pd, bool) or not isinstance(pd, (int, float)) or not 0 <= pd <= 1:
+        raise ThemeError(f"{where}: panelDetail must be a number from 0 to 1")
     return doc
 
 

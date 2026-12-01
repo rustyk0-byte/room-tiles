@@ -290,7 +290,7 @@ def build(found: Found, base: dict, cache: Path) -> Built:
                         panel._master_size("ui", f"{icon}.png"),
                     )
                     off.off_picture(img, panel.OFF_BRIGHTNESS.get(icon, 0.8), off.colour_of(colours, icon)).save(ui / f"{icon}_off.png")
-        src = panel.Source(found.id, folder, colours, fmt.clock(folder, colours))
+        src = panel.Source(found.id, folder, colours, fmt.clock(folder, colours), float(doc.get("panelDetail", 0)))
         images = panel.panel_images(src)
         ident = f"user-{hashlib.sha1(found.id.encode()).hexdigest()[:6]}"
         wall, _ = panel.build_theme(src, ident, images)
