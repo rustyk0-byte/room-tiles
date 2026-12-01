@@ -25,8 +25,9 @@ switch:
 # GT911 touch tuning. Elecrow's 10.1" factory config needs touch level 95 /
 # leave 65 and holds every new touch back 3 frames (filter 0xC8 = 200) -
 # presses feel hard / long. The 7" boards run
-# 80 / 50 / filter 15 (no first-touch frames). "Tune Touch" writes 80 / 50 /
-# filter 0x08 (keeps normal filter 8, drops the 3 first-touch frames);
+# 80 / 50 / filter 15 (no first-touch frames). "Tune Touch" writes 60 / 40 /
+# filter 0x08 (keeps normal filter 8, drops the 3 first-touch frames; 60 / 40
+# takes every light tap on the 10.1" glass, 80 / 50 still missed some);
 # "Restore Factory Touch" writes 95 / 65 / 200 back. Everything else in the
 # config is copied unchanged (same config version, so the chip accepts it).
 # This is a write to the GT911's own config flash, skipped when the values
@@ -53,8 +54,8 @@ esphome:
             then:
               - script.execute:
                   id: gt911_write_config
-                  touch_lvl: 80
-                  leave_lvl: 50
+                  touch_lvl: 60
+                  leave_lvl: 40
                   filter_val: 8
 
 script:
@@ -126,8 +127,8 @@ button:
       - lambda: id(rt_touch_auto_tune) = true;
       - script.execute:
           id: gt911_write_config
-          touch_lvl: 80
-          leave_lvl: 50
+          touch_lvl: 60
+          leave_lvl: 40
           filter_val: 8
   - platform: template
     name: "Restore Factory Touch"
