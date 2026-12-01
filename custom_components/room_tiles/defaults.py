@@ -50,6 +50,8 @@ from .const import (
     KIND_FAN,
     KIND_LOCK,
     KIND_ONOFF_LIGHT,
+    KIND_SCENE,
+    KIND_SCRIPT,
     KIND_SWITCH,
     KIND_VACUUM,
     KIND_WATER,
@@ -252,6 +254,31 @@ def tile_item(
     st = hass.states.get(e.entity_id)
     group = e.domain == "light" and (e.platform == "group" or bool(st and isinstance(st.attributes.get("entity_id"), list)))
     return (e.entity_id, kind, _full_name(hass, e), group)
+
+
+# scenes and scripts: tiles (one tap), never on an automatic board - but new
+# ones join the catalog like devices (catalog_new)
+RUN_KINDS = {"scene": KIND_SCENE, "script": KIND_SCRIPT}
+
+
+def needs_inputs(hass: HomeAssistant, entity: str) -> bool:
+    """A script with a required field can't run from one tap (the
+    dashboard's needsInputs - it reads HA's action descriptions)."""
+    if not entity.startswith("script."):
+        return False
+    comp = hass.data.get("script")
+    ent = comp.get_entity(entity) if comp is not None and hasattr(comp, "get_entity") else None
+    fields = getattr(ent, "fields", None) or {}
+    return any(isinstance(f, dict) and f.get("required") for f in fields.values())
+
+
+def run_item(hass: HomeAssistant, e: er.RegistryEntry) -> Item | None:
+    """A scene or script as a tile, or None (hidden / settings ones, scripts
+    that need inputs)."""
+    kind = RUN_KINDS.get(e.domain)
+    if kind is None or e.disabled_by or e.hidden_by or e.entity_category or needs_inputs(hass, e.entity_id):
+        return None
+    return (e.entity_id, kind, _full_name(hass, e), False)
 
 
 def area_tiles(
@@ -473,8 +500,9 @@ def catalog_new(
     """New HA entities (added, enabled, or moved into an area) into the
     catalog by themselves - so a panel's tile picker, which offers only the
     catalog, has them right away. Only what a board would show (tile_item)
-    in an area Room Tiles shows; never Room Tiles' own entities (it adds
-    those itself), nor one the user removed from the catalog. Short name:
+    in an area Room Tiles shows, and scenes and scripts (run_item); never
+    Room Tiles' own entities (it adds those itself), nor one the user
+    removed from the catalog. Short name:
     suggested - Short names' review dot only if it had to be shortened.
     Returns (changed sections, the entities HA has no state for yet: tried
     again once it has - their kind can depend on it)."""
@@ -493,7 +521,7 @@ def catalog_new(
             waiting.add(eid)
             continue
         ctx = ctx or _ctx(hass, data, found)
-        it = tile_item(hass, data, e, *ctx)
+        it = run_item(hass, e) if e.domain in RUN_KINDS else tile_item(hass, data, e, *ctx)
         if it is not None:
             sections.update(ops.catalog_add(data, eid, it[1], it[2], auto=True)[0])
     return sections, waiting

@@ -91,7 +91,8 @@ read it live and change it through the same actions.
   suggested short name - a panel's tile picker offers only the catalog, so
   it can be picked there right away. Only what a board would show
   (tile_item: never settings / hidden entities, appliance or pool parts,
-  garage-opener settings, Room Tiles' own entities). Short names' review dot
+  garage-opener settings, Room Tiles' own entities), and scenes and scripts
+  (run_item - not scripts that need inputs). Short names' review dot
   only when the name had to be shortened. One the user removes from the
   catalog stays out (`catalog.hidden`). HA adds an enabled entity's state a
   little later: it's tried again when its state appears. Entities already

@@ -106,3 +106,31 @@ async def test_a_device_moved_into_an_area(hass: HomeAssistant, entry) -> None:
     devices.async_update_device(dev.id, area_id="pool")
     await hass.async_block_till_done()
     assert _data(entry).catalog.get(eid) is not None
+
+
+async def test_new_scenes_and_scripts_too(hass: HomeAssistant, entry) -> None:
+    from homeassistant.setup import async_setup_component
+
+    reg = er.async_get(hass)
+    assert await async_setup_component(
+        hass,
+        "script",
+        {
+            "script": {
+                "pool_party": {"alias": "Pool Party", "sequence": []},
+                # a required input: can't run from one tap, so never a tile
+                "pool_temp": {"alias": "Pool Temp", "fields": {"temp": {"required": True}}, "sequence": []},
+            }
+        },
+    )
+    await hass.async_block_till_done()
+    for eid in ("script.pool_party", "script.pool_temp"):
+        reg.async_update_entity(eid, area_id="pool")
+    scene = reg.async_get_or_create("scene", "test", "evening", suggested_object_id="pool_evening").entity_id
+    reg.async_update_entity(scene, area_id="pool")
+    hass.states.async_set(scene, "unknown", {"friendly_name": "Pool Evening"})
+    await hass.async_block_till_done()
+    cat = _data(entry).catalog
+    assert cat.get("script.pool_party").kind == "script"
+    assert cat.get(scene).kind == "scene"
+    assert cat.get("script.pool_temp") is None

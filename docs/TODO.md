@@ -272,19 +272,6 @@ settings). Nothing left.
   settings: heat or chill, the "pump with heater" setting, spa mode on a
   shared system; a press elsewhere on the tile keeps opening the HA Card
   (the heater's thermostat dialog) like now.
-- **Phone shortcuts for the vacuum queue** - the NFC tag blueprint
-  shipped in 0.1.10; a webhook "link" blueprint (+ the dialog's link ID /
-  link / copy, and finding the existing link automation's ID) is built but
-  held back: a link ID is a shared secret, home
-  network only, and revoking is all-or-nothing (change the ID - the dialog
-  would need a "New ID" button). First try the HA app's own Shortcuts action
-  ("Perform action" -> `room_tiles.vacuum_queue`): signed in, works away
-  from home, nothing to revoke - if it works, document that instead and
-  drop the link blueprint. (Its "Fire event" action already works for tags
-  without the iPhone's tap - README.)
-  - Not planned: blueprints for lights, scenes or switches (HA's own
-    automation editor does those in a few clicks), and anything that
-    unlocks a door or opens a garage door.
 - **Device profiles** - only if there's demand (they make setup harder to
   follow): an on / off entity or a standard-phases sensor as hand-added
   fallbacks; a preset `door_states` for a brand that reports its door

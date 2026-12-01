@@ -24,7 +24,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .defaults import TILE_DOMAINS, catalog_new, fill_defaults
+from .defaults import RUN_KINDS, TILE_DOMAINS, catalog_new, fill_defaults
 from .const import BACKUP_DIR, DEV_BUILD, DOMAIN, FW_TRIES_KEY, PANEL_KEYS_KEY, RECORDINGS_KEY, STORAGE_KEY, STORAGE_VERSION
 from .frontend import async_register_panel, async_remove_panel
 from . import arealights, firmware, ops, panels, shortnames, update_watch, wording
@@ -249,7 +249,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         if event.data.get("entity_id") in new_entities:
             catalog_new_entities()
 
-    entry.async_on_unload(async_track_state_added_domain(hass, TILE_DOMAINS | {"sensor"}, state_added))
+    entry.async_on_unload(async_track_state_added_domain(hass, TILE_DOMAINS | set(RUN_KINDS) | {"sensor"}, state_added))
 
     @callback
     def follow_names(entities: set[str]) -> None:

@@ -66,8 +66,9 @@ Everything is in the settings menu (the gear):
 - **Tile editor** - choose what each tile shows, and move tiles around.
 - **Areas** - show, hide and order areas, and set what each lights button
   switches.
-- **Short names** - the names tiles and the map show. A device new in Home
-  Assistant gets one by itself, so panels can pick it right away. Renaming
+- **Short names** - the names tiles and the map show. A device, scene or
+  script new in Home Assistant gets one by itself, so panels can pick it
+  right away. Renaming
   something in Home Assistant gives it a new short name.
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
   vacuums Room Tiles found. Something wrong with one? Its **Report a
@@ -124,7 +125,8 @@ vacuums a room" there for each new tag.
 skip it, add a Shortcuts automation for each tag: **NFC** › the tag, with
 **Automation** on and **Notify** off, then the Home Assistant app's **Fire
 event** action with the event name `tag_scanned` and
-`{"tag_id": "<the tag's ID>"}`.
+`{"tag_id": "<the tag's ID>"}`. The same action in any shortcut (on the Home
+Screen, or with Siri) sends the vacuum without a tag.
 
 <img src="docs/images/iphone-nfc-shortcut.png" width="300" alt="A Shortcuts automation: when the tag is scanned, Fire event tag_scanned with the tag's ID">
 
