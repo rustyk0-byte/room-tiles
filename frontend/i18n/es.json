@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} capas",
     "editor.backup_now": "Hacer copia de este mapa",
     "editor.backup_restore": "Restaurar",
-    "editor.backup_start_over": "Antes de empezar de nuevo",
+    "editor.backup_start_over": "Antes de los mapas iniciales nuevos",
     "editor.backup_tip": "Guarda el dibujo, las capas y los marcadores tal como están",
     "editor.backups": "Copias",
     "editor.backups_none": "Aún no hay copias.",

@@ -504,11 +504,11 @@ REGENERATE_MAPS_SCHEMA = vol.Schema({vol.Optional("maps"): vol.All(cv.ensure_lis
 
 
 async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
-    """Start the maps over (admins only - Developer tools > Actions): each
+    """Make new starter maps (admins only - Developer tools > Actions): each
     map with an HA floor, and the starter "Home" / "Other" maps, gets the
     drawing a new install gets, in place (ops.start_over_maps), with a
-    lights marker per room. Each is backed up first ("Before starting
-    over"): Map settings > Backups > Restore undoes it. `maps`: only these."""
+    lights marker per room. Each is backed up first ("Before new starter
+    maps"): Map settings > Backups > Restore undoes it. `maps`: only these."""
     from . import map_backups
     from .sync import ha_areas_and_floors
 

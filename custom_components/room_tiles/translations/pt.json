@@ -725,7 +725,7 @@
       }
     },
     "regenerate_maps": {
-      "name": "Recomeçar os mapas",
+      "name": "Criar mapas iniciais novos",
       "description": "Dá a cada mapa com um piso do HA (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por divisão. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a operação. Os mapas sem piso ficam como estão.",
       "fields": {
         "maps": {

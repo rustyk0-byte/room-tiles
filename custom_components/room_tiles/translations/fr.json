@@ -725,7 +725,7 @@
       }
     },
     "regenerate_maps": {
-      "name": "Recommencer les cartes",
+      "name": "Créer de nouvelles cartes de départ",
       "description": "Donne à chaque carte liée à un étage HA (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule l'opération. Les cartes sans étage restent telles quelles.",
       "fields": {
         "maps": {

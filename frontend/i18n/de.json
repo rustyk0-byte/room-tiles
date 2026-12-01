@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} Ebenen",
     "editor.backup_now": "Diese Karte sichern",
     "editor.backup_restore": "Wiederherstellen",
-    "editor.backup_start_over": "Vor dem Neubeginn",
+    "editor.backup_start_over": "Vor neuen Startkarten",
     "editor.backup_tip": "Speichert Zeichnung, Ebenen und Markierungen, wie sie jetzt sind",
     "editor.backups": "Sicherungen",
     "editor.backups_none": "Noch keine Sicherungen.",

@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} calques",
     "editor.backup_now": "Sauvegarder cette carte",
     "editor.backup_restore": "Restaurer",
-    "editor.backup_start_over": "Avant de recommencer",
+    "editor.backup_start_over": "Avant les nouvelles cartes de départ",
     "editor.backup_tip": "Enregistre le dessin, les calques et les marqueurs tels qu'ils sont",
     "editor.backups": "Sauvegardes",
     "editor.backups_none": "Aucune sauvegarde pour l'instant.",

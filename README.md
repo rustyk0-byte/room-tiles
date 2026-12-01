@@ -83,6 +83,11 @@ Everything is in the settings menu (the gear):
 
 Editing is best on a tablet or computer; each editor's **Help** (?) shows how.
 
+To start a map over from your areas, run the action **Room Tiles: Make new
+starter maps** (Developer tools › Actions; administrators). Each map is
+backed up first: Map settings › **Backups** › **Before new starter maps** ›
+**Restore** brings your drawing back.
+
 ### Area lights
 
 Each area's **lights button** (at the top, on the dashboard and on touch

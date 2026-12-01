@@ -1,4 +1,4 @@
-"""Starting the maps over (room_tiles.regenerate_maps), inside a test HA."""
+"""Make new starter maps (room_tiles.regenerate_maps), inside a test HA."""
 
 import pytest
 from homeassistant.core import Context, HomeAssistant

@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} livelli",
     "editor.backup_now": "Fai il backup di questa mappa",
     "editor.backup_restore": "Ripristina",
-    "editor.backup_start_over": "Prima di ricominciare",
+    "editor.backup_start_over": "Prima delle nuove mappe iniziali",
     "editor.backup_tip": "Salva il disegno, i livelli e i marcatori così come sono",
     "editor.backups": "Backup",
     "editor.backups_none": "Nessun backup per ora.",

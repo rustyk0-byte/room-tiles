@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} layers",
     "editor.backup_now": "Back up this map",
     "editor.backup_restore": "Restore",
-    "editor.backup_start_over": "Before starting over",
+    "editor.backup_start_over": "Before new starter maps",
     "editor.backup_tip": "Saves the drawing, layers and markers as they are now",
     "editor.backups": "Backups",
     "editor.backups_none": "No backups yet.",

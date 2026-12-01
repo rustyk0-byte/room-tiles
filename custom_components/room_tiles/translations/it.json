@@ -725,7 +725,7 @@
       }
     },
     "regenerate_maps": {
-      "name": "Ricominciare le mappe",
+      "name": "Creare nuove mappe iniziali",
       "description": "Dà a ogni mappa con un piano di HA (e alle mappe iniziali Casa e Altri) un nuovo disegno iniziale: un quadrato per area, muri, passaggi e un indicatore delle luci per stanza. Prima viene fatto un backup di ogni mappa: Impostazioni della mappa > Backup > Ripristina annulla l'operazione. Le mappe senza piano restano invariate.",
       "fields": {
         "maps": {

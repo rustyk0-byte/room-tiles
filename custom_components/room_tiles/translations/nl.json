@@ -725,7 +725,7 @@
       }
     },
     "regenerate_maps": {
-      "name": "Kaarten opnieuw beginnen",
+      "name": "Nieuwe startkaarten maken",
       "description": "Geeft elke kaart met een HA-verdieping (en de startkaarten Thuis en Overig) een nieuwe starttekening: een vierkant per ruimte, muren, doorgangen en een lichtmarkering per kamer. Van elke kaart wordt eerst een back-up gemaakt - Kaartinstellingen > Back-ups > Terugzetten maakt het ongedaan. Kaarten zonder verdieping blijven zoals ze zijn.",
       "fields": {
         "maps": {

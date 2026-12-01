@@ -173,7 +173,7 @@
     "editor.backup_layers.other": "{n} lagen",
     "editor.backup_now": "Back-up van deze kaart",
     "editor.backup_restore": "Terugzetten",
-    "editor.backup_start_over": "Voor het opnieuw beginnen",
+    "editor.backup_start_over": "Voor nieuwe startkaarten",
     "editor.backup_tip": "Bewaart de tekening, lagen en markeringen zoals ze nu zijn",
     "editor.backups": "Back-ups",
     "editor.backups_none": "Nog geen back-ups.",

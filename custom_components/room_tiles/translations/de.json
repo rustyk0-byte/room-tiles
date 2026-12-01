@@ -725,7 +725,7 @@
       }
     },
     "regenerate_maps": {
-      "name": "Karten neu beginnen",
+      "name": "Neue Startkarten erstellen",
       "description": "Gibt jeder Karte mit einem HA-Stockwerk (und den Startkarten „Zuhause“ und „Andere“) eine neue Startzeichnung: ein Quadrat je Bereich, Wände, Durchgänge und eine Lichtmarkierung je Raum. Jede Karte wird vorher gesichert – Karteneinstellungen > Sicherungen > Wiederherstellen macht es rückgängig. Karten ohne Stockwerk bleiben unverändert.",
       "fields": {
         "maps": {

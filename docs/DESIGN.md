@@ -1202,11 +1202,11 @@ show and use what the integration holds; nothing about a house is compiled in.
   (.storage/room_tiles.map_backups): in HA's backups, never in exports or
   payloads. Services backup_map, map_backups, restore_map_backup,
   delete_map_backup.
-- **Start the maps over** (`room_tiles.regenerate_maps`, admins only, no
+- **Make new starter maps** (`room_tiles.regenerate_maps`, admins only, no
   button anywhere): each map with an HA floor, and the starter Home / Other
   maps, gets the drawing a new install gets, in place - a square per area,
   walls, doorways, a lights marker per room, `generated` again. Each is
-  backed up first (an automatic backup, "Before starting over"; the ids
+  backed up first (an automatic backup, "Before new starter maps"; the ids
   returned), so Backups > Restore undoes it - in place, never removed and
   re-added, so a map keeps its backups and the links to it. Name and HA
   floor stay; vacuum areas drawn on the map go with the drawing (the backup
