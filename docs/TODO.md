@@ -107,6 +107,19 @@ Upload firmware), one image per board in the folder.
 
 ## 2. Early users
 
+- **New HA entities join the catalog by themselves** (next release): an
+  entity added or enabled in HA, in a shown area, that can be a tile
+  (canBeTile / tile_kind), gets a catalog entry with its kind and the
+  suggested short name - no step for the user, like auto_add_areas does for
+  areas. Today only the dashboard's tile editor adds one (catalog_add), and a
+  panel's "Choose a tile" lists only catalog entries - so a new device can't
+  be picked on a panel until it was placed once on the dashboard. Hook:
+  entity_registry_changed (create, and update with disabled_by cleared) +
+  once at startup for anything missed; skip sources (profileSources),
+  appliance devices' own controls and entry-cover switches like
+  defaults._area_items. A short name that had to be shortened could still get
+  Short names' review dot (decide when building).
+
 - **Map pictures for colorful theme packs**: markers, names and room names
   are 4-bit sprites (16 colors each) - fine for one color per marker, but a
   theme pack with multi-colored icons or gradients would band. Measure
