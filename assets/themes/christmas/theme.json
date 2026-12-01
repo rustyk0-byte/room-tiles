@@ -11,6 +11,7 @@
     "pt": "Natal"
   },
   "order": 3,
+  "panelDetail": 0.5,
   "colors": {
     "page": "#06140D",
     "tile": "#10261A",
