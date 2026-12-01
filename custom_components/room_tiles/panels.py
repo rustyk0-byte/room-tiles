@@ -175,6 +175,7 @@ class PanelLink:
         "robots", "vacuums", "appliance_found", "pool_found", "robot_found",
         "area_lights",  # (the area lights button: which lights it switches)
         "disabled",  # (entities disabled in HA: their tiles' "Disabled" cards)
+        "needs_input",  # (scripts that need an input: "Needs input" cards)
     )
 
     def __init__(self) -> None:
@@ -521,9 +522,12 @@ def check_action(
 
 def picker_extras(hass: HomeAssistant, data: RoomTilesData) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """The panel's tile picker: every catalog entry with its HA area (entity's,
-    else its device's) - not those disabled in HA - and the floors' names."""
+    else its device's) - not those disabled in HA, nor scripts that need an
+    input - and the floors' names."""
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import floor_registry as fr
+
+    from .defaults import needs_inputs
 
     ents, devs = er.async_get(hass), dr.async_get(hass)
     catalog = []
@@ -531,6 +535,8 @@ def picker_extras(hass: HomeAssistant, data: RoomTilesData) -> tuple[list[dict[s
         reg = ents.async_get(c.entity)
         if reg is not None and reg.disabled_by:
             continue  # disabled in HA: not offered (it'd show a "Disabled" card)
+        if needs_inputs(hass, c.entity):
+            continue  # a script that needs an input: one tap can't run it
         area = reg.area_id if reg else None
         if area is None and reg and reg.device_id:
             dev = devs.async_get(reg.device_id)
@@ -824,6 +830,7 @@ def payload(
     room: list[str] | None = None,
     round_panel: bool = False,
     disabled: list[str] | None = None,
+    needs_input: list[str] | None = None,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
     with their boards, and the names / kinds of the entities on them)."""
@@ -846,7 +853,8 @@ def payload(
     for entity, icon in (icons or {}).items():
         if entity in entities:
             entities[entity]["icon"] = icon
-    off = set(disabled or [])
+    need = set(needs_input or [])
+    off = set(disabled or []) | need
     settings = resolve(data, panel, dev, ha_language)
     settings["round"] = round_panel  # (its theme pack: the round one)
     # the room it's in (its HA device's area): its area lights entity, for
@@ -872,10 +880,13 @@ def payload(
         "floors": picker[1] if picker else {},
         # the maps (drawn by the panel; markers come with them)
         "maps": [m.as_dict() for m in data.maps],
-        # (a disabled entity's marker is hidden on the map, like the dashboard's)
+        # (a disabled entity's - or a script's that needs an input - marker is
+        # hidden on the map, like the dashboard's)
         "markers": [mk.as_dict() for mk in data.markers if mk.entity not in off],
         # entities disabled in HA: their tiles show a dimmed "Disabled" card
-        "disabled": sorted(off),
+        "disabled": sorted(off - need),
+        # scripts that need an input (one tap can't run them): "Needs input"
+        "needs_input": sorted(need),
         # a marker's pop-up: its groups and scenes, after its own tile
         "popups": popups or {},
         # the robot vacuums with a room queue: their sensor, vacuum, the HA
@@ -1023,6 +1034,7 @@ def build_payload(hass: HomeAssistant, store: Any, panel: Panel, dev: PanelDevic
         room_lights(hass, store.data, dev),
         is_round(store, dev.device_id),
         store.disabled,
+        store.needs_input,
     )
 
 

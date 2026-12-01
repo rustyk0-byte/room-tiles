@@ -108,6 +108,12 @@ read it live and change it through the same actions.
   hidden on the map but seen in the Layer editor (dimmed, "Disabled" by the
   name), Short names labels them, and no tile picker offers them (the
   panel's payload carries `disabled`; its picker leaves them out).
+- **Scripts that need an input** (a required field - one tap can't run
+  them) are treated the same way, with "Needs input" instead of "Disabled":
+  a script on a tile that's edited to need one says so once HA reloads it
+  (its action registered again), and comes back when the input is optional
+  again (`needs_input` in the dashboard's feed and the panel's payload;
+  defaults.needs_inputs reads the script's fields).
 - **Entities merely missing** (no registry entry, integration not loaded yet...)
   are never removed: their tiles show "not found" and a Repairs notice lists
   them.

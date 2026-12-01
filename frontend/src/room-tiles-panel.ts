@@ -42,7 +42,7 @@ import { lightSwatch } from "./colorpicker";
 import { areaAt, iconOn, layersOf, markerActive, MAX_LAYERS } from "./map";
 import { mergeLayerRanges, mergeMarkers } from "./map-merge";
 import { queueInfo, queueMaps, queueProblem, queueView, roomState, ROOM_STATES, tileMap, type QueueInfo } from "./vacqueue";
-import { areaName, canBeTile, fullName, profileSources } from "./picker";
+import { areaName, canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
@@ -3046,14 +3046,15 @@ export class RoomTilesPanel extends LitElement {
 
   private _renderTile(tile: Tile | null): TemplateResult {
     if (!tile || tile.kind === "blank") return html`<div class="tile blank"></div>`;
-    // MIRRORED: firmware/components/room_tiles/board.cpp build_tile_ (tv.disabled) - a change here must be made there too.
-    // disabled in HA: its name and "Disabled", dimmed - no controls (kept
-    // for when it's enabled again)
-    if (tile.entity && this._doc?.disabled?.includes(tile.entity)) {
+    // MIRRORED: firmware/components/room_tiles/board.cpp build_tile_ (tv.off_word) - a change here must be made there too.
+    // disabled in HA, or a script that needs an input: its name and why,
+    // dimmed - no controls (kept for when it can be used again)
+    const off = offWord(this._doc, tile.entity);
+    if (off) {
       const name = this._name(tile);
-      return html`<div class="tile disabled" title=${t("panel.disabled", { name })}>
+      return html`<div class="tile disabled" title=${`${this._fullName(tile)} · ${off}`}>
         <div class="name">${name}</div>
-        <div class="state-center">${t("common.disabled")}</div>
+        <div class="state-center">${off}</div>
       </div>`;
     }
     const stateObj = tile.entity ? this.hass?.states[tile.entity] : undefined;

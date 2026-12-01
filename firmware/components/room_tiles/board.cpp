@@ -238,7 +238,7 @@ void Board::build(const PanelModel &model) {
     tv.big = big;
     tv.slot = (int) i;
     tv.icon_hint = model.icon(tv.entity);
-    tv.disabled = !tv.entity.empty() && model.disabled.count(tv.entity) > 0;
+    tv.off_word = model.off_word(tv.entity);
     const int col = (int) i % cols, row = (int) i / cols;
     this->build_tile_(tv, x0 + col * (w + GAP), BOARD_Y + row * (h + GAP), w, h);
     // the tile's own name (a Map tile has no entity), else the entity's
@@ -572,17 +572,18 @@ void Board::build_tile_(TileView &tv, int x, int y, int w, int h, lv_obj_t *pare
   lv_obj_set_style_text_color(tv.name, lv_color_hex(this->color_("text", 0xFFFFFF)), 0);
   lv_obj_align(tv.name, LV_ALIGN_TOP_MID, 0, px(12));
 
-  // MIRRORED: frontend/src/room-tiles-panel.ts _renderTile (disabled in HA) - a change here must be made there too.
-  if (tv.disabled) {
-    // disabled in HA: its name and "Disabled", dimmed - no controls, nothing
-    // asked of HA (kept for when it's enabled again)
+  // MIRRORED: frontend/src/room-tiles-panel.ts _renderTile (offWord) - a change here must be made there too.
+  if (!tv.off_word.empty()) {
+    // disabled in HA, or a script that needs an input: its name and why
+    // ("Disabled" / "Needs input"), dimmed - no controls, nothing asked of HA
+    // (kept for when it can be used again)
     lv_obj_t *word = lv_label_create(box);
     lv_obj_set_width(word, w - 2 * px(12));
     lv_label_set_long_mode(word, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(word, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(word, tv.big ? this->fonts_.name : this->fonts_.name_s, 0);
     lv_obj_set_style_text_color(word, lv_color_hex(this->color_("textSecondary", 0x9E9E9E)), 0);
-    lv_label_set_text(word, this->rt_->t("common.disabled").c_str());
+    lv_label_set_text(word, this->rt_->t(tv.off_word.c_str()).c_str());
     lv_obj_align(word, LV_ALIGN_CENTER, 0, px(8));
     return;
   }
@@ -714,7 +715,7 @@ void Board::preload(const PanelModel &model) {
       for (const TileSpec &t : a.tiles(big)) {
         if (st.count() >= PRELOAD_BUDGET)
           return false;
-        if (model.disabled.count(t.entity) == 0)  // (disabled: nothing to ask HA)
+        if (model.off_word(t.entity).empty())  // (one that can't be used: nothing to ask HA)
           this->watch_(t.kind, t.entity);
       }
     return true;
@@ -1119,7 +1120,7 @@ void Board::switch_call_(TileView &tv, bool on) {
 void Board::paint_(TileView &tv) {
   if (tv.kind.empty() || tv.box == nullptr)
     return;
-  if (tv.disabled) {
+  if (!tv.off_word.empty()) {
     if (tv.name != nullptr)
       lv_obj_set_style_text_color(tv.name, lv_color_hex(this->color_("textSecondary", 0x9E9E9E)), 0);
     return;
@@ -1262,7 +1263,7 @@ lv_obj_t *Board::popup_add(lv_obj_t *parent, const std::string &entity, const st
   tv.big = true;
   tv.slot = -1;
   tv.icon_hint = this->model_->icon(entity);
-  tv.disabled = this->model_->disabled.count(entity) > 0;
+  tv.off_word = this->model_->off_word(entity);
   this->build_tile_(tv, x, y, POPUP_W, POPUP_H, parent);
   tv.name_text = this->model_->short_name(entity);
   if (tv.name != nullptr)

@@ -18,7 +18,7 @@
 // on, a script runs. A long press
 // always opens the tile. Tiles are shown by the panel ("popup" event).
 
-import { fullName } from "./picker";
+import { fullName, offWord } from "./picker";
 import { anchorOf } from "./arrange";
 import "./controls"; // (<rt-roller>: the viewing zoom box)
 import { ZOOM_EPS, zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
@@ -1056,9 +1056,9 @@ export class RtMap extends LitElement {
     else if (!this.editing && p.zone && p.zone !== this._zone) this.zoomToZone(p.zone);
   }
 
-  /** the markers shown right now (map, layer; a disabled entity's only while
-   *  editing - dimmed, "Disabled" by its name) - also what a selection box /
-   *  select-all pick from */
+  /** the markers shown right now (map, layer; one that can't be used -
+   *  offWord - only while editing: dimmed, why by its name) - also what a
+   *  selection box / select-all pick from */
   /** The markers (on the layer shown / edited) under map point p, nearest
    *  first - overlapping ones all count. */
   private _markersAt(p: [number, number]): string[] {
@@ -1073,11 +1073,10 @@ export class RtMap extends LitElement {
   private _visibleMarkers(): MapMarker[] {
     const m = this.map;
     if (!m) return [];
-    const disabled = new Set(this.doc?.disabled ?? []);
     // editing: the edited layer's (any zoom); else every layer showing now
     const layers = new Set(this.editing ? [this.editLayer ?? this._layer?.id] : this._shownLayers.map((l) => l.id));
     const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
-    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || !disabled.has(mk.entity)));
+    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || !offWord(this.doc, mk.entity)));
   }
 
   /** Placing markers: the OTHER layers showing at this zoom - drawn faded,
@@ -1085,10 +1084,9 @@ export class RtMap extends LitElement {
   private _ghostMarkers(): MapMarker[] {
     const m = this.map;
     if (!m || !this.editing) return [];
-    const disabled = new Set(this.doc?.disabled ?? []);
     const others = new Set(this._shownLayers.map((l) => l.id).filter((id) => id !== this.editLayer));
     const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
-    return source.filter((mk) => mk.map === m.id && others.has(markerLayer(mk)) && !disabled.has(mk.entity));
+    return source.filter((mk) => mk.map === m.id && others.has(markerLayer(mk)) && !offWord(this.doc, mk.entity));
   }
 
   /** visible marker ids (the panel's Ctrl+A) */
@@ -1401,9 +1399,10 @@ export class RtMap extends LitElement {
             : ICON[kind] ?? "icon_switch";
     const short =
       this.doc?.catalog.entries.find((e) => e.entity === mk.entity)?.short_name ?? fullName(this.hass, mk.entity);
-    // disabled in HA (seen only while editing): dimmed, "Disabled" by its name
-    const off = (this.doc?.disabled ?? []).includes(mk.entity);
-    const name = off ? `${short} · ${t("common.disabled")}` : short;
+    // disabled in HA, or a script that needs an input (seen only while
+    // editing): dimmed, why by its name
+    const off = offWord(this.doc, mk.entity);
+    const name = off ? `${short} · ${off}` : short;
     return svg`
       <g
         class="marker ${on ? "on" : ""} ${st ? "" : "missing"} ${this.editing && !ghost ? "editing" : ""} ${ghost ? "ghost" : ""} ${this.selectedIds.includes(mk.id) ? "selected" : ""}"

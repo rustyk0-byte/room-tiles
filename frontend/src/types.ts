@@ -75,6 +75,8 @@ export interface RoomTilesDoc {
   /** entities disabled in HA: their tiles show empty, their markers are
    *  hidden - kept in the data for when they're re-enabled */
   disabled?: string[];
+  /** scripts Room Tiles uses that need an input (one tap can't run them) */
+  needs_input?: string[];
   /** vacuums that clean by HA area: entity -> its name and the HA areas its
    *  segments are mapped to (HA's "Map vacuum segments to areas") */
   vacuums?: Record<string, { name: string; areas: string[]; unmapped?: boolean }>;

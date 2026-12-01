@@ -178,7 +178,9 @@ class Board {
     lv_obj_t *swatch_fill{nullptr};
     std::string name_text;
     std::string icon_hint;  // from Room Tiles (garage door, the vacuum's maker)
-    bool disabled{false};   // disabled in HA: a dimmed card with its name and "Disabled"
+    // disabled in HA, or a script that needs an input: a dimmed card with its
+    // name and why - this word's key ("" = a working tile)
+    std::string off_word;
     // thermostat / pool: the temperature and what it's doing, left of the roller
     lv_obj_t *temp{nullptr};
     lv_obj_t *status{nullptr};

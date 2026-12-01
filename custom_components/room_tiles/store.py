@@ -104,6 +104,7 @@ class RoomTilesStore:
         # entities Room Tiles uses that are DISABLED in HA: their tiles show
         # empty and their markers hidden, but are kept for when re-enabled
         self.disabled: list[str] = []
+        self.needs_input: list[str] = []  # (scripts used that need an input)
         # vacuums that clean by HA area (vacuum.clean_area): entity id ->
         # {name, areas: the HA areas its segments are mapped to} (vacuums.py)
         self.vacuums: dict[str, dict[str, Any]] = {}
@@ -391,6 +392,7 @@ class RoomTilesStore:
             **self.data.as_dict(),
             "area_lights": self.area_lights,
             "disabled": self.disabled,
+            "needs_input": self.needs_input,
             "vacuums": self.vacuums,
             "restart_needed": self.restart_needed,
             "version": VERSION,

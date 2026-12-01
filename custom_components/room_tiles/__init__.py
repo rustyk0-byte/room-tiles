@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_SERVICE_REGISTERED, Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import config_validation as cv
@@ -24,7 +24,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .defaults import RUN_KINDS, TILE_DOMAINS, catalog_new, fill_defaults
+from .defaults import RUN_KINDS, TILE_DOMAINS, catalog_new, fill_defaults, needs_inputs
 from .const import BACKUP_DIR, DEV_BUILD, DOMAIN, FW_TRIES_KEY, PANEL_KEYS_KEY, RECORDINGS_KEY, STORAGE_KEY, STORAGE_VERSION
 from .frontend import async_register_panel, async_remove_panel
 from . import arealights, firmware, ops, panels, shortnames, update_watch, wording
@@ -245,11 +245,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
             store.async_changed(tuple(sorted(sections)))
 
     @callback
+    def check_scripts() -> None:
+        """Scripts Room Tiles uses that now need an input (edited in HA - a
+        script's state comes again when it's reloaded): their tiles say so."""
+        need = _needs_input(hass, store.data)
+        if need != store.needs_input:
+            store.needs_input = need
+            store.async_notify(("needs_input",))
+
+    @callback
     def state_added(event: Event) -> None:
-        if event.data.get("entity_id") in new_entities:
+        eid = event.data.get("entity_id") or ""
+        if eid in new_entities:
             catalog_new_entities()
+        if eid.startswith("script."):
+            check_scripts()
 
     entry.async_on_unload(async_track_state_added_domain(hass, TILE_DOMAINS | set(RUN_KINDS) | {"sensor"}, state_added))
+
+    @callback
+    def script_registered(event: Event) -> None:
+        if event.data.get("domain") == "script":
+            check_scripts()  # (a script edited and reloaded: its action again, with its inputs)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_SERVICE_REGISTERED, script_registered))
 
     @callback
     def follow_names(entities: set[str]) -> None:
@@ -308,6 +327,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         if disabled != store.disabled:
             store.disabled = disabled
             notify.append("disabled")
+        need = _needs_input(hass, store.data)
+        if need != store.needs_input:
+            store.needs_input = need
+            notify.append("needs_input")
         vacs = vacuum_areas(hass)
         if vacs != store.vacuums:
             store.vacuums = vacs
@@ -375,6 +398,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
 
     store.area_lights = arealights.resolve_all(hass, store.data)
     store.disabled = _disabled_entities(hass, store.data)
+    store.needs_input = _needs_input(hass, store.data)
     store.vacuums = vacuum_areas(hass)
     store.appliance_found = found_appliances(hass, store.data)
     # areas renamed / added / removed, floors renamed, entities / devices
@@ -463,6 +487,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) -
     for domain, issue_id in list(issues.issues):
         if domain == DOMAIN:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+def _needs_input(hass: HomeAssistant, data) -> list[str]:
+    """Scripts Room Tiles uses that need an input (a required field): one
+    tap can't run them - their tiles say "Needs input"."""
+    return sorted(e for e in ops.referenced_entities(data) if e.startswith("script.") and needs_inputs(hass, e))
 
 
 def _disabled_entities(hass: HomeAssistant, data) -> list[str]:

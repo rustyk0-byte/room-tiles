@@ -129,8 +129,10 @@ struct PanelModel {
   std::string room;  // (that room's name: "" = the panel's device has no area)
   std::vector<AreaSpec> areas;
   std::map<std::string, EntityInfo> entities;
-  /// Entities disabled in HA (their tiles: a dimmed "Disabled" card)
+  /// Entities disabled in HA, and scripts that need an input (one tap can't
+  /// run them): their tiles are a dimmed card with the name and why (off_word)
   std::set<std::string> disabled;
+  std::set<std::string> needs_input;
   std::vector<CatalogItem> catalog;
   std::map<std::string, std::string> floors;  // floor id -> name
   // (shared: the map drawing task keeps the version it started with)
@@ -162,6 +164,14 @@ struct PanelModel {
   std::string icon(const std::string &entity) const {
     auto it = this->entities.find(entity);
     return it == this->entities.end() ? std::string() : it->second.icon;
+  }
+  /// Why an entity's tile can't be used - its word's key - or "" (it can).
+  std::string off_word(const std::string &entity) const {
+    if (entity.empty())
+      return "";
+    if (this->disabled.count(entity) > 0)
+      return "common.disabled";
+    return this->needs_input.count(entity) > 0 ? "common.needs_input" : "";
   }
   std::string short_name(const std::string &entity) const {
     auto it = this->entities.find(entity);

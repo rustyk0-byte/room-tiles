@@ -1864,6 +1864,8 @@ void RoomTiles::finish_payload_() {
         m.entities[kv.key().c_str()] = EntityInfo{kv.value()["kind"] | "", kv.value()["short"] | "", kv.value()["icon"] | ""};
       for (JsonVariant d : root["disabled"].as<JsonArray>())
         m.disabled.insert(d | "");
+      for (JsonVariant d : root["needs_input"].as<JsonArray>())
+        m.needs_input.insert(d | "");
 #ifdef USE_ROOM_TILES_DEMO
       // a developer build's demo home (panel screenshots - the integration's
       // DEV_BUILD; built in only with ROOM_TILES_DEMO=1, never in a release):

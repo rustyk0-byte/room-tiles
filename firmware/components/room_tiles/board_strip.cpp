@@ -122,7 +122,7 @@ void Board::build_strip_(const PanelModel &model, const AreaSpec *area) {
     tv.big = true;
     tv.slot = (int) i;
     tv.icon_hint = model.icon(tv.entity);
-    tv.disabled = !tv.entity.empty() && model.disabled.count(tv.entity) > 0;
+    tv.off_word = model.off_word(tv.entity);
     const int n = (int) this->tiles_.size() - 1;
     this->build_tile_(tv, STRIP_PAD + n * (TILE_W + STRIP_GAP), 0, TILE_W, TILE_H, cont);
     tv.name_text = specs[i].name.empty() ? model.short_name(tv.entity) : specs[i].name;

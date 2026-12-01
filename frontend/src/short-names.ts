@@ -4,7 +4,7 @@
 // every waiting one as it is. Opened from the settings menu, and from the
 // tile editor's "Change short name" (`focusEntity`, open to edit).
 
-import { fullName } from "./picker";
+import { fullName, offWord } from "./picker";
 import { dialogStyles, noSelectStyles, groupStyles, rowStyles, toggle, ScrollFades } from "./ui";
 import { DEFAULT_THEME, type ThemeName } from "./theme";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -21,8 +21,8 @@ interface Row {
   full: string;
   where: string;
   review: boolean;
-  /** disabled in HA (its tiles show "Disabled") */
-  disabled?: boolean;
+  /** why its tiles can't be used ("Disabled", "Needs input"), if so */
+  off?: string;
 }
 
 export class RtShortNames extends LitElement {
@@ -111,7 +111,7 @@ export class RtShortNames extends LitElement {
       full: fullName(this.hass, e.entity),
       where: this._areaOf(e.entity),
       review: e.review,
-      disabled: (this.doc?.disabled ?? []).includes(e.entity),
+      off: offWord(this.doc, e.entity),
     }));
     return { areas: areas.filter(keep).sort(order), entities: entities.filter(keep).sort(order) };
   }
@@ -204,7 +204,7 @@ export class RtShortNames extends LitElement {
             if (e.key === "Escape") this._editing = undefined;
           }}
         />
-        <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.disabled ? html`<span class="area"> · ${t("common.disabled")}</span>` : nothing}</span>
+        <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.off ? html`<span class="area"> · ${r.off}</span>` : nothing}</span>
         <span class="actions">
           <span class="count">${this._value.length}/${MAX_SHORT}</span>
           <button title=${t("short.suggest_tip")} ?disabled=${this._busy} @click=${() => this._suggest(r)}>
@@ -217,7 +217,7 @@ export class RtShortNames extends LitElement {
       </div>`;
     return html`<button class="row ${r.review ? "review" : ""}" @click=${() => this._startEdit(r)}>
       <span class="short">${r.short}${r.review ? html` <span class="tag">${t("short.check")}</span>` : ""}</span>
-      <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.disabled ? html`<span class="area"> · ${t("common.disabled")}</span>` : nothing}</span>
+      <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.off ? html`<span class="area"> · ${r.off}</span>` : nothing}</span>
       <ha-icon class="pen" icon="mdi:pencil"></ha-icon>
     </button>`;
   }

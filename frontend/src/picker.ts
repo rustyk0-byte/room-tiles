@@ -11,6 +11,16 @@ import { t } from "./i18n";
 
 export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script"]);
 
+/** Why an entity's tile can't be used - "Disabled" (in HA), "Needs input" (a
+ *  script one tap can't run) - or undefined: it can. Its tile is a dimmed
+ *  card with the name and this word; its marker shows only while editing. */
+// MIRRORED: firmware/components/room_tiles/model.h off_word - a change here must be made there too.
+export function offWord(doc: RoomTilesDoc | undefined, entity: string | null | undefined): string | undefined {
+  if (!entity) return undefined;
+  if (doc?.disabled?.includes(entity)) return t("common.disabled");
+  return doc?.needs_input?.includes(entity) ? t("common.needs_input") : undefined;
+}
+
 /** A script that needs inputs (a required field) can't run from one tap. */
 export function needsInputs(hass: HomeAssistant | undefined, id: string): boolean {
   if (!id.startsWith("script.")) return false;

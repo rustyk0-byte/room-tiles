@@ -220,7 +220,7 @@ slot("vacuum status", [k for k in WORD["en"] if k.startswith("robot.") and not k
 slot("pool status", [k for k in WORD["en"] if k.startswith("pool.short.")], "fit", ("roll", 92, 2),
      ("roll_s", 94, 2))
 # a tile disabled in HA: "Disabled" under its name (board.cpp build_tile_), the tile less 2 x 12
-slot("disabled tile", ["common.disabled"], "line", ("name", 198 - 24), ("name_s", 164 - 2 * px(12)))
+slot("disabled tile", ["common.disabled", "common.needs_input"], "line", ("name", 198 - 24), ("name_s", 164 - 2 * px(12)))
 # the board's bar, edit mode, settings (board.cpp, board_edit.cpp)
 slot("new device found (settings)", ["panel.new_found.one", "panel.new_found.other"], "line", ("prefix", 580 - 48 - 22))
 slot("edit hint (top bar)", ["panel.edit_hint", "panel.move_hint"], "line", ("prefix", 560 - 42))  # (- the Room Tiles icon)

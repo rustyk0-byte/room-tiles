@@ -71,3 +71,23 @@ describe("disabled in HA, on the map", () => {
     expect(visible()).toEqual(["m1", "m2"]);
   });
 });
+
+describe("a script that needs an input", () => {
+  it("its tile says Needs input, and Short names too", async () => {
+    const d = { ...doc, disabled: [], needs_input: ["fan.attic"] };
+    const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, unknown>;
+    panel.hass = hass;
+    (panel as unknown as { _doc: unknown })._doc = d;
+    const host = document.createElement("div");
+    render((panel as unknown as { _renderTile(t: unknown): unknown })._renderTile({ kind: "script", entity: "fan.attic" }), host);
+    expect(host.querySelector(".tile.disabled")!.textContent).toContain("Needs input");
+    const el = document.createElement("rt-short-names") as HTMLElement & { hass: unknown; doc: unknown; updateComplete: Promise<boolean> };
+    el.hass = hass;
+    el.doc = d;
+    document.body.append(el);
+    await el.updateComplete;
+    const rows = [...el.shadowRoot!.querySelectorAll(".row")].map((r) => r.textContent ?? "");
+    expect(rows.find((r) => r.includes("Attic Fan"))).toContain("Needs input");
+    el.remove();
+  });
+});
