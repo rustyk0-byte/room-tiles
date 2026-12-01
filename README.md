@@ -118,6 +118,14 @@ Once the blueprint is in Home Assistant, the button says **Add a tag**: it
 opens Home Assistant's blueprint list - pick "Room Tiles: an NFC tag
 vacuums a room" there for each new tag.
 
+**On iPhone**, a scan first shows a notification to open Home Assistant. To
+skip it, add a Shortcuts automation for each tag: **NFC** › the tag, with
+**Automation** on and **Notify** off, then the Home Assistant app's **Fire
+event** action with the event name `tag_scanned` and
+`{"tag_id": "<the tag's ID>"}`.
+
+<img src="docs/images/iphone-nfc-shortcut.png" width="300" alt="A Shortcuts automation: when the tag is scanned, Fire event tag_scanned with the tag's ID">
+
 The blueprint is a plain Home Assistant automation - change it or make
 more in Settings › Automations & scenes.
 

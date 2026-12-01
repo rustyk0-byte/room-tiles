@@ -280,7 +280,8 @@ settings). Nothing left.
   would need a "New ID" button). First try the HA app's own Shortcuts action
   ("Perform action" -> `room_tiles.vacuum_queue`): signed in, works away
   from home, nothing to revoke - if it works, document that instead and
-  drop the link blueprint.
+  drop the link blueprint. (Its "Fire event" action already works for tags
+  without the iPhone's tap - README.)
   - Not planned: blueprints for lights, scenes or switches (HA's own
     automation editor does those in a few clicks), and anything that
     unlocks a door or opens a garage door.
