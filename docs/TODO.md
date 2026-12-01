@@ -117,8 +117,9 @@ Upload firmware), one image per board in the folder.
   entity_registry_changed (create, and update with disabled_by cleared) +
   once at startup for anything missed; skip sources (profileSources),
   appliance devices' own controls and entry-cover switches like
-  defaults._area_items. A short name that had to be shortened could still get
-  Short names' review dot (decide when building).
+  defaults._area_items. Short names' review dot (yellow) only when the
+  suggested short name had to be shortened; otherwise no review (decided
+  2026-12-01).
 
 - **Map pictures for colorful theme packs**: markers, names and room names
   are 4-bit sprites (16 colors each) - fine for one color per marker, but a
