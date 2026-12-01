@@ -11,7 +11,7 @@ import { areaName } from "./picker";
 import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
-import { copyText, importPath, linkUrl, newLinkId, openInHa, type VacuumBlueprint } from "./vacuum-links";
+import { copyText, existingLinkId, importPath, linkUrl, newLinkId, openInHa, type VacuumBlueprint } from "./vacuum-links";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -34,6 +34,7 @@ export class RtRobotEditor extends LitElement {
     _room: { state: true },
     _copied: { state: true },
     _base: { state: true },
+    _linkId: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -46,9 +47,11 @@ export class RtRobotEditor extends LitElement {
   private _busy = false;
   private _error = "";
   private _opened = Date.now();
-  /** NFC tags and shortcuts: a new link ID each time the settings open (it's
-   *  kept only in the automation the user makes with it) */
-  private readonly _linkId = newLinkId();
+  /** NFC tags and shortcuts: the vacuum's link automation's ID if it has one
+   *  (existingLinkId), else a new one each time the settings open (it's kept
+   *  only in the automation the user makes with it) */
+  private _linkId = newLinkId();
+  private _linkAsked = false;
   private _room = "";
   private _copied = "";
   /** HA's address on the home network (HA's network/url), else this page's */
@@ -70,6 +73,25 @@ export class RtRobotEditor extends LitElement {
       .catch(() => undefined);
   }
 
+  /** the link automation already made for this vacuum: its ID, asked once */
+  private _askLinkId(): void {
+    const hass = this.hass;
+    const ask = hass?.connection?.sendMessagePromise;
+    const vacuum = this._view.vacuum;
+    if (this._linkAsked || !hass || !ask || !hass.fetchWithAuth || !vacuum) return;
+    this._linkAsked = true;
+    const saved = async (entityId: string) => {
+      // the automation's own id (an automation in automations.yaml has one)
+      const id = hass.states[entityId]?.attributes.id;
+      if (typeof id !== "string" || !id) return null;
+      const res = await hass.fetchWithAuth!(`/api/config/automation/config/${encodeURIComponent(id)}`);
+      return res.ok ? res.json() : null;
+    };
+    void existingLinkId({ ask: (msg) => ask.call(hass.connection, msg), saved }, vacuum).then((id) => {
+      if (id) this._linkId = id;
+    });
+  }
+
   private _setUp(bp: VacuumBlueprint): void {
     this._close();
     openInHa(importPath(bp));
@@ -84,6 +106,7 @@ export class RtRobotEditor extends LitElement {
 
   private _links(rooms: string[]) {
     this._askBase();
+    this._askLinkId();
     const room = this._room || rooms[0];
     const copyBtn = (what: string, text: string) =>
       html`<button class="btn" @click=${() => this._copy(what, text)}>${this._copied === what ? t("robot.copied") : t("robot.copy")}</button>`;
