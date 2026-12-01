@@ -19,12 +19,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_added_domain, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .defaults import fill_defaults
+from .defaults import TILE_DOMAINS, catalog_new, fill_defaults
 from .const import BACKUP_DIR, DEV_BUILD, DOMAIN, FW_TRIES_KEY, PANEL_KEYS_KEY, RECORDINGS_KEY, STORAGE_KEY, STORAGE_VERSION
 from .frontend import async_register_panel, async_remove_panel
 from . import arealights, firmware, ops, panels, shortnames, update_watch, wording
@@ -229,6 +229,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
 
     started = False  # set by async_at_started below
 
+    # new HA entities (added, enabled or moved into an area) into the catalog
+    # by themselves (defaults.catalog_new), so panels can pick them; one HA
+    # has no state for yet is tried again once it has
+    new_entities: set[str] = set()
+
+    @callback
+    def catalog_new_entities() -> None:
+        if not started or not new_entities:
+            return
+        sections, waiting = catalog_new(hass, store.data, set(new_entities), found_appliances(hass, store.data))
+        new_entities.intersection_update(waiting)
+        if sections:
+            store.async_changed(tuple(sorted(sections)))
+
+    @callback
+    def state_added(event: Event) -> None:
+        if event.data.get("entity_id") in new_entities:
+            catalog_new_entities()
+
+    entry.async_on_unload(async_track_state_added_domain(hass, TILE_DOMAINS | {"sensor"}, state_added))
+
     @callback
     def refresh(sections: set[str], gone: frozenset[str] = frozenset()) -> None:
         """After any HA registry change: follow areas, prune Area Lights
@@ -278,14 +299,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         store.async_notify(tuple(notify))
         if started:
             async_update_missing(hass, store.data, set(disabled))
+            catalog_new_entities()
 
     @callback
-    def registry_changed(_event: Event) -> None:
+    def registry_changed(event: Event) -> None:
+        data = event.data
+        if event.event_type == dr.EVENT_DEVICE_REGISTRY_UPDATED and "area_id" in (data.get("changes") or {}):
+            # a device moved into an area: its entities may be new there
+            new_entities.update(e.entity_id for e in er.async_entries_for_device(er.async_get(hass), data["device_id"]))
         refresh(set())
 
     @callback
     def entity_registry_changed(event: Event) -> None:
         sections: set[str] = set()
+        action, changes = event.data.get("action"), event.data.get("changes") or {}
+        if action == "create" or (action == "update" and {"disabled_by", "area_id", "device_id"} & set(changes)):
+            new_entities.add(event.data["entity_id"])
         # (on a copy, swapped in: the sensors compare the old objects with
         # the new to see an edit - changed in place, they'd look the same)
         old = event.data.get("old_entity_id")

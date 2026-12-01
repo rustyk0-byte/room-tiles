@@ -66,7 +66,8 @@ Everything is in the settings menu (the gear):
 - **Tile editor** - choose what each tile shows, and move tiles around.
 - **Areas** - show, hide and order areas, and set what each lights button
   switches.
-- **Short names** - the names tiles and the map show.
+- **Short names** - the names tiles and the map show. A device new in Home
+  Assistant gets one by itself, so panels can pick it right away.
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
   vacuums Room Tiles found. Something wrong with one? Its **Report a
   problem** sends what went wrong with a recent cycle, pump run or clean,

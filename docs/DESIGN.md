@@ -85,6 +85,17 @@ read it live and change it through the same actions.
   (e.g. a light group); if it's deleted the area falls back and the user is
   told. Toggle = any on -> all off, else all on. Devices with a screen should
   mark their backlight as a settings entity so it's never included.
+- **New entities in HA join the catalog by themselves** (defaults.catalog_new):
+  one added, enabled, or moved into an area (its own or its device's) that
+  Room Tiles shows gets a catalog entry (`auto`) with its kind and the
+  suggested short name - a panel's tile picker offers only the catalog, so
+  it can be picked there right away. Only what a board would show
+  (tile_item: never settings / hidden entities, appliance or pool parts,
+  garage-opener settings, Room Tiles' own entities). Short names' review dot
+  only when the name had to be shortened. One the user removes from the
+  catalog stays out (`catalog.hidden`). HA adds an enabled entity's state a
+  little later: it's tried again when its state appears. Entities already
+  in HA are not swept in on an update - only new ones.
 - **Entities deleted in HA** (the registry's explicit "removed" event) are
   removed everywhere in Room Tiles - tiles become empty, markers go from every
   layer, the catalog entry and area-lights references go - and a notification

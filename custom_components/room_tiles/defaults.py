@@ -228,6 +228,32 @@ def _full_name(hass: HomeAssistant, e: er.RegistryEntry) -> str:
     return (st and st.attributes.get("friendly_name")) or e.name or e.original_name or e.entity_id
 
 
+def tile_item(
+    hass: HomeAssistant,
+    data: RoomTilesData,
+    e: er.RegistryEntry,
+    sources: set[str],
+    owned: frozenset[str] = frozenset(),
+    entry: frozenset[str] = frozenset(),
+) -> Item | None:
+    """What one entity is as a tile of its area's board, or None if a board
+    never shows it (area_tiles' rule, also catalog_new's)."""
+    if e.entity_id in sources:
+        return None
+    if e.platform == DOMAIN and e.domain == "light":
+        return None  # an area's lights together: first, apart (area_tiles)
+    if e.device_id in owned and e.platform != DOMAIN:
+        return None  # an appliance's own controls (its tile stands for it)
+    if e.device_id in entry and e.domain == "switch":
+        return None  # a garage door opener's settings (learn, toggle only...)
+    kind = tile_kind(hass, data, e)
+    if kind not in ORDER:
+        return None
+    st = hass.states.get(e.entity_id)
+    group = e.domain == "light" and (e.platform == "group" or bool(st and isinstance(st.attributes.get("entity_id"), list)))
+    return (e.entity_id, kind, _full_name(hass, e), group)
+
+
 def area_tiles(
     hass: HomeAssistant,
     data: RoomTilesData,
@@ -242,19 +268,11 @@ def area_tiles(
     devices = dr.async_get(hass)
     found: list[Item] = []
     for e in reg.entities.values():
-        if e.entity_id in sources or _area_of(e, devices) != area.id:
+        if _area_of(e, devices) != area.id:
             continue
-        if e.platform == DOMAIN and e.domain == "light":
-            continue  # its lights together: first, below
-        if e.device_id in owned and e.platform != DOMAIN:
-            continue  # an appliance's own controls (its tile stands for it)
-        if e.device_id in entry and e.domain == "switch":
-            continue  # a garage door opener's settings (learn, toggle only...)
-        kind = tile_kind(hass, data, e)
-        if kind in ORDER:
-            st = hass.states.get(e.entity_id)
-            group = e.domain == "light" and (e.platform == "group" or bool(st and isinstance(st.attributes.get("entity_id"), list)))
-            found.append((e.entity_id, kind, _full_name(hass, e), group))
+        it = tile_item(hass, data, e, sources, owned, entry)
+        if it is not None:
+            found.append(it)
     # the area's lights together are the lights button's (and the map's) -
     # never a tile: the board starts with the lights themselves (groups first)
     return None, board_order(found)
@@ -447,6 +465,38 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
         sections.update(place_marker(hass, data, area))
         area.filled = True
     return sections
+
+
+def catalog_new(
+    hass: HomeAssistant, data: RoomTilesData, entities: set[str], found: dict[str, Any]
+) -> tuple[set[str], set[str]]:
+    """New HA entities (added, enabled, or moved into an area) into the
+    catalog by themselves - so a panel's tile picker, which offers only the
+    catalog, has them right away. Only what a board would show (tile_item)
+    in an area Room Tiles shows; never Room Tiles' own entities (it adds
+    those itself), nor one the user removed from the catalog. Short name:
+    suggested - Short names' review dot only if it had to be shortened.
+    Returns (changed sections, the entities HA has no state for yet: tried
+    again once it has - their kind can depend on it)."""
+    reg, devices = er.async_get(hass), dr.async_get(hass)
+    shown = {a.id for a in data.areas if not a.hidden}
+    ctx: Ctx | None = None
+    sections: set[str] = set()
+    waiting: set[str] = set()
+    for eid in sorted(entities):
+        if data.catalog.get(eid) is not None or eid in data.catalog.hidden:
+            continue
+        e = reg.async_get(eid)
+        if e is None or e.disabled_by or e.platform == DOMAIN or _area_of(e, devices) not in shown:
+            continue
+        if hass.states.get(eid) is None:
+            waiting.add(eid)
+            continue
+        ctx = ctx or _ctx(hass, data, found)
+        it = tile_item(hass, data, e, *ctx)
+        if it is not None:
+            sections.update(ops.catalog_add(data, eid, it[1], it[2], auto=True)[0])
+    return sections, waiting
 
 
 def place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area, maps: set[str] | None = None) -> set[str]:

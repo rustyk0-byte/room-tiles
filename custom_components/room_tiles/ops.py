@@ -404,11 +404,13 @@ def catalog_add(
     kind: str,
     full_name: str,
     short_name: str | None = None,
+    auto: bool = False,
 ) -> tuple[tuple[str, ...], CatalogEntry]:
     """Offer an entity in the tile picker. Short name: the given one (checked),
     else suggested from its full name (review if shortened). An entity already
     in the catalog is returned unchanged; one the user removed earlier is
-    un-hidden."""
+    un-hidden. `auto`: added by Room Tiles itself (a new HA entity,
+    defaults.catalog_new) - if the user removes it, it stays out."""
     if kind not in TILE_KINDS or kind in NO_ENTITY_KINDS:
         raise ModelError(f"'{kind}' is not a tile kind for an entity")
     existing = data.catalog.get(entity)
@@ -421,7 +423,7 @@ def catalog_add(
         review = False
     else:
         short, review = suggest(full_name or entity)
-    entry = CatalogEntry(entity=entity, kind=kind, short_name=short, review=review, auto=False)
+    entry = CatalogEntry(entity=entity, kind=kind, short_name=short, review=review, auto=auto)
     data.catalog.entries.append(entry)
     data.catalog.hidden = [h for h in data.catalog.hidden if h != entity]
     return (SECTION_CATALOG,), entry
