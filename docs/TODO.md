@@ -272,51 +272,15 @@ settings). Nothing left.
   settings: heat or chill, the "pump with heater" setting, spa mode on a
   shared system; a press elsewhere on the tile keeps opening the HA Card
   (the heater's thermostat dialog) like now.
-- **Blueprints: the vacuum queue from an NFC tag or a link** - BUILT on
-  the `blueprints` branch (2026-11-24), held for a release decision; left:
-  try on the house (an HA tag, an iPhone Shortcut via POST). (Instead of
-  Room Tiles' own webhooks and tags - HA already runs any action from a
-  tag or a webhook; what Room Tiles adds is ready-made automations for its
-  own action, the vacuum queue). No new endpoint, listener or storage in
-  the integration.
-  - **Tag: vacuum a room** - trigger: HA's tag trigger. Inputs: the tag
-    (text - HA has no tag picker: "copy its ID from Settings › Tags"), the
-    vacuum (entity picker, vacuums only), the room (area picker), start
-    now (on). Action: `room_tiles.vacuum_queue` add. Works with tags the
-    HA app wrote, ESPHome NFC readers, and an iPhone Shortcuts NFC
-    automation firing `tag_scanned` through the HA app (no notification
-    to tap - try on a real iPhone first).
-  - **Link: vacuum a room** - trigger: HA's webhook trigger with
-    `local_only: true` and `allowed_methods: [POST, PUT]` written into the
-    blueprint, not inputs: home network only, and opening the link in a
-    browser, a message preview or a QR scanner never runs it. Inputs: the
-    link ID (text - long and random; the dashboard makes one), the vacuum,
-    the rooms it may add (area picker, several), start now. The room comes
-    in the request (`room=kitchen`, query or JSON body); anything not in
-    the list is ignored. For iPhone Shortcuts ("Get Contents of URL",
-    Method POST), Android Tasker / HTTP Shortcuts, guests' phones on the
-    home Wi-Fi.
-  - Both `mode: single`, `max_exceeded: silent` (a double scan is one
-    run); the queue already skips a room being cleaned and moves a queued
-    one to the end.
-  - **Integration:** `vacuum_queue` also takes the vacuum (`vacuum:
-    vacuum.x`) instead of Room Tiles' robot id, so the blueprints can use
-    HA's vacuum picker. Nothing else - the integration never writes
-    blueprint files (users import them).
-  - **Where they live:** `blueprints/automation/room_tiles/` in this repo,
-    published with the landing page (which deploys only with a release), so
-    a blueprint never asks for something the released integration can't
-    do. Import buttons use my.home-assistant.io's blueprint import with
-    that page's link; HA keeps it, so "Re-import" brings a new version.
-  - **Dashboard:** in a vacuum's settings, "Use from an NFC tag or a link":
-    the two Import buttons, a new random link ID (copy), and the link to
-    paste in Shortcuts (copy + QR). README: a short how-to, the iPhone
-    Shortcuts steps, and what "home network" means (a reverse proxy that
-    hides the caller's address makes every call look local; global IPv6
-    addresses count as away - use the IPv4 address).
-  - **Tests:** every blueprint passes HA's blueprint schema and builds a
-    valid automation from sample inputs; the link one keeps `local_only:
-    true` and no GET; `vacuum_queue` with a vacuum entity.
+- **Phone shortcuts for the vacuum queue** - the NFC tag blueprint
+  shipped in 0.1.10; a webhook "link" blueprint (+ the dialog's link ID /
+  link / copy, and finding the existing link automation's ID) is built but
+  held back: a link ID is a shared secret, home
+  network only, and revoking is all-or-nothing (change the ID - the dialog
+  would need a "New ID" button). First try the HA app's own Shortcuts action
+  ("Perform action" -> `room_tiles.vacuum_queue`): signed in, works away
+  from home, nothing to revoke - if it works, document that instead and
+  drop the link blueprint.
   - Not planned: blueprints for lights, scenes or switches (HA's own
     automation editor does those in a few clicks), and anything that
     unlocks a door or opens a garage door.

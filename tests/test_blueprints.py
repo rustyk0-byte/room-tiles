@@ -1,20 +1,16 @@
 """The blueprints (blueprints/automation/room_tiles/) inside a test HA: each
-one HA's blueprint check accepts, builds a working automation, and the
-link one stays home-network-only and never runs on a GET."""
+one HA's blueprint check accepts, and builds a working automation."""
 
 from __future__ import annotations
 
-import json
 import shutil
 from pathlib import Path
 
 import pytest
-from homeassistant.components import webhook
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import yaml as yaml_util
-from homeassistant.util.aiohttp import MockRequest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.room_tiles.const import DOMAIN
@@ -36,17 +32,12 @@ def test_blueprint_is_valid(path: Path) -> None:
         yaml_util.load_yaml(path), expected_domain="automation", path=path.name, schema=AUTOMATION_BLUEPRINT_SCHEMA
     )
     assert bp.metadata["source_url"].endswith(f"/blueprints/{path.name}")
-    for trig in bp.data["triggers"]:
-        if trig["trigger"] == "webhook":
-            # home network only, never a GET (link previews, browsers)
-            assert trig["local_only"] is True
-            assert set(trig["allowed_methods"]) <= {"POST", "PUT"}
 
 
 @pytest.fixture
 async def robot(hass: HomeAssistant, tmp_path: Path):
-    """Room Tiles with one robot vacuum (docked, clean_area) and both
-    blueprints in HA's blueprint folder; returns what the vacuum was sent."""
+    """Room Tiles with one robot vacuum (docked, clean_area) and
+    its blueprints in HA's blueprint folder; returns what the vacuum was sent."""
     hass.config.config_dir = str(tmp_path)
     dest = tmp_path / "blueprints" / "automation" / "room_tiles"
     dest.mkdir(parents=True)
@@ -111,40 +102,3 @@ async def test_tag_blueprint(hass: HomeAssistant, robot) -> None:
     await hass.async_block_till_done()
     assert robot == [("clean_area", ["kitchen"])]
     assert _queue(hass) == ("kitchen", [])
-
-
-async def _call(hass: HomeAssistant, method: str, remote: str, body: bytes = b"", query: str = "", ctype: str = "") -> None:
-    req = MockRequest(
-        content=body,
-        mock_source="test",
-        method=method,
-        headers={"Content-Type": ctype} if ctype else {},
-        query_string=query,
-        remote=remote,
-    )
-    await webhook.async_handle_webhook(hass, "test-link-id", req)
-    await hass.async_block_till_done()
-
-
-async def test_link_blueprint(hass: HomeAssistant, robot) -> None:
-    await async_setup_component(hass, "webhook", {})
-    await _automation(
-        hass,
-        "vacuum_link.yaml",
-        {"webhook_id": "test-link-id", "vacuum": "vacuum.downstairs", "rooms": ["kitchen", "hall"], "start": False},
-    )
-    # from outside the home network, or a GET (a browser, a link preview): nothing
-    await _call(hass, "POST", "203.0.113.9", query="room=kitchen")
-    await _call(hass, "GET", "192.168.1.20", query="room=kitchen")
-    # a room the link may not add, or none: nothing
-    await _call(hass, "POST", "192.168.1.20", query="room=attic")
-    await _call(hass, "POST", "192.168.1.20")
-    assert _queue(hass) == (None, [])
-
-    # the room in the address, in JSON, in a form
-    await _call(hass, "POST", "192.168.1.20", query="room=kitchen")
-    await _call(hass, "POST", "192.168.1.20", body=json.dumps({"room": "hall"}).encode(), ctype="application/json")
-    assert _queue(hass) == (None, ["kitchen", "hall"])
-    await _call(hass, "PUT", "192.168.1.20", body=b"room=kitchen", ctype="application/x-www-form-urlencoded")
-    assert _queue(hass) == (None, ["hall", "kitchen"])  # (queued again: to the end)
-    assert robot == []  # start: off

@@ -100,30 +100,16 @@ Area lights are set on the dashboard only. ESP32 panels use what's set
 there - for their lights button, and for **Screen off when the following
 area lights are off** (see Panel settings).
 
-### A vacuum from an NFC tag or a shortcut
+### A vacuum from an NFC tag
 
-Send a robot vacuum to a room with an NFC tag or a phone shortcut - for a
-vacuum that cleans chosen rooms. Open its settings (settings menu ›
-**Appliances** › the vacuum's pencil) › **NFC tags and shortcuts**:
+Send a robot vacuum to a room with an NFC tag - for a vacuum that cleans
+chosen rooms. Open its settings (settings menu › **Appliances** › the
+vacuum's pencil) › **NFC tags** › **NFC tag** › **Set up**: this adds Room
+Tiles' tag blueprint to Home Assistant. Make an automation from it: the tag
+(its ID from Settings › Tags), the vacuum and the room. Scanning the tag
+adds the room to the vacuum's queue and starts it.
 
-- **NFC tag** › **Set up** - adds Room Tiles' tag blueprint to Home
-  Assistant. Make an automation from it: the tag (its ID from Settings ›
-  Tags), the vacuum and the room. Scanning the tag adds the room to the
-  vacuum's queue and starts it.
-- **Shortcut link** › **Set up** - the same for a link, for phone shortcuts
-  (iPhone Shortcuts, Android apps) and guests' phones on your Wi-Fi. Copy
-  the **Link ID** into the automation, pick the rooms the link may add,
-  then copy the **Link** for a room into your shortcut. On iPhone: an NFC
-  automation in Shortcuts with **Get Contents of URL**, Method **POST**.
-
-The link works only on your home network, and only when sent with POST:
-opening it in a browser or a message preview does nothing. Anyone with the
-link can use it at home, so keep the link private. "Home network" is what Home
-Assistant sees: behind a reverse proxy that doesn't pass on the caller's
-address, every call looks local. If a phone's call is ignored, use Home
-Assistant's IPv4 address in the link.
-
-The blueprints are plain Home Assistant automations - change them or make
+The blueprint is a plain Home Assistant automation - change it or make
 more in Settings › Automations & scenes.
 
 ### Feedback and reports
@@ -169,7 +155,7 @@ map. Some things live in only one place:
 - Areas (with each area's **Area lights**) and Short names
 - Appliances - setting up washers, dryers, dishwashers, pools and vacuums,
   and **Report a problem** with one
-- A vacuum's **NFC tags and shortcuts** (in its settings)
+- A vacuum's **NFC tags** (in its settings)
 - ESP32 Panels - your panels' updates, and **Update panels automatically**
 - Send feedback
 - **Add a theme from a link** (under Theme; administrators)
