@@ -21,6 +21,8 @@ interface Row {
   full: string;
   where: string;
   review: boolean;
+  /** disabled in HA (its tiles show "Disabled") */
+  disabled?: boolean;
 }
 
 export class RtShortNames extends LitElement {
@@ -109,6 +111,7 @@ export class RtShortNames extends LitElement {
       full: fullName(this.hass, e.entity),
       where: this._areaOf(e.entity),
       review: e.review,
+      disabled: (this.doc?.disabled ?? []).includes(e.entity),
     }));
     return { areas: areas.filter(keep).sort(order), entities: entities.filter(keep).sort(order) };
   }
@@ -201,7 +204,7 @@ export class RtShortNames extends LitElement {
             if (e.key === "Escape") this._editing = undefined;
           }}
         />
-        <span class="full">${r.full}<span class="area"> · ${r.where}</span></span>
+        <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.disabled ? html`<span class="area"> · ${t("common.disabled")}</span>` : nothing}</span>
         <span class="actions">
           <span class="count">${this._value.length}/${MAX_SHORT}</span>
           <button title=${t("short.suggest_tip")} ?disabled=${this._busy} @click=${() => this._suggest(r)}>
@@ -214,7 +217,7 @@ export class RtShortNames extends LitElement {
       </div>`;
     return html`<button class="row ${r.review ? "review" : ""}" @click=${() => this._startEdit(r)}>
       <span class="short">${r.short}${r.review ? html` <span class="tag">${t("short.check")}</span>` : ""}</span>
-      <span class="full">${r.full}<span class="area"> · ${r.where}</span></span>
+      <span class="full">${r.full}<span class="area"> · ${r.where}</span>${r.disabled ? html`<span class="area"> · ${t("common.disabled")}</span>` : nothing}</span>
       <ha-icon class="pen" icon="mdi:pencil"></ha-icon>
     </button>`;
   }

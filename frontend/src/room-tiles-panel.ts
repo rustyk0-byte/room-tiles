@@ -3046,9 +3046,15 @@ export class RoomTilesPanel extends LitElement {
 
   private _renderTile(tile: Tile | null): TemplateResult {
     if (!tile || tile.kind === "blank") return html`<div class="tile blank"></div>`;
-    // disabled in HA: an empty space for now (kept for when it's re-enabled)
+    // MIRRORED: firmware/components/room_tiles/board.cpp build_tile_ (tv.disabled) - a change here must be made there too.
+    // disabled in HA: its name and "Disabled", dimmed - no controls (kept
+    // for when it's enabled again)
     if (tile.entity && this._doc?.disabled?.includes(tile.entity)) {
-      return html`<div class="tile blank" title=${t("panel.disabled", { name: tile.entity ?? "" })}></div>`;
+      const name = this._name(tile);
+      return html`<div class="tile disabled" title=${t("panel.disabled", { name })}>
+        <div class="name">${name}</div>
+        <div class="state-center">${t("common.disabled")}</div>
+      </div>`;
     }
     const stateObj = tile.entity ? this.hass?.states[tile.entity] : undefined;
     const unavailable = !!tile.entity && (!stateObj || stateObj.state === "unavailable");
@@ -4299,6 +4305,10 @@ export class RoomTilesPanel extends LitElement {
     }
     .tile.unavailable {
       opacity: 0.45;
+    }
+    .tile.disabled {
+      cursor: default;
+      color: var(--rt-text-secondary);
     }
     /* switching / offline: the controls dimmed, no roller - the reading and
        the full status across the tile */

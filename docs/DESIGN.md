@@ -102,8 +102,12 @@ read it live and change it through the same actions.
   layer, the catalog entry and area-lights references go - and a notification
   lists what was removed where.
 - **Entities disabled in HA** keep all their Room Tiles data (tiles, markers,
-  catalog entry, names): their tiles show empty and their markers are hidden
-  while disabled; re-enabling brings everything back.
+  catalog entry, names); re-enabling brings everything back. While disabled,
+  on the dashboard and on panels: their tiles show a dimmed card with the
+  name and "Disabled" (no controls, nothing asked of HA), their markers are
+  hidden on the map but seen in the Layer editor (dimmed, "Disabled" by the
+  name), Short names labels them, and no tile picker offers them (the
+  panel's payload carries `disabled`; its picker leaves them out).
 - **Entities merely missing** (no registry entry, integration not loaded yet...)
   are never removed: their tiles show "not found" and a Repairs notice lists
   them.

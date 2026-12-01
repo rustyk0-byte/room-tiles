@@ -254,6 +254,42 @@ def test_payload_describes_marker_entities():
     assert out["markers"][0]["entity"] == "fan.porch"
 
 
+def test_payload_says_what_is_disabled_in_ha():
+    """A disabled entity: its tile stays (the panel shows "Disabled"), its
+    marker is left out (hidden on the map, like the dashboard's)."""
+    data = RoomTilesData.from_dict(
+        {
+            "areas": [{"id": "kitchen", "name": "Kitchen", "tiles": {"5x2": [{"kind": "fan", "entity": "fan.porch"}]}}],
+            "maps": [{"id": "house", "name": "House", "bounds": [0, 0, 100, 100]}],
+            "markers": [
+                {"id": "m1", "map": "house", "layer": "house", "entity": "fan.porch", "x": 10, "y": 20},
+                {"id": "m2", "map": "house", "layer": "house", "entity": "light.hall", "x": 30, "y": 20},
+            ],
+            "catalog": {"entries": [{"entity": "fan.porch", "kind": "fan", "short_name": "Porch"}]},
+        }
+    )
+    out = payload(data, Panel(id="d1"), _dev(), "7", "en", disabled=["fan.porch"])
+    assert out["disabled"] == ["fan.porch"]
+    assert out["areas"][0]["tiles"]["5x2"][0]["entity"] == "fan.porch"
+    assert [m["entity"] for m in out["markers"]] == ["light.hall"]
+    assert payload(data, Panel(id="d1"), _dev(), "7", "en")["disabled"] == []
+
+
+async def test_the_panel_picker_leaves_out_disabled_entities(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    reg = er.async_get(hass)
+    on = reg.async_get_or_create("fan", "test", "on", suggested_object_id="porch").entity_id
+    off = reg.async_get_or_create(
+        "fan", "test", "off", suggested_object_id="attic", disabled_by=er.RegistryEntryDisabler.USER
+    ).entity_id
+    data = RoomTilesData.from_dict(
+        {"catalog": {"entries": [{"entity": e, "kind": "fan", "short_name": e[4:]} for e in (on, off)]}}
+    )
+    catalog, _floors = panels_mod.picker_extras(hass, data)
+    assert [c["entity"] for c in catalog] == [on]
+
+
 def test_a_marker_entity_may_be_acted_on():
     data = RoomTilesData.from_dict(
         {

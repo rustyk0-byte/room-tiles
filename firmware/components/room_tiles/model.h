@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -128,6 +129,8 @@ struct PanelModel {
   std::string room;  // (that room's name: "" = the panel's device has no area)
   std::vector<AreaSpec> areas;
   std::map<std::string, EntityInfo> entities;
+  /// Entities disabled in HA (their tiles: a dimmed "Disabled" card)
+  std::set<std::string> disabled;
   std::vector<CatalogItem> catalog;
   std::map<std::string, std::string> floors;  // floor id -> name
   // (shared: the map drawing task keeps the version it started with)

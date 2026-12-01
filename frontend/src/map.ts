@@ -1056,8 +1056,9 @@ export class RtMap extends LitElement {
     else if (!this.editing && p.zone && p.zone !== this._zone) this.zoomToZone(p.zone);
   }
 
-  /** the markers shown right now (map, layer, not disabled) - also what a
-   *  selection box / select-all pick from */
+  /** the markers shown right now (map, layer; a disabled entity's only while
+   *  editing - dimmed, "Disabled" by its name) - also what a selection box /
+   *  select-all pick from */
   /** The markers (on the layer shown / edited) under map point p, nearest
    *  first - overlapping ones all count. */
   private _markersAt(p: [number, number]): string[] {
@@ -1076,7 +1077,7 @@ export class RtMap extends LitElement {
     // editing: the edited layer's (any zoom); else every layer showing now
     const layers = new Set(this.editing ? [this.editLayer ?? this._layer?.id] : this._shownLayers.map((l) => l.id));
     const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
-    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && !disabled.has(mk.entity));
+    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || !disabled.has(mk.entity)));
   }
 
   /** Placing markers: the OTHER layers showing at this zoom - drawn faded,
@@ -1398,8 +1399,11 @@ export class RtMap extends LitElement {
           : kind === "appliance"
             ? applianceIcon(this.hass, mk.entity)
             : ICON[kind] ?? "icon_switch";
-    const name =
+    const short =
       this.doc?.catalog.entries.find((e) => e.entity === mk.entity)?.short_name ?? fullName(this.hass, mk.entity);
+    // disabled in HA (seen only while editing): dimmed, "Disabled" by its name
+    const off = (this.doc?.disabled ?? []).includes(mk.entity);
+    const name = off ? `${short} · ${t("common.disabled")}` : short;
     return svg`
       <g
         class="marker ${on ? "on" : ""} ${st ? "" : "missing"} ${this.editing && !ghost ? "editing" : ""} ${ghost ? "ghost" : ""} ${this.selectedIds.includes(mk.id) ? "selected" : ""}"
@@ -1438,7 +1442,7 @@ export class RtMap extends LitElement {
           height=${r * 1.5}
         ></image>
         ${kind === "appliance" && !(this.editing && this.states === "off") ? this._renderMarkerAnim(st, r) : nothing}
-        ${(this.editing && this.names !== "map" ? this.names === "on" : mk.show_name) ? this._renderMarkerName(name, r, s) : nothing}
+        ${off || (this.editing && this.names !== "map" ? this.names === "on" : mk.show_name) ? this._renderMarkerName(name, r, s) : nothing}
       </g>
     `;
   }
