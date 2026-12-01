@@ -109,6 +109,10 @@ Tiles' tag blueprint to Home Assistant. Make an automation from it: the tag
 (its ID from Settings › Tags), the vacuum and the room. Scanning the tag
 adds the room to the vacuum's queue and starts it.
 
+Once the blueprint is in Home Assistant, the button says **Add a tag**: it
+opens Home Assistant's blueprint list - pick "Room Tiles: an NFC tag
+vacuums a room" there for each new tag.
+
 The blueprint is a plain Home Assistant automation - change it or make
 more in Settings › Automations & scenes.
 

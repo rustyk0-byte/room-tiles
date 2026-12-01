@@ -10,7 +10,7 @@ import type { HomeAssistant, RobotProfile, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
-import { importPath, openInHa, type VacuumBlueprint } from "./vacuum-links";
+import { BLUEPRINT_NAMES, BLUEPRINTS_PATH, hasBlueprint, importPath, openInHa, type VacuumBlueprint } from "./vacuum-links";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -28,6 +28,7 @@ export class RtRobotEditor extends LitElement {
     _draft: { state: true },
     _ask: { state: true },
     _confirmRemove: { state: true },
+    _tagReady: { state: true },
     _busy: { state: true },
     _error: { state: true },
   };
@@ -42,20 +43,41 @@ export class RtRobotEditor extends LitElement {
   private _busy = false;
   private _error = "";
   private _opened = Date.now();
+  /** the tag blueprint is in HA already: "Add a tag" (HA's blueprint list),
+   *  else "Set up" (HA's import); asked once when the group shows */
+  private _tagReady = false;
+  private _tagAsked = false;
+
+  private _askTagReady(): void {
+    const hass = this.hass;
+    const ask = hass?.connection?.sendMessagePromise;
+    if (this._tagAsked || !hass || !ask) return;
+    this._tagAsked = true;
+    void hasBlueprint((msg) => ask.call(hass.connection, msg), "vacuum_tag").then((ready) => (this._tagReady = ready));
+  }
 
   private _setUp(bp: VacuumBlueprint): void {
     this._close();
     openInHa(importPath(bp));
   }
 
+  private _addTag(): void {
+    this._close();
+    openInHa(BLUEPRINTS_PATH);
+  }
+
   private _tags() {
+    this._askTagReady();
     return html`<div class="group">
       <div class="group-head"><ha-icon icon="mdi:nfc-variant"></ha-icon>${t("robot.links_title")}</div>
       <div class="info">${t("robot.links_info")}</div>
       <div class="setting">
         <span class="label">${t("robot.tag_automation")}</span>
-        <button class="btn" @click=${() => this._setUp("vacuum_tag")}>${t("robot.set_up")}</button>
+        ${this._tagReady
+          ? html`<button class="btn" @click=${this._addTag}>${t("robot.add_tag")}</button>`
+          : html`<button class="btn" @click=${() => this._setUp("vacuum_tag")}>${t("robot.set_up")}</button>`}
       </div>
+      ${this._tagReady ? html`<div class="info">${t("robot.add_tag_how", { name: BLUEPRINT_NAMES.vacuum_tag })}</div>` : nothing}
     </div>`;
   }
 

@@ -72,4 +72,39 @@ describe("rt-robot-editor", () => {
     expect(decodeURIComponent(paths[0])).toContain("/blueprints/vacuum_tag.yaml");
     el.remove();
   });
+
+  it("NFC tags: the blueprint in HA already - Add a tag opens HA's blueprint list, with how-to", async () => {
+    const el = document.createElement("rt-robot-editor") as HTMLElement & {
+      updateComplete: Promise<boolean>;
+      hass: unknown;
+      doc: unknown;
+      profile: RobotProfile;
+    };
+    el.hass = {
+      states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: { supported_features: 29212 } } },
+      areas: { kitchen: { area_id: "kitchen", name: "Kitchen" } },
+      callService: async () => undefined,
+      connection: {
+        subscribeMessage: async () => async () => undefined,
+        sendMessagePromise: async () => ({ "room_tiles/vacuum_tag.yaml": {} }),
+      },
+    };
+    el.doc = { areas: [], vacuums: { "vacuum.matic": { name: "Matic", areas: ["kitchen"] } } };
+    el.profile = { id: "matic", name: "Matic", vacuum: "vacuum.matic", error: null, preset: "matter" };
+    document.body.append(el);
+    await el.updateComplete;
+    await Promise.resolve();
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const labels = [...root.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(labels).toContain("Add a tag");
+    expect(labels).not.toContain("Set up");
+    expect(root.textContent).toContain("Room Tiles: an NFC tag vacuums a room");
+
+    const paths: string[] = [];
+    window.addEventListener("location-changed", () => paths.push(location.pathname), { once: true });
+    [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add a tag")!.click();
+    expect(paths).toEqual(["/config/blueprint/dashboard"]);
+    el.remove();
+  });
 });

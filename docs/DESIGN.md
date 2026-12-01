@@ -1324,7 +1324,11 @@ show and use what the integration holds; nothing about a house is compiled in.
   the landing page with each release only (site.yml: a run by hand
   publishes the latest release's), the URL HA keeps for "Re-import". The
   dashboard (a vacuum's settings, vacuum-links.ts) opens HA's own import
-  (`/config/blueprint/dashboard/import`). Nothing that unlocks or opens an
+  (`/config/blueprint/dashboard/import`), or - once `blueprint/list` has
+  the file (admins) - HA's blueprint list ("Add a tag"): HA has no link
+  that opens a new automation from a blueprint (its editor takes the
+  blueprint from in-memory state), and a second import only asks to
+  overwrite. Nothing that unlocks or opens an
   entry cover is offered. tests/test_blueprints.py runs it in a test HA.
   Shortcut links (HA's webhook trigger): see TODO.md.
 
