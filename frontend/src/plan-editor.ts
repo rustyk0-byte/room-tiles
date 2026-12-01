@@ -64,6 +64,7 @@ interface MapBackup {
   id: string;
   at: string;
   auto: boolean;
+  reason?: string | null; // "start_over": made by room_tiles.regenerate_maps
   layers: number;
   markers: number;
 }
@@ -1593,7 +1594,7 @@ export class RtPlanEditor extends LitElement {
         (b) => html`<div class="setting backup">
           <span class="label">
             ${when(this.hass, Date.parse(b.at) / 1000, true)}
-            <span class="backup-what">${b.auto ? tr("editor.backup_auto") + " · " : ""}${tn("editor.backup_layers", b.layers)} · ${tn("editor.n_markers", b.markers)}</span>
+            <span class="backup-what">${b.auto ? tr(b.reason === "start_over" ? "editor.backup_start_over" : "editor.backup_auto") + " · " : ""}${tn("editor.backup_layers", b.layers)} · ${tn("editor.n_markers", b.markers)}</span>
           </span>
           <button class="pill" ?disabled=${this._busy} @click=${() => this._askRestore(b.id)}>${tr("editor.backup_restore")}</button>
           <button class="icon" title=${tr("editor.backup_delete")} ?disabled=${this._busy} @click=${() => this._deleteBackup(b.id)}>

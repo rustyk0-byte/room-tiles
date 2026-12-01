@@ -168,6 +168,7 @@
     "editor.arrange": "Arrange",
     "editor.arrange_note": "Lines up with the first one you selected - the one with the dashed box.",
     "editor.backup_auto": "Before restoring",
+    "editor.backup_start_over": "Before starting over",
     "editor.backup_delete": "Delete this backup",
     "editor.backup_layers.one": "{n} layer",
     "editor.backup_layers.other": "{n} layers",

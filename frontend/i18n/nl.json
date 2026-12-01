@@ -168,6 +168,7 @@
     "editor.arrange": "Schikken",
     "editor.arrange_note": "Lijnt uit op de eerst gekozene - die met het gestippelde kader.",
     "editor.backup_auto": "Voor het terugzetten",
+    "editor.backup_start_over": "Voor het opnieuw beginnen",
     "editor.backup_delete": "Deze back-up verwijderen",
     "editor.backup_layers.one": "{n} laag",
     "editor.backup_layers.other": "{n} lagen",

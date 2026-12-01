@@ -724,6 +724,16 @@
         }
       }
     },
+    "regenerate_maps": {
+      "name": "Empezar los mapas de nuevo",
+      "description": "Da a cada mapa con una planta de HA (y a los mapas iniciales Casa y Otros) un dibujo inicial nuevo: un cuadrado por área, paredes, pasos y un marcador de luces por habitación. Antes se hace una copia de cada mapa: Ajustes del mapa > Copias > Restaurar lo deshace. Los mapas sin planta no cambian.",
+      "fields": {
+        "maps": {
+          "name": "Mapas",
+          "description": "Solo estos mapas (ids). Déjelo vacío para todos; una planta sin mapa recibe entonces uno."
+        }
+      }
+    },
     "restore_map_backup": {
       "name": "Restaurar copia del mapa",
       "description": "Restaura una copia de seguridad en su mapa. Antes se guarda una copia del mapa tal como está ahora, salvo que esto esté desactivado o el mapa ya sea una de sus copias.",

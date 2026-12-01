@@ -676,6 +676,16 @@
         }
       }
     },
+    "regenerate_maps": {
+      "name": "Start the maps over",
+      "description": "Gives each map with an HA floor (and the starter Home and Other maps) a new starter drawing: a square per area, walls, doorways and a lights marker per room. Each map is backed up first - Map settings > Backups > Restore undoes it. Maps without a floor stay as they are.",
+      "fields": {
+        "maps": {
+          "name": "Maps",
+          "description": "Only these maps (ids). Leave empty for all of them; a floor without a map then gets one."
+        }
+      }
+    },
     "restore_map_backup": {
       "name": "Restore map backup",
       "description": "Puts a backup back on its map. The map as it is now is backed up first, unless that is turned off or the map is already one of its backups.",

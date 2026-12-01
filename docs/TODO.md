@@ -325,23 +325,6 @@ settings). Nothing left.
   fallbacks; a preset `door_states` for a brand that reports its door
   inside its status.
 - A way to see a tile's full name (long-press / tooltip - not designed yet).
-- **Start the maps over** (for 0.1.10): an admin-only action
-  `room_tiles.regenerate_maps` (Developer tools > Actions) - nothing on the
-  panels, in the firmware or the dashboard. Each map is backed up first (Map
-  backups, "Before starting over"; the backup ids returned), then its
-  drawing is replaced in place by a starter one as a new install gets (a
-  square per area, walls, doorways, a lights marker per room), `generated`
-  again so new areas get their squares. In place, never deleted and
-  re-added: a map's backups go with the map, and Restore puts a backup back
-  on its own map - so Map settings > Backups > Restore undoes it.
-  - Maps with an HA floor (and the starter "Home" / "Other" maps): from
-    that floor's areas. An HA floor without a map gets a new one. Maps
-    without a floor stay as they are; `maps` (ids) redoes only some.
-  - Name and HA floor stay. Vacuum areas drawn on the map go with the
-    drawing (the backup keeps them); the vacuums' segment-to-area mapping
-    isn't on the map and isn't touched.
-  - Tests: back up > regenerate > restore gives the map back exactly;
-    floorless maps untouched; the result is `generated`; admin-only.
 - Shared C++ / TypeScript test vectors (tile behavior).
 
 ## 6. After the first release

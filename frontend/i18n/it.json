@@ -168,6 +168,7 @@
     "editor.arrange": "Disponi",
     "editor.arrange_note": "Si allinea al primo selezionato - quello con il riquadro tratteggiato.",
     "editor.backup_auto": "Prima del ripristino",
+    "editor.backup_start_over": "Prima di ricominciare",
     "editor.backup_delete": "Elimina questo backup",
     "editor.backup_layers.one": "{n} livello",
     "editor.backup_layers.other": "{n} livelli",

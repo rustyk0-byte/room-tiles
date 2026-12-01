@@ -444,18 +444,19 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
             area.layout = "5x2" if fits else "6x3"
         for eid, kind, name, _ in placed.values():
             sections.update(ops.catalog_add(data, eid, kind, name)[0])
-        sections.update(_place_marker(hass, data, area))
+        sections.update(place_marker(hass, data, area))
         area.filled = True
     return sections
 
 
-def _place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area) -> set[str]:
-    """The area's lights marker in its square on a generated map."""
+def place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area, maps: set[str] | None = None) -> set[str]:
+    """The area's lights marker in its square on a generated map (`maps`:
+    only on these)."""
     eid = _marker_entity(hass, data, area)
     if not eid:
         return set()
     for m in data.maps:
-        if not m.generated:
+        if not m.generated or (maps is not None and m.id not in maps):
             continue
         zone = next((z for z in m.zones if z.area == area.id and not z.vacuum), None)
         if zone is None or any(mk.map == m.id and mk.entity == eid for mk in data.markers):

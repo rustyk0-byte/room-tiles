@@ -168,6 +168,7 @@
     "editor.arrange": "Organizar",
     "editor.arrange_note": "Alinha com o primeiro que você selecionou - o da caixa tracejada.",
     "editor.backup_auto": "Antes de restaurar",
+    "editor.backup_start_over": "Antes de recomeçar",
     "editor.backup_delete": "Apagar esta cópia",
     "editor.backup_layers.one": "{n} camada",
     "editor.backup_layers.other": "{n} camadas",

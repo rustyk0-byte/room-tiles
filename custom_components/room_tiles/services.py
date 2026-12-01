@@ -500,6 +500,46 @@ async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
     return {"before": before["id"]}
 
 
+REGENERATE_MAPS_SCHEMA = vol.Schema({vol.Optional("maps"): vol.All(cv.ensure_list, [cv.string])})
+
+
+async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
+    """Start the maps over (admins only - Developer tools > Actions): each
+    map with an HA floor, and the starter "Home" / "Other" maps, gets the
+    drawing a new install gets, in place (ops.start_over_maps), with a
+    lights marker per room. Each is backed up first ("Before starting
+    over"): Map settings > Backups > Restore undoes it. `maps`: only these."""
+    from . import map_backups
+    from .sync import ha_areas_and_floors
+
+    store = _store(call.hass)
+    ha_areas, floors = ha_areas_and_floors(call.hass)
+    shown = {a.id for a in store.data.areas if not a.hidden}
+    areas = [a for a in ha_areas if a.id in shown]
+    before = {
+        m.id: map_backups.snapshot(store.data, m.id, auto=True, reason="start_over") for m in store.data.maps
+    }
+
+    def op(w: RoomTilesData):
+        sections, (redone, added) = ops.start_over_maps(w, areas, floors, call.data.get("maps"))
+        if not sections:
+            return (), None
+        done = set(redone) | set(added)
+        out = set(sections)
+        for area in w.areas:
+            if not area.hidden:
+                out |= defaults.place_marker(call.hass, w, area, done)
+        return tuple(sorted(out)), (redone, added)
+
+    result = _edit(call, op)
+    if result is None:
+        return {"maps": [], "new": []}
+    redone, added = result
+    for mid in redone:
+        store.map_backups.add(before[mid])
+    return {"maps": [{"map": mid, "backup": before[mid]["id"]} for mid in redone], "new": added}
+
+
 async def _delete_map_backup(call: ServiceCall) -> None:
     _backup(call)
     _store(call.hass).map_backups.remove(call.data["backup"])
@@ -930,6 +970,8 @@ def async_register_services(hass: HomeAssistant) -> None:
     # below are every user's, as on the dashboard)
     for name, handler in ((SERVICE_EXPORT, _export), (SERVICE_IMPORT, _import)):
         async_register_admin_service(hass, DOMAIN, name, handler, _SCHEMA, optional)
+    # starting the maps over replaces every floor's drawing: admins only too
+    async_register_admin_service(hass, DOMAIN, "regenerate_maps", _regenerate_maps, REGENERATE_MAPS_SCHEMA, optional)
     for name, handler, schema, response in (
         ("set_tile", _set_tile, SET_TILE_SCHEMA, SupportsResponse.NONE),
         ("clear_tile", _clear_tile, CLEAR_TILE_SCHEMA, SupportsResponse.NONE),

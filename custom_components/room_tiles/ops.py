@@ -616,6 +616,70 @@ def _map_id(data: RoomTilesData, name: str) -> str:
     return mid
 
 
+def start_over_maps(
+    data: RoomTilesData, areas: list, floors: list, only: list[str] | None = None
+) -> tuple[tuple[str, ...], tuple[list[str], list[str]]]:
+    """Start maps over (room_tiles.regenerate_maps): each map with an HA
+    floor, and the starter "Home" / "Other" maps, gets a starter drawing in
+    place - a square per area, walls, doorways, as a new install gets -
+    and is `generated` again; its markers go (the caller backs the map up
+    first and puts the lights markers back). Name and HA floor stay. An HA
+    floor with areas but no map gets a new one (not when `only` names
+    maps). Maps without a floor stay as they are. `areas` (mapgen.AreaInfo)
+    are the visible ones, `floors` mapgen.FloorInfo. Returns the sections
+    and (the maps started over, the new maps)."""
+    from .mapgen import HOME_MAP_ID, OTHER_MAP_ID, square_map
+
+    floor_ids = {f.id for f in floors}
+    if only is not None:
+        for mid in only:
+            if data.map(mid) is None:
+                raise ModelError(f"no map '{mid}'")
+    # a floor's map: the first map on it
+    by_floor: dict[str, str] = {}
+    for m in data.maps:
+        if m.ha_floor in floor_ids and m.ha_floor not in by_floor:
+            by_floor[m.ha_floor] = m.id
+    added: list[str] = []
+    if only is None:
+        ordered = sorted(floors, key=lambda f: (f.level is None, f.level or 0, f.name.lower()))
+        for f in ordered:
+            if f.id in by_floor or not any(a.floor == f.id for a in areas):
+                continue
+            if len(data.maps) >= MAX_MAPS:
+                break  # its areas go on "Home" / "Other", if there is one
+            mid = f.id if data.map(f.id) is None else _map_id(data, f.name)
+            data.maps.append(Map(id=mid, name=f.name, bounds=(0.0, 0.0, 1.0, 1.0), ha_floor=f.id))
+            by_floor[f.id] = mid
+            added.append(mid)
+    rest = [a for a in areas if a.floor not in by_floor]
+    targets: list[str] = []
+    rest_taken = False
+    for m in list(data.maps):
+        if only is not None and m.id not in only:
+            continue
+        if m.ha_floor in floor_ids:
+            if by_floor.get(m.ha_floor) != m.id:
+                continue  # a second map on the same floor: drawn by hand, left alone
+            mine = [a for a in areas if a.floor == m.ha_floor]
+        elif m.ha_floor is None and m.id in (HOME_MAP_ID, OTHER_MAP_ID):
+            mine = [] if rest_taken else rest
+            rest_taken = True
+        else:
+            continue
+        new = square_map(m.id, m.name, mine, m.ha_floor)
+        if not mine:
+            new.bounds = (0.0, 0.0, 400.0, 240.0)
+        data.maps = [new if x.id == m.id else x for x in data.maps]
+        targets.append(m.id)
+    if not targets:
+        return (), ([], [])
+    # (links on other maps to these stay: the maps keep their ids)
+    done = set(targets)
+    data.markers = [mk for mk in data.markers if mk.map not in done]
+    return (SECTION_MAPS, SECTION_MARKERS), ([t for t in targets if t not in added], added)
+
+
 def add_map(data: RoomTilesData, name: str, ha_floor: str | None = None) -> tuple[tuple[str, ...], str]:
     """A new, empty map (a floor, a yard...) at the end of the list."""
     name = " ".join(str(name or "").split())

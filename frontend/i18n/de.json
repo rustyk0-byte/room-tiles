@@ -168,6 +168,7 @@
     "editor.arrange": "Anordnen",
     "editor.arrange_note": "Richtet am zuerst gewählten aus - dem mit dem gestrichelten Rahmen.",
     "editor.backup_auto": "Vor dem Wiederherstellen",
+    "editor.backup_start_over": "Vor dem Neubeginn",
     "editor.backup_delete": "Diese Sicherung löschen",
     "editor.backup_layers.one": "{n} Ebene",
     "editor.backup_layers.other": "{n} Ebenen",

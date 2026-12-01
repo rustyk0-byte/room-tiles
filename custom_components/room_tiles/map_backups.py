@@ -28,8 +28,10 @@ MAX_PER_MAP = 10
 DRAWING = ("bounds", "wall_width", "walls", "windows", "openings", "shapes", "zones", "links", "layers")
 
 
-def snapshot(data: RoomTilesData, map_id: str, auto: bool = False) -> dict[str, Any]:
-    """A backup of the map as it is now."""
+def snapshot(data: RoomTilesData, map_id: str, auto: bool = False, reason: str | None = None) -> dict[str, Any]:
+    """A backup of the map as it is now. An automatic one (`auto`) says what
+    it was made before: `reason` "start_over" (regenerate_maps), else a
+    restore."""
     m = data.map(map_id)
     if m is None:
         raise ModelError(f"no map '{map_id}'")
@@ -39,6 +41,7 @@ def snapshot(data: RoomTilesData, map_id: str, auto: bool = False) -> dict[str, 
         "map": map_id,
         "at": dt_util.utcnow().isoformat(timespec="seconds"),
         "auto": auto,
+        **({"reason": reason} if reason else {}),
         "drawing": {k: d[k] for k in DRAWING if k in d},
         "markers": [
             {"entity": mk.entity, "x": mk.x, "y": mk.y, "layer": mk.layer, "show_name": mk.show_name}
@@ -87,6 +90,7 @@ def summary(b: dict[str, Any]) -> dict[str, Any]:
         "id": b["id"],
         "at": b["at"],
         "auto": bool(b.get("auto")),
+        "reason": b.get("reason"),
         "layers": len(drawing.get("layers") or []),
         "markers": len(b.get("markers") or []),
     }

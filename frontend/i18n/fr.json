@@ -168,6 +168,7 @@
     "editor.arrange": "Disposer",
     "editor.arrange_note": "S'aligne sur le premier sélectionné - celui au cadre en pointillés.",
     "editor.backup_auto": "Avant la restauration",
+    "editor.backup_start_over": "Avant de recommencer",
     "editor.backup_delete": "Supprimer cette sauvegarde",
     "editor.backup_layers.one": "{n} calque",
     "editor.backup_layers.other": "{n} calques",

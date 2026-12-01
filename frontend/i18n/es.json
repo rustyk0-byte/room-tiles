@@ -168,6 +168,7 @@
     "editor.arrange": "Organizar",
     "editor.arrange_note": "Se alinea con el primero que seleccionó - el del recuadro discontinuo.",
     "editor.backup_auto": "Antes de restaurar",
+    "editor.backup_start_over": "Antes de empezar de nuevo",
     "editor.backup_delete": "Eliminar esta copia",
     "editor.backup_layers.one": "{n} capa",
     "editor.backup_layers.other": "{n} capas",

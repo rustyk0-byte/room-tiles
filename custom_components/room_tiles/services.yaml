@@ -416,6 +416,14 @@ map_backups:
       selector:
         text:
 
+regenerate_maps:
+  fields:
+    maps:
+      required: false
+      example: '["ground", "upstairs"]'
+      selector:
+        object:
+
 restore_map_backup:
   fields:
     backup:

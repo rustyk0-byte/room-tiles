@@ -724,6 +724,16 @@
         }
       }
     },
+    "regenerate_maps": {
+      "name": "Recommencer les cartes",
+      "description": "Donne à chaque carte liée à un étage HA (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule l'opération. Les cartes sans étage restent telles quelles.",
+      "fields": {
+        "maps": {
+          "name": "Cartes",
+          "description": "Seulement ces cartes (ids). Laissez vide pour toutes ; un étage sans carte en reçoit alors une."
+        }
+      }
+    },
     "restore_map_backup": {
       "name": "Restaurer une sauvegarde de carte",
       "description": "Remet une sauvegarde sur sa carte. La carte telle qu'elle est maintenant est d'abord sauvegardée, sauf si c'est désactivé ou si la carte est déjà l'une de ses sauvegardes.",

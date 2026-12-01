@@ -724,6 +724,16 @@
         }
       }
     },
+    "regenerate_maps": {
+      "name": "Recomeçar os mapas",
+      "description": "Dá a cada mapa com um piso do HA (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por divisão. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a operação. Os mapas sem piso ficam como estão.",
+      "fields": {
+        "maps": {
+          "name": "Mapas",
+          "description": "Apenas estes mapas (ids). Deixe vazio para todos; um piso sem mapa recebe então um."
+        }
+      }
+    },
     "restore_map_backup": {
       "name": "Restaurar cópia do mapa",
       "description": "Repõe uma cópia de segurança no seu mapa. Antes é feita uma cópia do mapa como está agora, a menos que isso esteja desativado ou o mapa já seja uma das suas cópias.",
