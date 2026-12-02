@@ -277,8 +277,11 @@ settings). Nothing left.
   2. Style test on real photos at the panels' resolution: plain JPEG,
      "natural", "themed" - done: plain JPEG ("themed" maybe later, made
      from the same picture).
-  3. Dashboard, in this order: the photo editor (markers placed on a
-     photo, like the Layer editor on a map); then the photo view (a
+  3. Dashboard, in this order: the Photo Editor (markers placed on a
+     photo, the Layer Editor's editing; settings menu, by area: the
+     title's picker, arrows through the area's photos, Add photo) - done;
+     next its Photo settings (name, area, change frame, order, delete -
+     the Areas' Photos list then opens the Photo Editor); then the photo view (a
      Photos button beside the Map button; the window's view of the frame, markers, swipe + arrows through the area's photos,
      links, Back); markers placed with the Layer editor; Photo tile; a
      photo's camera marker on the maps; change a photo's frame.

@@ -42,7 +42,7 @@ import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
-import { photoMap } from "./photos";
+import { areaPhotos, photoMap } from "./photos";
 import "./panels-page";
 import "./short-names";
 import "./report";
@@ -107,6 +107,7 @@ const RUN_FLASH_MS = 1500; // a scene / script button lights this long after a t
 const VERSION_CHECK_MS = 60_000;
 const VERSION_RETRY_MS = 5_000; // (after a reconnect, until HA serves version.json)
 const VERSION_RETRY_TRIES = 24; // (two minutes)
+const STORE_LAST_PHOTO = "room-tiles:last-photo"; // the Photo Editor's last photo (an area opens on it)
 const STORE_LAST_MAP = "room-tiles:last-map"; // the map open last (each map keeps its own view: map.ts)
 // Tile layout PER AREA, per device (like the wall panels): {area id: "5x2" | "6x3"}
 const STORE_LAYOUTS = "room-tiles:layouts";
@@ -219,6 +220,9 @@ export class RoomTilesPanel extends LitElement {
     _areaLightsFor: { state: true },
     _areaPhotosFor: { state: true },
     _photoOpen: { state: true },
+    _photoArea: { state: true },
+    _photoPick: { state: true },
+    _photoAdd: { state: true },
     _runFlash: { state: true },
     theme: { type: String },
   };
@@ -313,7 +317,7 @@ export class RoomTilesPanel extends LitElement {
   private _planEdit?: string; // the map open in the map editor (walls, rooms...)
   /** "Save your changes?" while placing markers: on closing the map, or on
    *  Cancel (leaving marker editing) - only when there are changes */
-  private _askUnsaved: "" | "close-map" | "end-edit" | "layer-settings" | "go-room" | "leave" = "";
+  private _askUnsaved: "" | "close-map" | "end-edit" | "layer-settings" | "go-room" | "go-photo" | "leave" = "";
   private _afterAsk?: (ok: boolean) => void; // "leave": the menu's next screen may open
   private _goAfterAsk?: { map: string; zone: string }; // "go-room": where to, after Save / Discard
   private _planDialog?: "settings"; // the map editor opens on this dialog
@@ -414,10 +418,16 @@ export class RoomTilesPanel extends LitElement {
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
   private _areaPhotosFor?: string; // area whose photos are open
-  /** a photo on screen - its markers being placed (room photos: the photo
-   *  view comes later); `_photoBack`: the dialogs to reopen after */
+  /** the Photo Editor: on an area (its photos: the arrows, the title's
+   *  picker), placing the markers of one of them (none: the area has none
+   *  yet). `_photoBack`: the dialogs to reopen after (from the Photos list) */
+  private _photoArea?: string;
   private _photoOpen?: string;
   private _photoBack?: { area: string; dialog: RoomTilesPanel["_dialog"] };
+  private _photoPick = false; // the title's picker: every area's photos
+  private _photoAdd?: File; // a picture chosen to add: its crop is open
+  private _photoAwait?: { area: string; ids: Set<string>; until: number }; // added: open it once it's in the doc
+  private _photoGo?: { area: string; photo?: string }; // "go-photo": where to after Save / Discard
   private _pressTimer?: number;
   private _pressed?: { slot: number; long: boolean };
   private _lastSwatch: Record<string, string> = {}; // a light's colour while it's off
@@ -576,6 +586,13 @@ export class RoomTilesPanel extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     this._fitClock(); // (the top bar's time: shown only when it fits)
+    // the Photo Editor's Add photo: the new photo opens once the doc has it
+    const w = this._photoAwait;
+    if (w) {
+      const added = areaPhotos(this._doc, w.area).find((p) => !w.ids.has(p.id));
+      if (added || Date.now() > w.until || w.area !== this._photoArea) this._photoAwait = undefined;
+      if (added && w.area === this._photoArea) this._goPhoto(w.area, added.id);
+    }
     // the update / restart bar on top: the board fits under it
     const barH = this.renderRoot.querySelector<HTMLElement>(".outdated")?.offsetHeight ?? 0;
     if (barH !== this._barH) {
@@ -1247,88 +1264,199 @@ export class RoomTilesPanel extends LitElement {
     this._me.end();
     this._mapHelp = false;
     this._askUnsaved = "";
-    if (this._photoOpen) this._closePhoto();
+    if (this._photoArea) this._closePhoto();
   }
 
-  /** The Photos list's "Place markers": the photo full screen, placing its
-   *  markers (another editor with unsaved changes: asked first). */
-  private async _openPhotoEditor(id: string, area: string): Promise<void> {
+  /** The Photo Editor's area from where you are: the room the map is
+   *  zoomed into, else the area whose tiles are on screen. */
+  private _photoEditorArea(): string | undefined {
+    if (this._mapOpen && this._mapZone?.area) return this._mapZone.area;
+    return this._current?.id;
+  }
+
+  /** The Photo Editor on `area` (none: where you are), on `photo` (none:
+   *  the last one edited there, else its first). Another editor with
+   *  unsaved changes: asked first. `back`: from the Photos list - back to it. */
+  private async _openPhotoEditor(area?: string, photo?: string, back?: RoomTilesPanel["_photoBack"]): Promise<void> {
     if (!(await this._leaveEditors())) return;
-    const photo = this._doc?.photos?.find((p) => p.id === id);
-    if (!photo) return;
+    const where = area ?? this._photoEditorArea();
+    if (!where) return;
     if (this._editing) this._toggleEditing();
-    this._photoBack = { area, dialog: this._dialog };
+    this._photoBack = back;
     this._areaPhotosFor = undefined;
     this._dialog = undefined;
     this._mapOpen = undefined;
     this._vacQueue = undefined;
-    this._photoOpen = id;
-    await this.updateComplete;
-    this._me.start({ kind: "photo", photo });
+    await this._showPhoto(where, photo);
   }
 
-  /** The photo screen closes: back to the Photos list it was opened from. */
+  /** On `area`'s `photo` (none: the last edited there, else its first),
+   *  placing its markers. */
+  private async _showPhoto(area: string, photo?: string): Promise<void> {
+    const list = areaPhotos(this._doc, area);
+    const last = load(STORE_LAST_PHOTO);
+    const p = list.find((x) => x.id === photo) ?? list.find((x) => x.id === last) ?? list[0];
+    this._photoArea = area;
+    this._photoOpen = p?.id;
+    this._photoPick = false;
+    if (!p) return;
+    save(STORE_LAST_PHOTO, p.id);
+    await this.updateComplete;
+    this._me.start({ kind: "photo", photo: p });
+  }
+
+  /** Another photo (the arrows, the picker): unsaved changes asked first. */
+  private _goPhoto(area: string, photo?: string): void {
+    this._photoPick = false;
+    if (area === this._photoArea && (photo ?? this._photoOpen) === this._photoOpen && this._photoOpen) return;
+    if (this._me.changed) {
+      this._photoGo = { area, photo };
+      this._askUnsaved = "go-photo";
+      return;
+    }
+    this._me.end();
+    void this._showPhoto(area, photo);
+  }
+
+  /** The arrows: the area's next / previous photo, round and round. */
+  private _stepPhoto(dir: 1 | -1): void {
+    const area = this._photoArea;
+    const list = area ? areaPhotos(this._doc, area) : [];
+    if (!area || list.length < 2) return;
+    const i = list.findIndex((p) => p.id === this._photoOpen);
+    this._goPhoto(area, list[(i + dir + list.length) % list.length].id);
+  }
+
+  /** After "go-photo"'s Save / Discard: there. */
+  private _goAfterPhotoAsk(): void {
+    const g = this._photoGo;
+    this._photoGo = undefined;
+    this._askUnsaved = "";
+    if (g) void this._showPhoto(g.area, g.photo);
+  }
+
+  /** A picture chosen to add (Add photo): its crop opens. */
+  private _choosePhoto(e: Event): void {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ""; // (the same file can be chosen again)
+    if (file) this._photoAdd = file;
+  }
+
+  /** The Photo Editor closes: back to the Photos list it was opened from. */
   private _closePhoto(): void {
     const back = this._photoBack;
+    this._photoArea = undefined;
     this._photoOpen = undefined;
     this._photoBack = undefined;
+    this._photoPick = false;
+    this._photoAdd = undefined;
+    this._photoAwait = undefined;
     if (back) {
       this._dialog = back.dialog;
       this._areaPhotosFor = back.area;
     }
   }
 
-  /** A photo full screen, placing its markers (marker-edit.ts - the Layer
-   *  Editor's editing on the photo's one layer). */
+  /** The Photo Editor: an area's photo full screen, placing its markers
+   *  (marker-edit.ts - the Layer Editor's editing on the photo's one layer);
+   *  the arrows go through the area's photos, the title picks another. */
   private _renderPhotoScreen(): TemplateResult {
-    const photo = this._doc?.photos?.find((p) => p.id === this._photoOpen);
-    const ed = this._mapEdit;
-    if (!photo) return html``;
+    const area = this._photoArea!;
+    const list = areaPhotos(this._doc, area);
+    const photo = list.find((p) => p.id === this._photoOpen);
+    const ed = photo ? this._mapEdit : undefined;
     const me = this._me;
+    const a = this._doc?.areas.find((x) => x.id === area);
+    const admin = !!this.hass?.user?.is_admin && !!this.hass?.fetchWithAuth;
+    const addLabel = (cls: string) =>
+      html`<label class="${cls}" title=${t("photos.add")}>
+        <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
+        <input type="file" accept="image/jpeg,image/png,image/webp" @change=${(e: Event) => this._choosePhoto(e)} />
+      </label>`;
     return html`
       <div class="mapscreen">
         <div class="toolbar">
           ${this._screenButton()}
-          <div class="map-title">${t("photos.editor")} <span class="of-mode">· ${photo.name}</span></div>
+          <div class="map-title">
+            ${t("photos.editor")}
+            <button class="of-mode room-pick" title=${t("photos.pick")} @click=${() => (this._photoPick = !this._photoPick)}>
+              · ${a?.name ?? area}${photo ? ` · ${photo.name}` : ""}<ha-icon icon="mdi:menu-down"></ha-icon>
+            </button>
+          </div>
           <div class="tools">
+            ${admin ? addLabel("layout add-photo") : nothing}
             ${this._settingsButton()}
             <button class="layout" title=${t("photos.close_editor")} @click=${() => this._cancelMapEdit()}>
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </div>
         </div>
-        ${ed ? me.renderBar({ kind: "photo", photo }) : nothing}
-        <rt-map
-          .hass=${this.hass}
-          .doc=${this._doc}
-          .map=${photoMap(photo)}
-          .photo=${photo}
-          .remember=${false}
-          .theme=${this.theme}
-          .editing=${!!ed}
-          .editLayer=${ed?.layer}
-          .markersOverride=${ed?.draft}
-          .names=${me.names}
-          .states=${me.states}
-          .selectedIds=${me.sel}
-          .boxMode=${me.tool === "box"}
-          .crosshair=${me.tool === "add"}
-          @select=${(e: CustomEvent) => (me.sel = e.detail.ids)}
-          @stack=${(e: CustomEvent) => (me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
-          @markers-moved=${(e: CustomEvent) => me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
-          @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
-        ></rt-map>
+        ${photo && ed ? me.renderBar({ kind: "photo", photo }) : nothing}
+        ${photo
+          ? html`<rt-map
+              .hass=${this.hass}
+              .doc=${this._doc}
+              .map=${photoMap(photo)}
+              .photo=${photo}
+              .remember=${false}
+              .theme=${this.theme}
+              .editing=${!!ed}
+              .editLayer=${ed?.layer}
+              .markersOverride=${ed?.draft}
+              .names=${me.names}
+              .states=${me.states}
+              .selectedIds=${me.sel}
+              .boxMode=${me.tool === "box"}
+              .crosshair=${me.tool === "add"}
+              @select=${(e: CustomEvent) => (me.sel = e.detail.ids)}
+              @stack=${(e: CustomEvent) => (me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
+              @markers-moved=${(e: CustomEvent) => me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
+              @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
+            ></rt-map>`
+          : html`<div class="photo-empty">
+              <ha-icon icon="mdi:image-off-outline"></ha-icon>
+              <div>${t("photos.none_in", { area: a?.name ?? area })}</div>
+              ${admin ? addLabel("pill primary add-photo") : nothing}
+            </div>`}
+        ${photo && list.length > 1
+          ? html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
+                <ha-icon icon="mdi:chevron-left"></ha-icon>
+              </button>
+              <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
+                <ha-icon icon="mdi:chevron-right"></ha-icon>
+              </button>`
+          : nothing}
         ${ed ? me.renderSheet() : nothing}
         ${me.renderPicker()}
+        ${this._photoPick ? this._renderPhotoPicker() : nothing}
+        ${this._photoAdd
+          ? html`<rt-photo-crop
+              .hass=${this.hass}
+              .file=${this._photoAdd}
+              .area=${area}
+              .defaultName=${t("photos.default_name", { area: a?.short_name ?? a?.name ?? "", n: list.length + 1 })}
+              @close=${() => {
+                // (added: its photo opens once the doc has it)
+                this._photoAwait = { area, ids: new Set(list.map((p) => p.id)), until: Date.now() + 15000 };
+                this._photoAdd = undefined;
+              }}
+            ></rt-photo-crop>`
+          : nothing}
         ${this._askUnsaved
           ? html`<rt-unsaved
               what="photo"
               @keep=${() => {
                 this._askUnsaved = "";
+                this._photoGo = undefined;
                 this._resolveAsk(false);
               }}
               @discard=${() => {
                 const then = this._askUnsaved;
+                if (then === "go-photo") {
+                  me.end();
+                  return this._goAfterPhotoAsk();
+                }
                 if (then === "leave") this._photoBack = undefined; // (another screen opens next)
                 this._endMapEdit();
                 if (then === "leave") this._resolveAsk(true);
@@ -1337,14 +1465,47 @@ export class RoomTilesPanel extends LitElement {
                 const then = this._askUnsaved;
                 this._askUnsaved = "";
                 if (!(await me.save())) {
+                  this._photoGo = undefined;
                   this._resolveAsk(false);
                   return; // not saved: stay
                 }
+                if (then === "go-photo") return this._goAfterPhotoAsk();
                 if (then === "leave") this._photoBack = undefined;
                 this._endMapEdit();
                 if (then === "leave") this._resolveAsk(true);
               }}
             ></rt-unsaved>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  /** The Photo Editor title's picker: every area's photos (grouped by
+   *  area), then the areas with none yet. */
+  private _renderPhotoPicker(): TemplateResult {
+    const close = () => (this._photoPick = false);
+    const areas = this._doc?.areas ?? [];
+    const withPhotos = areas.filter((a) => areaPhotos(this._doc, a.id).length);
+    const without = areas.filter((a) => !areaPhotos(this._doc, a.id).length);
+    return html`
+      <div class="scrim" style="z-index:6" @click=${close}></div>
+      <div class="picker" style="z-index:7" role="dialog" aria-label=${t("photos.pick")}>
+        ${withPhotos.map(
+          (a) => html`<div class="pick-head">${a.name}</div>
+            ${areaPhotos(this._doc, a.id).map(
+              (p) => html`<button class="pick photo ${p.id === this._photoOpen ? "selected" : ""}" title=${p.name} @click=${() => this._goPhoto(a.id, p.id)}>
+                <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
+                <span>${p.name}</span>
+              </button>`,
+            )}`,
+        )}
+        ${without.length
+          ? html`<div class="pick-head">${t("photos.without")}</div>
+              ${without.map(
+                (a) => html`<button class="pick ${a.id === this._photoArea && !this._photoOpen ? "selected" : ""}" title=${a.name} @click=${() => this._goPhoto(a.id)}>
+                  ${a.name}
+                </button>`,
+              )}`
           : nothing}
       </div>
     `;
@@ -1416,6 +1577,10 @@ export class RoomTilesPanel extends LitElement {
       }
       this._photoBack = undefined; // (another screen opens: not back to the Photos list)
       this._endMapEdit();
+    }
+    if (this._photoArea) {
+      this._photoBack = undefined;
+      this._closePhoto();
     }
     return true;
   }
@@ -2297,7 +2462,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._renderAsks()}
       ${this._renderIndicator(cols, rows, tileW)}
       ${this._mapOpen ? (this._planEdit ? this._renderPlanEditor() : this._renderMapScreen()) : nothing}
-      ${this._photoOpen ? this._renderPhotoScreen() : nothing}
+      ${this._photoArea ? this._renderPhotoScreen() : nothing}
       ${this._menu ? this._renderMenu() : nothing}
       ${this._help ? html`<rt-map-help mode=${this._help} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
       ${this._editSlot !== undefined
@@ -2359,7 +2524,8 @@ export class RoomTilesPanel extends LitElement {
             .doc=${this._doc}
             .area=${this._areaPhotosFor}
             @close=${() => (this._areaPhotosFor = undefined)}
-            @photo-markers=${(e: CustomEvent) => void this._openPhotoEditor(e.detail.photo, e.detail.area)}
+            @photo-markers=${(e: CustomEvent) =>
+              void this._openPhotoEditor(e.detail.area, e.detail.photo, { area: e.detail.area, dialog: this._dialog })}
           ></rt-area-photos>`
         : nothing}
       ${this._popup ? this._renderPopup() : nothing}
@@ -2499,6 +2665,9 @@ export class RoomTilesPanel extends LitElement {
         )}
         ${navRow("mdi:layers-edit", t("menu.layer_editor"), leaving(() => this._openLayerEditor(), !!this._mapEdit))}
         ${navRow("mdi:pencil-ruler", t("menu.map_editor"), leaving(() => this._openMapEditor(), !!this._planEdit))}
+        ${this._doc?.dev_build
+          ? navRow("mdi:image-edit-outline", t("menu.photo_editor"), leaving(() => void this._openPhotoEditor(), !!this._photoArea))
+          : nothing}
         ${navRow("mdi:floor-plan", t("areas.title"), open(() => (this._dialog = "areas")))}
         ${navRow(
           "mdi:washing-machine",
@@ -3554,6 +3723,70 @@ export class RoomTilesPanel extends LitElement {
       display: block;
       font-size: 0.75rem;
       color: var(--rt-text-secondary);
+    }
+    /* the Photo Editor (room photos) */
+    .add-photo input {
+      display: none;
+    }
+    label.add-photo {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .photo-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      color: var(--rt-text-secondary);
+      --mdc-icon-size: 48px;
+    }
+    .photo-empty .pill {
+      --mdc-icon-size: 20px;
+    }
+    .photo-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--rt-tile-border);
+      background: color-mix(in srgb, var(--rt-dialog) 80%, transparent);
+      color: var(--rt-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      --mdc-icon-size: 36px;
+    }
+    .photo-arrow.prev {
+      left: 12px;
+    }
+    .photo-arrow.next {
+      right: 12px;
+    }
+    .pick.photo {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+    }
+    .pick.photo span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pick.photo rt-photo-img {
+      display: block;
+      width: 100%;
     }
     .map-title .of-mode {
       font-weight: 400;
