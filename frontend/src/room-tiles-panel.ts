@@ -1498,36 +1498,41 @@ export class RoomTilesPanel extends LitElement {
     `;
   }
 
-  /** The Photo Editor title's picker: every area's photos (grouped by
-   *  area), then the areas with none yet. */
+  /** The Photo Editor title's picker: this area's photos (the arrows'
+   *  order), then every other area by name with how many photos it has -
+   *  there, on its last edited (else first) photo. */
   private _renderPhotoPicker(): TemplateResult {
     const close = () => (this._photoPick = false);
+    const here = this._photoArea;
     const areas = this._doc?.areas ?? [];
-    const withPhotos = areas.filter((a) => areaPhotos(this._doc, a.id).length);
-    const without = areas.filter((a) => !areaPhotos(this._doc, a.id).length);
+    const a = areas.find((x) => x.id === here);
+    const photos = here ? areaPhotos(this._doc, here) : [];
+    const others = areas.filter((x) => x.id !== here);
     return html`
       <div class="scrim" style="z-index:6" @click=${close}></div>
       <div class="picker" style="z-index:7" role="dialog" aria-label=${t("photos.pick")}>
-        ${withPhotos.map(
-          (a) => html`<div class="pick-head">${a.name}</div>
-            ${areaPhotos(this._doc, a.id).map(
-              (p) => html`<button class="pick photo ${p.id === this._photoOpen ? "selected" : ""}" title=${p.name} @click=${() => this._goPhoto(a.id, p.id)}>
-                <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
-                <span>${p.name}</span>
-              </button>`,
-            )}`,
-        )}
-        ${without.length
-          ? html`<div class="pick-head">${t("photos.without")}</div>
-              ${without.map(
-                (a) => html`<button class="pick ${a.id === this._photoArea && !this._photoOpen ? "selected" : ""}" title=${a.name} @click=${() => this._goPhoto(a.id)}>
-                  ${a.name}
+        ${photos.length
+          ? html`<div class="pick-head">${a?.name ?? here}</div>
+              ${photos.map(
+                (p) => html`<button class="pick photo ${p.id === this._photoOpen ? "selected" : ""}" title=${p.name} @click=${() => this._goPhoto(here!, p.id)}>
+                  <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
+                  <span>${p.name}</span>
                 </button>`,
               )}`
+          : nothing}
+        ${others.length
+          ? html`<div class="pick-head">${t("photos.other_areas")}</div>
+              ${others.map((x) => {
+                const n = areaPhotos(this._doc, x.id).length;
+                return html`<button class="pick" title=${x.name} @click=${() => this._goPhoto(x.id)}>
+                  ${x.name}<span class="pick-map">${n ? tn("photos.n_photos", n) : t("photos.no_photos")}</span>
+                </button>`;
+              })}`
           : nothing}
       </div>
     `;
   }
+
 
   private _openPopup(detail: { entity: string; kind: Tile["kind"]; x: number; y: number }): void {
     this._popup = detail;
