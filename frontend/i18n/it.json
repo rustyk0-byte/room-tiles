@@ -615,7 +615,7 @@
     "layers.ends_none": "mai",
     "layers.ends_tip": "Dove {name} smette di vedersi - vuoto: mai",
     "layers.hint_add": "Spostare la mappa per posizionare il cerchio",
-    "layers.hint_add_photo": "I nuovi indicatori vanno al centro della foto: trascinarli al loro posto",
+    "layers.hint_add_photo": "Toccare la foto dove vanno i nuovi indicatori",
     "layers.hint_box": "Trascinare un riquadro intorno agli indicatori",
     "layers.hint_select": "Toccare per selezionare · trascinare per spostare",
     "layers.insert_here": "Inserisci qui",

@@ -617,7 +617,7 @@
     "layers.ends_none": "aucune",
     "layers.ends_tip": "Où {name} cesse de s'afficher - vide : jamais",
     "layers.hint_add": "Déplacez la carte pour placer le cercle",
-    "layers.hint_add_photo": "Les nouveaux repères vont au centre de la photo : faites-les glisser à leur place",
+    "layers.hint_add_photo": "Touchez la photo là où vont les nouveaux repères",
     "layers.hint_box": "Tracez un cadre autour des repères",
     "layers.hint_select": "Appuyez pour sélectionner · glissez pour déplacer",
     "layers.insert_here": "Insérer ici",

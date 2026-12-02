@@ -615,7 +615,7 @@
     "layers.ends_none": "nunca",
     "layers.ends_tip": "Dónde deja de verse {name} - vacío: no deja de verse",
     "layers.hint_add": "Mueva el mapa para colocar el círculo",
-    "layers.hint_add_photo": "Los marcadores nuevos van al centro de la foto: arrástrelos a su sitio",
+    "layers.hint_add_photo": "Toque la foto donde van los marcadores nuevos",
     "layers.hint_box": "Arrastre un recuadro alrededor de los marcadores",
     "layers.hint_select": "Toque para seleccionar · arrastre para mover",
     "layers.insert_here": "Insertar aquí",

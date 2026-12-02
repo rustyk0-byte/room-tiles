@@ -614,7 +614,7 @@
     "layers.ends_none": "nooit",
     "layers.ends_tip": "Waar {name} niet meer te zien is - leeg: nooit",
     "layers.hint_add": "Verschuif de kaart om de cirkel te plaatsen",
-    "layers.hint_add_photo": "Nieuwe markeringen komen in het midden van de foto: sleep ze naar hun plek",
+    "layers.hint_add_photo": "Tik op de foto waar de nieuwe markeringen komen",
     "layers.hint_box": "Sleep een kader om markeringen",
     "layers.hint_select": "Tik om te selecteren · sleep om te verplaatsen",
     "layers.insert_here": "Hier invoegen",

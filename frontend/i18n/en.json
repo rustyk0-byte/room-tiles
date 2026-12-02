@@ -619,7 +619,7 @@
     "layers.ends_none": "none",
     "layers.ends_tip": "Where {name} stops showing - empty: never",
     "layers.hint_add": "Move the map to put the circle in place",
-    "layers.hint_add_photo": "New markers go in the middle of the photo - drag them into place",
+    "layers.hint_add_photo": "Tap the photo where the new markers go",
     "layers.hint_box": "Drag a box around markers",
     "layers.hint_select": "Tap to select · drag to move",
     "layers.insert_here": "Insert here",

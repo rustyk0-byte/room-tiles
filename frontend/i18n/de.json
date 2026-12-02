@@ -614,7 +614,7 @@
     "layers.ends_none": "keins",
     "layers.ends_tip": "Wo {name} nicht mehr erscheint - leer: nie",
     "layers.hint_add": "Die Karte verschieben, um den Kreis zu platzieren",
-    "layers.hint_add_photo": "Neue Marker kommen in die Mitte des Fotos - an ihren Platz ziehen",
+    "layers.hint_add_photo": "Auf das Foto tippen, wo die neuen Marker hinkommen",
     "layers.hint_box": "Einen Rahmen um Marker ziehen",
     "layers.hint_select": "Tippen zum Auswählen · ziehen zum Verschieben",
     "layers.insert_here": "Hier einfügen",
