@@ -1,5 +1,7 @@
-"""Room photos (photos.py): the picture kept is upright, sRGB, at most 2048
-px and carries nothing of the original's metadata; a photo's markers,
+"""Room photos (photos.py): the picture kept is whole, upright, sRGB, at
+most 2560 px a side and carries nothing of the original's metadata; the
+frame chosen is data, and each screen's shape gets the frame widened with
+the picture around it; a photo's markers,
 links and pins live in it; an area's photos are swiped through in order."""
 
 from __future__ import annotations
@@ -35,10 +37,11 @@ def _gps_exif(orientation: int = 1) -> Image.Exif:
 # ---- the picture --------------------------------------------------------------------
 
 
-def test_a_phone_photo_is_kept_upright_cropped_and_without_metadata() -> None:
+def test_a_phone_photo_is_kept_whole_upright_and_without_metadata() -> None:
     raw = _jpeg(4032, 3024, _gps_exif(orientation=6))  # (taken holding the phone upright: 3024 x 4032)
-    jpeg, size = photos.process(raw)
-    assert size == (2048, 1104)  # the panels' shape, 2048 wide
+    jpeg, size, frame = photos.process(raw)
+    assert size == (1920, 2560)  # whole and upright, 2560 its longer side
+    assert frame == (0, 762, 1920, 1035) and frame[2] / frame[3] == pytest.approx(1024 / 552, abs=0.002)
     im = Image.open(io.BytesIO(jpeg))
     assert im.format == "JPEG" and im.size == size
     assert not im.getexif() and "exif" not in im.info and "icc_profile" not in im.info
@@ -53,22 +56,40 @@ def test_the_crop_keeps_the_panels_shape() -> None:
     assert photos.crop_box(4000, 1000, (0.0, 0.0, 1.0, 1.0)) == (1072, 0, 2927, 1000)
     # none: the largest centered
     assert photos.crop_box(1024, 1024, None) == (0, 236, 1024, 788)
-    # cropped in the picture: what was there
-    left = Image.new("RGB", (400, 300), (255, 0, 0))
-    left.paste((0, 0, 255), (200, 0, 400, 300))
+    # the frame is data: the picture stays whole, never made bigger
+    _jpeg_, size, frame = photos.process(_jpeg(400, 300), (0.5, 0.0, 0.5, 1.0))
+    assert size == (400, 300) and frame == (200, 96, 200, 108)
+
+
+def test_each_screen_shows_the_frame_widened(tmp_path) -> None:
+    size, frame = (2560, 1920), (1000, 600, 1024, 552)
+    # the panels' shape: just the frame
+    assert photos.view_box(size, frame, (1024, 552)) == pytest.approx((1000, 600, 2024, 1152))
+    # a 4:3 screen: taller, with the picture above and below
+    assert photos.view_box(size, frame, (800, 600)) == pytest.approx((1000, 492, 2024, 1260))
+    # a 16:10 one at the picture's top edge: moved down to stay inside
+    assert photos.view_box(size, (1000, 0, 1024, 552), (1280, 800)) == pytest.approx((1000, 0, 2024, 640))
+    # a wide screen, a narrow picture: the frame trimmed (the picture ran out)
+    assert photos.view_box((1100, 1000), (0, 0, 1024, 552), (2000, 552)) == pytest.approx((0, 124.2, 1100, 427.8))
+    # the right pixels: the frame's middle is the screen's middle
+    pic = Image.new("RGB", (400, 300), (255, 0, 0))
+    pic.paste((0, 0, 255), (200, 0, 400, 300))
     out = io.BytesIO()
-    left.save(out, "JPEG")
-    jpeg, size = photos.process(out.getvalue(), (0.5, 0.0, 0.5, 1.0))
-    assert size == (200, 108)  # (never made bigger)
-    r, g, b = Image.open(io.BytesIO(jpeg)).getpixel((100, 54))
-    assert b > 200 and r < 60
+    pic.save(out, "JPEG")
+    jpeg, size, _frame = photos.process(out.getvalue())
+    photos.save(tmp_path, "p.jpg", jpeg)
+    thumb = Image.open(io.BytesIO(photos.read(tmp_path, "p.jpg", "thumb", (200, 96, 200, 108))))
+    r, g, b = thumb.getpixel((240, 129))
+    assert b > 200 and r < 60  # (the frame is on the blue half)
+    assert photos.shape_of("panel") == (1024, 552) and photos.shape_of("800x480") == (800, 480)
+    assert photos.shape_of("full") is None and photos.shape_of("9999x480") is None and photos.shape_of("8x8") is None
 
 
 def test_a_small_png_with_transparency() -> None:
     out = io.BytesIO()
     Image.new("RGBA", (640, 480), (0, 0, 0, 0)).save(out, "PNG")
-    jpeg, size = photos.process(out.getvalue())
-    assert size == (640, 345)
+    jpeg, size, _frame = photos.process(out.getvalue())
+    assert size == (640, 480)
     assert Image.open(io.BytesIO(jpeg)).getpixel((10, 10)) == (255, 255, 255)  # transparent -> white
 
 
@@ -80,13 +101,16 @@ def test_not_a_picture() -> None:
 
 
 def test_sizes_are_made_once(tmp_path) -> None:
-    jpeg, _size = photos.process(_jpeg(3000, 2000))
+    jpeg, _size, frame = photos.process(_jpeg(3000, 2000))
     name = photos.file_name("photo_a1b2c3d4", jpeg)
     photos.save(tmp_path, name, jpeg)
-    panel = Image.open(io.BytesIO(photos.read(tmp_path, name, "panel")))
+    panel = Image.open(io.BytesIO(photos.read(tmp_path, name, "panel", frame)))
     assert panel.size == (1024, 552)  # exactly the panel's view
-    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "thumb"))).size == (480, 259)
-    assert len(list((tmp_path / photos.CACHE).iterdir())) == 2
+    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "thumb", frame))).size == (480, 259)
+    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "800x480", frame))).size == (800, 480)  # another screen
+    assert len(list((tmp_path / photos.CACHE).iterdir())) == 3
+    photos.read(tmp_path, name, "panel", (0, 0, 1024, 552))  # a new frame: the old frame's panel picture goes
+    assert len(list((tmp_path / photos.CACHE).iterdir())) == 3
     photos.delete(tmp_path, name)
     assert not list(tmp_path.glob("*.jpg")) and not list((tmp_path / photos.CACHE).iterdir())
 
@@ -190,13 +214,22 @@ async def test_upload_view_and_remove(hass: HomeAssistant, entry, tmp_path, hass
     client = await hass_client()
     resp = await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office", data=_jpeg(4000, 3000, _gps_exif()))
     body = await resp.json()
-    assert body["ok"] and body["size"] == [2048, 1104]
+    assert body["ok"] and body["size"] == [2560, 1920]
     photo = entry.runtime_data.data.photo(body["photo"])
     assert photo.area == "office" and (tmp_path / photo.file).is_file()
+    assert photo.crop == (0, 270, 2560, 1380)  # the largest centered frame
     assert entry.runtime_data.payload()["photos"][0]["id"] == photo.id
 
     resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=panel")
     assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (1024, 552)
+    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=800x480")
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (800, 480)
+    assert (await client.get(f"/api/room_tiles/photo/{photo.file}?size=99999x1")).status == 400
+    # a new frame (set_photo)
+    await hass.services.async_call(DOMAIN, "set_photo", {"photo": photo.id, "crop": [0, 0, 1280, 690]}, blocking=True)
+    assert entry.runtime_data.data.photo(photo.id).bounds == (0, 0, 1280, 690)
+    with pytest.raises(ServiceValidationError):  # (outside the picture)
+        await hass.services.async_call(DOMAIN, "set_photo", {"photo": photo.id, "crop": [2000, 0, 1280, 690]}, blocking=True)
     bad = await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office&crop=1,2", data=_jpeg(10, 10))
     assert (await bad.json())["error"] == "refused"
     assert (await client.get("/api/room_tiles/photo/photo_zzzzzzzz-0123abcd.jpg")).status == 404

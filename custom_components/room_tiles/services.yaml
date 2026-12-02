@@ -414,6 +414,10 @@ set_photo:
     area:
       selector:
         area:
+    crop:
+      example: "[0, 112, 2560, 1380]"
+      selector:
+        object:
     links:
       example: '[{"to": "photo_e5f6a7b8", "at": [2000, 768], "label": ""}]'
       selector:

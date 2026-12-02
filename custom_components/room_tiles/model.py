@@ -534,8 +534,13 @@ class PhotoTile:
 @dataclass
 class Photo:
     """A photo of a room, with markers on what's in it (a lamp's marker on
-    the lamp). Shown whole - never zoomed - so it has one marker layer.
-    Coordinates are the picture's own pixels (`size`, as stored).
+    the lamp). Never zoomed, so it has one marker layer. The stored picture
+    is the whole photo (`size`, at most photos.ORIGINAL_MAX px a side);
+    `crop` (x, y, width, height) is the frame chosen when it was added - the
+    part every screen shows, widened with the picture around it where a
+    screen's shape is different. Coordinates (markers, links) are the
+    stored picture's pixels, so a marker stays on its lamp whatever part a
+    screen shows.
 
     Every photo is in an area; an area's photos, in `photos` order, are what
     a swipe (or the arrows) goes through - photos taken turning on one spot,
@@ -549,14 +554,22 @@ class Photo:
     file: str
     size: tuple[int, int]
     area: str
+    crop: tuple[int, int, int, int] = (0, 0, 0, 0)  # (0 size: the whole picture)
     markers: list[Marker] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
     pins: list[PhotoPin] = field(default_factory=list)
     tiles: list[PhotoTile] = field(default_factory=list)
 
     @property
+    def frame(self) -> tuple[int, int, int, int]:
+        """The crop (x, y, width, height); the whole picture when none is set."""
+        _, _, w, h = self.crop
+        return self.crop if w and h else (0, 0, self.size[0], self.size[1])
+
+    @property
     def bounds(self) -> tuple[float, float, float, float]:
-        return (0.0, 0.0, float(self.size[0]), float(self.size[1]))
+        x, y, w, h = self.frame
+        return (float(x), float(y), float(x + w), float(y + h))
 
     @property
     def layers(self) -> list[Layer]:
@@ -571,6 +584,16 @@ class Photo:
         size = d.get("size")
         if not (isinstance(size, (list, tuple)) and len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size)):
             raise ModelError(f"photo '{pid}' needs a size [width, height]")
+        crop = d.get("crop") or [0, 0, 0, 0]
+        if not (
+            isinstance(crop, (list, tuple))
+            and len(crop) == 4
+            and all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in crop)
+            and crop[0] + crop[2] <= size[0]
+            and crop[1] + crop[3] <= size[1]
+            and (crop[2] > 0) == (crop[3] > 0)
+        ):
+            raise ModelError(f"photo '{pid}' has a crop outside its picture")
         name = " ".join(_req(d, "name", str).split())
         if not name:
             raise ModelError("a photo needs a name")
@@ -584,6 +607,7 @@ class Photo:
             file=file,
             size=(size[0], size[1]),
             area=_req(d, "area", str),
+            crop=(crop[0], crop[1], crop[2], crop[3]),
             markers=markers,
             links=[Link.from_dict(lk) for lk in d.get("links") or []],
             pins=[PhotoPin.from_dict(p) for p in d.get("pins") or []],
@@ -597,6 +621,7 @@ class Photo:
             "file": self.file,
             "size": list(self.size),
             "area": self.area,
+            "crop": list(self.frame),
             "markers": [m.as_dict() for m in self.markers],
             "links": [lk.as_dict() for lk in self.links],
             "pins": [p.as_dict() for p in self.pins],

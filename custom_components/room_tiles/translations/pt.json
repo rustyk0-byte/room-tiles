@@ -482,7 +482,7 @@
     },
     "set_photo": {
       "name": "Definir foto",
-      "description": "Altera o nome, a área, as ligações ou os pinos de uma foto. Os campos não indicados mantêm-se.",
+      "description": "Altera o nome, a área, o recorte, as ligações ou os pinos de uma foto. Os campos não indicados mantêm-se.",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -495,6 +495,10 @@
         "area": {
           "name": "Área",
           "description": "A área que a foto mostra."
+        },
+        "crop": {
+          "name": "Recorte",
+          "description": "A parte da imagem mostrada por cada ecrã: x, y, largura e altura em píxeis da imagem."
         },
         "links": {
           "name": "Ligações",

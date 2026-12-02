@@ -482,7 +482,7 @@
     },
     "set_photo": {
       "name": "Définir la photo",
-      "description": "Modifie le nom, la zone, les liens ou les épingles d'une photo. Les champs non indiqués sont conservés.",
+      "description": "Modifie le nom, la zone, le recadrage, les liens ou les épingles d'une photo. Les champs non indiqués sont conservés.",
       "fields": {
         "photo": {
           "name": "Photo",
@@ -495,6 +495,10 @@
         "area": {
           "name": "Zone",
           "description": "La zone que montre la photo."
+        },
+        "crop": {
+          "name": "Recadrage",
+          "description": "La partie de l'image affichée par chaque écran : x, y, largeur et hauteur en pixels de l'image."
         },
         "links": {
           "name": "Liens",

@@ -482,7 +482,7 @@
     },
     "set_photo": {
       "name": "Foto setzen",
-      "description": "Ändert Namen, Bereich, Verknüpfungen oder Stecknadeln eines Fotos. Nicht angegebene Felder bleiben erhalten.",
+      "description": "Ändert Namen, Bereich, Ausschnitt, Verknüpfungen oder Stecknadeln eines Fotos. Nicht angegebene Felder bleiben erhalten.",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -495,6 +495,10 @@
         "area": {
           "name": "Bereich",
           "description": "Der Bereich, den das Foto zeigt."
+        },
+        "crop": {
+          "name": "Ausschnitt",
+          "description": "Der Teil des Bildes, den jeder Bildschirm zeigt: x, y, Breite und Höhe in Pixeln des Bildes."
         },
         "links": {
           "name": "Verknüpfungen",

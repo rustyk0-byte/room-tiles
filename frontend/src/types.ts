@@ -283,15 +283,18 @@ export interface RecordingView {
   opened: boolean; // Open GitHub was pressed: "Did the report go through?"
 }
 
-/** A room photo (model.py Photo): its picture is `file` (photos.ts photoUrl);
- *  coordinates are the stored picture's pixels (`size`). An area's photos,
- *  in the doc's order, are what a swipe goes through. */
+/** A room photo (model.py Photo): its picture is `file` (photos.ts photoUrl),
+ *  the whole photo; `crop` (x, y, width, height) is the frame chosen - what
+ *  every screen shows, widened where its shape is different (photos.ts
+ *  viewBox). Coordinates are the stored picture's pixels (`size`). An area's
+ *  photos, in the doc's order, are what a swipe goes through. */
 export interface PhotoData {
   id: string;
   name: string;
   file: string;
   size: [number, number];
   area: string;
+  crop: [number, number, number, number];
   markers: { id: string; map: string; entity: string; x: number; y: number; layer: string; show_name: boolean }[];
   links: { to: string; at: [number, number]; label: string }[];
   pins: { map: string; x: number; y: number }[];

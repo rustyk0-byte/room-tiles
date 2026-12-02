@@ -1,7 +1,7 @@
 // Room photos on the dashboard: an area's photos (order = swipe order),
 // and the crop - always the panels' shape, inside the picture.
 import { describe, expect, it } from "vitest";
-import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, reorder } from "./photos";
+import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, photoPath, reorder, viewBox } from "./photos";
 import type { PhotoData, RoomTilesDoc } from "./types";
 
 const photo = (id: string, area: string): PhotoData => ({
@@ -10,6 +10,7 @@ const photo = (id: string, area: string): PhotoData => ({
   file: `${id}-0123abcd.jpg`,
   size: [2048, 1104],
   area,
+  crop: [0, 0, 2048, 1104],
   markers: [],
   links: [],
   pins: [],
@@ -73,5 +74,29 @@ describe("the crop", () => {
     expect(f.y).toBeCloseTo(0.25);
     expect(f.x + f.w).toBeLessThanOrEqual(1 + 1e-9);
     expect(f.y + c._h(f.w)).toBeLessThanOrEqual(1 + 1e-9);
+  });
+});
+
+// MIRRORED: the same cases as tests/test_photos.py test_each_screen_shows_the_frame_widened
+describe("what a screen shows", () => {
+  const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(v).toBeCloseTo(want[i], 6));
+  it("the panels' shape: just the frame", () => {
+    near(viewBox([2560, 1920], [1000, 600, 1024, 552], [1024, 552]), [1000, 600, 2024, 1152]);
+  });
+  it("a 4:3 screen: the picture above and below the frame", () => {
+    near(viewBox([2560, 1920], [1000, 600, 1024, 552], [800, 600]), [1000, 492, 2024, 1260]);
+  });
+  it("at the picture's edge: moved to stay inside", () => {
+    near(viewBox([2560, 1920], [1000, 0, 1024, 552], [1280, 800]), [1000, 0, 2024, 640]);
+  });
+  it("the picture ran out: the frame trimmed", () => {
+    near(viewBox([1100, 1000], [0, 0, 1024, 552], [2000, 552]), [0, 124.2, 1100, 427.8]);
+  });
+  it("no frame: the whole picture", () => {
+    near(viewBox([1000, 500], [0, 0, 0, 0], [1000, 500]), [0, 0, 1000, 500]);
+  });
+  it("a sized picture's address has the frame; the whole picture's doesn't", () => {
+    expect(photoPath("p-0123abcd.jpg", "thumb", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=thumb&frame=1_2_3_4");
+    expect(photoPath("p-0123abcd.jpg", "full", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=full");
   });
 });

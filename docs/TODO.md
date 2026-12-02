@@ -271,14 +271,16 @@ settings). Nothing left.
   only until they're done; panel firmware on a branch until tried on the
   hardware; docs/DESIGN.md "Room photos"):
   1. Storage, upload, picture sizes, services - done. Dashboard: each
-     area's Photos (add with crop, rename, order, delete) - done.
+     area's Photos (add with a frame, rename, order, delete) - done. The
+     picture kept whole, the frame as data, each screen's shape its own
+     view of it - done.
   2. Style test on real photos at the panels' resolution: plain JPEG,
-     "natural", "themed" - sizes and looks side by side; pick one.
-  3. Dashboard: add (with its crop to the panels' shape) / name / order /
-     delete photos per area; the photo
-     view (fitted, markers, swipe + arrows through the area's photos,
+     "natural", "themed" - done: plain JPEG ("themed" maybe later, made
+     from the same picture).
+  3. Dashboard: the photo
+     view (the window's view of the frame, markers, swipe + arrows through the area's photos,
      links, Back); markers placed with the Layer editor; Photo tile; a
-     photo's camera marker on the maps.
+     photo's camera marker on the maps; change a photo's frame.
   4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
      photos either side fetched ahead; same view and taps. Decoded by the
      P4's JPEG engine, never LVGL's software decoder - prove it on the

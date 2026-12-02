@@ -4,8 +4,10 @@
 // - <rt-area-photos>: an area's photos - add (with <rt-photo-crop>), rename,
 //   order (the order a swipe goes through them), delete. Each acts at once,
 //   like adding / ordering / deleting maps;
-// - <rt-photo-crop>: a new photo's crop - a frame in the panels' shape
-//   (1024 x 552: what fills a panel's screen), moved and resized over it.
+// - <rt-photo-crop>: a new photo's frame - in the panels' shape (1024 x 552:
+//   what fills a panel's screen), moved and resized over it. The picture is
+//   kept whole; the frame is data (PhotoData.crop) and a screen of another
+//   shape shows it widened with the picture around it (viewBox).
 
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
@@ -17,19 +19,33 @@ export const PHOTO_UPLOAD_URL = "/api/room_tiles/photo";
 /** a panel's photo view: the screen below its top bar (photos.py PANEL) */
 export const PHOTO_ASPECT = 1024 / 552;
 
-export type PhotoSize = "full" | "thumb" | "panel";
+/** `full` (the whole picture), `thumb`, `panel` or a screen's "<w>x<h>" */
+export type PhotoSize = string;
 
 const loaded = new Map<string, Promise<string>>();
 
+/** The address of a photo's picture at a size. A sized picture shows the
+ *  frame, so the frame is in its address: a new frame, a new address (the
+ *  file view's answers are cached for good). */
+export function photoPath(file: string, size: PhotoSize, crop?: readonly number[]): string {
+  const frame = size !== "full" && crop ? `&frame=${crop.join("_")}` : "";
+  return `${PHOTO_UPLOAD_URL}/${file}?size=${size}${frame}`;
+}
+
 /** A photo's picture as a URL an <img> can show (an object URL: the file
  *  view needs the user's sign-in). Fetched once per page. */
-export function photoUrl(hass: HomeAssistant, file: string, size: PhotoSize = "full"): Promise<string> {
-  const key = `${file}|${size}`;
+export function photoUrl(
+  hass: HomeAssistant,
+  file: string,
+  size: PhotoSize = "full",
+  crop?: readonly number[],
+): Promise<string> {
+  const key = photoPath(file, size, crop);
   let p = loaded.get(key);
   if (!p) {
     p = (async () => {
       if (!hass.fetchWithAuth) throw new Error("no sign-in");
-      const res = await hass.fetchWithAuth(`${PHOTO_UPLOAD_URL}/${file}?size=${size}`);
+      const res = await hass.fetchWithAuth(key);
       if (!res.ok) throw new Error(String(res.status));
       return URL.createObjectURL(await res.blob());
     })();
@@ -37,6 +53,36 @@ export function photoUrl(hass: HomeAssistant, file: string, size: PhotoSize = "f
     loaded.set(key, p);
   }
   return p;
+}
+
+/** The part of the picture (left, top, right, bottom) a screen of this
+ *  shape shows: the frame, widened on its short side to the screen's shape
+ *  with the picture around it (centered on the frame, moved to stay inside
+ *  the picture); where the picture is too small, the frame trimmed evenly.
+ *  MIRRORED in photos.py view_box. */
+export function viewBox(
+  size: readonly [number, number],
+  crop: readonly [number, number, number, number],
+  shape: readonly [number, number],
+): [number, number, number, number] {
+  const [w, h] = size;
+  const [fx, fy, fw, fh] = crop[2] && crop[3] ? crop : [0, 0, w, h];
+  const want = shape[0] / shape[1];
+  let vw: number, vh: number;
+  if (fw / fh < want) {
+    // the screen is wider: widen
+    vh = fh;
+    vw = vh * want;
+    if (vw > w) [vw, vh] = [w, w / want];
+  } else {
+    // taller: heighten
+    vw = fw;
+    vh = vw / want;
+    if (vh > h) [vw, vh] = [h * want, h];
+  }
+  const left = Math.min(Math.max(fx + fw / 2 - vw / 2, 0), w - vw);
+  const top = Math.min(Math.max(fy + fh / 2 - vh / 2, 0), h - vh);
+  return [left, top, left + vw, top + vh];
 }
 
 /** An area's photos, in swipe order. */
@@ -56,21 +102,23 @@ export class RtPhotoImg extends LitElement {
     hass: { attribute: false },
     file: { type: String },
     size: { type: String },
+    crop: { attribute: false },
     _src: { state: true },
   };
 
   hass?: HomeAssistant;
   file = "";
   size: PhotoSize = "thumb";
+  crop?: readonly number[]; // (the photo's frame - a sized picture shows it)
   private _src = "";
   private _for = "";
 
   protected updated(): void {
-    const key = `${this.file}|${this.size}`;
+    const key = photoPath(this.file, this.size, this.crop);
     if (!this.hass || !this.file || key === this._for) return;
     this._for = key;
     this._src = "";
-    photoUrl(this.hass, this.file, this.size).then(
+    photoUrl(this.hass, this.file, this.size, this.crop).then(
       (src) => this._for === key && (this._src = src),
       () => undefined,
     );
@@ -190,7 +238,7 @@ export class RtAreaPhotos extends LitElement {
           ${photos.length
             ? photos.map(
                 (p, i) => html`<div class="photo">
-                  <rt-photo-img .hass=${this.hass} .file=${p.file} size="thumb"></rt-photo-img>
+                  <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
                   <div class="names">
                     ${this._renaming === p.id
                       ? html`<input

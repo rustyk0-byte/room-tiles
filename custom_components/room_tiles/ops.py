@@ -755,25 +755,34 @@ def check_new_photo(data: RoomTilesData, name: str, area: str) -> None:
 
 
 def add_photo(
-    data: RoomTilesData, name: str, file: str, size: tuple[int, int], area: str, photo_id: str | None = None
+    data: RoomTilesData,
+    name: str,
+    file: str,
+    size: tuple[int, int],
+    area: str,
+    photo_id: str | None = None,
+    crop: tuple[int, int, int, int] | None = None,
 ) -> tuple[tuple[str, ...], str]:
-    """A new photo (its picture already saved as `file`), the last of its
-    area's photos."""
+    """A new photo (its picture already saved as `file`; `crop` its frame,
+    none: the whole picture), the last of its area's photos."""
     check_new_photo(data, name, area)
     pid = photo_id or f"photo_{uuid.uuid4().hex[:8]}"
     if data.view(pid) is not None:
         raise ModelError(f"'{pid}' already exists")
-    data.photos.append(Photo(id=pid, name=" ".join(name.split()), file=file, size=(int(size[0]), int(size[1])), area=area))
+    photo = Photo.from_dict(
+        {"id": pid, "name": name, "file": file, "size": [int(v) for v in size], "area": area, "crop": list(crop or (0, 0, 0, 0))}
+    )
+    data.photos.append(photo)
     return (SECTION_PHOTOS,), pid
 
 
 # what set_photo may change; id / file / size / markers are not part of it
-PHOTO_FIELDS = ("name", "area", "links", "pins")
+PHOTO_FIELDS = ("name", "area", "crop", "links", "pins")
 
 
 def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ...]:
-    """Change a photo's name, area (it becomes that area's last), links or
-    pins."""
+    """Change a photo's name, area (it becomes that area's last), crop
+    (x, y, width, height in the picture's pixels), links or pins."""
     photo = data.photo(photo_id)
     if photo is None:
         raise ModelError(f"no photo '{photo_id}'")

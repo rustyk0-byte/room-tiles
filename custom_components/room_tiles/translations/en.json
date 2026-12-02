@@ -434,7 +434,7 @@
     },
     "set_photo": {
       "name": "Set photo",
-      "description": "Changes a photo's name, area, links or pins. Fields not given are kept.",
+      "description": "Changes a photo's name, area, crop, links or pins. Fields not given are kept.",
       "fields": {
         "photo": {
           "name": "Photo",
@@ -447,6 +447,10 @@
         "area": {
           "name": "Area",
           "description": "The area the photo shows."
+        },
+        "crop": {
+          "name": "Crop",
+          "description": "The part of the picture every screen shows: x, y, width and height in the picture's pixels."
         },
         "links": {
           "name": "Links",

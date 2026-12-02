@@ -1,20 +1,25 @@
 """Room photos: the pictures (docs/DESIGN.md "Room photos").
 
-A photo's data (name, area, markers, links...) is a model.Photo in the
-document; its picture is a file in <config>/room_tiles_photos/:
+A photo's data (name, area, crop, markers, links...) is a model.Photo in
+the document; its picture is a file in <config>/room_tiles_photos/:
 
 - **Added** from the dashboard (PhotoUploadView: an admin POSTs the file
-  and the crop chosen). Turned upright (EXIF orientation), its colors made
-  sRGB, cropped to the panels' photo view (ASPECT, 1024 x 552 - it fills a
-  panel's screen), scaled to at most MASTER px wide and saved as a plain
+  and the frame chosen). Turned upright (EXIF orientation), its colors made
+  sRGB, scaled to at most ORIGINAL_MAX px a side and saved whole as a plain
   (baseline) JPEG with no metadata at all - no EXIF, no GPS, no camera
-  details: these are pictures of the inside of someone's home. Only the
-  cropped picture is kept (another crop = the photo replaced).
+  details: these are pictures of the inside of someone's home.
+- **Framed**, not cut: the frame chosen (the photo's `crop`, in today's
+  panels' shape) is data. Every screen shows that frame, widened with the
+  picture around it where its shape is different (view_box) - a screen of
+  another shape, or a new panel, needs no photo added again, and markers
+  (in the stored picture's pixels) stay on what they mark.
 - **Named** `<photo id>-<first 8 hex of its SHA-256>.jpg`: a new picture is
   a new name, so a cached old one is never shown.
-- **Sizes** (PhotoFileView, `?size=`): `full` (the stored picture), `thumb`
-  (a tile's picture) and `panel` (exactly 1024 x 552 - a panel never
-  scales). Made on first ask and kept in `.cache/`.
+- **Sizes** (PhotoFileView, `?size=`): `full` (the stored picture, whole),
+  `thumb` (a list's or tile's picture), `panel` (1024 x 552, today's panels'
+  photo view) or any `<w>x<h>` (another screen's) - a screen never scales.
+  Made on first ask and kept in `.cache/` (the frame in the name: a new
+  frame, new files).
 - **Kept** in HA's config folder, so HA's backups have them; never in
   Room Tiles' exports, reports or diagnostics. A removed photo's files go
   with it; nothing else deletes them (a removal copy imported later still
@@ -41,13 +46,14 @@ _LOGGER = logging.getLogger(__name__)
 
 DIR_NAME = "room_tiles_photos"  # (in HA's config folder)
 CACHE = ".cache"
-PANEL = (1024, 552)  # a panel's photo view: the screen below its top bar
-MASTER = 2048  # px, the stored picture's width at most (2048 x 1104)
-QUALITY = 85  # (the stored picture)
+PANEL = (1024, 552)  # a panel's photo view: the screen below its top bar - the frame's shape
+ORIGINAL_MAX = 2560  # px, the stored picture's longer side at most (more than any panel's screen)
+QUALITY = 85  # (the stored picture: ~0.5-1 MB)
 PANEL_QUALITY = 80  # (panel and thumb sizes: ~85 KB a panel picture - no visible difference at 1024 x 552)
 MAX_UPLOAD = 16 * 1024 * 1024  # (HA's own request limit)
 MAX_PIXELS = 60_000_000  # bigger than any phone's photo; refuses a "decompression bomb"
 SIZES: dict[str, tuple[int, int]] = {"thumb": (480, 259), "panel": PANEL}
+MIN_SIDE = 64  # (a `<w>x<h>` size: each side MIN_SIDE..ORIGINAL_MAX)
 
 UPLOAD_URL = "/api/room_tiles/photo"
 FILE_URL = "/api/room_tiles/photo/{file}"
@@ -57,9 +63,10 @@ FILE_URL = "/api/room_tiles/photo/{file}"
 
 
 def crop_box(w: int, h: int, crop: tuple[float, float, float, float] | None) -> tuple[int, int, int, int]:
-    """The crop (x, y, width, height as fractions of the upright picture; None:
-    the largest centered one) as a pixel box with exactly the panels' shape -
-    trimmed evenly on the side that's too long, kept inside the picture."""
+    """The frame chosen (x, y, width, height as fractions of the upright
+    picture; None: the largest centered one) as a pixel box (left, top,
+    right, bottom) with exactly the panels' shape - trimmed evenly on the
+    side that's too long, kept inside the picture."""
     if crop is None:
         cx, cy, cw, ch = 0.0, 0.0, 1.0, 1.0
     else:
@@ -78,8 +85,11 @@ def crop_box(w: int, h: int, crop: tuple[float, float, float, float] | None) -> 
     return (ix, iy, ix + iw, iy + ih)
 
 
-def process(raw: bytes, crop: tuple[float, float, float, float] | None = None) -> tuple[bytes, tuple[int, int]] | str:
-    """An uploaded file -> (the JPEG to keep, its size), or an error code:
+def process(
+    raw: bytes, crop: tuple[float, float, float, float] | None = None
+) -> tuple[bytes, tuple[int, int], tuple[int, int, int, int]] | str:
+    """An uploaded file -> (the JPEG to keep - the whole picture, its size,
+    the frame in its pixels: x, y, width, height), or an error code:
     "format" (not a picture Room Tiles reads) / "too_big". `crop`: see
     crop_box."""
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -91,7 +101,7 @@ def process(raw: bytes, crop: tuple[float, float, float, float] | None = None) -
         if im.width * im.height > MAX_PIXELS:
             return "too_big"
         if im.format in ("JPEG", "MPO"):
-            im.draft("RGB", (MASTER, MASTER))  # (decodes at 1/2, 1/4... - far faster)
+            im.draft("RGB", (ORIGINAL_MAX, ORIGINAL_MAX))  # (decodes at 1/2, 1/4... - far faster)
         im = ImageOps.exif_transpose(im)
         im = _srgb(im)
         if im.mode in ("RGBA", "LA", "P"):
@@ -99,14 +109,16 @@ def process(raw: bytes, crop: tuple[float, float, float, float] | None = None) -
             flat = Image.new("RGB", im.size, (255, 255, 255))
             flat.paste(im, mask=im.getchannel("A"))
             im = flat
-        im = im.convert("RGB").crop(crop_box(im.width, im.height, crop))
-        if im.width > MASTER:
-            im = im.resize((MASTER, round(MASTER * PANEL[1] / PANEL[0])), Image.Resampling.LANCZOS)
+        im = im.convert("RGB")
+        if max(im.size) > ORIGINAL_MAX:
+            k = ORIGINAL_MAX / max(im.size)
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.Resampling.LANCZOS)
+        left, top, right, bottom = crop_box(im.width, im.height, crop)
         out = io.BytesIO()
         # (baseline, not progressive: the panels' JPEG decoder reads baseline only;
         # nothing of the original's metadata is passed on)
         im.save(out, "JPEG", quality=QUALITY, optimize=True)
-        return out.getvalue(), (im.width, im.height)
+        return out.getvalue(), (im.width, im.height), (left, top, right - left, bottom - top)
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
         return "format"
 
@@ -153,26 +165,73 @@ def delete(folder: Path, name: str) -> None:
             pass
 
 
-def read(folder: Path, name: str, size: str) -> bytes | None:
-    """The picture at a size (made once, then kept), or None: no such file."""
+def view_box(
+    size: tuple[int, int], frame: tuple[int, int, int, int], shape: tuple[int, int]
+) -> tuple[float, float, float, float]:
+    """The part of the picture (left, top, right, bottom) a screen of this
+    shape (width, height) shows: the frame, widened on its short side to the
+    screen's shape with the picture around it (centered on the frame, moved
+    to stay inside the picture). Where the picture is too small for that,
+    the frame is trimmed evenly instead. MIRRORED in frontend/src/photos.ts
+    viewBox."""
+    w, h = size
+    fx, fy, fw, fh = frame
+    want = shape[0] / shape[1]
+    if fw / fh < want:  # the screen is wider: widen
+        vh = fh
+        vw = vh * want
+        if vw > w:
+            vw, vh = w, w / want
+    else:  # taller: heighten
+        vw = fw
+        vh = vw / want
+        if vh > h:
+            vw, vh = h * want, h
+    cx, cy = fx + fw / 2, fy + fh / 2
+    left = min(max(cx - vw / 2, 0.0), w - vw)
+    top = min(max(cy - vh / 2, 0.0), h - vh)
+    return (left, top, left + vw, top + vh)
+
+
+def shape_of(size: str) -> tuple[int, int] | None:
+    """A `?size=` name or "<w>x<h>" -> (width, height); None: not a size
+    (`full` included)."""
+    if size in SIZES:
+        return SIZES[size]
+    w, _, h = size.partition("x")
+    if not (w.isdigit() and h.isdigit()):
+        return None
+    shape = (int(w), int(h))
+    return shape if all(MIN_SIDE <= v <= ORIGINAL_MAX for v in shape) else None
+
+
+def read(folder: Path, name: str, size: str, frame: tuple[int, int, int, int] | None = None) -> bytes | None:
+    """The picture at a size (made once, then kept), or None: no such file.
+    `frame`: the photo's (model.Photo.frame; none: the whole picture)."""
     src = folder / name
     if not src.is_file():
         return None
-    if size not in SIZES:
+    shape = shape_of(size)
+    if shape is None:
         return src.read_bytes()
     stem = name.removesuffix(".jpg")
-    kept = folder / CACHE / f"{stem}-{size}.jpg"
+    tag = f"{shape[0]}x{shape[1]}"
+    kept_name = f"{stem}-{tag}-{'_'.join(map(str, frame)) if frame else 'all'}.jpg"
+    kept = folder / CACHE / kept_name
     if kept.is_file():
         return kept.read_bytes()
     from PIL import Image
 
     with Image.open(src) as im:
-        im.draft("RGB", SIZES[size])
-        im = im.convert("RGB").resize(SIZES[size], Image.Resampling.LANCZOS)  # (same shape: an exact size)
+        box = view_box(im.size, frame or (0, 0, *im.size), shape)
+        im = im.convert("RGB").resize(shape, Image.Resampling.LANCZOS, box=box)  # (exactly the screen's size)
         out = io.BytesIO()
         im.save(out, "JPEG", quality=PANEL_QUALITY, optimize=True)
     jpeg = out.getvalue()
-    save(folder / CACHE, kept.name, jpeg)
+    save(folder / CACHE, kept_name, jpeg)
+    for old in (folder / CACHE).glob(f"{stem}-{tag}-*.jpg"):  # (an older frame's)
+        if old.name != kept_name:
+            old.unlink(missing_ok=True)
     return jpeg
 
 
@@ -201,8 +260,8 @@ def folder_of(hass: HomeAssistant) -> Path:
 
 class PhotoUploadView(HomeAssistantView):
     """POST a photo (the file as the body) - an admin's. Query: `name`,
-    `area` (it becomes the area's last photo) and `crop` ("x,y,w,h", fractions
-    of the upright picture; none: the largest centered). Answers {"ok": true, "photo": id} or
+    `area` (it becomes the area's last photo) and `crop` (the frame: "x,y,w,h",
+    fractions of the upright picture; none: the largest centered). Answers {"ok": true, "photo": id} or
     {"ok": false, "error": admin / not_set_up / too_big / format / ...}."""
 
     url = UPLOAD_URL
@@ -240,7 +299,7 @@ class PhotoUploadView(HomeAssistantView):
         done = await hass.async_add_executor_job(process, raw, crop)
         if isinstance(done, str):
             return web.json_response({"ok": False, "error": done})
-        jpeg, size = done
+        jpeg, size, frame = done
         pid = new_id()
         name = file_name(pid, jpeg)
         folder = folder_of(hass)
@@ -248,7 +307,7 @@ class PhotoUploadView(HomeAssistantView):
         try:
             edit(
                 store,
-                lambda w: ops.add_photo(w, q.get("name", ""), name, size, q.get("area", ""), photo_id=pid),
+                lambda w: ops.add_photo(w, q.get("name", ""), name, size, q.get("area", ""), photo_id=pid, crop=frame),
             )
         except ModelError as err:  # (changed meanwhile)
             await hass.async_add_executor_job(delete, folder, name)
@@ -258,7 +317,7 @@ class PhotoUploadView(HomeAssistantView):
 
 
 class PhotoFileView(HomeAssistantView):
-    """GET a photo's picture: `?size=full|thumb|panel`. Any signed-in user
+    """GET a photo's picture: `?size=full|thumb|panel|<w>x<h>`. Any signed-in user
     (the dashboard asks for a signed link for an <img>); only the pictures
     of photos Room Tiles has."""
 
@@ -271,13 +330,14 @@ class PhotoFileView(HomeAssistantView):
 
     async def get(self, request: web.Request, file: str) -> web.Response:
         store = self._store_of()
-        if store is None or not PHOTO_FILE.match(file) or not any(p.file == file for p in store.data.photos):
+        photo = next((p for p in store.data.photos if p.file == file), None) if store and PHOTO_FILE.match(file) else None
+        if photo is None:
             return web.Response(status=404)
         size = request.query.get("size", "full")
-        if size != "full" and size not in SIZES:
+        if size != "full" and shape_of(size) is None:
             return web.Response(status=400)
         hass: HomeAssistant = request.app["hass"]
-        jpeg = await hass.async_add_executor_job(read, folder_of(hass), file, size)
+        jpeg = await hass.async_add_executor_job(read, folder_of(hass), file, size, photo.frame)
         if jpeg is None:
             return web.Response(status=404)
         # (the name changes with the picture: cached for good)
