@@ -643,12 +643,14 @@ export class MarkerEditor implements ReactiveController {
     </label>`;
   }
 
-  /** The edit bar (under the top bar) and the line under it. */
-  renderBar(view: EditView): TemplateResult {
+  /** The edit bar (under the top bar) and the line under it. `lead`: the
+   *  screen's own first item (a photo's Photo settings). */
+  renderBar(view: EditView, lead?: TemplateResult): TemplateResult {
     const ed = this._session!;
     const map = view.kind === "map" ? view.map : undefined;
     return html`
       <div class="editbar">
+        ${lead ?? nothing}
         ${map
           ? html`<select
                 aria-label=${t("layers.layer_to_edit")}

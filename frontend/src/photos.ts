@@ -1,20 +1,21 @@
 // Room photos on the dashboard (docs/DESIGN.md "Room photos"):
 // - <rt-photo-img>: a photo's picture (fetched with the user's sign-in, kept
 //   for the page's life - a picture's name changes when it does);
-// - <rt-area-photos>: an area's photos - add (with <rt-photo-crop>), rename,
-//   order (the order a swipe goes through them), delete. Each acts at once,
-//   like adding / ordering / deleting maps;
-// - <rt-photo-crop>: a new photo's frame - in the panels' shape (1024 x 552:
-//   what fills a panel's screen), moved and resized over it. The picture is
-//   kept whole; the frame is data (PhotoData.crop) and a screen of another
-//   shape shows it widened with the picture around it (viewBox).
+// - <rt-photo-settings>: the Photo Editor's Photo settings - a photo's name,
+//   area, place in its area's order (the order a swipe goes through them),
+//   frame, delete. Each acts at once, like the map settings' layers;
+// - <rt-photo-crop>: a new photo's frame, or a photo's frame changed - in
+//   the panels' shape (1024 x 552: what fills a panel's screen), moved and
+//   resized over it. The picture is kept whole; the frame is data
+//   (PhotoData.crop) and a screen of another shape shows it widened with
+//   the picture around it (viewBox).
 
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
 import { t } from "./i18n";
 import type { MapData } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
-import { dialogStyles, groupStyles, noSelectStyles, ScrollFades } from "./ui";
+import { dialogStyles, groupStyles, noSelectStyles } from "./ui";
 
 export const PHOTO_UPLOAD_URL = "/api/room_tiles/photo";
 /** a panel's photo view: the screen below its top bar (photos.py PANEL) */
@@ -174,155 +175,143 @@ export class RtPhotoImg extends LitElement {
   `;
 }
 
-export class RtAreaPhotos extends LitElement {
-  protected readonly _scrollFades = new ScrollFades(this, ".list");
+export class RtPhotoSettings extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = {
     hass: { attribute: false },
     doc: { attribute: false },
-    area: { type: String },
-    _renaming: { state: true },
+    photo: { type: String },
     _deleting: { state: true },
-    _adding: { state: true },
     _busy: { state: true },
     _error: { state: true },
+    _framing: { state: true },
   };
 
   hass?: HomeAssistant;
   doc?: RoomTilesDoc;
-  area = "";
-  private _renaming?: string; // photo id being renamed
-  private _deleting?: string; // photo id whose Delete was tapped once
-  private _adding?: File; // a picture chosen: its crop is open
+  photo = ""; // its id
+  private _deleting = false; // Delete tapped once
   private _busy = false;
   private _error = "";
+  private _framing = false; // Change the frame: the crop is open
   private _opened = Date.now();
 
-  private get _photos(): PhotoData[] {
-    return areaPhotos(this.doc, this.area);
+  private get _p(): PhotoData | undefined {
+    return this.doc?.photos?.find((p) => p.id === this.photo);
   }
 
-  private async _call(service: string, data: Record<string, unknown>): Promise<void> {
+  private async _call(service: string, data: Record<string, unknown>): Promise<boolean> {
     this._busy = true;
     this._error = "";
     try {
       await this.hass!.callService("room_tiles", service, data);
+      return true;
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? String(err);
+      return false;
     } finally {
       this._busy = false;
     }
   }
 
-  private _move(i: number, by: number): void {
-    const ids = this._photos.map((p) => p.id);
-    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
-    void this._call("order_photos", { order: reorder(this.doc?.photos ?? [], this.area, ids) });
-  }
-
-  private _rename(p: PhotoData, name: string): void {
-    this._renaming = undefined;
-    name = name.trim();
-    if (name && name !== p.name) void this._call("set_photo", { photo: p.id, name });
-  }
-
-  private _delete(p: PhotoData): void {
-    if (this._deleting !== p.id) {
-      this._deleting = p.id;
-      return;
-    }
-    this._deleting = undefined;
-    void this._call("remove_photo", { photo: p.id });
-  }
-
-  private _choose(e: Event): void {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = ""; // (the same file can be chosen again)
-    if (file) this._adding = file;
+  /** (not bubbling: the Photo Editor listens on this element) */
+  private _emit(name: string, detail?: Record<string, unknown>): void {
+    this.dispatchEvent(new CustomEvent(name, { detail }));
   }
 
   private _close(): void {
-    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
-  }
-
-  /** Place markers on the photo (the dashboard opens its editor). */
-  private _markers(p: PhotoData): void {
-    this.dispatchEvent(new CustomEvent("photo-markers", { detail: { photo: p.id, area: this.area } }));
+    this._emit("close");
   }
 
   private _scrimClick(): void {
     if (Date.now() - this._opened > 400) this._close();
   }
 
+  private _rename(p: PhotoData, name: string): void {
+    name = name.trim();
+    if (name && name !== p.name) void this._call("set_photo", { photo: p.id, name });
+  }
+
+  /** Another area: the photo becomes that area's last (the Photo Editor follows it). */
+  private async _setArea(p: PhotoData, area: string): Promise<void> {
+    if (area !== p.area && (await this._call("set_photo", { photo: p.id, area }))) this._emit("area", { area });
+  }
+
+  private _move(list: PhotoData[], i: number, by: number): void {
+    const ids = list.map((p) => p.id);
+    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+    void this._call("order_photos", { order: reorder(this.doc?.photos ?? [], list[0].area, ids) });
+  }
+
+  private async _delete(p: PhotoData): Promise<void> {
+    if (!this._deleting) {
+      this._deleting = true;
+      return;
+    }
+    this._deleting = false;
+    if (await this._call("remove_photo", { photo: p.id })) this._emit("removed");
+  }
+
   render() {
-    const a = this.doc?.areas.find((x) => x.id === this.area);
-    if (!a) return nothing;
-    const photos = this._photos;
-    const admin = !!this.hass?.user?.is_admin && !!this.hass?.fetchWithAuth;
+    const p = this._p;
+    if (!p) return nothing;
+    const list = areaPhotos(this.doc, p.area);
+    const i = list.findIndex((x) => x.id === p.id);
     return html`
       <div class="scrim" style="--z:30" @click=${this._scrimClick}></div>
-      <div class="dialog" style="--z:30" role="dialog" aria-label=${t("photos.dialog")}>
+      <div class="dialog" style="--z:30" role="dialog" aria-label=${t("photos.settings")}>
         <div class="head">
-          <div class="title">${t("photos.title", { area: a.short_name })}</div>
+          <div class="title">${t("photos.settings")}</div>
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        <div class="intro">${t("photos.intro")}</div>
-        <div class="list">
-          ${photos.length
-            ? photos.map(
-                (p, i) => html`<div class="photo">
-                  <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
-                  <div class="names">
-                    ${this._renaming === p.id
-                      ? html`<input
-                          .value=${p.name}
-                          aria-label=${t("common.name")}
-                          maxlength="40"
-                          @keydown=${(e: KeyboardEvent) => {
-                            if (e.key === "Enter") this._rename(p, (e.target as HTMLInputElement).value);
-                            if (e.key === "Escape") this._renaming = undefined;
-                          }}
-                          @blur=${(e: Event) => this._rename(p, (e.target as HTMLInputElement).value)}
-                        />`
-                      : html`<button class="name" title=${t("common.edit_name", { name: p.name })} @click=${() => (this._renaming = p.id)}>
-                          ${p.name}<ha-icon icon="mdi:pencil"></ha-icon>
-                        </button>`}
-                    <button class="markers" ?disabled=${this._busy} @click=${() => this._markers(p)}>
-                      <ha-icon icon="mdi:map-marker-plus-outline"></ha-icon>${t("photos.markers")}
-                    </button>
-                  </div>
-                  <div class="side">
-                    <button class="mini" ?disabled=${i === 0 || this._busy} aria-label=${t("common.move_up")} @click=${() => this._move(i, -1)}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
-                    <button class="mini" ?disabled=${i === photos.length - 1 || this._busy} aria-label=${t("common.move_down")} @click=${() => this._move(i, 1)}><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-                    <button class="del ${this._deleting === p.id ? "again" : ""}" ?disabled=${this._busy} @click=${() => this._delete(p)}>
-                      ${this._deleting === p.id ? t("photos.delete_again") : t("photos.delete")}
-                    </button>
-                  </div>
-                </div>`,
-              )
-            : html`<div class="intro">${t("photos.none")}</div>`}
+        <div class="top">
+          <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
+          <button class="frame-btn" ?disabled=${this._busy} @click=${() => (this._framing = true)}>
+            <ha-icon icon="mdi:crop"></ha-icon>${t("photos.frame")}
+          </button>
+        </div>
+        <label class="field">
+          <span>${t("common.name")}</span>
+          <input
+            .value=${p.name}
+            maxlength="40"
+            @keydown=${(e: KeyboardEvent) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            @change=${(e: Event) => this._rename(p, (e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <label class="field">
+          <span>${t("common.area")}</span>
+          <select ?disabled=${this._busy} @change=${(e: Event) => void this._setArea(p, (e.target as HTMLSelectElement).value)}>
+            ${(this.doc?.areas ?? []).map((a) => html`<option value=${a.id} ?selected=${a.id === p.area}>${a.name}</option>`)}
+          </select>
+        </label>
+        <div class="field">
+          <span>${t("photos.order")}</span>
+          <span class="order">
+            <button class="mini" ?disabled=${i <= 0 || this._busy} aria-label=${t("photos.earlier")} title=${t("photos.earlier")} @click=${() => this._move(list, i, -1)}>
+              <ha-icon icon="mdi:arrow-left"></ha-icon>
+            </button>
+            <span class="pos">${t("photos.position", { n: i + 1, total: list.length })}</span>
+            <button
+              class="mini"
+              ?disabled=${i >= list.length - 1 || this._busy}
+              aria-label=${t("photos.later")}
+              title=${t("photos.later")}
+              @click=${() => this._move(list, i, 1)}
+            >
+              <ha-icon icon="mdi:arrow-right"></ha-icon>
+            </button>
+          </span>
         </div>
         ${this._error ? html`<div class="warn">${this._error}</div>` : nothing}
         <div class="footer">
-          ${admin
-            ? html`<label class="add primary ${this._busy ? "busy" : ""}">
-                <ha-icon icon="mdi:camera-plus"></ha-icon>${t("photos.add")}
-                <input type="file" accept="image/jpeg,image/png,image/webp" @change=${this._choose} />
-              </label>`
-            : nothing}
-          <button @click=${this._close}>${t("common.done")}</button>
+          <button class="del ${this._deleting ? "again" : ""}" ?disabled=${this._busy} @click=${() => void this._delete(p)}>
+            <ha-icon icon="mdi:delete"></ha-icon>${this._deleting ? t("photos.delete_again") : t("photos.delete_photo")}
+          </button>
+          <button class="primary" @click=${this._close}>${t("common.done")}</button>
         </div>
       </div>
-      ${this._adding
-        ? html`<rt-photo-crop
-            .hass=${this.hass}
-            .file=${this._adding}
-            .area=${this.area}
-            .defaultName=${t("photos.default_name", { area: a.short_name, n: photos.length + 1 })}
-            @close=${() => (this._adding = undefined)}
-          ></rt-photo-crop>`
-        : nothing}
+      ${this._framing ? html`<rt-photo-crop .hass=${this.hass} .photo=${p} @close=${() => (this._framing = false)}></rt-photo-crop>` : nothing}
     `;
   }
 
@@ -332,108 +321,73 @@ export class RtAreaPhotos extends LitElement {
     dialogStyles,
     css`
       :host {
-        --dialog-w: 560px;
+        --dialog-w: 520px;
       }
-      .list {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      .photo {
+      .top {
         display: grid;
-        grid-template-columns: 120px 1fr auto;
-        gap: 10px;
+        grid-template-columns: 200px 1fr;
+        gap: 12px;
         align-items: center;
-        padding: 8px;
-        border-radius: 12px;
-        background: var(--rt-panel-dark);
       }
-      .name {
+      .frame-btn,
+      .del,
+      .mini {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        background: none;
-        border: none;
-        color: var(--rt-text);
-        font: inherit;
-        padding: 10px 4px; /* (a 48 px tap area on the 7") */
-        text-align: left;
-        --mdc-icon-size: 16px;
-      }
-      .name ha-icon {
-        color: var(--rt-text-secondary);
-      }
-      .names {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
-        min-width: 0;
-      }
-      .markers {
-        display: inline-flex;
-        align-items: center;
+        justify-content: center;
         gap: 6px;
         min-height: 44px; /* (the 7"'s touch size) */
-        padding: 6px 10px;
+        padding: 6px 12px;
         border: 1px solid var(--rt-tile-border);
         background: var(--rt-button);
         color: var(--rt-text);
         border-radius: 8px;
         font: inherit;
-        font-size: 0.85rem;
         cursor: pointer;
-        --mdc-icon-size: 18px;
-      }
-      .names input {
-        font: inherit;
-        width: 100%;
-        box-sizing: border-box;
-        color: var(--rt-text);
-        background: var(--rt-button);
-        border: 1px solid var(--rt-tile-border);
-        border-radius: 8px;
-        padding: 8px;
-      }
-      .side {
-        display: flex;
-        gap: 4px;
-        align-items: center;
-        flex-wrap: wrap;
-        justify-content: flex-end;
+        --mdc-icon-size: 20px;
       }
       .mini {
-        border: 1px solid var(--rt-tile-border);
-        background: var(--rt-button);
-        border-radius: 8px;
-        padding: 2px;
-        --mdc-icon-size: 22px;
-      }
-      .del {
-        border: 1px solid var(--rt-tile-border);
-        background: var(--rt-button);
-        border-radius: 8px;
-        padding: 5px 9px;
-        font-size: 0.85rem;
+        min-width: 44px;
+        padding: 0;
       }
       .del.again {
         color: var(--rt-heat-strong);
         border-color: currentColor;
       }
-      .add {
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .field > span:first-child {
+        min-width: 64px;
+      }
+      .field input,
+      .field select {
+        flex: 1;
+        min-height: 44px;
+        font: inherit;
+        color: var(--rt-text);
+        background: var(--rt-button);
+        border: 1px solid var(--rt-tile-border);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .order {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        margin-right: auto;
-        cursor: pointer;
-        --mdc-icon-size: 20px;
+        gap: 10px;
       }
-      .add.busy {
+      .pos {
+        min-width: 64px;
+        text-align: center;
+      }
+      .footer {
+        justify-content: space-between;
+      }
+      button:disabled {
         opacity: 0.5;
-        pointer-events: none;
-      }
-      .add input {
-        display: none;
+        cursor: default;
       }
     `,
   ];
@@ -450,6 +404,7 @@ export class RtPhotoCrop extends LitElement {
   static properties = {
     hass: { attribute: false },
     file: { attribute: false },
+    photo: { attribute: false },
     area: { type: String },
     defaultName: { type: String },
     _src: { state: true },
@@ -460,10 +415,14 @@ export class RtPhotoCrop extends LitElement {
   };
 
   hass?: HomeAssistant;
+  /** a new photo's picture (Add photo) */
   file?: File;
+  /** or a photo whose frame changes (Change the frame) */
+  photo?: PhotoData;
   area = "";
   defaultName = "";
   private _src = "";
+  private _ownSrc = false; // (made here from `file`: let go of when closed)
   private _ratio = 1; // the picture's width / height (upright: browsers turn it by its EXIF)
   private _frame?: Frame;
   private _name?: string;
@@ -473,12 +432,20 @@ export class RtPhotoCrop extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    if (this.file) this._src = URL.createObjectURL(this.file);
+    if (this.file) {
+      this._src = URL.createObjectURL(this.file);
+      this._ownSrc = true;
+    } else if (this.photo && this.hass) {
+      photoUrl(this.hass, this.photo.file, "full").then(
+        (src) => (this._src = src),
+        () => (this._error = t("photos.err")),
+      );
+    }
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    if (this._src) URL.revokeObjectURL(this._src);
+    if (this._src && this._ownSrc) URL.revokeObjectURL(this._src);
   }
 
   /** the frame's height as a fraction of the picture's height */
@@ -489,6 +456,12 @@ export class RtPhotoCrop extends LitElement {
   private _loaded(e: Event): void {
     const img = e.target as HTMLImageElement;
     this._ratio = img.naturalWidth / img.naturalHeight;
+    const p = this.photo;
+    if (p && p.crop[2] && p.crop[3]) {
+      // the photo's frame now
+      this._frame = this._fit({ x: p.crop[0] / p.size[0], y: p.crop[1] / p.size[1], w: p.crop[2] / p.size[0] });
+      return;
+    }
     // the largest frame, centered
     const w = Math.min(1, PHOTO_ASPECT / this._ratio);
     this._frame = { x: (1 - w) / 2, y: (1 - this._h(w)) / 2, w };
@@ -540,6 +513,27 @@ export class RtPhotoCrop extends LitElement {
     this.dispatchEvent(new CustomEvent("close"));
   }
 
+  /** Change the frame: the photo's crop, in its picture's pixels (inside it). */
+  private async _reframe(): Promise<void> {
+    const f = this._frame;
+    const p = this.photo;
+    if (!f || !p || !this.hass) return;
+    const [W, H] = p.size;
+    const x = Math.min(W - 1, Math.max(0, Math.round(f.x * W)));
+    const y = Math.min(H - 1, Math.max(0, Math.round(f.y * H)));
+    const crop = [x, y, Math.max(1, Math.min(W - x, Math.round(f.w * W))), Math.max(1, Math.min(H - y, Math.round(this._h(f.w) * H)))];
+    this._busy = true;
+    this._error = "";
+    try {
+      await this.hass.callService("room_tiles", "set_photo", { photo: p.id, crop });
+      this._close();
+    } catch (err) {
+      this._error = (err as { message?: string })?.message ?? t("photos.err");
+    } finally {
+      this._busy = false;
+    }
+  }
+
   private async _add(): Promise<void> {
     const f = this._frame;
     if (!f || !this.file || !this.hass?.fetchWithAuth) return;
@@ -567,11 +561,13 @@ export class RtPhotoCrop extends LitElement {
   render() {
     const f = this._frame;
     const h = f ? this._h(f.w) : 0;
+    const framing = !!this.photo; // (Change the frame - not adding)
+    const title = framing ? t("photos.frame") : t("photos.crop_title");
     return html`
       <div class="scrim" style="--z:40"></div>
-      <div class="dialog" style="--z:40" role="dialog" aria-label=${t("photos.crop_title")}>
+      <div class="dialog" style="--z:40" role="dialog" aria-label=${title}>
         <div class="head">
-          <div class="title">${t("photos.crop_title")}</div>
+          <div class="title">${title}</div>
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="intro">${t("photos.crop_intro")}</div>
@@ -595,20 +591,24 @@ export class RtPhotoCrop extends LitElement {
               </div>`
             : nothing}
         </div>
-        <label class="field">
-          <span>${t("common.name")}</span>
-          <input
-            .value=${this._name ?? this.defaultName}
-            maxlength="40"
-            @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
-          />
-        </label>
+        ${framing
+          ? nothing
+          : html`<label class="field">
+              <span>${t("common.name")}</span>
+              <input
+                .value=${this._name ?? this.defaultName}
+                maxlength="40"
+                @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
+              />
+            </label>`}
         ${this._error ? html`<div class="warn">${this._error}</div>` : nothing}
         <div class="footer">
           <button ?disabled=${this._busy} @click=${this._close}>${t("common.cancel")}</button>
-          <button class="primary" ?disabled=${this._busy || !f || !(this._name ?? this.defaultName).trim()} @click=${() => this._add()}>
-            ${this._busy ? t("photos.adding") : t("photos.add")}
-          </button>
+          ${framing
+            ? html`<button class="primary" ?disabled=${this._busy || !f} @click=${() => this._reframe()}>${t("common.save_changes")}</button>`
+            : html`<button class="primary" ?disabled=${this._busy || !f || !(this._name ?? this.defaultName).trim()} @click=${() => this._add()}>
+                ${this._busy ? t("photos.adding") : t("photos.add")}
+              </button>`}
         </div>
       </div>
     `;
@@ -697,5 +697,5 @@ export class RtPhotoCrop extends LitElement {
 }
 
 if (!customElements.get("rt-photo-img")) customElements.define("rt-photo-img", RtPhotoImg);
-if (!customElements.get("rt-area-photos")) customElements.define("rt-area-photos", RtAreaPhotos);
+if (!customElements.get("rt-photo-settings")) customElements.define("rt-photo-settings", RtPhotoSettings);
 if (!customElements.get("rt-photo-crop")) customElements.define("rt-photo-crop", RtPhotoCrop);

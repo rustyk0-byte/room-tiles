@@ -218,7 +218,7 @@ export class RoomTilesPanel extends LitElement {
     _restarting: { state: true },
     _dialog: { state: true },
     _areaLightsFor: { state: true },
-    _areaPhotosFor: { state: true },
+    _photoSettings: { state: true },
     _photoOpen: { state: true },
     _photoArea: { state: true },
     _photoPick: { state: true },
@@ -417,13 +417,13 @@ export class RoomTilesPanel extends LitElement {
   };
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
-  private _areaPhotosFor?: string; // area whose photos are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
    *  picker), placing the markers of one of them (none: the area has none
-   *  yet). `_photoBack`: the dialogs to reopen after (from the Photos list) */
+   *  yet). `_photoBack`: the dialog to reopen after (from Areas' Photos…) */
   private _photoArea?: string;
   private _photoOpen?: string;
-  private _photoBack?: { area: string; dialog: RoomTilesPanel["_dialog"] };
+  private _photoBack?: { dialog: RoomTilesPanel["_dialog"] };
+  private _photoSettings = false; // its Photo settings
   private _photoPick = false; // the title's picker: every area's photos
   private _photoAdd?: File; // a picture chosen to add: its crop is open
   private _photoAwait?: { area: string; ids: Set<string>; until: number }; // added: open it once it's in the doc
@@ -870,7 +870,6 @@ export class RoomTilesPanel extends LitElement {
       this._editSlot !== undefined ||
       this._colorFor ||
       this._areaLightsFor ||
-      this._areaPhotosFor ||
       this._autoAsk ||
       this._tilesAsk ||
       this._restartAsk ||
@@ -1276,14 +1275,13 @@ export class RoomTilesPanel extends LitElement {
 
   /** The Photo Editor on `area` (none: where you are), on `photo` (none:
    *  the last one edited there, else its first). Another editor with
-   *  unsaved changes: asked first. `back`: from the Photos list - back to it. */
+   *  unsaved changes: asked first. `back`: opened from a dialog (Areas) - back to it. */
   private async _openPhotoEditor(area?: string, photo?: string, back?: RoomTilesPanel["_photoBack"]): Promise<void> {
     if (!(await this._leaveEditors())) return;
     const where = area ?? this._photoEditorArea();
     if (!where) return;
     if (this._editing) this._toggleEditing();
     this._photoBack = back;
-    this._areaPhotosFor = undefined;
     this._dialog = undefined;
     this._mapOpen = undefined;
     this._vacQueue = undefined;
@@ -1343,7 +1341,7 @@ export class RoomTilesPanel extends LitElement {
     if (file) this._photoAdd = file;
   }
 
-  /** The Photo Editor closes: back to the Photos list it was opened from. */
+  /** The Photo Editor closes: back to the dialog it was opened from. */
   private _closePhoto(): void {
     const back = this._photoBack;
     this._photoArea = undefined;
@@ -1352,10 +1350,8 @@ export class RoomTilesPanel extends LitElement {
     this._photoPick = false;
     this._photoAdd = undefined;
     this._photoAwait = undefined;
-    if (back) {
-      this._dialog = back.dialog;
-      this._areaPhotosFor = back.area;
-    }
+    this._photoSettings = false;
+    if (back) this._dialog = back.dialog;
   }
 
   /** The Photo Editor: an area's photo full screen, placing its markers
@@ -1392,7 +1388,14 @@ export class RoomTilesPanel extends LitElement {
             </button>
           </div>
         </div>
-        ${photo && ed ? me.renderBar({ kind: "photo", photo }) : nothing}
+        ${photo && ed
+          ? me.renderBar(
+              { kind: "photo", photo },
+              html`<button class="pill" @click=${() => (this._photoSettings = true)}>
+                <ha-icon icon="mdi:image-edit-outline"></ha-icon>${t("photos.settings")}
+              </button>`,
+            )
+          : nothing}
         ${photo
           ? html`<rt-map
               .hass=${this.hass}
@@ -1430,6 +1433,21 @@ export class RoomTilesPanel extends LitElement {
         ${ed ? me.renderSheet() : nothing}
         ${me.renderPicker()}
         ${this._photoPick ? this._renderPhotoPicker() : nothing}
+        ${this._photoSettings && photo
+          ? html`<rt-photo-settings
+              .hass=${this.hass}
+              .doc=${this._doc}
+              .photo=${photo.id}
+              @close=${() => (this._photoSettings = false)}
+              @area=${(e: CustomEvent) => (this._photoArea = e.detail.area)}
+              @removed=${() => {
+                // (its marker changes go with it)
+                this._photoSettings = false;
+                me.end();
+                void this._showPhoto(area);
+              }}
+            ></rt-photo-settings>`
+          : nothing}
         ${this._photoAdd
           ? html`<rt-photo-crop
               .hass=${this.hass}
@@ -2482,7 +2500,7 @@ export class RoomTilesPanel extends LitElement {
             .doc=${this._doc}
             @close=${() => (this._dialog = undefined)}
             @area-lights=${(e: CustomEvent) => (this._areaLightsFor = e.detail.area)}
-            @area-photos=${(e: CustomEvent) => (this._areaPhotosFor = e.detail.area)}
+            @area-photos=${(e: CustomEvent) => void this._openPhotoEditor(e.detail.area, undefined, { dialog: this._dialog })}
           ></rt-area-settings>`
         : nothing}
       ${this._dialog === "panels"
@@ -2517,16 +2535,6 @@ export class RoomTilesPanel extends LitElement {
             .area=${this._areaLightsFor}
             @close=${() => (this._areaLightsFor = undefined)}
           ></rt-area-lights>`
-        : nothing}
-      ${this._areaPhotosFor
-        ? html`<rt-area-photos
-            .hass=${this.hass}
-            .doc=${this._doc}
-            .area=${this._areaPhotosFor}
-            @close=${() => (this._areaPhotosFor = undefined)}
-            @photo-markers=${(e: CustomEvent) =>
-              void this._openPhotoEditor(e.detail.area, e.detail.photo, { area: e.detail.area, dialog: this._dialog })}
-          ></rt-area-photos>`
         : nothing}
       ${this._popup ? this._renderPopup() : nothing}
       ${this._colorFor

@@ -280,8 +280,8 @@ settings). Nothing left.
   3. Dashboard, in this order: the Photo Editor (markers placed on a
      photo, the Layer Editor's editing; settings menu, by area: the
      title's picker, arrows through the area's photos, Add photo) - done;
-     next its Photo settings (name, area, change frame, order, delete -
-     the Areas' Photos list then opens the Photo Editor); then the photo view (a
+     its Photo settings (name, area, change the frame, order, delete;
+     Areas' Photos… opens the Photo Editor) - done; then the photo view (a
      Photos button beside the Map button; the window's view of the frame, markers, swipe + arrows through the area's photos,
      links, Back); markers placed with the Layer editor; Photo tile; a
      photo's camera marker on the maps; change a photo's frame.
