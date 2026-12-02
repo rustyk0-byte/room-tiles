@@ -267,8 +267,11 @@ settings). Nothing left.
 
 ## 5. Dashboard - later
 
-- **Room photos** (branch `photos`; docs/DESIGN.md "Room photos"):
-  1. Storage, upload, picture sizes, services - done.
+- **Room photos** (on main, the dashboard's Photos button in a developer build
+  only until they're done; panel firmware on a branch until tried on the
+  hardware; docs/DESIGN.md "Room photos"):
+  1. Storage, upload, picture sizes, services - done. Dashboard: each
+     area's Photos (add with crop, rename, order, delete) - done.
   2. Style test on real photos at the panels' resolution: plain JPEG,
      "natural", "themed" - sizes and looks side by side; pick one.
   3. Dashboard: add (with its crop to the panels' shape) / name / order /

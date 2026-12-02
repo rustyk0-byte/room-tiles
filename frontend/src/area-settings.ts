@@ -195,7 +195,9 @@ export class RtAreaSettings extends LitElement {
                 <button class="mini" ?disabled=${i === 0} aria-label=${t("common.move_up")} @click=${() => this._move(i, -1)}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
                 <button class="mini" ?disabled=${i === rows.length - 1} aria-label=${t("common.move_down")} @click=${() => this._move(i, 1)}><ha-icon icon="mdi:chevron-down"></ha-icon></button>
                 <button class="lights" ?disabled=${r.hidden} @click=${() => this._lights(r.id)}>${t("areas.area_lights_btn")}</button>
-                <button class="lights" ?disabled=${r.hidden} @click=${() => this._photos(r.id)}>${t("areas.photos_btn")}</button>
+                ${this.doc?.dev_build // (room photos: still being made - in a developer build only, until they're done)
+                  ? html`<button class="lights" ?disabled=${r.hidden} @click=${() => this._photos(r.id)}>${t("areas.photos_btn")}</button>`
+                  : nothing}
               </div>
             </div>`,
           )}
