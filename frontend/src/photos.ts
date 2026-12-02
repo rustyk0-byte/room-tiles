@@ -12,6 +12,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
 import { t } from "./i18n";
+import type { MapData } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
 import { dialogStyles, groupStyles, noSelectStyles, ScrollFades } from "./ui";
 
@@ -83,6 +84,34 @@ export function viewBox(
   const left = Math.min(Math.max(fx + fw / 2 - vw / 2, 0), w - vw);
   const top = Math.min(Math.max(fy + fh / 2 - vh / 2, 0), h - vh);
   return [left, top, left + vw, top + vh];
+}
+
+/** A photo as the map view (<rt-map>) takes it, with `photo` set: the
+ *  frame as its bounds, the photo's one marker layer, nothing drawn. The
+ *  same object for the same photo (no redraw for nothing). */
+const asMaps = new WeakMap<PhotoData, MapData>();
+export function photoMap(p: PhotoData): MapData {
+  let m = asMaps.get(p);
+  if (!m) {
+    const [x, y, w, h] = p.crop[2] && p.crop[3] ? p.crop : [0, 0, p.size[0], p.size[1]];
+    m = {
+      id: p.id,
+      name: p.name,
+      bounds: [x, y, x + w, y + h],
+      ha_floor: null,
+      generated: false,
+      wall_width: 0,
+      walls: [],
+      windows: [],
+      openings: [],
+      shapes: [],
+      zones: [],
+      links: [],
+      layers: [{ id: "house", name: "", min_zoom: 1 }],
+    };
+    asMaps.set(p, m);
+  }
+  return m;
 }
 
 /** An area's photos, in swipe order. */
@@ -217,6 +246,11 @@ export class RtAreaPhotos extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
+  /** Place markers on the photo (the dashboard opens its editor). */
+  private _markers(p: PhotoData): void {
+    this.dispatchEvent(new CustomEvent("photo-markers", { detail: { photo: p.id, area: this.area } }));
+  }
+
   private _scrimClick(): void {
     if (Date.now() - this._opened > 400) this._close();
   }
@@ -254,6 +288,9 @@ export class RtAreaPhotos extends LitElement {
                       : html`<button class="name" title=${t("common.edit_name", { name: p.name })} @click=${() => (this._renaming = p.id)}>
                           ${p.name}<ha-icon icon="mdi:pencil"></ha-icon>
                         </button>`}
+                    <button class="markers" ?disabled=${this._busy} @click=${() => this._markers(p)}>
+                      <ha-icon icon="mdi:map-marker-plus-outline"></ha-icon>${t("photos.markers")}
+                    </button>
                   </div>
                   <div class="side">
                     <button class="mini" ?disabled=${i === 0 || this._busy} aria-label=${t("common.move_up")} @click=${() => this._move(i, -1)}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
@@ -325,6 +362,28 @@ export class RtAreaPhotos extends LitElement {
       }
       .name ha-icon {
         color: var(--rt-text-secondary);
+      }
+      .names {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        min-width: 0;
+      }
+      .markers {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px; /* (the 7"'s touch size) */
+        padding: 6px 10px;
+        border: 1px solid var(--rt-tile-border);
+        background: var(--rt-button);
+        color: var(--rt-text);
+        border-radius: 8px;
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
+        --mdc-icon-size: 18px;
       }
       .names input {
         font: inherit;

@@ -10,6 +10,11 @@
 // phone, a panel or a monitor. A new map has one layer. Markers keep a fixed
 // on-screen size at any zoom.
 //
+// A ROOM PHOTO (`photo`; `map` = photoMap(photo)): the picture instead of
+// the drawing, with the photo's markers on it - one layer, never zoomed or
+// panned: the camera is this element's view of the photo's frame (viewBox),
+// again on every resize. Taps, long presses and marker editing as on a map.
+//
 // Taps (house rule: fewest presses): a marker always controls its OWN entity -
 // a light group is simply placed as its own marker (e.g. on a "Groups"
 // layer). Lights / switches / fans toggle, covers toggle; for safety
@@ -25,13 +30,14 @@ import { ZOOM_EPS, zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
 import { LitElement, css, html, nothing, svg, unsafeCSS, type PropertyValues } from "lit";
 import { SHEET_COLS, SHEET_ROWS, STATIC_BASE, markerAnimation } from "./appliance";
 import { assetUrl, iconArt, type ThemeName } from "./theme";
-import type { HassEntity, HomeAssistant, RoomTilesDoc, TileKind } from "./types";
+import type { HassEntity, HomeAssistant, PhotoData, RoomTilesDoc, TileKind } from "./types";
 import { EDGE_SPEED, applySelect, boxSelectMode, edgePull, selectMode, startsBox, type SelectMode } from "./input";
 import { bbox, pointIn, polyArea } from "./geom";
 import { applianceIcon, vacuumIcon, vacuumStatus, isEntryCover, tileIcon } from "./rules";
 import { LABEL_PX, planBase, planLabels, planStyles } from "./plan-draw";
 import { queueBadges, queueRooms, queueStyles, type QueueView } from "./vacqueue";
 import { noSelectStyles } from "./ui";
+import { photoUrl, viewBox } from "./photos";
 import { t, th } from "./i18n";
 
 /** The Layer Editor's view choices (Names, State): as on the map, all on, all off. */
@@ -390,7 +396,9 @@ export class RtMap extends LitElement {
     hass: { attribute: false },
     doc: { attribute: false },
     map: { attribute: false },
+    photo: { attribute: false },
     _flash: { state: true },
+    _photoSrc: { state: true },
     theme: { type: String },
     focusZone: { type: String },
     focusArea: { type: String },
@@ -418,6 +426,10 @@ export class RtMap extends LitElement {
   hass?: HomeAssistant;
   doc?: RoomTilesDoc;
   map?: MapData;
+  /** a room photo: shown instead of a map (`map`: photoMap(photo)) */
+  photo?: PhotoData;
+  private _photoSrc = ""; // its picture (an object URL)
+  private _photoFile = ""; // (the picture _photoSrc is of)
   theme: ThemeName = "dark";
   /** zone to open zoomed into (e.g. the current area's) */
   focusZone?: string;
@@ -493,7 +505,11 @@ export class RtMap extends LitElement {
     this._ro = new ResizeObserver(() => {
       const w = this.clientWidth || 1;
       const h = this.clientHeight || 1;
-      if (w !== this._size.w || h !== this._size.h) this._size = { w, h };
+      if (w !== this._size.w || h !== this._size.h) {
+        this._size = { w, h };
+        if (this.photo) this._cam = this._photoCam(); // (a photo: this shape's view of it)
+      }
+      if (this.photo) return;
       if (this._fitLayer && w > 1 && h > 1) {
         this._fitLayer = false;
         this._cam = this._atFirstLayer(this._cam);
@@ -521,6 +537,15 @@ export class RtMap extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
+    if (this.photo) {
+      if (changed.has("photo")) {
+        const prev = changed.get("photo") as PhotoData | undefined;
+        if (!prev || prev.id !== this.photo.id || prev.crop.join() !== this.photo.crop.join() || prev.size.join() !== this.photo.size.join())
+          this._cam = this._photoCam();
+      }
+      if (this.photo.file !== this._photoFile) this._loadPhoto(); // (once hass is there)
+      return;
+    }
     if (changed.has("map") && this.map) {
       const prev = changed.get("map") as MapData | undefined;
       if (!prev || prev.id !== this.map.id) {
@@ -564,6 +589,26 @@ export class RtMap extends LitElement {
 
   // ---- camera --------------------------------------------------------------------
 
+  /** A photo: this element's view of its frame (photos.ts viewBox) - the
+   *  same shape as the element, so it fills it. */
+  private _photoCam(): Camera {
+    const p = this.photo!;
+    const [x0, y0, x1, y1] = viewBox(p.size, p.crop, [this._size.w, this._size.h]);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  private _loadPhoto(): void {
+    const p = this.photo;
+    if (!p || !this.hass) return;
+    const file = p.file;
+    this._photoFile = file;
+    this._photoSrc = "";
+    photoUrl(this.hass, file, "full").then(
+      (src) => this._photoFile === file && (this._photoSrc = src),
+      () => undefined,
+    );
+  }
+
   private _overviewCam(): Camera {
     const [x0, y0, x1, y1] = this.map?.bounds ?? [0, 0, 1, 1];
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -572,7 +617,7 @@ export class RtMap extends LitElement {
   /** Where the map was left, written a moment after it stops moving. */
   private _rememberView(): void {
     const m = this.map;
-    if (!m || this._size.w <= 1 || !this.remember) return;
+    if (!m || this._size.w <= 1 || !this.remember || this.photo) return;
     const c = this._flyTo ?? this._cam;
     const r = (n: number) => Math.round(n * 10) / 10;
     const v: SavedView = { x: r(c.x), y: r(c.y), w: r(c.w), h: r(c.h), zone: this._zone ?? null };
@@ -730,6 +775,7 @@ export class RtMap extends LitElement {
    *  middle of the map once the whole map is in view (picking a layer
    *  starts at its zoom). Inside the camera's limits. */
   zoomTo(z: number): void {
+    if (this.photo) return; // (a photo: never zoomed)
     if (!this.editing) z = Math.max(1, z); // (viewing: never past the whole map)
     const c = this._flyTo ?? this._cam;
     const full = this._overviewCam();
@@ -747,6 +793,7 @@ export class RtMap extends LitElement {
    *  (people see another layer here, or it's far past where the last layer
    *  starts - DEEP_ZOOM), fly to where it starts; a zoom that suits it stays. */
   suitLayer(id: string): void {
+    if (this.photo) return;
     // the zoom needs the size on screen: not measured yet (just opened) -
     // once it is (a zoom from a 1 x 1 px size would be near 0: fly all the way in)
     if (this._size.w <= 1 || this._size.h <= 1) {
@@ -775,6 +822,7 @@ export class RtMap extends LitElement {
   }
 
   zoomToZone(id: string | undefined): void {
+    if (this.photo) return;
     const z = id ? this.map?.zones.find((zz) => zz.id === id) : undefined;
     this._zone = z?.id;
     this._fly(this._atFirstLayer(z ? this._zoneCam(z) : this._overviewCam()));
@@ -784,6 +832,7 @@ export class RtMap extends LitElement {
   /** Marker editing's room picker, "the whole map": its middle in the view at
    *  the same zoom. */
   centerOnWhole(): void {
+    if (this.photo) return;
     const full = this._overviewCam();
     const c = this._flyTo ?? this._cam;
     this._zone = undefined;
@@ -794,6 +843,7 @@ export class RtMap extends LitElement {
   /** Marker editing's room picker: the room in the middle of the view at the
    *  SAME zoom - the layer being edited stays the one shown. */
   centerOnZone(id: string): void {
+    if (this.photo) return;
     const z = this.map?.zones.find((zz) => zz.id === id);
     if (!z) return;
     const b = bbox(z.points);
@@ -833,6 +883,7 @@ export class RtMap extends LitElement {
 
   private _onWheel(e: WheelEvent): void {
     e.preventDefault();
+    if (this.photo) return;
     this._stopFly();
     this._zoomAt(e.clientX, e.clientY, Math.pow(1.0015, e.deltaY));
   }
@@ -872,6 +923,11 @@ export class RtMap extends LitElement {
     if (e.isPrimary) this._resetPointers();
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this._pointers.size === 2 && this.photo) {
+      // (a photo: no pinch - a second finger is ignored)
+      this._pointers.delete(e.pointerId);
+      return;
+    }
     if (this._pointers.size === 2) {
       // pinch
       clearTimeout(this._press?.timer);
@@ -927,10 +983,10 @@ export class RtMap extends LitElement {
     if (p.moved && this.editing && (p.box || p.marker) && p.start) {
       this._dragAt = { x: e.clientX, y: e.clientY };
       this._followDrag(p);
-      this._edgeScroll();
+      if (!this.photo) this._edgeScroll();
       return;
     }
-    if (p.moved) {
+    if (p.moved && !this.photo) {
       const s = this._scale;
       this._cam = { ...this._cam, x: this._cam.x - (e.clientX - prev.x) * s, y: this._cam.y - (e.clientY - prev.y) * s };
       this._zone = undefined;
@@ -1075,7 +1131,7 @@ export class RtMap extends LitElement {
     if (!m) return [];
     // editing: the edited layer's (any zoom); else every layer showing now
     const layers = new Set(this.editing ? [this.editLayer ?? this._layer?.id] : this._shownLayers.map((l) => l.id));
-    const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
+    const source = this.markersOverride ?? (this.photo ? this.photo.markers : (this.doc?.markers as MapMarker[] | undefined)) ?? [];
     return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || !offWord(this.doc, mk.entity)));
   }
 
@@ -1083,7 +1139,7 @@ export class RtMap extends LitElement {
    *  not to be touched (only the edited layer's markers change). */
   private _ghostMarkers(): MapMarker[] {
     const m = this.map;
-    if (!m || !this.editing) return [];
+    if (!m || !this.editing || this.photo) return [];
     const others = new Set(this._shownLayers.map((l) => l.id).filter((id) => id !== this.editLayer));
     const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
     return source.filter((mk) => mk.map === m.id && others.has(markerLayer(mk)) && !offWord(this.doc, mk.entity));
@@ -1188,11 +1244,15 @@ export class RtMap extends LitElement {
         @lostpointercapture=${(e: PointerEvent) => this._pointers.delete(e.pointerId)}
       >
         ${svg`
-          ${planBase(m, { s, focusZone: this._zone, outlineZones: m.generated, vacuum: this.queueView?.vacuum }, c)}
+          ${this.photo
+            ? this._photoSrc
+              ? svg`<image class="photo" href=${this._photoSrc} x="0" y="0" width=${this.photo.size[0]} height=${this.photo.size[1]} preserveAspectRatio="none"></image>`
+              : nothing
+            : planBase(m, { s, focusZone: this._zone, outlineZones: m.generated, vacuum: this.queueView?.vacuum }, c)}
           ${this.queueView ? queueRooms(m, this.queueView) : nothing}
-          ${planLabels(m, s, this.queueView?.vacuum)}
+          ${this.photo ? nothing : planLabels(m, s, this.queueView?.vacuum)}
           ${this.queueView ? queueBadges(m, this.queueView, 13 * s, LABEL_PX * s + 13 * s * 0.4, 15 * s) : nothing}
-          ${this.queueView ? nothing : this._renderLinks(m, s)}
+          ${this.queueView || this.photo ? nothing : this._renderLinks(m, s)}
           ${this.queueView ? nothing : this._ghostMarkers().map((mk) => this._renderMarker(mk, s, true))}
           ${this.queueView ? nothing : markers.map((mk) => this._renderMarker(mk, s))}
           ${box
@@ -1202,7 +1262,7 @@ export class RtMap extends LitElement {
         `}
       </svg>
       ${this.editing && this.crosshair ? this._renderCrosshair() : nothing}
-      ${this.editing ? this._renderZoom() : this.queueView ? nothing : this._renderViewZoom()}
+      ${this.photo ? nothing : this.editing ? this._renderZoom() : this.queueView ? nothing : this._renderViewZoom()}
     `;
   }
 

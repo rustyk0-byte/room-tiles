@@ -11,8 +11,8 @@ export class RtUnsaved extends LitElement {
   /** the dialog's top edge stays put while its content changes (dialog-pin.ts) */
   readonly dialogPin = new DialogPin(this);
   static properties = { what: { type: String } };
-  /** what has unsaved changes: "map" (every editor today) */
-  what: "map" = "map";
+  /** what has unsaved changes: "map" (the map editors) or "photo" (a photo's markers) */
+  what: "map" | "photo" = "map";
   private _opened = Date.now();
 
   private _fire(name: "save" | "discard" | "keep"): void {

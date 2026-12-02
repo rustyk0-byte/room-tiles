@@ -1,7 +1,7 @@
 // Room photos on the dashboard: an area's photos (order = swipe order),
 // and the crop - always the panels' shape, inside the picture.
 import { describe, expect, it } from "vitest";
-import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, photoPath, reorder, viewBox } from "./photos";
+import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, photoMap, photoPath, reorder, viewBox } from "./photos";
 import type { PhotoData, RoomTilesDoc } from "./types";
 
 const photo = (id: string, area: string): PhotoData => ({
@@ -98,5 +98,15 @@ describe("what a screen shows", () => {
   it("a sized picture's address has the frame; the whole picture's doesn't", () => {
     expect(photoPath("p-0123abcd.jpg", "thumb", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=thumb&frame=1_2_3_4");
     expect(photoPath("p-0123abcd.jpg", "full", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=full");
+  });
+});
+
+describe("a photo on the map view", () => {
+  it("its frame is the bounds, one marker layer, nothing drawn - the same object each time", () => {
+    const p = { ...photo("a1", "office"), size: [2560, 1920] as [number, number], crop: [0, 270, 2560, 1380] as [number, number, number, number] };
+    const m = photoMap(p);
+    expect(m).toMatchObject({ id: "a1", bounds: [0, 270, 2560, 1650], zones: [], walls: [], links: [] });
+    expect(m.layers.map((l) => l.id)).toEqual(["house"]);
+    expect(photoMap(p)).toBe(m);
   });
 });

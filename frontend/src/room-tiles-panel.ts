@@ -42,7 +42,7 @@ import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
-import "./photos";
+import { photoMap } from "./photos";
 import "./panels-page";
 import "./short-names";
 import "./report";
@@ -218,6 +218,7 @@ export class RoomTilesPanel extends LitElement {
     _dialog: { state: true },
     _areaLightsFor: { state: true },
     _areaPhotosFor: { state: true },
+    _photoOpen: { state: true },
     _runFlash: { state: true },
     theme: { type: String },
   };
@@ -413,6 +414,10 @@ export class RoomTilesPanel extends LitElement {
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
   private _areaPhotosFor?: string; // area whose photos are open
+  /** a photo on screen - its markers being placed (room photos: the photo
+   *  view comes later); `_photoBack`: the dialogs to reopen after */
+  private _photoOpen?: string;
+  private _photoBack?: { area: string; dialog: RoomTilesPanel["_dialog"] };
   private _pressTimer?: number;
   private _pressed?: { slot: number; long: boolean };
   private _lastSwatch: Record<string, string> = {}; // a light's colour while it's off
@@ -1242,6 +1247,107 @@ export class RoomTilesPanel extends LitElement {
     this._me.end();
     this._mapHelp = false;
     this._askUnsaved = "";
+    if (this._photoOpen) this._closePhoto();
+  }
+
+  /** The Photos list's "Place markers": the photo full screen, placing its
+   *  markers (another editor with unsaved changes: asked first). */
+  private async _openPhotoEditor(id: string, area: string): Promise<void> {
+    if (!(await this._leaveEditors())) return;
+    const photo = this._doc?.photos?.find((p) => p.id === id);
+    if (!photo) return;
+    if (this._editing) this._toggleEditing();
+    this._photoBack = { area, dialog: this._dialog };
+    this._areaPhotosFor = undefined;
+    this._dialog = undefined;
+    this._mapOpen = undefined;
+    this._vacQueue = undefined;
+    this._photoOpen = id;
+    await this.updateComplete;
+    this._me.start({ kind: "photo", photo });
+  }
+
+  /** The photo screen closes: back to the Photos list it was opened from. */
+  private _closePhoto(): void {
+    const back = this._photoBack;
+    this._photoOpen = undefined;
+    this._photoBack = undefined;
+    if (back) {
+      this._dialog = back.dialog;
+      this._areaPhotosFor = back.area;
+    }
+  }
+
+  /** A photo full screen, placing its markers (marker-edit.ts - the Layer
+   *  Editor's editing on the photo's one layer). */
+  private _renderPhotoScreen(): TemplateResult {
+    const photo = this._doc?.photos?.find((p) => p.id === this._photoOpen);
+    const ed = this._mapEdit;
+    if (!photo) return html``;
+    const me = this._me;
+    return html`
+      <div class="mapscreen">
+        <div class="toolbar">
+          ${this._screenButton()}
+          <div class="map-title">${t("help.title.markers")} <span class="of-mode">· ${photo.name}</span></div>
+          <div class="tools">
+            ${this._settingsButton()}
+            <button class="layout" title=${t("panel.close_layers")} @click=${() => this._cancelMapEdit()}>
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
+          </div>
+        </div>
+        ${ed ? me.renderBar({ kind: "photo", photo }) : nothing}
+        <rt-map
+          .hass=${this.hass}
+          .doc=${this._doc}
+          .map=${photoMap(photo)}
+          .photo=${photo}
+          .remember=${false}
+          .theme=${this.theme}
+          .editing=${!!ed}
+          .editLayer=${ed?.layer}
+          .markersOverride=${ed?.draft}
+          .names=${me.names}
+          .states=${me.states}
+          .selectedIds=${me.sel}
+          .boxMode=${me.tool === "box"}
+          .crosshair=${me.tool === "add"}
+          @select=${(e: CustomEvent) => (me.sel = e.detail.ids)}
+          @stack=${(e: CustomEvent) => (me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
+          @markers-moved=${(e: CustomEvent) => me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
+          @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
+        ></rt-map>
+        ${ed ? me.renderSheet() : nothing}
+        ${me.renderPicker()}
+        ${this._askUnsaved
+          ? html`<rt-unsaved
+              what="photo"
+              @keep=${() => {
+                this._askUnsaved = "";
+                this._resolveAsk(false);
+              }}
+              @discard=${() => {
+                const then = this._askUnsaved;
+                if (then === "leave") this._photoBack = undefined; // (another screen opens next)
+                this._endMapEdit();
+                if (then === "leave") this._resolveAsk(true);
+              }}
+              @save=${async () => {
+                const then = this._askUnsaved;
+                this._askUnsaved = "";
+                if (!(await me.save())) {
+                  this._resolveAsk(false);
+                  return; // not saved: stay
+                }
+                if (then === "leave") this._photoBack = undefined;
+                this._endMapEdit();
+                if (then === "leave") this._resolveAsk(true);
+              }}
+            ></rt-unsaved>`
+          : nothing}
+      </div>
+    `;
   }
 
   private _openPopup(detail: { entity: string; kind: Tile["kind"]; x: number; y: number }): void {
@@ -1308,6 +1414,7 @@ export class RoomTilesPanel extends LitElement {
         });
         if (!ok) return false;
       }
+      this._photoBack = undefined; // (another screen opens: not back to the Photos list)
       this._endMapEdit();
     }
     return true;
@@ -2190,6 +2297,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._renderAsks()}
       ${this._renderIndicator(cols, rows, tileW)}
       ${this._mapOpen ? (this._planEdit ? this._renderPlanEditor() : this._renderMapScreen()) : nothing}
+      ${this._photoOpen ? this._renderPhotoScreen() : nothing}
       ${this._menu ? this._renderMenu() : nothing}
       ${this._help ? html`<rt-map-help mode=${this._help} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
       ${this._editSlot !== undefined
@@ -2251,6 +2359,7 @@ export class RoomTilesPanel extends LitElement {
             .doc=${this._doc}
             .area=${this._areaPhotosFor}
             @close=${() => (this._areaPhotosFor = undefined)}
+            @photo-markers=${(e: CustomEvent) => void this._openPhotoEditor(e.detail.photo, e.detail.area)}
           ></rt-area-photos>`
         : nothing}
       ${this._popup ? this._renderPopup() : nothing}

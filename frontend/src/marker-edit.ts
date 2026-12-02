@@ -741,7 +741,7 @@ export class MarkerEditor implements ReactiveController {
               ];
             })()}</span>
           </span>`
-        : html`<span class="hint">${t(`layers.hint_${tool.id}`)}</span>`}
+        : html`<span class="hint">${t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
       ${adding
         ? html`<span class="area-at">${area ? areaName(hass, this.deps.doc(), area) : t("layers.no_area_here")}</span>
             <button class="pill primary" @click=${() => this._startAdd(view)}>${t("layers.insert_here")}</button>`
