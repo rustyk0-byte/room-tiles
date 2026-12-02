@@ -18,7 +18,8 @@ shows the same things where they are.
 ## What you need
 
 - Home Assistant **2026.11** or newer.
-- Your devices in Home Assistant **areas** - Room Tiles works room by room.
+- Your devices, scenes and scripts in Home Assistant **areas** - Room Tiles
+  works room by room and lists only what's in the areas it includes.
 
 ## Install
 
@@ -66,10 +67,14 @@ Everything is in the settings menu (the gear):
 - **Tile editor** - choose what each tile shows, and move tiles around.
 - **Areas** - show, hide and order areas, and set what each lights button
   switches.
-- **Short names** - the names tiles and the map show. A device, scene or
-  script new in Home Assistant gets one by itself, so panels can pick it
-  right away. Renaming
-  something in Home Assistant gives it a new short name.
+- **Short names** - everything Room Tiles lists, with the names tiles and
+  the map show. It lists only what's in an area Room Tiles includes (see
+  **Areas**). Something with no area, or in a hidden area, isn't listed,
+  so panels can't pick it (the dashboard's Tile editor still can) - give
+  it an area in Home Assistant. A device,
+  scene or script new in one of those areas joins by itself, so panels
+  can pick it right away. Renaming something in Home Assistant gives it a
+  new short name.
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
   vacuums Room Tiles found. Something wrong with one? Its **Report a
   problem** sends what went wrong with a recent cycle, pump run or clean,
