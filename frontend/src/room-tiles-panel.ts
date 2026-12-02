@@ -426,7 +426,7 @@ export class RoomTilesPanel extends LitElement {
   private _photoSettings = false; // its Photo settings
   private _photoPick = false; // the title's picker: every area's photos
   private _photoAdd?: File; // a picture chosen to add: its crop is open
-  private _photoAwait?: { area: string; ids: Set<string>; until: number }; // added: open it once it's in the doc
+  private _photoAwait?: { area: string; photo: string; until: number }; // just added: opens once the doc has it
   private _photoGo?: { area: string; photo?: string }; // "go-photo": where to after Save / Discard
   private _pressTimer?: number;
   private _pressed?: { slot: number; long: boolean };
@@ -586,13 +586,7 @@ export class RoomTilesPanel extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     this._fitClock(); // (the top bar's time: shown only when it fits)
-    // the Photo Editor's Add photo: the new photo opens once the doc has it
-    const w = this._photoAwait;
-    if (w) {
-      const added = areaPhotos(this._doc, w.area).find((p) => !w.ids.has(p.id));
-      if (added || Date.now() > w.until || w.area !== this._photoArea) this._photoAwait = undefined;
-      if (added && w.area === this._photoArea) this._goPhoto(w.area, added.id);
-    }
+    this._photoFollow();
     // the update / restart bar on top: the board fits under it
     const barH = this.renderRoot.querySelector<HTMLElement>(".outdated")?.offsetHeight ?? 0;
     if (barH !== this._barH) {
@@ -1341,6 +1335,36 @@ export class RoomTilesPanel extends LitElement {
     if (file) this._photoAdd = file;
   }
 
+  /** The Photo Editor follows the doc (changed here or on another device):
+   *  a photo just added opens once the doc has it; the open photo moved to
+   *  another area: the editor goes with it; deleted, or none open while the
+   *  area has some: one of the area's opens (none left: "No photos"). */
+  private _photoFollow(): void {
+    const area = this._photoArea;
+    const w = this._photoAwait;
+    if (w && (w.area !== area || Date.now() > w.until)) this._photoAwait = undefined;
+    if (!area || this._askUnsaved || this._photoAdd) return;
+    const list = areaPhotos(this._doc, area);
+    const pending = this._photoAwait;
+    if (pending && list.some((p) => p.id === pending.photo)) {
+      this._photoAwait = undefined;
+      if (pending.photo !== this._photoOpen) this._goPhoto(area, pending.photo);
+      return;
+    }
+    if (this._photoOpen && !list.some((p) => p.id === this._photoOpen)) {
+      // moved to another area (Photo settings, another device): the editor goes with it
+      const moved = this._doc?.photos?.find((p) => p.id === this._photoOpen);
+      if (moved) {
+        this._photoArea = moved.area;
+        return;
+      }
+      this._me.end(); // (deleted: nothing left to save to)
+      void this._showPhoto(area);
+      return;
+    }
+    if (!this._photoOpen && list.length) void this._showPhoto(area);
+  }
+
   /** The Photo Editor closes: back to the dialog it was opened from. */
   private _closePhoto(): void {
     const back = this._photoBack;
@@ -1458,9 +1482,11 @@ export class RoomTilesPanel extends LitElement {
               .file=${this._photoAdd}
               .area=${area}
               .defaultName=${t("photos.default_name", { area: a?.short_name ?? a?.name ?? "", n: list.length + 1 })}
-              @close=${() => {
-                // (added: its photo opens once the doc has it)
-                this._photoAwait = { area, ids: new Set(list.map((p) => p.id)), until: Date.now() + 15000 };
+              @close=${(e: CustomEvent) => {
+                // added: that photo opens once the doc has it (the doc can
+                // come before or after the upload's answer)
+                const added = e.detail?.photo as string | undefined;
+                this._photoAwait = added ? { area, photo: added, until: Date.now() + 30000 } : undefined;
                 this._photoAdd = undefined;
               }}
             ></rt-photo-crop>`

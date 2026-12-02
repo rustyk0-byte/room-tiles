@@ -508,9 +508,10 @@ export class RtPhotoCrop extends LitElement {
     this._drag = undefined;
   }
 
-  private _close(): void {
-    // Not bubbling: the photo list it sits in stays open (only the crop closes).
-    this.dispatchEvent(new CustomEvent("close"));
+  /** `photo`: the photo just added (its id). Not bubbling: the dialog or
+   *  screen it sits in stays open (only the crop closes). */
+  private _close(photo?: string): void {
+    this.dispatchEvent(new CustomEvent("close", { detail: { photo } }));
   }
 
   /** Change the frame: the photo's crop, in its picture's pixels (inside it). */
@@ -547,8 +548,8 @@ export class RtPhotoCrop extends LitElement {
         crop: [f.x, f.y, f.w, this._h(f.w)].map((v) => v.toFixed(5)).join(","),
       });
       const res = await this.hass.fetchWithAuth(`${PHOTO_UPLOAD_URL}?${q}`, { method: "POST", body: this.file });
-      const answer = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; error?: string; message?: string };
-      if (answer.ok) return this._close();
+      const answer = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; photo?: string; error?: string; message?: string };
+      if (answer.ok) return this._close(answer.photo);
       this._error =
         answer.error === "format" ? t("photos.err_format") : answer.error === "too_big" ? t("photos.err_too_big") : answer.message ?? t("photos.err");
     } catch {
