@@ -442,7 +442,8 @@ export class MarkerEditor implements ReactiveController {
   }
 
   /** Insert: the first marker on the dotted circle, the rest in rings
-   *  around it (ringLayout) - all selected, ready to drag; one undo step. */
+   *  around it (ringLayout) - all selected; one undo step. The Add tool
+   *  stays: the next ones go in next (Select to fine-tune). */
   private _addMarkers(entities: string[]): void {
     const ed = this._session;
     const rtMap = this.deps.rtMap();
@@ -462,7 +463,6 @@ export class MarkerEditor implements ReactiveController {
     this._session = { ...this._session!, next: ed.next + added.length };
     this._adding = false;
     this._sel = added.map((m) => m.id);
-    this._tool = "select"; // ready to drag them
     this.host.requestUpdate();
   }
 
