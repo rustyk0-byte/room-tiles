@@ -429,7 +429,8 @@ export class RtPhotoCrop extends LitElement {
   }
 
   private _close(): void {
-    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+    // Not bubbling: the photo list it sits in stays open (only the crop closes).
+    this.dispatchEvent(new CustomEvent("close"));
   }
 
   private async _add(): Promise<void> {
