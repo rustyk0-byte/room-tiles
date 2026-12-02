@@ -33,16 +33,12 @@ import {
 import { LANG_NAMES, languageReady, loadAllLanguages, num, onLanguage, pct, setLanguage, t, th, tn } from "./i18n";
 import { localText, localTile } from "./words";
 import { STATIC_BASE, applianceStyles, parseUnits, renderAppliance } from "./appliance";
-import { ARRANGE_OPS, arrange, MAX_ADD, numbered, pointBox, ringLayout, type ArrangeOp } from "./arrange";
-import { fitBounds } from "./plan-model";
-import { SheetDrag } from "./sheet-drag";
 import { assetUrl } from "./theme";
 import "./controls";
 import { lightSwatch } from "./colorpicker";
-import { areaAt, iconOn, layersOf, markerActive, MAX_LAYERS } from "./map";
-import { mergeLayerRanges, mergeMarkers } from "./map-merge";
+import { iconOn, layersOf, markerActive } from "./map";
 import { queueInfo, queueMaps, queueProblem, queueView, roomState, ROOM_STATES, tileMap, type QueueInfo } from "./vacqueue";
-import { areaName, canBeTile, fullName, offWord, profileSources } from "./picker";
+import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
@@ -53,11 +49,12 @@ import "./report";
 import "./feedback";
 import { watchErrors } from "./errors";
 import "./appliances";
-import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNote, touchNoteShown, touchNoteStyles, ScrollFades } from "./ui";
-import type { Camera, MapData, MapLayer, MapMarker, MapZone, RtMap, ViewChoice } from "./map";
+import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades } from "./ui";
+import type { Camera, MapData, MapLayer, MapZone, RtMap } from "./map";
 import "./map-help";
 import "./unsaved";
 import "./plan-editor";
+import { MarkerEditor, type EditSession } from "./marker-edit";
 import { TapGuard, keyIntent } from "./input";
 import {
   CLIMATE_MAX_F,
@@ -110,26 +107,7 @@ const RUN_FLASH_MS = 1500; // a scene / script button lights this long after a t
 const VERSION_CHECK_MS = 60_000;
 const VERSION_RETRY_MS = 5_000; // (after a reconnect, until HA serves version.json)
 const VERSION_RETRY_TRIES = 24; // (two minutes)
-/** an undo / redo step of marker editing: the markers and the layers */
-interface EditSnap {
-  draft: MapMarker[];
-  layers: MapLayer[];
-}
-
-const STORE_NAMES = "room-tiles:marker-names"; // the Layer Editor's Names / State choices (this browser)
-const STORE_STATES = "room-tiles:marker-states";
-const viewChoice = (key: string): ViewChoice => (["map", "on", "off"].includes(load(key) ?? "") ? (load(key) as ViewChoice) : "map");
 const STORE_LAST_MAP = "room-tiles:last-map"; // the map open last (each map keeps its own view: map.ts)
-/** marker editing's tools (the map editor's tool bar, smaller) */
-type MarkerTool = "select" | "box" | "add";
-const ADD_LAYER = "__add_layer"; // the layer list's "+ Add layer" entry
-
-// (their words: layers.tool_<id> / layers.hint_<id>, read when drawn)
-const MARKER_TOOLS: { id: MarkerTool; icon: string }[] = [
-  { id: "select", icon: "mdi:cursor-default-outline" },
-  { id: "box", icon: "mdi:selection-drag" },
-  { id: "add", icon: "mdi:map-marker-plus-outline" },
-];
 // Tile layout PER AREA, per device (like the wall panels): {area id: "5x2" | "6x3"}
 const STORE_LAYOUTS = "room-tiles:layouts";
 // Animations, per device: follow the device's reduced-motion setting
@@ -221,23 +199,14 @@ export class RoomTilesPanel extends LitElement {
     _mapZone: { state: true },
     _mapLayerId: { state: true },
     _mapLayersShown: { state: true },
-    _mapEdit: { state: true },
-    _sel: { state: true },
-    _markerTool: { state: true },
-    _touchNote: { state: true },
-    _crossArea: { state: true },
     _mapHelp: { state: true },
     _help: { state: true },
     _mapPick: { state: true },
     _vacQueue: { state: true },
     _bandPreview: { state: true },
-    _names: { state: true },
-    _states: { state: true },
-    _markerStack: { state: true },
     _askUnsaved: { state: true },
     _planDialog: { state: true },
     _planEdit: { state: true },
-    _adding: { state: true },
     _popup: { state: true },
     _editing: { state: true },
     _editSlot: { state: true },
@@ -316,33 +285,27 @@ export class RoomTilesPanel extends LitElement {
   private _mapZone?: MapZone | null; // the zone the map is zoomed into
   private _mapLayerId?: string; // the main layer showing (the latest to start)
   private _mapLayersShown: string[] = []; // every layer showing (lit in the layer group)
-  /** map edit session: the map's markers as a draft, undo / redo history,
-   *  the layer being edited (docs/UI.md: undo / redo) */
-  /** placing markers: the draft (markers, and the layers - where each
-   *  starts is set here), undo / redo snapshots of both */
-  // (base / baseLayers: the markers and layers when editing began - a save
-  // puts in only this editor's changes over what HA has by then: map-merge.ts)
-  private _mapEdit?: {
-    map: string; draft: MapMarker[]; layers: MapLayer[]; undo: EditSnap[]; redo: EditSnap[]; layer: string; next: number;
-    base: MapMarker[]; baseLayers: MapLayer[];
-  };
-  private _mapSaving = false; // (a save under way: no edits meanwhile - they'd be lost)
-  private _editMapCache?: { base: MapData; layers: MapLayer[]; out: MapData };
-  private _sel: string[] = []; // selected markers (map editing)
-  private _addArea?: string; // the area the Add picker starts with
-  /** the marker sheet can be dragged out of the way by its title row */
-  private _sheetDrag = new SheetDrag(this, "room-tiles:sheet-markers");
-  private _touchNote = touchNoteShown(); // marker editing: "best on a tablet or computer" (phones)
-  private _markerTool: MarkerTool = "select"; // box: a drag draws a selection box; add: the crosshair
-  private _crossArea?: string | null; // the area under the Add crosshair
-  private _adding = false; // the Add picker
+  /** placing markers - the Layer Editor (marker-edit.ts): on the open map */
+  private _me = new MarkerEditor(this, {
+    hass: () => this.hass,
+    doc: () => this._doc,
+    theme: () => this.theme,
+    rtMap: () => this.renderRoot.querySelector<RtMap>("rt-map"),
+    shortName: (entity) => this._catalog(entity)?.short_name,
+    shownLayer: () => this._mapLayerId,
+    fallbackArea: () => this._mapZone?.area ?? this._current?.id,
+    started: () => (this._popup = undefined),
+    cancel: () => this._cancelMapEdit(),
+    openLayerSettings: () => this._openLayerSettings(),
+  });
+  /** the marker editing session (none: not placing markers) */
+  private get _mapEdit(): EditSession | undefined {
+    return this._me.session;
+  }
   private _mapHelp = false; // the map editor help dialog
   private _help?: "tiles" | "tile-edit"; // the tiles' / tile editor's Help page
   private _mapPick = false; // the map title's room picker
   private _vacQueue?: string; // a vacuum's room queue on the map: its robot sensor
-  private _names: ViewChoice = viewChoice(STORE_NAMES);
-  private _states: ViewChoice = viewChoice(STORE_STATES);
-  private _markerStack?: string[]; // the Layer Editor's "Here:" row: markers under the last tap
   /** the Layer Editor to go back to after its layer settings link (the map editor) */
   private _returnTo?: { map: string; layer: string; layers: string[]; cam?: Camera };
   private _mapStartView?: Camera; // the map's view when it opens again (back from an editor)
@@ -361,9 +324,10 @@ export class RoomTilesPanel extends LitElement {
   private _onKey = (e: KeyboardEvent) => {
     const ed = this._mapEdit;
     if (!ed) return;
-    if (this._mapHelp || this._adding || this._askUnsaved || this._mapPick) {
+    if (this._mapHelp || this._me.adding || this._askUnsaved || this._mapPick) {
       if (e.key === "Escape") {
-        this._mapHelp = this._adding = this._mapPick = false;
+        this._mapHelp = this._mapPick = false;
+        this._me.adding = false;
         this._askUnsaved = "";
       }
       return;
@@ -371,31 +335,23 @@ export class RoomTilesPanel extends LitElement {
     const k = keyIntent(e);
     if (!k) return;
     e.preventDefault();
-    const map = this.renderRoot.querySelector<RtMap>("rt-map");
+    const me = this._me;
     switch (k.kind) {
       case "undo":
-        return this._mapUndo();
+        return me.undo();
       case "redo":
-        return this._mapRedo();
+        return me.redo();
       case "delete":
-        return this._deleteSelected();
+        return me.deleteSelected();
       case "clear":
-        this._sel = [];
+        me.sel = [];
         return;
       case "select-all":
-        this._sel = map?.visibleMarkerIds() ?? [];
-        return;
-      case "nudge": {
-        if (!this._sel.length) return;
+        return me.selectAll();
+      case "nudge":
         // whole map units (markers are stored on them), whatever the zoom -
         // as the Map Editor's nudges: one marker lands exactly on another
-        const step = k.big ? 10 : 1;
-        const sel = new Set(this._sel);
-        this._mapChange((d) =>
-          d.map((m) => (sel.has(m.id) ? { ...m, x: Math.round(m.x) + k.dx * step, y: Math.round(m.y) + k.dy * step } : m)),
-        );
-        return;
-      }
+        return me.nudge(k.dx, k.dy, false, k.big ? 10 : 1);
     }
   };
   private _popup?: { entity: string; kind: Tile["kind"]; x: number; y: number };
@@ -607,15 +563,10 @@ export class RoomTilesPanel extends LitElement {
     // renders with it (the dialogs read it when they draw)
     if (changed.has("hass") || changed.has("_language"))
       setLanguage(this._language || this.hass?.locale?.language || this.hass?.language);
-    // placing markers: the "Here:" row shows any selection - one it doesn't
-    // cover (Shift-click, Select all...) becomes the row
     // the settings menu opened: Room Tiles looks for new or changed installed themes
     // ... and every language starts loading, so picking one there is instant
     if (changed.has("_menu") && this._menu) loadAllLanguages();
     if (changed.has("_menu") && this._menu) void this.hass?.connection.sendMessagePromise?.({ type: "room_tiles/themes_check" }).catch(() => undefined);
-    const st = this._markerStack;
-    if (changed.has("_sel") && this._mapEdit && this._sel.length && !(st && this._sel.every((id) => st.includes(id))))
-      this._markerStack = [...this._sel];
   }
 
   protected updated(changed: PropertyValues): void {
@@ -1090,7 +1041,7 @@ export class RoomTilesPanel extends LitElement {
     if (this._editing) this._toggleEditing();
     if (!this._mapOpen) this._openMap(); // the open map stays where it is
     const map = this._maps.find((m) => m.id === this._mapOpen);
-    if (map) void this.updateComplete.then(() => this._startMapEdit(map));
+    if (map) void this.updateComplete.then(() => this._me.start({ kind: "map", map }));
   }
 
   /** The Short names dialog - THE place short names change - on an entity. */
@@ -1107,78 +1058,9 @@ export class RoomTilesPanel extends LitElement {
     this._planEdit = this._mapOpen;
   }
 
-  // ---- map editing (markers): a draft with undo / redo; Save = set_markers --------
-
-  private _startMapEdit(map: MapData, want?: string, suit = true): void {
-    const draft = ((this._doc?.markers as MapMarker[] | undefined) ?? []).filter((m) => m.map === map.id).map((m) => ({ ...m }));
-    const pick = want ?? this._mapLayerId;
-    const layer = pick && map.layers?.some((l) => l.id === pick) ? pick : map.layers?.[0]?.id ?? "house";
-    const layers = layersOf(map).map((l) => ({ ...l }));
-    this._mapEdit = {
-      map: map.id, draft, layers, undo: [], redo: [], layer, next: 1,
-      base: draft.map((m) => ({ ...m })), baseLayers: layers.map((l) => ({ ...l })),
-    };
-    this._popup = undefined;
-    // a zoom that doesn't suit the layer (e.g. a Map tile's room view): to
-    // where the layer starts
-    if (suit) void this.updateComplete.then(() => this.renderRoot.querySelector<RtMap>("rt-map")?.suitLayer(layer));
-  }
-
-  /** One undoable step: snapshot, then change a copy of the draft. */
-  private _mapChange(fn: (draft: MapMarker[]) => MapMarker[] | void): void {
-    const ed = this._mapEdit;
-    if (!ed || this._mapSaving) return;
-    const copy = ed.draft.map((m) => ({ ...m }));
-    const out = fn(copy) ?? copy;
-    this._mapEdit = { ...ed, draft: out, undo: [...ed.undo, { draft: ed.draft, layers: ed.layers }].slice(-100), redo: [] };
-  }
-
-  /** Where layer `id` starts / ends (its zoom range; null end: no end) -
-   *  an undoable step of the draft. Layers overlap freely; a start stays
-   *  under its end, an end above its start. */
-  private _setLayerRange(id: string, patch: { min_zoom?: number; max_zoom?: number | null }): void {
-    const ed = this._mapEdit;
-    const l = ed?.layers.find((x) => x.id === id);
-    if (!ed || !l || this._mapSaving) return;
-    const r2 = (v: number) => Math.round(v * 100) / 100;
-    let min = l.min_zoom;
-    let max = l.max_zoom ?? null;
-    if (patch.min_zoom !== undefined && Number.isFinite(patch.min_zoom)) min = r2(Math.min(max ?? 20, 20, Math.max(0.25, patch.min_zoom)) - (max != null && patch.min_zoom >= max ? 0.05 : 0));
-    if (patch.max_zoom !== undefined) max = patch.max_zoom == null || !Number.isFinite(patch.max_zoom) ? null : r2(Math.max(min + 0.05, Math.min(40, patch.max_zoom)));
-    if (min === l.min_zoom && max === (l.max_zoom ?? null)) return;
-    const layers = ed.layers.map((x) => (x.id === id ? { ...x, min_zoom: min, max_zoom: max } : x));
-    this._mapEdit = { ...ed, layers, undo: [...ed.undo, { draft: ed.draft, layers: ed.layers }].slice(-100), redo: [] };
-  }
-
   /** A layer button lit: that layer is showing now (several can be). */
   private _layerLit(id: string): boolean {
     return this._mapLayersShown.length ? this._mapLayersShown.includes(id) : id === this._mapLayerId;
-  }
-
-  /** The open map with the draft's layers (rt-map: the zoom box, warnings) -
-   *  the same object while nothing changed. */
-  private _editMap(map: MapData): MapData {
-    const ed = this._mapEdit;
-    if (!ed || ed.map !== map.id) return map;
-    const c = this._editMapCache;
-    if (c && c.base === map && c.layers === ed.layers) return c.out;
-    const out = { ...map, layers: ed.layers };
-    this._editMapCache = { base: map, layers: ed.layers, out };
-    return out;
-  }
-
-  private _mapUndo(): void {
-    const ed = this._mapEdit;
-    if (!ed?.undo.length || this._mapSaving) return;
-    const prev = ed.undo[ed.undo.length - 1];
-    this._mapEdit = { ...ed, draft: prev.draft, layers: prev.layers, undo: ed.undo.slice(0, -1), redo: [...ed.redo, { draft: ed.draft, layers: ed.layers }] };
-  }
-
-  private _mapRedo(): void {
-    const ed = this._mapEdit;
-    if (!ed?.redo.length || this._mapSaving) return;
-    const next = ed.redo[ed.redo.length - 1];
-    this._mapEdit = { ...ed, draft: next.draft, layers: next.layers, redo: ed.redo.slice(0, -1), undo: [...ed.undo, { draft: ed.draft, layers: ed.layers }] };
   }
 
   /** Marker editing's "change a layer's zoom setting here": the map editor,
@@ -1352,250 +1234,14 @@ export class RoomTilesPanel extends LitElement {
   /** Cancel (leave marker editing): with changes, ask first - a whole
    *  session is never dropped by one tap (docs/UI.md). */
   private _cancelMapEdit(): void {
-    if (this._mapEdit?.undo.length) this._askUnsaved = "end-edit";
+    if (this._me.changed) this._askUnsaved = "end-edit";
     else this._endMapEdit();
   }
 
   private _endMapEdit(): void {
-    this._mapEdit = undefined;
-    this._sel = [];
-    this._markerStack = undefined;
-    this._markerTool = "select";
+    this._me.end();
     this._mapHelp = false;
     this._askUnsaved = "";
-    this._adding = false;
-  }
-
-  private _deleteSelected(): void {
-    if (!this._sel.length) return;
-    const sel = new Set(this._sel);
-    const stack = this._markerStack;
-    const at = stack && this._sel.length === 1 ? stack.indexOf(this._sel[0]) : -1;
-    this._mapChange((d) => d.filter((m) => !sel.has(m.id)));
-    this._sel = [];
-    if (stack) {
-      // the "Here:" row stays without it, the next one selected (as in the Map Editor)
-      const left = stack.filter((id) => !sel.has(id));
-      this._markerStack = left.length ? left : undefined;
-      if (at >= 0 && left.length) this._sel = [left[Math.min(at, left.length - 1)]];
-    }
-  }
-
-  /** Save the markers (and where the layers start). `stay`: the Save
-   *  changes button - editing goes on (new markers get their ids from HA
-   *  first); else (leaving, after "Save your changes?") the editor ends. */
-  private async _saveMapEdit(stay = false): Promise<void> {
-    const ed = this._mapEdit;
-    if (!ed || !this.hass || this._mapSaving) return;
-    // this editor's changes over what HA has now (another dashboard's or a
-    // panel's meanwhile stay)
-    const current = ((this._doc?.markers as MapMarker[] | undefined) ?? []).filter((m) => m.map === ed.map);
-    // (a layer deleted meanwhile in Map settings: its markers go to the
-    // map's first layer - never a save that can't succeed)
-    const mapNow = (this._doc?.maps as MapData[] | undefined)?.find((m) => m.id === ed.map);
-    const layerIds = new Set(layersOf(mapNow).map((l) => l.id));
-    const firstLayer = layersOf(mapNow)[0]?.id ?? "house";
-    const markers = mergeMarkers(ed.base, ed.draft, current).map((m) => ({
-      ...(m.id.startsWith("new-") ? {} : { id: m.id }), // new ones get their id from HA
-      entity: m.entity,
-      x: Math.round(m.x),
-      y: Math.round(m.y),
-      layer: layerIds.has(m.layer) ? m.layer : firstLayer,
-      show_name: m.show_name,
-    }));
-    this._mapSaving = true;
-    this.requestUpdate();
-    try {
-      await this.hass.callService("room_tiles", "set_markers", { map: ed.map, markers });
-      // the whole-map view takes in every marker: refit the bounds as the
-      // Map Editor's Save does - bigger when one went outside, smaller
-      // again when it came back in
-      const map = (this._doc?.maps as MapData[] | undefined)?.find((m) => m.id === ed.map);
-      if (map) {
-        const fields: Record<string, unknown> = {};
-        const bounds = fitBounds(map, markers.map((m) => [m.x, m.y] as [number, number]));
-        if (bounds.some((v, i) => v !== map.bounds[i])) fields.bounds = bounds;
-        // where the layers start (set here) - names / order / adding stay in
-        // Map settings: only the ranges changed here, into HA's layers now
-        const layers = mergeLayerRanges(ed.baseLayers, ed.layers, layersOf(map));
-        if (layers && JSON.stringify(layers) !== JSON.stringify(layersOf(map))) fields.layers = layers;
-        if (Object.keys(fields).length) await this.hass.callService("room_tiles", "set_map", { map: ed.map, ...fields });
-      }
-      if (stay) {
-        // go on editing the saved markers: same layer, tool, view; the
-        // selection / "Here:" row keep the markers that kept their ids
-        const tool = this._markerTool;
-        const sel = this._sel;
-        const stack = this._markerStack;
-        // (the new document arrived before the saves answered - Room Tiles
-        // sends it while handling them: nothing more to wait for)
-        const fresh = (this._doc?.maps as MapData[] | undefined)?.find((m) => m.id === ed.map);
-        if (!fresh || this._mapEdit?.map !== ed.map) return;
-        const ids = new Set(((this._doc?.markers as MapMarker[] | undefined) ?? []).map((m) => m.id));
-        this._startMapEdit(fresh, ed.layer, false);
-        this._markerTool = tool;
-        this._sel = sel.filter((id) => ids.has(id));
-        const left = stack?.filter((id) => ids.has(id));
-        this._markerStack = left?.length ? left : undefined;
-        return;
-      }
-      this._endMapEdit();
-    } catch (err) {
-      alert(t("panel.err_save_map", { error: String((err as { message?: string })?.message ?? err) }));
-    } finally {
-      this._mapSaving = false;
-      this.requestUpdate();
-    }
-  }
-
-  /** Add: the picker starts with the area of the map room in the middle of
-   *  the view (where the marker goes), else the room zoomed into, else the
-   *  room board you came from. */
-  private _startAdd(map: MapData): void {
-    const [x, y] = this.renderRoot.querySelector<RtMap>("rt-map")?.viewCenter() ?? [0, 0];
-    this._addArea = areaAt(map, x, y) ?? this._mapZone?.area ?? this._current?.id;
-    this._adding = true;
-  }
-
-  /** Insert: the first marker on the dotted circle, the rest in rings
-   *  around it (ringLayout) - all selected, ready to drag; one undo step. */
-  private _addMarkers(entities: string[]): void {
-    const ed = this._mapEdit;
-    const rtMap = this.renderRoot.querySelector<RtMap>("rt-map");
-    if (!ed || !entities.length || this._mapSaving) return;
-    const [x, y] = rtMap?.viewCenter() ?? [0, 0];
-    const spots = ringLayout(entities.length, x, y, rtMap?.markerSize() ?? 0);
-    const added: MapMarker[] = entities.map((entity, i) => ({
-      id: `new-${ed.next + i}`,
-      map: ed.map,
-      entity,
-      x: Math.round(spots[i][0]),
-      y: Math.round(spots[i][1]),
-      layer: ed.layer,
-      show_name: false,
-    }));
-    this._mapChange((d) => [...d, ...added]);
-    this._mapEdit = { ...this._mapEdit!, next: ed.next + added.length };
-    this._adding = false;
-    this._sel = added.map((m) => m.id);
-    this._markerTool = "select"; // ready to drag them
-  }
-
-  /** Nudge the selected markers one whole map unit (the Map Editor's arrows):
-   *  a tap once; held, it repeats - faster - as one undo step. */
-  private _markerNudge(dx: number, dy: number, again = false, times = 1): void {
-    const ed = this._mapEdit;
-    if (!ed || !this._sel.length || this._mapSaving) return;
-    const sel = new Set(this._sel);
-    const move = (d: MapMarker[]) => d.map((m) => (sel.has(m.id) ? { ...m, x: Math.round(m.x) + dx * times, y: Math.round(m.y) + dy * times } : m));
-    if (!again) this._mapChange(move);
-    else this._mapEdit = { ...ed, draft: move(ed.draft) };
-  }
-
-  private _markerNudgeTimer?: number;
-
-  private _renderMarkerNudge(): TemplateResult {
-    const stop = () => window.clearTimeout(this._markerNudgeTimer);
-    const arrow = (dx: number, dy: number, icon: string, label: string) =>
-      html`<button
-        class="icon nudge"
-        aria-label=${label}
-        title=${label}
-        @pointerdown=${(e: PointerEvent) => {
-          e.preventDefault();
-          this._markerNudge(dx, dy);
-          stop();
-          let n = 0;
-          const again = () => {
-            n++;
-            this._markerNudge(dx, dy, true, n < 20 ? 1 : n < 40 ? 2 : 4);
-            this._markerNudgeTimer = window.setTimeout(again, 60);
-          };
-          this._markerNudgeTimer = window.setTimeout(again, 400);
-        }}
-        @pointerup=${stop}
-        @pointerleave=${stop}
-        @pointercancel=${stop}
-        @contextmenu=${(e: Event) => e.preventDefault()}
-      >
-        <ha-icon icon=${icon}></ha-icon>
-      </button>`;
-    return html`<div class="setting">
-      <span class="label">${t("editor.nudge")}</span>
-      <span class="nudges">
-        ${arrow(-1, 0, "mdi:arrow-left", t("editor.left"))}${arrow(0, -1, "mdi:arrow-up", t("editor.up"))}${arrow(0, 1, "mdi:arrow-down", t("editor.down"))}${arrow(1, 0, "mdi:arrow-right", t("editor.right"))}
-      </span>
-    </div>`;
-  }
-
-  /** Settings for the selection (one marker or several). */
-  private _renderMarkerSheet(map: MapData): TemplateResult {
-    const ed = this._mapEdit!;
-    const chosen = ed.draft.filter((m) => this._sel.includes(m.id));
-    if (!chosen.length) return html``;
-    const one = chosen.length === 1 ? chosen[0] : undefined;
-    const sel = new Set(this._sel);
-    const set = (patch: Partial<MapMarker>) => this._mapChange((d) => d.map((m) => (sel.has(m.id) ? { ...m, ...patch } : m)));
-    const sameLayer = chosen.every((m) => m.layer === chosen[0].layer) ? chosen[0].layer : "";
-    const allNamed = chosen.every((m) => m.show_name);
-    return html`
-      <div class="sheet" role="dialog" aria-label=${t("layers.selected_markers")} style=${this._sheetDrag.style}>
-        <div class="sheet-head" @pointerdown=${this._sheetDrag.down} @dblclick=${this._sheetDrag.reset}>
-          <ha-icon class="grip" icon="mdi:drag"></ha-icon>
-          <div>
-            <div class="sheet-title">
-              ${one ? this._catalog(one.entity)?.short_name ?? fullName(this.hass, one.entity) : tn("layers.n_selected", chosen.length)}
-            </div>
-            ${one ? html`<div class="hint">${fullName(this.hass, one.entity)}</div>` : nothing}
-          </div>
-        </div>
-        ${chosen.length > 1 ? this._arrangeMarkers() : nothing}
-        <div class="group">
-        <div class="group-head"><ha-icon icon="mdi:map-marker-outline"></ha-icon>${one ? t("layers.marker") : t("layers.markers")}</div>
-        <div class="setting">
-          <span class="label">${t("layers.layer")}</span>
-          <select @change=${(e: Event) => set({ layer: (e.target as HTMLSelectElement).value })}>
-            ${sameLayer ? nothing : html`<option value="" selected disabled>${t("editor.mixed")}</option>`}
-            ${(map.layers ?? []).map((l) => html`<option value=${l.id} ?selected=${l.id === sameLayer}>${l.name}</option>`)}
-          </select>
-        </div>
-        <div class="setting">
-          <span class="label">${one ? t("layers.show_its_name") : t("layers.show_names")}</span>
-          ${toggle(allNamed, (on) => set({ show_name: on }), t("layers.show_names"), this.theme)}
-        </div>
-        ${this._renderMarkerNudge()}
-        </div>
-        <div class="sheet-foot">
-          <button class="danger" @click=${() => this._deleteSelected()}>
-            <ha-icon icon="mdi:delete"></ha-icon> ${one ? t("layers.delete_marker") : t("layers.delete_n", { n: chosen.length })}
-          </button>
-          <button class="pill primary" @click=${() => (this._sel = [])}>${t("common.done")}</button>
-        </div>
-      </div>
-    `;
-  }
-
-  /** Group actions on the selected markers: align to the FIRST selected,
-   *  space evenly. One undo step; the selection stays. */
-  private _arrangeMarkers(): TemplateResult {
-    const ids = [...this._sel];
-    const run = (op: ArrangeOp) =>
-      this._mapChange((d) => {
-        const picked = ids.map((id) => d.find((m) => m.id === id)).filter((m): m is MapMarker => !!m);
-        const moves = arrange(picked.map((m) => pointBox(m.x, m.y)), op);
-        picked.forEach((m, k) => {
-          m.x += moves[k].dx;
-          m.y += moves[k].dy;
-        });
-      });
-    return html`<div class="arrange" role="group" aria-label=${t("editor.arrange")}>
-      ${ARRANGE_OPS.filter((a) => ids.length >= a.min).map(
-        (a) => html`<button class="arrange-btn" title=${a.title} @click=${() => run(a.op)}>
-          <ha-icon icon=${a.icon}></ha-icon> ${a.label}
-        </button>`,
-      )}
-      <div class="arrange-note">${t("layers.arrange_note")}</div>
-    </div>`;
   }
 
   private _openPopup(detail: { entity: string; kind: Tile["kind"]; x: number; y: number }): void {
@@ -1676,7 +1322,7 @@ export class RoomTilesPanel extends LitElement {
     if (!g || !next) return;
     this._endMapEdit();
     this._openRoomOn(g.map, g.zone);
-    void this.updateComplete.then(() => this._startMapEdit(next));
+    void this.updateComplete.then(() => this._me.start({ kind: "map", map: next }));
   }
 
   /** Back from the map editor to the Layer Editor it was opened from (its
@@ -1695,7 +1341,7 @@ export class RoomTilesPanel extends LitElement {
     const added = (map.layers ?? []).map((l) => l.id).filter((id) => !r.layers.includes(id));
     void this.updateComplete.then(() => {
       this._mapStartView = undefined;
-      this._startMapEdit(map, added[added.length - 1] ?? r.layer);
+      this._me.start({ kind: "map", map }, added[added.length - 1] ?? r.layer);
     });
   }
 
@@ -1775,14 +1421,14 @@ export class RoomTilesPanel extends LitElement {
         ${q
           ? html`${!wide && nav !== nothing ? html`<div class="navslot row">${nav}</div>` : nothing}${this._renderQueueBar(q)}`
           : this._mapEdit && map
-            ? this._renderMapEditBar(map)
+            ? this._me.renderBar({ kind: "map", map })
             : !wide && nav !== nothing
               ? html`<div class="navslot row">${nav}</div>`
               : nothing}
         <rt-map
           .hass=${this.hass}
           .doc=${this._doc}
-          .map=${map ? this._editMap(map) : map}
+          .map=${map ? this._me.editMap(map) : map}
           .focusZone=${this._mapFocus}
           .focusArea=${this._mapFocusArea}
           .remember=${this._mapRemember}
@@ -1791,20 +1437,17 @@ export class RoomTilesPanel extends LitElement {
           .editing=${!!this._mapEdit}
           .editLayer=${this._mapEdit?.layer}
           .markersOverride=${this._mapEdit?.draft}
-          .names=${this._names}
-          .states=${this._states}
+          .names=${this._me.names}
+          .states=${this._me.states}
           .queueView=${q ? queueView(q) : undefined}
           @queue-tap=${(e: CustomEvent) => q && this._queueTap(q, e.detail.area)}
-          .selectedIds=${this._sel}
-          .boxMode=${this._markerTool === "box"}
-          .crosshair=${this._markerTool === "add"}
-          @crosshair-area=${(e: CustomEvent) => (this._crossArea = e.detail.area)}
-          @select=${(e: CustomEvent) => (this._sel = e.detail.ids)}
-          @stack=${(e: CustomEvent) => (this._markerStack = e.detail.ids.length ? e.detail.ids : undefined)}
-          @markers-moved=${(e: CustomEvent) => {
-            const ids = new Set<string>(e.detail.ids);
-            this._mapChange((d) => d.map((m) => (ids.has(m.id) ? { ...m, x: m.x + e.detail.dx, y: m.y + e.detail.dy } : m)));
-          }}
+          .selectedIds=${this._me.sel}
+          .boxMode=${this._me.tool === "box"}
+          .crosshair=${this._me.tool === "add"}
+          @crosshair-area=${(e: CustomEvent) => (this._me.crossArea = e.detail.area)}
+          @select=${(e: CustomEvent) => (this._me.sel = e.detail.ids)}
+          @stack=${(e: CustomEvent) => (this._me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
+          @markers-moved=${(e: CustomEvent) => this._me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
           @zone=${(e: CustomEvent) => (this._mapZone = e.detail.zone)}
           @layer=${(e: CustomEvent) => {
             this._mapLayerId = e.detail.layer.id;
@@ -1812,7 +1455,7 @@ export class RoomTilesPanel extends LitElement {
           }}
           @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
           @layer-settings=${() => this._openLayerSettings()}
-          @edit-layer=${(e: CustomEvent) => this._mapEdit && (this._mapEdit = { ...this._mapEdit, layer: e.detail.layer })}
+          @edit-layer=${(e: CustomEvent) => this._me.setLayer(e.detail.layer)}
           @go-map=${(e: CustomEvent) => {
             if (this._mapEdit || !this._maps.some((m) => m.id === e.detail.to)) return;
             this._mapOpen = e.detail.to;
@@ -1824,23 +1467,10 @@ export class RoomTilesPanel extends LitElement {
               ${ROOM_STATES.map(([st, label]) => html`<span class="${st}"><i></i>${t(label)}</span>`)}
             </div>`
           : nothing}
-        ${this._mapEdit && this._sel.length && map ? this._renderMarkerSheet(map) : nothing}
+        ${this._mapEdit ? this._me.renderSheet() : nothing}
         ${this._mapPick ? this._renderRoomPicker(maps, map, zone) : nothing}
         ${this._mapEdit ? nothing : this._renderNavMenu(maps, map)}
-        ${this._adding
-          ? html`<rt-entity-picker
-              .hass=${this.hass}
-              .doc=${this._doc}
-              .area=${this._addArea}
-              .forMap=${true}
-              .multiple=${true}
-              .max=${MAX_ADD}
-              .placed=${new Set(this._mapEdit?.draft.filter((m) => m.map === this._mapEdit!.map && m.layer === this._mapEdit!.layer).map((m) => m.entity))}
-              heading=${t("picker.add_markers")}
-              @pick-many=${(e: CustomEvent) => this._addMarkers(e.detail.entities)}
-              @close=${() => (this._adding = false)}
-            ></rt-entity-picker>`
-          : nothing}
+        ${this._me.renderPicker()}
         ${this._mapHelp ? html`<rt-map-help
               mode=${this._vacQueue ? "queue" : this._mapEdit ? "markers" : "view"}
               @close=${() => (this._mapHelp = false)}
@@ -1871,7 +1501,7 @@ export class RoomTilesPanel extends LitElement {
               @save=${async () => {
                 const then = this._askUnsaved;
                 this._askUnsaved = "";
-                await this._saveMapEdit();
+                await this._me.save();
                 if (this._mapEdit) {
                   this._resolveAsk(false);
                   return; // not saved: stay
@@ -2137,167 +1767,6 @@ export class RoomTilesPanel extends LitElement {
     };
     const fit = navFit(slot.clientWidth, 12, widths("maps"), widths("layers"));
     if (fit.maps !== this._navFit.maps || fit.layers !== this._navFit.layers) this._navFit = fit;
-  }
-
-  /** "Starts at [2]x  Ends at [ ]x" - the edited layer's zoom range (it
-   *  shows from its start to its end; no end: on and on). */
-  private _renderLayerStart(ed: NonNullable<RoomTilesPanel["_mapEdit"]>): TemplateResult {
-    const l = ed.layers.find((x) => x.id === ed.layer);
-    if (!l) return html``;
-    const rtMap = this.renderRoot.querySelector<RtMap>("rt-map");
-    return html`<label class="viewchoice" title=${t("layers.starts_tip", { name: l.name })}>
-        <span>${t("layers.starts_label")}</span>
-        <input
-          class="zoomin"
-          type="number"
-          inputmode="decimal"
-          min="0.25"
-          step="0.25"
-          aria-label=${t("layers.starts_aria", { name: l.name })}
-          .value=${String(l.min_zoom)}
-          @change=${(e: Event) => {
-            const input = e.target as HTMLInputElement;
-            this._setLayerRange(l.id, { min_zoom: Number(input.value) });
-            const now = this._mapEdit?.layers.find((x) => x.id === l.id)?.min_zoom ?? l.min_zoom;
-            input.value = String(now);
-            // see it where it now starts (as picking a layer does)
-            if (now !== l.min_zoom) rtMap?.zoomTo(now);
-          }}
-        />
-        <span>x</span>
-      </label>
-      <label class="viewchoice" title=${t("layers.ends_tip", { name: l.name })}>
-        <span>${t("layers.ends_label")}</span>
-        <input
-          class="zoomin"
-          type="number"
-          inputmode="decimal"
-          min="0.25"
-          step="0.25"
-          placeholder=${t("layers.ends_none")}
-          aria-label=${t("layers.ends_aria", { name: l.name })}
-          .value=${l.max_zoom == null ? "" : String(l.max_zoom)}
-          @change=${(e: Event) => {
-            const input = e.target as HTMLInputElement;
-            const v = input.value.trim();
-            this._setLayerRange(l.id, { max_zoom: v === "" ? null : Number(v) });
-            const now = this._mapEdit?.layers.find((x) => x.id === l.id)?.max_zoom;
-            input.value = now == null ? "" : String(now);
-          }}
-        />
-        <span>x</span>
-      </label>`;
-  }
-
-  /** "Names: [Map | On | Off]" - a Layer Editor view choice (this browser). */
-  private _viewChoice(label: string, title: string, value: ViewChoice, set: (v: ViewChoice) => void): TemplateResult {
-    return html`<label class="viewchoice" title=${title}>
-      <span>${t("layers.choice_label", { label })}</span>
-      <select aria-label=${label} @change=${(e: Event) => set((e.target as HTMLSelectElement).value as ViewChoice)}>
-        ${(
-          [
-            ["map", t("layers.view_map")],
-            ["on", t("layers.view_on")],
-            ["off", t("layers.view_off")],
-          ] as const
-        ).map(([v, l]) => html`<option value=${v} ?selected=${value === v}>${l}</option>`)}
-      </select>
-    </label>`;
-  }
-
-  private _renderMapEditBar(map: MapData): TemplateResult {
-    const ed = this._mapEdit!;
-    return html`
-      <div class="editbar">
-        <select
-          aria-label=${t("layers.layer_to_edit")}
-          @change=${(e: Event) => {
-            const sel = e.target as HTMLSelectElement;
-            const id = sel.value;
-            if (id === ADD_LAYER) {
-              // its last entry: Map settings, at the layers (framed)
-              sel.value = ed.layer;
-              this._openLayerSettings();
-              return;
-            }
-            this._mapEdit = { ...ed, layer: id };
-            // start at the zoom where that layer shows
-            const layer = (map.layers ?? []).find((l) => l.id === id);
-            if (layer) this.renderRoot.querySelector<RtMap>("rt-map")?.zoomTo(layer.min_zoom);
-          }}
-        >
-          ${layersOf({ ...map, layers: ed.layers }).map((l) => html`<option value=${l.id} ?selected=${l.id === ed.layer}>${t("layers.layer_option", { name: l.name })}</option>`)}
-          ${layersOf({ ...map, layers: ed.layers }).length < MAX_LAYERS ? html`<option value=${ADD_LAYER}>${t("map.add_layer")}</option>` : nothing}
-        </select>
-        ${this._renderLayerStart(ed)}
-        <div class="modes" role="toolbar" aria-label=${t("editor.tools")}>
-          ${MARKER_TOOLS.map(
-            (tool) => html`<button
-              class="mode ${this._markerTool === tool.id ? "on" : ""}"
-              title=${t(`layers.tool_${tool.id}`)}
-              aria-pressed=${this._markerTool === tool.id}
-              @click=${() => (this._markerTool = tool.id)}
-            >
-              <ha-icon icon=${tool.icon}></ha-icon>
-            </button>`,
-          )}
-        </div>
-        <button class="layout" title=${t("editor.undo_tip")} ?disabled=${!ed.undo.length} @click=${() => this._mapUndo()}><ha-icon icon="mdi:undo"></ha-icon></button>
-        <button class="layout" title=${t("editor.redo_tip")} ?disabled=${!ed.redo.length} @click=${() => this._mapRedo()}><ha-icon icon="mdi:redo"></ha-icon></button>
-        ${this._viewChoice(t("layers.names"), t("layers.names_tip"), this._names, (v) => {
-          this._names = v;
-          save(STORE_NAMES, v);
-        })}
-        ${this._viewChoice(t("layers.state"), t("layers.state_tip"), this._states, (v) => {
-          this._states = v;
-          save(STORE_STATES, v);
-        })}
-        <span class="grow"></span>
-        <button class="pill" @click=${() => this._cancelMapEdit()}>${t("common.cancel")}</button>
-        <button class="pill primary" ?disabled=${!ed.undo.length || this._mapSaving} @click=${() => this._saveMapEdit(true)}>${t("common.save_changes")}</button>
-      </div>
-      ${(() => {
-        // the line under the bar, like the map editor's: the tool and what it does
-        const tool = MARKER_TOOLS.find((x) => x.id === this._markerTool)!;
-        const adding = tool.id === "add";
-        return html`<div class="context">
-          <span class="tool-name"><ha-icon icon=${tool.icon}></ha-icon>${t(`layers.tool_${tool.id}`)}</span>
-          ${(tool.id === "select" || tool.id === "box") && this._markerStack?.length && this._sel.every((id) => this._markerStack!.includes(id))
-            ? // what's under the last tap - one marker or several on top of each other (the Map Editor's row)
-              html`<span class="stack" role="group" aria-label=${t("editor.here")}>
-                <span class="stack-label">${t("editor.here_label")}</span>
-                <span class="stack-items">${(() => {
-                  const ids = this._markerStack!.filter((id) => ed.draft.some((m) => m.id === id));
-                  // all of them selected again (after narrowing to one)
-                  const all = ids.length > 1 && ids.every((id) => this._sel.includes(id));
-                  const allBtn =
-                    ids.length > 1
-                      ? html`<button class="pill all ${all ? "on" : ""}" aria-pressed=${all} @click=${() => (this._sel = [...ids])}>${t("editor.all_n", { n: ids.length })}</button>`
-                      : nothing;
-                  const labels = numbered(
-                    ids.map((id) => {
-                      const mk = ed.draft.find((m) => m.id === id)!;
-                      return this._catalog(mk.entity)?.short_name ?? fullName(this.hass, mk.entity);
-                    }),
-                  );
-                  return [
-                    allBtn,
-                    ...ids.map((id, k) => {
-                      const on = this._sel.includes(id);
-                      return html`<button class="pill ${on ? "on" : ""}" aria-pressed=${on} @click=${() => (this._sel = [id])}>${labels[k]}</button>`;
-                    }),
-                  ];
-                })()}</span>
-              </span>`
-            : html`<span class="hint">${t(`layers.hint_${tool.id}`)}</span>`}
-          ${adding
-            ? html`<span class="area-at">${this._crossArea ? areaName(this.hass, this._doc, this._crossArea) : t("layers.no_area_here")}</span>
-                <button class="pill primary" @click=${() => this._startAdd(map)}>${t("layers.insert_here")}</button>`
-            : nothing}
-        </div>`;
-      })()}
-      ${this._touchNote ? touchNote(() => (this._touchNote = false)) : nothing}
-    `;
   }
 
   private _renderPopup(): TemplateResult {
