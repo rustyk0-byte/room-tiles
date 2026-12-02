@@ -1374,9 +1374,13 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   and round. Photos taken turning on one spot and a few chosen angles work
   the same; nothing to set up. One photo: no arrows. Order: dragged on the
   dashboard (`order_photos`).
-- **Shown whole, never zoomed** (no pinch, no pan): fitted to the screen,
-  bars beside a picture of another shape. So a photo has one marker layer,
-  and swipes are free for turning.
+- **Cropped when added, to the panels' photo view** (1024 x 552: the
+  screen below the top bar) - chosen on the dashboard (none: the largest
+  centered crop). A photo fills a panel's screen; the dashboard shows the
+  same frame, scaled (bars on a screen of another shape). Only the cropped
+  picture is kept: another crop = the photo replaced.
+- **Shown whole, never zoomed** (no pinch, no pan). So a photo has one
+  marker layer, and swipes are free for turning.
 - **Getting there**: a Photo tile, or a photo's camera marker on a map
   (`pins`), opens that photo; then swipes go through its area's photos.
   `links`: optional spots on a photo that open another photo or a map (a
@@ -1388,13 +1392,13 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   or a tile kind it doesn't know, would stop it loading. The payload puts
   the photo tiles on the boards for the clients.
 - **The picture** (photos.py): uploaded by an admin from the dashboard
-  (`POST /api/room_tiles/photo`), turned upright, made sRGB, at most 2048 px
-  on its long side, saved as a baseline JPEG with no metadata at all (no
+  (`POST /api/room_tiles/photo`, with its crop), turned upright, made sRGB,
+  cropped, at most 2048 x 1104, saved as a baseline JPEG with no metadata at all (no
   EXIF / GPS / camera: a picture of the inside of a home) in
   `<config>/room_tiles_photos/`, named `<photo id>-<hash>.jpg` (a new
   picture is a new name: cached for good). Sizes `full`, `thumb` (a tile's
   picture), `panel` (fitted to 1024 x 552, a panel never scales) - made on
-  first ask, kept in `.cache/`. In HA's backups; never in exports, reports
+  first ask, kept in `.cache/`. The `panel` size is exactly 1024 x 552. In HA's backups; never in exports, reports
   or diagnostics (those count photos and their markers' kinds only). A
   removed photo's files go with it. At most 60 photos.
 - **Panels (planned)**: a photo is fetched when opened (~0.1-0.2 s), the
@@ -1403,6 +1407,17 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   free on its board), the photos either side fetched ahead so a swipe is
   instant. Measured file sizes decide the cap. No photos on the round
   panel (no maps).
+- **Decoded by the P4's JPEG engine - never in software.** The firmware
+  calls the hardware decoder (ESP-IDF `esp_driver_jpeg`) straight into a
+  DMA-capable PSRAM RGB565 buffer, and LVGL shows that buffer as raw
+  pixels (an RGB565 image descriptor): LVGL never decodes it. LVGL's own
+  JPEG decoder (TJPGD) is left out of the build, so a wrong path fails
+  instead of quietly running in software. Every decode logs its time
+  ("decoded by the JPEG engine in N ms" - a few ms; a software decode of
+  1024 x 552 is well over 100 ms): checked on the hardware. The engine
+  writes whole 16-pixel blocks: 552 rows come out as 560 - the buffer has
+  560 rows, the view shows 552 (to check on the hardware too). Baseline
+  JPEG only (photos.py never writes progressive).
 - **Style (to try)**: besides the plain JPEG, pictures made by HA when the
   photo is added - "natural" (each photo's own 16 / 256 colors, an
   edge-preserving filter: drawn, not blotchy) and "themed" (brightness only,

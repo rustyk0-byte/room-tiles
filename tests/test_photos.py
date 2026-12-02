@@ -35,10 +35,10 @@ def _gps_exif(orientation: int = 1) -> Image.Exif:
 # ---- the picture --------------------------------------------------------------------
 
 
-def test_a_phone_photo_is_kept_upright_small_and_without_metadata() -> None:
-    raw = _jpeg(4032, 3024, _gps_exif(orientation=6))  # (taken holding the phone upright)
+def test_a_phone_photo_is_kept_upright_cropped_and_without_metadata() -> None:
+    raw = _jpeg(4032, 3024, _gps_exif(orientation=6))  # (taken holding the phone upright: 3024 x 4032)
     jpeg, size = photos.process(raw)
-    assert size == (1536, 2048)  # turned upright, long side 2048
+    assert size == (2048, 1104)  # the panels' shape, 2048 wide
     im = Image.open(io.BytesIO(jpeg))
     assert im.format == "JPEG" and im.size == size
     assert not im.getexif() and "exif" not in im.info and "icc_profile" not in im.info
@@ -46,11 +46,29 @@ def test_a_phone_photo_is_kept_upright_small_and_without_metadata() -> None:
     assert not im.info.get("progressive") and not im.info.get("progression")  # (baseline: the panels' decoder)
 
 
+def test_the_crop_keeps_the_panels_shape() -> None:
+    # (4000 x 3000) the right half, top to bottom: too tall - trimmed evenly top and bottom
+    assert photos.crop_box(4000, 3000, (0.5, 0.0, 0.5, 1.0)) == (2000, 961, 4000, 2039)
+    # too wide: trimmed evenly left and right
+    assert photos.crop_box(4000, 1000, (0.0, 0.0, 1.0, 1.0)) == (1072, 0, 2927, 1000)
+    # none: the largest centered
+    assert photos.crop_box(1024, 1024, None) == (0, 236, 1024, 788)
+    # cropped in the picture: what was there
+    left = Image.new("RGB", (400, 300), (255, 0, 0))
+    left.paste((0, 0, 255), (200, 0, 400, 300))
+    out = io.BytesIO()
+    left.save(out, "JPEG")
+    jpeg, size = photos.process(out.getvalue(), (0.5, 0.0, 0.5, 1.0))
+    assert size == (200, 108)  # (never made bigger)
+    r, g, b = Image.open(io.BytesIO(jpeg)).getpixel((100, 54))
+    assert b > 200 and r < 60
+
+
 def test_a_small_png_with_transparency() -> None:
     out = io.BytesIO()
     Image.new("RGBA", (640, 480), (0, 0, 0, 0)).save(out, "PNG")
     jpeg, size = photos.process(out.getvalue())
-    assert size == (640, 480)  # (never made bigger)
+    assert size == (640, 345)
     assert Image.open(io.BytesIO(jpeg)).getpixel((10, 10)) == (255, 255, 255)  # transparent -> white
 
 
@@ -66,8 +84,8 @@ def test_sizes_are_made_once(tmp_path) -> None:
     name = photos.file_name("photo_a1b2c3d4", jpeg)
     photos.save(tmp_path, name, jpeg)
     panel = Image.open(io.BytesIO(photos.read(tmp_path, name, "panel")))
-    assert panel.size == (828, 552)  # fitted to the panel's view
-    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "thumb"))).size == (480, 320)
+    assert panel.size == (1024, 552)  # exactly the panel's view
+    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "thumb"))).size == (480, 259)
     assert len(list((tmp_path / photos.CACHE).iterdir())) == 2
     photos.delete(tmp_path, name)
     assert not list(tmp_path.glob("*.jpg")) and not list((tmp_path / photos.CACHE).iterdir())
@@ -172,13 +190,15 @@ async def test_upload_view_and_remove(hass: HomeAssistant, entry, tmp_path, hass
     client = await hass_client()
     resp = await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office", data=_jpeg(4000, 3000, _gps_exif()))
     body = await resp.json()
-    assert body["ok"] and body["size"] == [2048, 1536]
+    assert body["ok"] and body["size"] == [2048, 1104]
     photo = entry.runtime_data.data.photo(body["photo"])
     assert photo.area == "office" and (tmp_path / photo.file).is_file()
     assert entry.runtime_data.payload()["photos"][0]["id"] == photo.id
 
     resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=panel")
-    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (736, 552)
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (1024, 552)
+    bad = await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office&crop=1,2", data=_jpeg(10, 10))
+    assert (await bad.json())["error"] == "refused"
     assert (await client.get("/api/room_tiles/photo/photo_zzzzzzzz-0123abcd.jpg")).status == 404
     assert (await client.get("/api/room_tiles/photo/..%2Fsecrets.yaml")).status in (400, 404)  # (HA's own check first)
 

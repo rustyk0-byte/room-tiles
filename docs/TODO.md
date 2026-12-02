@@ -271,12 +271,15 @@ settings). Nothing left.
   1. Storage, upload, picture sizes, services - done.
   2. Style test on real photos at the panels' resolution: plain JPEG,
      "natural", "themed" - sizes and looks side by side; pick one.
-  3. Dashboard: add / name / order / delete photos per area; the photo
+  3. Dashboard: add (with its crop to the panels' shape) / name / order /
+     delete photos per area; the photo
      view (fitted, markers, swipe + arrows through the area's photos,
      links, Back); markers placed with the Layer editor; Photo tile; a
      photo's camera marker on the maps.
   4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
-     photos either side fetched ahead; same view and taps.
+     photos either side fetched ahead; same view and taps. Decoded by the
+     P4's JPEG engine, never LVGL's software decoder - prove it on the
+     hardware (the decode-time log line; TJPGD out of the build).
   5. Docs (README, Help, landing page), then a release.
 - **Pool / Spa tile: its own controls dialog** (the tile's switch = pump /
   spa mode, its heater button = heater on / off already). For the rare
