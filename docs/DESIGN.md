@@ -1389,6 +1389,17 @@ lamp, a tap switches it - like a map's marker, on the real thing.
 - **Never zoomed** (no pinch, no pan): a screen shows its view of the
   photo, fixed. So a photo has one marker layer, and swipes are free for
   turning.
+- **The Photo Editor** (settings menu, beside the Layer and Map editors):
+  the Layer Editor's marker editing (marker-edit.ts - one module for maps
+  and photos) on a photo's one layer, the photo shown by the map view
+  (`rt-map` with `photo`: the picture instead of the drawing, the camera
+  fixed to the window's view of the frame). By area: it opens on the area
+  you're on, arrows go through the area's photos, the title picks another
+  photo of the area or another area; Add photo; Photo settings (name,
+  area, order, Change the frame, delete). Areas' Photos… opens it too.
+  Add: a tap (on a photo also a drag) puts the circle there - on a map too,
+  where a drag still pans; new markers are kept inside the photo's view /
+  the map's bounds, and the Add tool stays on.
 - **Getting there**: a Photo tile, or a photo's camera marker on a map
   (`pins`), opens that photo; then swipes go through its area's photos.
   `links`: optional spots on a photo that open another photo or a map (a

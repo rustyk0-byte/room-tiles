@@ -1,7 +1,7 @@
 // Placing markers (marker-edit.ts): the same editing on a map and on a room
 // photo - a photo has its one layer and no map extras (layer ranges, bounds).
 import { describe, expect, it } from "vitest";
-import { MarkerEditor, PHOTO_LAYER, editViewOf, savedMarkers, viewLayers, type MarkerEditDeps } from "./marker-edit";
+import { MarkerEditor, PHOTO_LAYER, editViewOf, fitInside, savedMarkers, viewLayers, type MarkerEditDeps } from "./marker-edit";
 import type { MapData, MapMarker } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
 
@@ -99,5 +99,19 @@ describe("placing markers", () => {
     expect(me.session?.draft).toEqual([]);
     await me.save();
     expect(calls).toEqual([{ service: "set_markers", data: { map: PHOTO.id, markers: [] } }]);
+  });
+});
+
+describe("new markers stay inside", () => {
+  const box: [number, number, number, number] = [0, 0, 1000, 600];
+  it("a ring over the edge moves in as a group, its shape kept", () => {
+    const ring: [number, number][] = [[990, 300], [950, 300], [1030, 300]];
+    expect(fitInside(ring, box, 20)).toEqual([[940, 300], [900, 300], [980, 300]]);
+  });
+  it("already inside: unchanged", () => {
+    expect(fitInside([[500, 300], [540, 300]], box, 20)).toEqual([[500, 300], [540, 300]]);
+  });
+  it("bigger than the box: each one pushed in", () => {
+    expect(fitInside([[-100, 10], [1200, 590]], [0, 0, 1000, 600], 20)).toEqual([[20, 20], [980, 580]]);
   });
 });

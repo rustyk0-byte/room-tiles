@@ -55,6 +55,21 @@ export function viewLayers(v: EditView | undefined): MapLayer[] {
   return v.kind === "map" ? layersOf(v.map) : [PHOTO_LAYER];
 }
 
+/** New markers' spots kept inside `box` (x0, y0, x1, y1), a marker's
+ *  radius `r` in from its edges: the group moves in together (its shape
+ *  kept); one bigger than the box: each spot pushed in. */
+export function fitInside(spots: [number, number][], box: [number, number, number, number], r: number): [number, number][] {
+  if (!spots.length) return spots;
+  const [x0, y0, x1, y1] = [box[0] + r, box[1] + r, box[2] - r, box[3] - r];
+  const xs = spots.map((p) => p[0]);
+  const ys = spots.map((p) => p[1]);
+  const shift = (lo: number, hi: number, min: number, max: number) => (hi - lo > max - min ? 0 : lo < min ? min - lo : hi > max ? max - hi : 0);
+  const dx = shift(Math.min(...xs), Math.max(...xs), x0, x1);
+  const dy = shift(Math.min(...ys), Math.max(...ys), y0, y1);
+  const clamp = (v: number, min: number, max: number) => (max < min ? (min + max) / 2 : Math.min(max, Math.max(min, v)));
+  return spots.map(([x, y]) => [clamp(x + dx, x0, x1), clamp(y + dy, y0, y1)]);
+}
+
 /** an undo / redo step of marker editing: the markers and the layers */
 interface EditSnap {
   draft: MapMarker[];
@@ -449,7 +464,15 @@ export class MarkerEditor implements ReactiveController {
     const rtMap = this.deps.rtMap();
     if (!ed || !entities.length || this._saving) return;
     const [x, y] = rtMap?.viewCenter() ?? [0, 0];
-    const spots = ringLayout(entities.length, x, y, rtMap?.markerSize() ?? 0);
+    const size = rtMap?.markerSize() ?? 0;
+    // inside what they're placed on: a photo's part on screen (the rest can't
+    // be seen or dragged here), a map's bounds
+    const view = editViewOf(this.deps.doc(), ed.view);
+    const cam = rtMap?.camera();
+    const box: [number, number, number, number] | undefined =
+      view?.kind === "photo" && cam ? [cam.x, cam.y, cam.x + cam.w, cam.y + cam.h] : view?.kind === "map" ? view.map.bounds : undefined;
+    const ring = ringLayout(entities.length, x, y, size) as [number, number][];
+    const spots = box ? fitInside(ring, box, size / 2) : ring;
     const added: MapMarker[] = entities.map((entity, i) => ({
       id: `new-${ed.next + i}`,
       map: ed.view,

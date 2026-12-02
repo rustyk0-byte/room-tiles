@@ -431,8 +431,9 @@ export class RtMap extends LitElement {
   photo?: PhotoData;
   private _photoSrc = ""; // its picture (an object URL)
   private _photoFile = ""; // (the picture _photoSrc is of)
-  /** a photo's Add tool: where the circle is (tapped / dragged there -
-   *  a photo doesn't move under it); none: the middle */
+  /** the Add tool's circle, where it was tapped (map units - it stays on
+   *  that spot when the map moves; out of view: the middle again); none:
+   *  the middle of the view. A photo: dragged there too (it doesn't pan). */
   private _aim?: [number, number];
   private _aiming?: number; // the pointer moving the circle
   theme: ThemeName = "dark";
@@ -459,9 +460,9 @@ export class RtMap extends LitElement {
   selectedIds: string[] = [];
   /** touch "Select" mode: a drag on empty map draws a selection box */
   boxMode = false;
-  /** marker editing's Add tool: a crosshair in the middle of the view (where
-   *  the new marker goes); "crosshair-area" {area} says when the area under
-   *  it changes */
+  /** marker editing's Add tool: a circle where the new markers go - the
+   *  middle of the view, or where it was tapped; "crosshair-area" {area}
+   *  says when the area under it changes */
   crosshair = false;
   /** this visit saves where the map is left (opened from the area picker -
    *  not from a Map tile) */
@@ -557,6 +558,7 @@ export class RtMap extends LitElement {
     if (changed.has("map") && this.map) {
       const prev = changed.get("map") as MapData | undefined;
       if (!prev || prev.id !== this.map.id) {
+        this._aim = undefined;
         this._zone = undefined;
         this._layerId = undefined;
         // a Map tile: every room of its area on this map, together
@@ -690,9 +692,11 @@ export class RtMap extends LitElement {
       this.dispatchEvent(new CustomEvent("zone", { detail: { zone }, bubbles: true, composed: true }));
     }
     this._rememberView();
+    // the Add circle out of view (the map moved away from it): the middle again
+    if (this._aim && this.crosshair && !this._aimNow()) this._aim = undefined;
     if (this.crosshair && this.map) {
-      const c = this._cam;
-      const area = areaAt(this.map, c.x + c.w / 2, c.y + c.h / 2) ?? null;
+      const [x, y] = this.viewCenter();
+      const area = areaAt(this.map, x, y) ?? null;
       if (area !== this._crossArea) {
         this._crossArea = area;
         this.dispatchEvent(new CustomEvent("crosshair-area", { detail: { area }, bubbles: true, composed: true }));
@@ -763,15 +767,22 @@ export class RtMap extends LitElement {
   /** The middle of the current view, in map units (where "Add" places a
    *  marker) - on a photo, where its Add circle was put. */
   viewCenter(): [number, number] {
-    if (this.photo && this.crosshair && this._aim) return [...this._aim];
-    return [this._cam.x + this._cam.w / 2, this._cam.y + this._cam.h / 2];
+    return this._aimNow() ?? [this._cam.x + this._cam.w / 2, this._cam.y + this._cam.h / 2];
   }
 
-  /** A photo's Add circle to the pointer (kept on the picture). */
+  /** Where the Add circle is: where it was tapped, while that's in view. */
+  private _aimNow(): [number, number] | undefined {
+    const a = this._aim;
+    if (!a || !this.crosshair) return undefined;
+    const c = this._cam;
+    return a[0] >= c.x && a[0] <= c.x + c.w && a[1] >= c.y && a[1] <= c.y + c.h ? [a[0], a[1]] : undefined;
+  }
+
+  /** The Add circle to the pointer (a photo's: kept on the picture). */
   private _aimAt(cx: number, cy: number): void {
-    const p = this.photo!;
     const [x, y] = this._toMap(cx, cy);
-    this._aim = [Math.min(p.size[0], Math.max(0, x)), Math.min(p.size[1], Math.max(0, y))];
+    const p = this.photo;
+    this._aim = p ? [Math.min(p.size[0], Math.max(0, x)), Math.min(p.size[1], Math.max(0, y))] : [x, y];
   }
 
   /** A marker's diameter in map units at the current zoom (markers keep
@@ -934,7 +945,8 @@ export class RtMap extends LitElement {
 
   private _down(e: PointerEvent, marker?: MapMarker): void {
     if (this.photo && this.editing && this.crosshair) {
-      // a photo's Add tool: a tap / drag anywhere (a marker too) puts the circle there
+      // a photo's Add tool: a tap / drag anywhere (a marker too) puts the
+      // circle there (a map's: a tap - _up; a drag pans)
       if (!e.isPrimary) return;
       (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       this._aiming = e.pointerId;
@@ -1074,6 +1086,12 @@ export class RtMap extends LitElement {
     if (!p || p.id !== e.pointerId) return;
     clearTimeout(p.timer);
     this._press = undefined;
+    if (this.editing && this.crosshair && !p.moved) {
+      // the Add tool: a tap (a marker too) puts the circle there
+      this._box = undefined;
+      if (e.type !== "pointercancel") this._aimAt(p.x, p.y);
+      return;
+    }
     if (this.editing && p.box && !(p.marker && !p.moved)) {
       const box = this._box;
       this._box = undefined;
@@ -1296,20 +1314,22 @@ export class RtMap extends LitElement {
     `;
   }
 
-  /** Marker editing's Add tool: where the new marker lands - a dotted
+  /** Marker editing's Add tool: where the new markers land - a dotted
    *  outline the size of a marker, with a dot in the middle (the Add picker
-   *  starts with the area there). The view is centred in the element, so the
-   *  middle of the element is the middle of the view. */
+   *  starts with the area there): where it was tapped, else the middle of
+   *  the view (the view is centred in the element, so the middle of the
+   *  element is the middle of the view). */
   private _renderCrosshair() {
     const r = MARKER_PX / 2;
-    // a photo's: where it was put (map units -> px in the element)
+    // where it was tapped (map units -> px in the element); else the middle
     let at = "";
-    if (this.photo && this._aim) {
+    const aim = this._aimNow();
+    if (aim) {
       const s = this._scale;
       const c = this._cam;
       const offX = (this._size.w * s - c.w) / 2;
       const offY = (this._size.h * s - c.h) / 2;
-      at = `left:${(this._aim[0] - c.x + offX) / s}px;top:${(this._aim[1] - c.y + offY) / s}px`;
+      at = `left:${(aim[0] - c.x + offX) / s}px;top:${(aim[1] - c.y + offY) / s}px`;
     }
     return html`<div class="crosshair" aria-hidden="true" style=${at}>
       <svg viewBox="${-r - 2} ${-r - 2} ${2 * r + 4} ${2 * r + 4}" style="--d:${2 * r + 4}px">

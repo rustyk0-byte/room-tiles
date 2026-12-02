@@ -89,6 +89,7 @@ keys themselves. New differences go into this table and `input.ts`.
 | Drag a selected item | moves all selected | moves all selected |
 | Drag an unselected item | moves it, adds it to the selection | moves it, selects just it |
 | Drag on empty space | pans (in **Select** mode: selection box) | pans; with **Shift / Alt**: selection box (adds) |
+| Tap / click with **Add** (markers) | puts the Add circle there - new markers go in around it (a photo: a drag moves it too; it doesn't pan) | the same |
 | Long press / right-click | more (settings, pop-up tiles) | right-click: the same |
 | Press, slide, let go | nothing - a tap is a tap only within 16 px (TAP_SLOP_PX; the panels: every button) | the same |
 
@@ -174,7 +175,7 @@ system; Option on a Mac means "duplicate" elsewhere).
 - **Editing = pencil**, never a gear; actions people must find (New map,
   Map settings) are labelled buttons, not bare icons.
 - **Every editor is in the settings menu** (Tile editor, Layer editor, Map
-  editor): the tiles and the map have the same top-right buttons - Help (?)
+  editor, Photo editor): the tiles and the map have the same top-right buttons - Help (?)
   and Settings (the gear) - and the gear opens the same menu on both. One
   name and one icon per editor everywhere (Map editor = `mdi:pencil-ruler`).
 - **Every editor behaves the same**: the same gestures and selection rules

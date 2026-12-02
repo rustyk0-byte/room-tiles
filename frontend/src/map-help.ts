@@ -1,7 +1,7 @@
 // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_help (the panel's Help pages) - a change here must be made there too.
 // <rt-map-help>: the Help pages - the tiles (mode "tiles"), the vacuum's room queue ("queue"), the tile editor
-// ("tile-edit"), the map itself ("view"), marker editing ("markers") and the
-// map editor ("plan") - short, scannable tables (the same rules as docs/UI.md
+// ("tile-edit"), the map itself ("view"), marker editing ("markers"), the
+// Photo Editor ("photo") and the map editor ("plan") - short, scannable tables (the same rules as docs/UI.md
 // "Input" / input.ts; keep them in step). Fires "close", and in marker
 // mode "layer-settings" (its Layer settings link: Map settings' layers).
 
@@ -80,12 +80,35 @@ const GESTURES: [string, string, string][] = [
   ["help.common.add_remove_one", "help.common.tap_it", "help.common.shift_ctrl_cmd_click"],
   ["help.common.select_an_area", "help.common.box_select_then_drag_a_new_sel", "help.common.alt_drag_shift_ctrl_cmd_drag_a"],
   ["help.common.move", "help.gestures.move.touch", "help.same"],
+  ["help.gestures.place.what", "help.gestures.place.touch", "help.gestures.place.mouse"],
   ["help.common.nudge", "help.gestures.nudge.touch", "help.common.arrow_keys_shift_bigger_steps"],
   ["help.common.line_up_space_out", "help.common.select_2_3_to_space_then_align", "help.same"],
   ["help.common.move_the_selection_box", "help.common.drag_its_title_row_double_tap", "help.common.drag_its_title_row_double_clic"],
   ["help.common.deselect_all", "help.common.tap_empty_map", "help.common.click_empty_map"],
   ["help.gestures.pan_zoom.what", "help.gestures.pan_zoom.touch", "help.gestures.pan_zoom.mouse"],
   ["help.gestures.another_room_or_map.what", "help.gestures.another_room_or_map.touch", "help.same"],
+];
+
+// the Photo Editor (room-tiles-panel.ts _renderPhotoScreen): the same
+// marker editing as above on a photo - one layer, no pan / zoom
+const PHOTO_BUTTONS: [string, string][] = [
+  ["mdi:chevron-right", "help.photo_buttons.arrows.text"],
+  ["mdi:menu-down", "help.photo_buttons.menu_down.text"],
+  ["mdi:image-edit-outline", "help.photo_buttons.settings.text"],
+  ["mdi:camera-plus", "help.photo_buttons.camera_plus.text"],
+  ["mdi:cursor-default-outline", "help.buttons.cursor_default_outline.text"],
+  ["mdi:selection-drag", "help.buttons.selection_drag.text"],
+  ["mdi:map-marker-plus-outline", "help.photo_buttons.add.text"],
+  ["mdi:undo", "help.buttons.undo.text"],
+  ["mdi:content-save-outline", "help.buttons.content_save_outline.text"],
+  ["mdi:label-outline", "help.buttons.label_outline.text"],
+  ["mdi:cog", "help.buttons.cog.text"],
+];
+
+const PHOTO_GESTURES: [string, string, string][] = [
+  ...GESTURES.filter(([what]) => !["help.common.deselect_all", "help.gestures.pan_zoom.what", "help.gestures.another_room_or_map.what"].includes(what)),
+  ["help.common.deselect_all", "help.photo_gestures.deselect.touch", "help.photo_gestures.deselect.mouse"],
+  ["help.photo_gestures.another_photo.what", "help.photo_gestures.another_photo.touch", "help.same"],
 ];
 
 // the map editor (plan-editor.ts TOOLS / HINT)
@@ -184,7 +207,7 @@ const QUEUE_BUTTONS: [string, string][] = [
   ["mdi:home-assistant", "help.queue_buttons.home_assistant.text"],
 ];
 
-export type HelpMode = "tiles" | "tile-edit" | "view" | "markers" | "plan" | "queue";
+export type HelpMode = "tiles" | "tile-edit" | "view" | "markers" | "photo" | "plan" | "queue";
 
 // (keys: the dialog's title per page)
 const TITLES: Record<HelpMode, string> = {
@@ -192,6 +215,7 @@ const TITLES: Record<HelpMode, string> = {
   "tile-edit": "help.title.tile_edit",
   view: "help.title.view",
   markers: "help.title.markers",
+  photo: "photos.editor",
   plan: "help.title.plan",
   queue: "help.title.queue",
 };
@@ -218,7 +242,7 @@ export class RtMapHelp extends LitElement {
           <div class="title">${t(TITLES[this.mode])}</div>
           <button class="x" aria-label=${t("common.close")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        ${this.mode !== "markers" && this.mode !== "plan"
+        ${this.mode !== "markers" && this.mode !== "photo" && this.mode !== "plan"
           ? ""
           : html`<div class="best">
               <ha-icon icon="mdi:tablet-cellphone"></ha-icon>
@@ -228,6 +252,7 @@ export class RtMapHelp extends LitElement {
           plan: () => this._plan(),
           view: () => this._view(),
           markers: () => this._markers(),
+          photo: () => this._photo(),
           tiles: () => this._tiles(),
           "tile-edit": () => this._tileEdit(),
           queue: () => this._queue(),
@@ -341,6 +366,25 @@ export class RtMapHelp extends LitElement {
       <div class="section">${t("help.section.selecting")}</div>
       ${this._gestures(GESTURES)}
       <div class="hint">${t("help.markers_hint")}</div>
+
+      <div class="section">${t("help.section.keyboard")} <span class="dim">${t("help.cmd_on_mac")}</span></div>
+      ${this._keys(KEYS)}
+    </div>`;
+  }
+
+  private _photo() {
+    return html`<div class="list">
+      <div class="section">${t("help.section.photos")}</div>
+      <div class="about">${t("help.photo_about")}</div>
+
+      <div class="section">${t("help.section.buttons")}</div>
+      <div class="buttons">
+        ${PHOTO_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+      </div>
+
+      <div class="section">${t("help.section.selecting")}</div>
+      ${this._gestures(PHOTO_GESTURES)}
+      <div class="hint">${t("help.photo_hint")}</div>
 
       <div class="section">${t("help.section.keyboard")} <span class="dim">${t("help.cmd_on_mac")}</span></div>
       ${this._keys(KEYS)}

@@ -1382,6 +1382,9 @@ export class RoomTilesPanel extends LitElement {
           </div>
           <div class="tools">
             ${admin ? addLabel("layout add-photo") : nothing}
+            <button class="layout" title=${t("help.dialog")} @click=${() => (this._mapHelp = true)}>
+              ${this._helpIcon()}
+            </button>
             ${this._settingsButton()}
             <button class="layout" title=${t("photos.close_editor")} @click=${() => this._cancelMapEdit()}>
               <ha-icon icon="mdi:close"></ha-icon>
@@ -1433,6 +1436,7 @@ export class RoomTilesPanel extends LitElement {
         ${ed ? me.renderSheet() : nothing}
         ${me.renderPicker()}
         ${this._photoPick ? this._renderPhotoPicker() : nothing}
+        ${this._mapHelp ? html`<rt-map-help mode="photo" @close=${() => (this._mapHelp = false)}></rt-map-help>` : nothing}
         ${this._photoSettings && photo
           ? html`<rt-photo-settings
               .hass=${this.hass}
