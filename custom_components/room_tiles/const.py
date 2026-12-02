@@ -32,7 +32,7 @@ PANEL_KEYS_KEY = f"{DOMAIN}.panel_keys"  # (store.py: each panel's own key - nev
 RECORDINGS_KEY = f"{DOMAIN}.recordings"  # (cycles.py: "Report a problem" recordings of the next cycle)
 MAP_BACKUPS_KEY = f"{DOMAIN}.map_backups"  # (map_backups.py: Map settings > Backups - never in exports)
 STORAGE_VERSION = 1
-STORAGE_MINOR_VERSION = 11  # 1.11 (2026-11-12): wall panels and their own settings - see migrate.py
+STORAGE_MINOR_VERSION = 12  # 1.12: room photos - see migrate.py
 
 # Schema version of the data sent to panels and the dashboard. A panel or
 # dashboard that sees a newer major version shows "update needed" instead of
@@ -46,6 +46,7 @@ MAX_SHORT_NAME = 15
 # more than a few isn't usable). Checked on edits, never on load.
 MAX_MAPS = 8
 MAX_LAYERS = 6
+MAX_PHOTOS = 60  # (each picture ~0.3-0.7 MB in HA's config folder and backups)
 
 # Exports / import backups / pre-migration copies, inside the config folder.
 BACKUP_DIR = "room_tiles_backups"

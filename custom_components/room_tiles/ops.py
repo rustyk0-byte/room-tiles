@@ -10,8 +10,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from .const import KIND_BLANK, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
-from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, RoomTilesData, Tile
+from .const import KIND_BLANK, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
+from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, RoomTilesData, Tile
 from .shortnames import fits, suggest
 from . import wording
 
@@ -24,6 +24,7 @@ SECTION_APPLIANCES = "appliances"
 SECTION_POOLS = "pools"
 SECTION_ROBOTS = "robots"
 SECTION_PANELS = "panels"
+SECTION_PHOTOS = "photos"
 ALL_SECTIONS = (
     SECTION_AREAS,
     SECTION_MAPS,
@@ -34,6 +35,7 @@ ALL_SECTIONS = (
     SECTION_POOLS,
     SECTION_ROBOTS,
     SECTION_PANELS,
+    SECTION_PHOTOS,
 )
 
 
@@ -121,9 +123,9 @@ def add_marker(
     show_name: bool = False,
     marker_id: str | None = None,
 ) -> tuple[tuple[str, ...], str]:
-    """Place an entity on a map layer (default: the map's first). Returns
-    (sections, new marker id)."""
-    m = data.map(map_id)
+    """Place an entity on a map layer (default: the map's first) - or on a
+    photo. Returns (sections, new marker id)."""
+    m = data.view(map_id)
     if m is None:
         raise ModelError(f"no map '{map_id}'")
     layer = layer or m.layers[0].id
@@ -132,9 +134,10 @@ def add_marker(
     if not entity or "." not in entity:
         raise ModelError("entity must be an entity id like light.kitchen")
     mid = marker_id or uuid.uuid4().hex
-    if any(m.id == mid for m in data.markers):
+    if any(m.id == mid for m in data.all_markers()):
         raise ModelError(f"marker '{mid}' already exists")
-    data.markers.append(
+    photo = data.photo(map_id)
+    (photo.markers if photo else data.markers).append(
         Marker(
             id=mid,
             map=map_id,
@@ -145,7 +148,7 @@ def add_marker(
             show_name=show_name,
         )
     )
-    return (SECTION_MARKERS,), mid
+    return (SECTION_PHOTOS if photo else SECTION_MARKERS,), mid
 
 
 _MARKER_FIELDS = ("map", "x", "y", "layer", "show_name")
@@ -153,15 +156,18 @@ _MARKER_FIELDS = ("map", "x", "y", "layer", "show_name")
 
 def update_marker(data: RoomTilesData, marker_id: str, **changes) -> tuple[str, ...]:
     """Change a marker's position / map / flags. Unknown fields are refused."""
-    marker = next((m for m in data.markers if m.id == marker_id), None)
+    marker = next((m for m in data.all_markers() if m.id == marker_id), None)
     if marker is None:
         raise ModelError(f"no marker '{marker_id}'")
     bad = set(changes) - set(_MARKER_FIELDS)
     if bad:
         raise ModelError(f"can't change {', '.join(sorted(bad))}")
-    if "map" in changes and data.map(changes["map"]) is None:
+    on_photo = data.photo(marker.map) is not None
+    if on_photo and changes.get("map", marker.map) != marker.map:
+        raise ModelError("a photo's marker stays on its photo")
+    if "map" in changes and data.map(changes["map"]) is None and not on_photo:
         raise ModelError(f"no map '{changes['map']}'")
-    target = data.map(changes.get("map", marker.map))
+    target = data.view(changes.get("map", marker.map))
     layer = changes.get("layer", marker.layer)
     if layer not in {lay.id for lay in target.layers}:
         if "layer" in changes:
@@ -173,15 +179,19 @@ def update_marker(data: RoomTilesData, marker_id: str, **changes) -> tuple[str, 
         elif key == "show_name":
             value = bool(value)
         setattr(marker, key, value)
-    return (SECTION_MARKERS,)
+    return (SECTION_PHOTOS if on_photo else SECTION_MARKERS,)
 
 
 def remove_marker(data: RoomTilesData, marker_id: str) -> tuple[str, ...]:
     before = len(data.markers)
     data.markers = [m for m in data.markers if m.id != marker_id]
-    if len(data.markers) == before:
-        raise ModelError(f"no marker '{marker_id}'")
-    return (SECTION_MARKERS,)
+    if len(data.markers) != before:
+        return (SECTION_MARKERS,)
+    for p in data.photos:
+        if any(m.id == marker_id for m in p.markers):
+            p.markers = [m for m in p.markers if m.id != marker_id]
+            return (SECTION_PHOTOS,)
+    raise ModelError(f"no marker '{marker_id}'")
 
 
 def set_short_name(
@@ -322,10 +332,10 @@ def rename_entity(data: RoomTilesData, old: str, new: str) -> tuple[str, ...]:
                 if t.entity == old:
                     t.entity = new
                     sections.add(SECTION_AREAS)
-    for m in data.markers:
+    for m in data.all_markers():
         if m.entity == old:
             m.entity = new
-            sections.add(SECTION_MARKERS)
+            sections.add(SECTION_PHOTOS if data.photo(m.map) else SECTION_MARKERS)
     for e in data.catalog.entries:
         if e.entity == old:
             e.entity = new
@@ -380,6 +390,9 @@ def referenced_entities(data: RoomTilesData) -> dict[str, list[str]]:
     maps = {m.id: m.name for m in data.maps}
     for m in data.markers:
         add(m.entity, f"{maps.get(m.map, m.map)} map")
+    for p in data.photos:
+        for m in p.markers:
+            add(m.entity, f"{p.name} photo")
     for e in data.catalog.entries:
         add(e.entity, "catalog")
     for mp in data.maps:
@@ -486,10 +499,14 @@ def forget_entity(data: RoomTilesData, entity: str) -> tuple[tuple[str, ...], li
         if entity in a.lights_exclude:
             a.lights_exclude = [e for e in a.lights_exclude if e != entity]
             sections.add(SECTION_AREAS)
-    maps = {m.id: m.name for m in data.maps}
-    gone = [m for m in data.markers if m.entity == entity]
+    maps = data.view_names()
+    gone = [m for m in data.all_markers() if m.entity == entity]
     if gone:
         data.markers = [m for m in data.markers if m.entity != entity]
+        for p in data.photos:
+            if any(m.entity == entity for m in p.markers):
+                p.markers = [m for m in p.markers if m.entity != entity]
+                sections.add(SECTION_PHOTOS)
         per_map: dict[str, int] = {}
         for m in gone:
             per_map[maps.get(m.map, m.map)] = per_map.get(maps.get(m.map, m.map), 0) + 1
@@ -534,12 +551,13 @@ def set_markers(data: RoomTilesData, map_id: str, markers: list[dict]) -> tuple[
     """Replace ALL of a map's markers in one step (the map editor's Save).
     Each item: entity, x, y, layer (default: the map's first), show_name,
     id (kept when given, else a new one). Validated as a whole."""
-    m = data.map(map_id)
+    m = data.view(map_id)
     if m is None:
         raise ModelError(f"no map '{map_id}'")
     layers = {lay.id for lay in m.layers}
+    photo = data.photo(map_id)
     others = [mk for mk in data.markers if mk.map != map_id]
-    used = {mk.id for mk in others}
+    used = {mk.id for mk in data.all_markers() if mk.map != map_id}
     new: list[Marker] = []
     for item in markers:
         entity = str(item.get("entity") or "")
@@ -563,6 +581,9 @@ def set_markers(data: RoomTilesData, map_id: str, markers: list[dict]) -> tuple[
                 show_name=bool(item.get("show_name", False)),
             )
         )
+    if photo is not None:
+        photo.markers = new
+        return (SECTION_PHOTOS,)
     data.markers = others + new
     return (SECTION_MARKERS,)
 
@@ -705,7 +726,10 @@ def remove_map(data: RoomTilesData, map_id: str) -> tuple[str, ...]:
     for m in data.maps:
         m.links = [lk for lk in m.links if lk.to != map_id]
     data.markers = [mk for mk in data.markers if mk.map != map_id]
-    return (SECTION_MAPS, SECTION_MARKERS)
+    for p in data.photos:  # (its links to the map, its pins on it)
+        p.links = [lk for lk in p.links if lk.to != map_id]
+        p.pins = [pin for pin in p.pins if pin.map != map_id]
+    return (SECTION_MAPS, SECTION_MARKERS, SECTION_PHOTOS)
 
 
 def order_maps(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
@@ -715,6 +739,77 @@ def order_maps(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
     by_id = {m.id: m for m in data.maps}
     data.maps = [by_id[i] for i in order]
     return (SECTION_MAPS,)
+
+
+# ---- photos ---------------------------------------------------------------------
+
+
+def check_new_photo(data: RoomTilesData, name: str, area: str) -> None:
+    """Refused before the picture is processed (photos.PhotoUploadView)."""
+    if not " ".join(str(name or "").split()):
+        raise ModelError("a photo needs a name")
+    if len(data.photos) >= MAX_PHOTOS:
+        raise ModelError(f"at most {MAX_PHOTOS} photos")
+    if not area or data.area(area) is None:
+        raise ModelError(f"no area '{area}'")
+
+
+def add_photo(
+    data: RoomTilesData, name: str, file: str, size: tuple[int, int], area: str, photo_id: str | None = None
+) -> tuple[tuple[str, ...], str]:
+    """A new photo (its picture already saved as `file`), the last of its
+    area's photos."""
+    check_new_photo(data, name, area)
+    pid = photo_id or f"photo_{uuid.uuid4().hex[:8]}"
+    if data.view(pid) is not None:
+        raise ModelError(f"'{pid}' already exists")
+    data.photos.append(Photo(id=pid, name=" ".join(name.split()), file=file, size=(int(size[0]), int(size[1])), area=area))
+    return (SECTION_PHOTOS,), pid
+
+
+# what set_photo may change; id / file / size / markers are not part of it
+PHOTO_FIELDS = ("name", "area", "links", "pins")
+
+
+def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ...]:
+    """Change a photo's name, area (it becomes that area's last), links or
+    pins."""
+    photo = data.photo(photo_id)
+    if photo is None:
+        raise ModelError(f"no photo '{photo_id}'")
+    unknown = set(fields) - set(PHOTO_FIELDS)
+    if unknown:
+        raise ModelError(f"unknown photo field(s): {', '.join(sorted(unknown))}")
+    new = Photo.from_dict({**photo.as_dict(), **fields})
+    i = data.photos.index(photo)
+    if new.area != photo.area:
+        data.photos.pop(i)
+        data.photos.append(new)
+    else:
+        data.photos[i] = new
+    return (SECTION_PHOTOS,)
+
+
+def remove_photo(data: RoomTilesData, photo_id: str) -> tuple[tuple[str, ...], str]:
+    """Delete a photo with its markers; other photos' links to it go too.
+    Returns (sections, its file - the caller deletes it)."""
+    photo = data.photo(photo_id)
+    if photo is None:
+        raise ModelError(f"no photo '{photo_id}'")
+    data.photos = [p for p in data.photos if p.id != photo_id]
+    for p in data.photos:
+        p.links = [lk for lk in p.links if lk.to != photo_id]
+    return (SECTION_PHOTOS,), photo.file
+
+
+def order_photos(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
+    """Put the photos in this order - an area's photos are swiped through
+    in it; every photo exactly once."""
+    if sorted(order) != sorted(p.id for p in data.photos):
+        raise ModelError("the order must list every photo exactly once")
+    by_id = {p.id: p for p in data.photos}
+    data.photos = [by_id[i] for i in order]
+    return (SECTION_PHOTOS,)
 
 
 # ---- appliance profiles -------------------------------------------------------
@@ -762,10 +857,10 @@ def _replace_entity(data: RoomTilesData, old: str, new: str) -> set[str]:
                 if t.entity == old:
                     t.entity = new
                     sections.add(SECTION_AREAS)
-    for m in data.markers:
+    for m in data.all_markers():
         if m.entity == old:
             m.entity = new
-            sections.add(SECTION_MARKERS)
+            sections.add(SECTION_PHOTOS if data.photo(m.map) else SECTION_MARKERS)
     if data.catalog.get(old) is not None:
         data.catalog.entries = [e for e in data.catalog.entries if e.entity != old]
         sections.add(SECTION_CATALOG)

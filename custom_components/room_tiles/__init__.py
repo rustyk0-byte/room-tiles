@@ -211,6 +211,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         from .update import FirmwareUploadView
 
         hass.http.register_view(FirmwareUploadView(_running_store))
+        from .photos import PhotoFileView, PhotoUploadView
+
+        hass.http.register_view(PhotoUploadView(_running_store))
+        hass.http.register_view(PhotoFileView(_running_store))
 
     # short names to review: a notification when new ones come up (what's
     # waiting at startup doesn't notify again); older versions' repair goes

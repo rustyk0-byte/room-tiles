@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Foto setzen",
+      "description": "Ändert Namen, Bereich, Verknüpfungen oder Stecknadeln eines Fotos. Nicht angegebene Felder bleiben erhalten.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "Foto-ID."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Name des Fotos."
+        },
+        "area": {
+          "name": "Bereich",
+          "description": "Der Bereich, den das Foto zeigt."
+        },
+        "links": {
+          "name": "Verknüpfungen",
+          "description": "Sprünge zu einem anderen Foto oder einer Karte, jeweils mit to (Foto- oder Karten-ID), at (Punkt) und label."
+        },
+        "pins": {
+          "name": "Stecknadeln",
+          "description": "Wo die Markierung des Fotos auf Karten sitzt, jeweils mit map, x und y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Foto entfernen",
+      "description": "Löscht ein Foto mit seinem Bild und seinen Markierungen (und Verknüpfungen zu ihm).",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "Foto-ID."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Fotos ordnen",
+      "description": "Legt die Reihenfolge der Fotos fest (die Fotos eines Bereichs werden in dieser Reihenfolge durchgewischt).",
+      "fields": {
+        "order": {
+          "name": "Reihenfolge",
+          "description": "Jede Foto-ID, in der neuen Reihenfolge."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Gerät einrichten",
       "description": "Fügt ein Geräteprofil hinzu oder ersetzt es – den Sensor, den eine Gerätekachel liest.",

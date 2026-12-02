@@ -400,6 +400,45 @@ order_maps:
       selector:
         object:
 
+set_photo:
+  fields:
+    photo:
+      required: true
+      example: photo_a1b2c3d4
+      selector:
+        text:
+    name:
+      example: Office desk
+      selector:
+        text:
+    area:
+      selector:
+        area:
+    links:
+      example: '[{"to": "photo_e5f6a7b8", "at": [2000, 768], "label": ""}]'
+      selector:
+        object:
+    pins:
+      example: '[{"map": "house", "x": 120, "y": 80}]'
+      selector:
+        object:
+
+remove_photo:
+  fields:
+    photo:
+      required: true
+      example: photo_a1b2c3d4
+      selector:
+        text:
+
+order_photos:
+  fields:
+    order:
+      required: true
+      example: '["photo_a1b2c3d4", "photo_e5f6a7b8"]'
+      selector:
+        object:
+
 backup_map:
   fields:
     map:

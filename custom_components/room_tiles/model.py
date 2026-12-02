@@ -10,6 +10,7 @@ Everything Room Tiles knows lives in one JSON document (store.py):
       "appliances": [Appliance, ...],  # appliance profiles (their tile sensors)
       "pools": [PoolSystem, ...],      # pool / spa profiles (their tile sensors)
       "robots": [RobotProfile, ...],   # robot vacuum profiles (their tile sensors)
+      "photos": [Photo, ...],    # room photos, each with its own markers (photos.py)
     }
 
 Design rules (see the project plan):
@@ -26,6 +27,7 @@ and reused by tools without a running HA.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -484,6 +486,124 @@ class Marker:
         }
 
 
+# ---- photos -------------------------------------------------------------------
+
+PHOTO_FILE = re.compile(r"^[a-z0-9_]+-[0-9a-f]{8}\.jpg$")  # (photos.py names them)
+
+
+@dataclass
+class PhotoPin:
+    """Where a photo's camera marker sits on a map (a tap opens the photo)."""
+
+    map: str
+    x: float
+    y: float
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> PhotoPin:
+        return cls(map=_req(d, "map", str), x=_num(_req(d, "x", (int, float))), y=_num(_req(d, "y", (int, float))))
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"map": self.map, "x": self.x, "y": self.y}
+
+
+@dataclass
+class PhotoTile:
+    """A tile that opens the photo: its place on an area's board. Kept here,
+    not in the area's tiles - an older Room Tiles reading this data then
+    sees an empty slot instead of a tile kind it can't load."""
+
+    area: str
+    layout: str
+    slot: int
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> PhotoTile:
+        layout = _req(d, "layout", str)
+        if layout not in LAYOUTS:
+            raise ModelError(f"unknown layout '{layout}'")
+        slot = _req(d, "slot", int)
+        if slot < 0:
+            raise ModelError("a tile slot can't be negative")
+        return cls(area=_req(d, "area", str), layout=layout, slot=slot)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"area": self.area, "layout": self.layout, "slot": self.slot}
+
+
+@dataclass
+class Photo:
+    """A photo of a room, with markers on what's in it (a lamp's marker on
+    the lamp). Shown whole - never zoomed - so it has one marker layer.
+    Coordinates are the picture's own pixels (`size`, as stored).
+
+    Every photo is in an area; an area's photos, in `photos` order, are what
+    a swipe (or the arrows) goes through - photos taken turning on one spot,
+    or a few chosen angles alike. `links`: tappable spots that open another
+    photo or a map (a doorway). `pins`: the photo's camera markers on maps. Everything a photo has lives in it (its markers too),
+    so an older Room Tiles, which doesn't know photos, ignores them whole.
+    The picture is a file in <config>/room_tiles_photos (photos.py)."""
+
+    id: str
+    name: str
+    file: str
+    size: tuple[int, int]
+    area: str
+    markers: list[Marker] = field(default_factory=list)
+    links: list[Link] = field(default_factory=list)
+    pins: list[PhotoPin] = field(default_factory=list)
+    tiles: list[PhotoTile] = field(default_factory=list)
+
+    @property
+    def bounds(self) -> tuple[float, float, float, float]:
+        return (0.0, 0.0, float(self.size[0]), float(self.size[1]))
+
+    @property
+    def layers(self) -> list[Layer]:
+        return [Layer(LAYER_HOUSE, "", 1.0)]
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Photo:
+        pid = _req(d, "id", str)
+        file = _req(d, "file", str)
+        if not PHOTO_FILE.match(file):
+            raise ModelError(f"photo '{pid}' has a bad file name")
+        size = d.get("size")
+        if not (isinstance(size, (list, tuple)) and len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size)):
+            raise ModelError(f"photo '{pid}' needs a size [width, height]")
+        name = " ".join(_req(d, "name", str).split())
+        if not name:
+            raise ModelError("a photo needs a name")
+        markers = []
+        for m in d.get("markers") or []:
+            mk = Marker.from_dict({**m, "map": pid, "layer": LAYER_HOUSE})
+            markers.append(mk)
+        return cls(
+            id=pid,
+            name=name,
+            file=file,
+            size=(size[0], size[1]),
+            area=_req(d, "area", str),
+            markers=markers,
+            links=[Link.from_dict(lk) for lk in d.get("links") or []],
+            pins=[PhotoPin.from_dict(p) for p in d.get("pins") or []],
+            tiles=[PhotoTile.from_dict(t) for t in d.get("tiles") or []],
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "file": self.file,
+            "size": list(self.size),
+            "area": self.area,
+            "markers": [m.as_dict() for m in self.markers],
+            "links": [lk.as_dict() for lk in self.links],
+            "pins": [p.as_dict() for p in self.pins],
+            "tiles": [t.as_dict() for t in self.tiles],
+        }
+
+
 # ---- catalog ------------------------------------------------------------------
 
 
@@ -920,6 +1040,7 @@ class RoomTilesData:
     ignored: list[str] = field(default_factory=list)
     # wall panels on Room Tiles firmware (their own settings)
     panels: list[Panel] = field(default_factory=list)
+    photos: list[Photo] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> RoomTilesData:
@@ -935,6 +1056,7 @@ class RoomTilesData:
             robots=[RobotProfile.from_dict(r) for r in d.get("robots") or []],
             ignored=[str(e) for e in d.get("ignored") or []],
             panels=[Panel.from_dict(p) for p in d.get("panels") or []],
+            photos=[Photo.from_dict(p) for p in d.get("photos") or []],
         )
         data.validate()
         return data
@@ -951,13 +1073,14 @@ class RoomTilesData:
             "robots": [r.as_dict() for r in self.robots],
             "ignored": list(self.ignored),
             "panels": [p.as_dict() for p in self.panels],
+            "photos": [p.as_dict() for p in self.photos],
         }
 
     def validate(self) -> None:
         """Cross-checks: unique ids, references that point somewhere."""
         _unique([a.id for a in self.areas], "area")
-        _unique([m.id for m in self.maps], "map")
-        _unique([m.id for m in self.markers], "marker")
+        _unique([m.id for m in self.maps] + [p.id for p in self.photos], "map or photo")
+        _unique([m.id for m in self.markers] + [m.id for p in self.photos for m in p.markers], "marker")
         _unique([a.id for a in self.appliances], "appliance")
         _unique([p.id for p in self.pools], "pool")
         _unique([r.id for r in self.robots], "robot vacuum")
@@ -989,6 +1112,19 @@ class RoomTilesData:
                 raise ModelError(f"marker '{mk.id}' is on unknown map '{mk.map}'")
             if mk.layer not in {lay.id for lay in maps[mk.map].layers}:
                 raise ModelError(f"marker '{mk.id}' is on unknown layer '{mk.layer}'")
+        views = map_ids | {p.id for p in self.photos}
+        for p in self.photos:
+            if p.area not in area_ids:
+                raise ModelError(f"photo '{p.id}' is in unknown area '{p.area}'")
+            for lk in p.links:
+                if lk.to not in views or lk.to == p.id:
+                    raise ModelError(f"link in photo '{p.id}' goes to unknown map or photo '{lk.to}'")
+            for pin in p.pins:
+                if pin.map not in map_ids:
+                    raise ModelError(f"photo '{p.id}' is pinned on unknown map '{pin.map}'")
+            for t in p.tiles:
+                if t.area not in area_ids:
+                    raise ModelError(f"photo '{p.id}' has a tile in unknown area '{t.area}'")
 
     # lookups
     def panel(self, panel_id: str) -> Panel | None:
@@ -999,6 +1135,20 @@ class RoomTilesData:
 
     def map(self, map_id: str) -> Map | None:
         return next((m for m in self.maps if m.id == map_id), None)
+
+    def photo(self, photo_id: str) -> Photo | None:
+        return next((p for p in self.photos if p.id == photo_id), None)
+
+    def view(self, view_id: str) -> Map | Photo | None:
+        """A map or a photo: what markers sit on."""
+        return self.map(view_id) or self.photo(view_id)
+
+    def all_markers(self) -> list[Marker]:
+        """The maps' markers and the photos' (each photo keeps its own)."""
+        return self.markers + [m for p in self.photos for m in p.markers]
+
+    def view_names(self) -> dict[str, str]:
+        return {**{m.id: m.name for m in self.maps}, **{p.id: p.name for p in self.photos}}
 
     def map_for_area(self, area_id: str) -> tuple[Map, Zone] | None:
         """The map and zone an area opens to, if it has one."""

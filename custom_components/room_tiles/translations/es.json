@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Poner foto",
+      "description": "Cambia el nombre, la zona, los enlaces o los pines de una foto. Los campos no indicados se mantienen.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID de la foto."
+        },
+        "name": {
+          "name": "Nombre",
+          "description": "El nombre de la foto."
+        },
+        "area": {
+          "name": "Zona",
+          "description": "La zona que muestra la foto."
+        },
+        "links": {
+          "name": "Enlaces",
+          "description": "Saltos a otra foto o mapa, cada uno con to (ID de la foto o del mapa), at (punto) y label."
+        },
+        "pins": {
+          "name": "Pines",
+          "description": "Dónde está el marcador de la foto en los mapas, cada uno con map, x e y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Quitar foto",
+      "description": "Elimina una foto con su imagen y sus marcadores (y los enlaces a ella).",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID de la foto."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Ordenar fotos",
+      "description": "Pone el orden de las fotos (las fotos de una zona se recorren deslizando en este orden).",
+      "fields": {
+        "order": {
+          "name": "Orden",
+          "description": "Cada ID de foto, en el nuevo orden."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Configurar electrodoméstico",
       "description": "Añade o reemplaza el perfil de un electrodoméstico: el sensor que lee su mosaico.",

@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Definir foto",
+      "description": "Altera o nome, a área, as ligações ou os pinos de uma foto. Os campos não indicados mantêm-se.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID da foto."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "O nome da foto."
+        },
+        "area": {
+          "name": "Área",
+          "description": "A área que a foto mostra."
+        },
+        "links": {
+          "name": "Ligações",
+          "description": "Saltos para outra foto ou mapa, cada um com to (ID da foto ou do mapa), at (ponto) e label."
+        },
+        "pins": {
+          "name": "Pinos",
+          "description": "Onde fica o marcador da foto nos mapas, cada um com map, x e y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Remover foto",
+      "description": "Elimina uma foto com a sua imagem e os seus marcadores (e as ligações para ela).",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID da foto."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Ordenar fotos",
+      "description": "Define a ordem das fotos (as fotos de uma área percorrem-se por esta ordem).",
+      "fields": {
+        "order": {
+          "name": "Ordem",
+          "description": "Cada ID de foto, na nova ordem."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Definir eletrodoméstico",
       "description": "Adiciona ou substitui o perfil de um eletrodoméstico: o sensor que o seu bloco lê.",

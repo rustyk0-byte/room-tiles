@@ -432,6 +432,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Set photo",
+      "description": "Changes a photo's name, area, links or pins. Fields not given are kept.",
+      "fields": {
+        "photo": {
+          "name": "Photo",
+          "description": "Photo id."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The photo's name."
+        },
+        "area": {
+          "name": "Area",
+          "description": "The area the photo shows."
+        },
+        "links": {
+          "name": "Links",
+          "description": "Jumps to another photo or map, each with to (photo or map id), at (point) and label."
+        },
+        "pins": {
+          "name": "Pins",
+          "description": "Where the photo's marker sits on maps, each with map, x and y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Remove photo",
+      "description": "Deletes a photo with its picture and markers (and links to it).",
+      "fields": {
+        "photo": {
+          "name": "Photo",
+          "description": "Photo id."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Order photos",
+      "description": "Sets the order of the photos (an area's photos are swiped through in this order).",
+      "fields": {
+        "order": {
+          "name": "Order",
+          "description": "Every photo id, in the new order."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Set appliance",
       "description": "Adds or replaces an appliance profile - the sensor an appliance tile reads.",

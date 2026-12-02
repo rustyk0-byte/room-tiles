@@ -160,6 +160,12 @@ def migrate_1_10_to_1_11(doc: dict[str, Any]) -> dict[str, Any]:
     return doc
 
 
+def migrate_1_11_to_1_12(doc: dict[str, Any]) -> dict[str, Any]:
+    """1.11 -> 1.12: room photos (`photos`, additive - none yet)."""
+    doc.setdefault("photos", [])
+    return doc
+
+
 MIGRATIONS = {
     (1, 1): migrate_1_1_to_1_2,
     (1, 2): migrate_1_2_to_1_3,
@@ -171,6 +177,7 @@ MIGRATIONS = {
     (1, 8): migrate_1_8_to_1_9,
     (1, 9): migrate_1_9_to_1_10,
     (1, 10): migrate_1_10_to_1_11,
+    (1, 11): migrate_1_11_to_1_12,
 }
 
 

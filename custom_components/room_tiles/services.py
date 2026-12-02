@@ -440,6 +440,35 @@ async def _remove_map(call: ServiceCall) -> None:
     _store(call.hass).map_backups.drop_map(call.data["map"])
 
 
+# ---- room photos (photos.py; a photo is added by uploading it) ----
+SET_PHOTO_SCHEMA = vol.Schema(
+    {
+        vol.Required("photo"): cv.string,
+        # (checked by the model: model.py Photo)
+        **{vol.Optional(f): object for f in ops.PHOTO_FIELDS},
+    }
+)
+REMOVE_PHOTO_SCHEMA = vol.Schema({vol.Required("photo"): cv.string})
+ORDER_PHOTOS_SCHEMA = vol.Schema({vol.Required("order"): [cv.string]})
+
+
+async def _set_photo(call: ServiceCall) -> None:
+    fields = {k: v for k, v in call.data.items() if k != "photo"}
+    _edit(call, lambda w: ops.set_photo(w, call.data["photo"], fields))
+
+
+async def _remove_photo(call: ServiceCall) -> None:
+    from . import photos
+
+    file = _edit(call, lambda w: ops.remove_photo(w, call.data["photo"]))
+    if file:
+        await call.hass.async_add_executor_job(photos.delete, photos.folder_of(call.hass), file)
+
+
+async def _order_photos(call: ServiceCall) -> None:
+    _edit(call, lambda w: ops.order_photos(w, call.data["order"]))
+
+
 # ---- map backups (Map settings > Backups - map_backups.py) ----
 MAP_BACKUP_SCHEMA = vol.Schema({vol.Required("map"): cv.string})
 BACKUP_ID_SCHEMA = vol.Schema({vol.Required("backup"): cv.string})
@@ -996,6 +1025,9 @@ def async_register_services(hass: HomeAssistant) -> None:
         ("add_map", _add_map, ADD_MAP_SCHEMA, optional),
         ("remove_map", _remove_map, REMOVE_MAP_SCHEMA, SupportsResponse.NONE),
         ("order_maps", _order_maps, ORDER_MAPS_SCHEMA, SupportsResponse.NONE),
+        ("set_photo", _set_photo, SET_PHOTO_SCHEMA, SupportsResponse.NONE),
+        ("remove_photo", _remove_photo, REMOVE_PHOTO_SCHEMA, SupportsResponse.NONE),
+        ("order_photos", _order_photos, ORDER_PHOTOS_SCHEMA, SupportsResponse.NONE),
         ("backup_map", _backup_map, MAP_BACKUP_SCHEMA, optional),
         ("map_backups", _map_backups, MAP_BACKUP_SCHEMA, SupportsResponse.ONLY),
         ("restore_map_backup", _restore_map_backup, RESTORE_BACKUP_SCHEMA, optional),

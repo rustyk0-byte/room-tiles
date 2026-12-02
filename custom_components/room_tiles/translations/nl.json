@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Foto instellen",
+      "description": "Wijzigt de naam, ruimte, koppelingen of spelden van een foto. Niet opgegeven velden blijven behouden.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "Foto-ID."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam van de foto."
+        },
+        "area": {
+          "name": "Ruimte",
+          "description": "De ruimte die de foto toont."
+        },
+        "links": {
+          "name": "Koppelingen",
+          "description": "Sprongen naar een andere foto of kaart, elk met to (foto- of kaart-ID), at (punt) en label."
+        },
+        "pins": {
+          "name": "Spelden",
+          "description": "Waar de markering van de foto op kaarten staat, elk met map, x en y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Foto verwijderen",
+      "description": "Verwijdert een foto met de afbeelding en markeringen (en koppelingen ernaartoe).",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "Foto-ID."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Foto's ordenen",
+      "description": "Stelt de volgorde van de foto's in (de foto's van een ruimte worden in deze volgorde doorgeveegd).",
+      "fields": {
+        "order": {
+          "name": "Volgorde",
+          "description": "Elke foto-ID, in de nieuwe volgorde."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Apparaat instellen",
       "description": "Voegt een apparaatprofiel toe of vervangt het: de sensor die een apparaattegel leest.",

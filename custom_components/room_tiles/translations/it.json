@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Imposta foto",
+      "description": "Cambia il nome, l'area, i collegamenti o i segnaposto di una foto. I campi non indicati restano invariati.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID della foto."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Il nome della foto."
+        },
+        "area": {
+          "name": "Area",
+          "description": "L'area che mostra la foto."
+        },
+        "links": {
+          "name": "Collegamenti",
+          "description": "Salti a un'altra foto o mappa, ognuno con to (ID della foto o della mappa), at (punto) e label."
+        },
+        "pins": {
+          "name": "Segnaposto",
+          "description": "Dove si trova l'indicatore della foto sulle mappe, ognuno con map, x e y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Rimuovi foto",
+      "description": "Elimina una foto con la sua immagine e i suoi indicatori (e i collegamenti verso di essa).",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "ID della foto."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Ordina foto",
+      "description": "Imposta l'ordine delle foto (le foto di un'area si scorrono in quest'ordine).",
+      "fields": {
+        "order": {
+          "name": "Ordine",
+          "description": "Ogni ID di foto, nel nuovo ordine."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Imposta elettrodomestico",
       "description": "Aggiunge o sostituisce il profilo di un elettrodomestico: il sensore che legge il suo riquadro.",

@@ -1363,6 +1363,53 @@ show and use what the integration holds; nothing about a house is compiled in.
   entry cover is offered. tests/test_blueprints.py runs it in a test HA.
   Shortcut links (HA's webhook trigger): see TODO.md.
 
+## Room photos
+
+A photo of a room with markers on what's in it: the lamp's marker on the
+lamp, a tap switches it - like a map's marker, on the real thing.
+
+- **An area's photos, in order.** Every photo is in an area (model.Photo
+  `area`, required); an area's photos, in `photos` order, are what a swipe
+  left / right - or the arrows at the screen's sides - goes through, round
+  and round. Photos taken turning on one spot and a few chosen angles work
+  the same; nothing to set up. One photo: no arrows. Order: dragged on the
+  dashboard (`order_photos`).
+- **Shown whole, never zoomed** (no pinch, no pan): fitted to the screen,
+  bars beside a picture of another shape. So a photo has one marker layer,
+  and swipes are free for turning.
+- **Getting there**: a Photo tile, or a photo's camera marker on a map
+  (`pins`), opens that photo; then swipes go through its area's photos.
+  `links`: optional spots on a photo that open another photo or a map (a
+  doorway into the hall's photo). Back goes where you came from.
+- **Everything a photo has lives in it** - markers, links, pins and its
+  tiles (`tiles`: its places on area boards; the boards' own slots stay
+  empty there). An older Room Tiles reading the data ignores `photos` whole
+  and loads (storage 1.12, rule 2 below): a marker in `markers` on a photo,
+  or a tile kind it doesn't know, would stop it loading. The payload puts
+  the photo tiles on the boards for the clients.
+- **The picture** (photos.py): uploaded by an admin from the dashboard
+  (`POST /api/room_tiles/photo`), turned upright, made sRGB, at most 2048 px
+  on its long side, saved as a baseline JPEG with no metadata at all (no
+  EXIF / GPS / camera: a picture of the inside of a home) in
+  `<config>/room_tiles_photos/`, named `<photo id>-<hash>.jpg` (a new
+  picture is a new name: cached for good). Sizes `full`, `thumb` (a tile's
+  picture), `panel` (fitted to 1024 x 552, a panel never scales) - made on
+  first ask, kept in `.cache/`. In HA's backups; never in exports, reports
+  or diagnostics (those count photos and their markers' kinds only). A
+  removed photo's files go with it. At most 60 photos.
+- **Panels (planned)**: a photo is fetched when opened (~0.1-0.2 s), the
+  compressed pictures kept in a capped PSRAM cache, only the one on screen
+  decoded (1024 x 552 x 16 bit = 1.1 MB; Kitchen 10 has ~27.9 MB PSRAM
+  free on its board), the photos either side fetched ahead so a swipe is
+  instant. Measured file sizes decide the cap. No photos on the round
+  panel (no maps).
+- **Style (to try)**: besides the plain JPEG, pictures made by HA when the
+  photo is added - "natural" (each photo's own 16 / 256 colors, an
+  edge-preserving filter: drawn, not blotchy) and "themed" (brightness only,
+  16 steps, colored by the theme's ramp - one file for every theme; 4 bits
+  a pixel like the map's tiles, ~283 KB raw, far less packed). Compared on
+  real photos at the panels' resolution first.
+
 ## Storage compatibility (people restore backups and downgrade at any time)
 
 1. **Every stored version ever released must keep loading.** Each version has

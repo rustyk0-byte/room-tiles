@@ -267,6 +267,17 @@ settings). Nothing left.
 
 ## 5. Dashboard - later
 
+- **Room photos** (branch `photos`; docs/DESIGN.md "Room photos"):
+  1. Storage, upload, picture sizes, services - done.
+  2. Style test on real photos at the panels' resolution: plain JPEG,
+     "natural", "themed" - sizes and looks side by side; pick one.
+  3. Dashboard: add / name / order / delete photos per area; the photo
+     view (fitted, markers, swipe + arrows through the area's photos,
+     links, Back); markers placed with the Layer editor; Photo tile; a
+     photo's camera marker on the maps.
+  4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
+     photos either side fetched ahead; same view and taps.
+  5. Docs (README, Help, landing page), then a release.
 - **Pool / Spa tile: its own controls dialog** (the tile's switch = pump /
   spa mode, its heater button = heater on / off already). For the rare
   settings: heat or chill, the "pump with heater" setting, spa mode on a

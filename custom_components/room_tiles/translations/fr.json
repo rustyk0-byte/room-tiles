@@ -480,6 +480,52 @@
         }
       }
     },
+    "set_photo": {
+      "name": "Définir la photo",
+      "description": "Modifie le nom, la zone, les liens ou les épingles d'une photo. Les champs non indiqués sont conservés.",
+      "fields": {
+        "photo": {
+          "name": "Photo",
+          "description": "ID de la photo."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Le nom de la photo."
+        },
+        "area": {
+          "name": "Zone",
+          "description": "La zone que montre la photo."
+        },
+        "links": {
+          "name": "Liens",
+          "description": "Sauts vers une autre photo ou carte, chacun avec to (ID de photo ou de carte), at (point) et label."
+        },
+        "pins": {
+          "name": "Épingles",
+          "description": "Où se trouve le repère de la photo sur les cartes, chacune avec map, x et y."
+        }
+      }
+    },
+    "remove_photo": {
+      "name": "Retirer une photo",
+      "description": "Supprime une photo avec son image et ses repères (et les liens vers elle).",
+      "fields": {
+        "photo": {
+          "name": "Photo",
+          "description": "ID de la photo."
+        }
+      }
+    },
+    "order_photos": {
+      "name": "Ordonner les photos",
+      "description": "Définit l'ordre des photos (les photos d'une zone défilent dans cet ordre).",
+      "fields": {
+        "order": {
+          "name": "Ordre",
+          "description": "Chaque ID de photo, dans le nouvel ordre."
+        }
+      }
+    },
     "set_appliance": {
       "name": "Définir un appareil",
       "description": "Ajoute ou remplace le profil d'un appareil : le capteur que lit sa tuile.",

@@ -120,6 +120,10 @@ async def test_newer_minor_data_loads_in_this_version(hass: HomeAssistant, hass_
     for z in newer["data"]["maps"][0]["zones"]:
         if z.get("area") == old_id:
             z["area"] = office.id
+    for p in newer["data"].get("photos") or []:
+        p["area"] = office.id if p["area"] == old_id else p["area"]
+        for t in p["tiles"]:
+            t["area"] = office.id if t["area"] == old_id else t["area"]
     hass_storage[DOMAIN] = newer
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)

@@ -154,6 +154,14 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "areas": areas,
         "maps": maps,
         "markers": dict(sorted(markers.items())),
+        # (how many, and what's on them - never names, areas or the pictures)
+        "photos": {
+            "count": len(data.photos),
+            "markers": dict(sorted(Counter(str(_kind_of(mk.entity)) for p in data.photos for mk in p.markers).items())),
+            "links": sum(len(p.links) for p in data.photos),
+            "pins": sum(len(p.pins) for p in data.photos),
+            "tiles": sum(len(p.tiles) for p in data.photos),
+        },
         "catalog": dict(sorted(Counter(c.kind for c in data.catalog.entries).items())),
         "catalog_review": sum(1 for c in data.catalog.entries if c.review),
         "appliances": appliances,
