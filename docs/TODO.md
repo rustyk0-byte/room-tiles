@@ -277,8 +277,9 @@ settings). Nothing left.
   2. Style test on real photos at the panels' resolution: plain JPEG,
      "natural", "themed" - done: plain JPEG ("themed" maybe later, made
      from the same picture).
-  3. Dashboard: the photo
-     view (the window's view of the frame, markers, swipe + arrows through the area's photos,
+  3. Dashboard, in this order: the photo editor (markers placed on a
+     photo, like the Layer editor on a map); then the photo view (a
+     Photos button beside the Map button; the window's view of the frame, markers, swipe + arrows through the area's photos,
      links, Back); markers placed with the Layer editor; Photo tile; a
      photo's camera marker on the maps; change a photo's frame.
   4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
