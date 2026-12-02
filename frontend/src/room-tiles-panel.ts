@@ -1289,10 +1289,10 @@ export class RoomTilesPanel extends LitElement {
       <div class="mapscreen">
         <div class="toolbar">
           ${this._screenButton()}
-          <div class="map-title">${t("help.title.markers")} <span class="of-mode">· ${photo.name}</span></div>
+          <div class="map-title">${t("photos.editor")} <span class="of-mode">· ${photo.name}</span></div>
           <div class="tools">
             ${this._settingsButton()}
-            <button class="layout" title=${t("panel.close_layers")} @click=${() => this._cancelMapEdit()}>
+            <button class="layout" title=${t("photos.close_editor")} @click=${() => this._cancelMapEdit()}>
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </div>
