@@ -154,6 +154,7 @@ export class MarkerEditor implements ReactiveController {
   private _crossArea?: string | null; // the area under the Add crosshair
   private _adding = false; // the Add picker
   private _addArea?: string; // the area the Add picker starts with
+  private _pickArea?: string; // the picker's area, as last set by hand (kept while the page is open - other photos and maps too)
   private _names: ViewChoice = viewChoice(STORE_NAMES);
   private _states: ViewChoice = viewChoice(STORE_STATES);
   private _touchNote = touchNoteShown(); // "best on a tablet or computer" (phones)
@@ -443,11 +444,13 @@ export class MarkerEditor implements ReactiveController {
 
   // ---- adding ----------------------------------------------------------------------
 
-  /** Add: the picker starts with the area of the map room in the middle of
-   *  the view (where the marker goes), else the dashboard's fallback; on a
-   *  photo, the photo's area. */
+  /** Add: the picker starts with the area last set in it by hand (while
+   *  the page is open); else the area of the map room under the circle (where the
+   *  markers go), else the dashboard's fallback; on a photo, the photo's area. */
   private _startAdd(view: EditView): void {
-    if (view.kind === "photo") {
+    if (this._pickArea !== undefined) {
+      this._addArea = this._pickArea;
+    } else if (view.kind === "photo") {
       this._addArea = view.photo.area;
     } else {
       const [x, y] = this.deps.rtMap()?.viewCenter() ?? [0, 0];
@@ -788,6 +791,7 @@ export class MarkerEditor implements ReactiveController {
       .placed=${new Set(ed.draft.filter((m) => m.map === ed.view && m.layer === ed.layer).map((m) => m.entity))}
       heading=${t("picker.add_markers")}
       @pick-many=${(e: CustomEvent) => this._addMarkers(e.detail.entities)}
+      @area-filter=${(e: CustomEvent) => (this._pickArea = e.detail.value)}
       @close=${() => (this.adding = false)}
     ></rt-entity-picker>`;
   }

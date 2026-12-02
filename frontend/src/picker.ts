@@ -3,7 +3,7 @@
 // the tile editor and the map editor's "Add", so they list the same things.
 // Plus <rt-entity-picker>, the stand-alone picker dialog (map "Add").
 
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, type PropertyValues, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
@@ -287,6 +287,13 @@ export class RtEntityPicker extends LitElement {
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+  }
+
+  protected updated(changed: PropertyValues): void {
+    // the area filter changed by hand: "area-filter" {value} (an area id, or
+    // All areas / No area) - an editor can open the picker on it next time
+    if (changed.has("_filter") && this._filter !== undefined)
+      this.dispatchEvent(new CustomEvent("area-filter", { detail: { value: this._filter } }));
   }
 
   private _tick(entity: string): void {
