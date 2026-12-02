@@ -58,6 +58,9 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - A tile's switch turns it on and off; its roller sets brightness, position,
   speed or temperature; the rest of the tile opens Home Assistant's controls.
 - On the map, tap a marker to switch it; long-press it for its tile.
+- A tile that says **Disabled** is disabled in Home Assistant. One that
+  says **Needs input** is a script that asks for something first, so one
+  tap can't run it.
 - The **?** button explains the screen you're on.
 
 ## Make it yours

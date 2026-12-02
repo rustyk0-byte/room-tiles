@@ -1077,7 +1077,7 @@
     "short.check": "revisar",
     "short.entities": "Entidades",
     "short.field": "Nombre corto de {name}",
-    "short.intro": "Los nombres que muestran los mosaicos, el mapa y la lista de habitaciones ({max} caracteres como máximo).",
+    "short.intro": "Los nombres que muestran los mosaicos, el mapa y la lista de habitaciones ({max} caracteres como máximo). Solo lo que está en las zonas que incluye Room Tiles.",
     "short.length": "Escriba un nombre corto de 1 a {max} caracteres.",
     "short.review_only": "Mostrar solo los nombres que hay que aceptar",
     "short.sort_short": "Ordenar por nombre corto",

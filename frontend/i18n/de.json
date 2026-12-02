@@ -1076,7 +1076,7 @@
     "short.check": "prüfen",
     "short.entities": "Entitäten",
     "short.field": "Kurzname von {name}",
-    "short.intro": "Die Namen, die Kacheln, die Karte und die Raumliste zeigen (höchstens {max} Zeichen).",
+    "short.intro": "Die Namen, die Kacheln, die Karte und die Raumliste zeigen (höchstens {max} Zeichen). Nur, was in den Bereichen liegt, die Room Tiles einbezieht.",
     "short.length": "Einen Kurznamen mit 1 bis {max} Zeichen eingeben.",
     "short.review_only": "Nur Namen zeigen, die übernommen werden müssen",
     "short.sort_short": "Nach Kurznamen sortieren",

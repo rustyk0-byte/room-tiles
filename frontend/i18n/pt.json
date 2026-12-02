@@ -1076,7 +1076,7 @@
     "short.check": "verificar",
     "short.entities": "Entidades",
     "short.field": "Nome curto de {name}",
-    "short.intro": "Os nomes que os blocos, o mapa e a lista de cômodos mostram (no máximo {max} caracteres).",
+    "short.intro": "Os nomes que os blocos, o mapa e a lista de cômodos mostram (no máximo {max} caracteres). Somente o que está nas áreas incluídas no Room Tiles.",
     "short.length": "Digite um nome curto de 1 a {max} caracteres.",
     "short.review_only": "Mostrar só os nomes que precisam ser aceitos",
     "short.sort_short": "Ordenar por nome curto",

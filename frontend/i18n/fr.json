@@ -1079,7 +1079,7 @@
     "short.check": "à vérifier",
     "short.entities": "Entités",
     "short.field": "Nom court de {name}",
-    "short.intro": "Les noms qu'affichent les tuiles, la carte et la liste des pièces ({max} caractères au plus).",
+    "short.intro": "Les noms qu'affichent les tuiles, la carte et la liste des pièces ({max} caractères au plus). Uniquement ce qui se trouve dans les zones incluses dans Room Tiles.",
     "short.length": "Donnez un nom court de 1 à {max} caractères.",
     "short.review_only": "N'afficher que les noms à accepter",
     "short.sort_short": "Trier par nom court",

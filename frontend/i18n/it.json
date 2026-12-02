@@ -1077,7 +1077,7 @@
     "short.check": "da verificare",
     "short.entities": "Entità",
     "short.field": "Nome breve di {name}",
-    "short.intro": "I nomi che mostrano i riquadri, la mappa e l'elenco delle stanze (al massimo {max} caratteri).",
+    "short.intro": "I nomi che mostrano i riquadri, la mappa e l'elenco delle stanze (al massimo {max} caratteri). Solo ciò che si trova nelle aree incluse in Room Tiles.",
     "short.length": "Scrivere un nome breve da 1 a {max} caratteri.",
     "short.review_only": "Mostra solo i nomi da accettare",
     "short.sort_short": "Ordina per nome breve",

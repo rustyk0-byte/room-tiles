@@ -1076,7 +1076,7 @@
     "short.check": "controleren",
     "short.entities": "Entiteiten",
     "short.field": "Korte naam van {name}",
-    "short.intro": "De namen die de tegels, de kaart en de kamerlijst tonen (hooguit {max} tekens).",
+    "short.intro": "De namen die de tegels, de kaart en de kamerlijst tonen (hooguit {max} tekens). Alleen wat in de ruimtes staat die Room Tiles meeneemt.",
     "short.length": "Geef een korte naam van 1 tot {max} tekens.",
     "short.review_only": "Alleen namen tonen die nog geaccepteerd moeten worden",
     "short.sort_short": "Sorteren op korte naam",

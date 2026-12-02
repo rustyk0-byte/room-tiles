@@ -1082,7 +1082,7 @@
     "short.check": "check",
     "short.entities": "Entities",
     "short.field": "{name} short name",
-    "short.intro": "The names tiles, the map and the room list show ({max} characters at most).",
+    "short.intro": "The names tiles, the map and the room list show ({max} characters at most). Only what's in the areas Room Tiles includes.",
     "short.length": "Give a short name of 1 to {max} characters.",
     "short.review_only": "Show only names that need to be accepted",
     "short.sort_short": "Sort by short name",
