@@ -1239,12 +1239,20 @@ void RoomTiles::loop() {
   if (this->screen_.dark() && this->sleep_overlay_ != nullptr &&
       lv_obj_get_index(this->sleep_overlay_) != (int32_t) lv_obj_get_child_count(lv_layer_top()) - 1)
     lv_obj_move_foreground(this->sleep_overlay_);
-  // the boot screen's big stopwatch: while it waits (no progress bar then)
-  if (this->boot_busy_obj_ == nullptr) {
+  // the boot screen's big stopwatch: while it waits (no progress bar then).
+  // Change Wi-Fi (room_tiles.yaml boot_wifi, y 150, 56 high) takes its place:
+  // the wall panels' moves under the button, the round panel's goes (no room
+  // under it inside the circle)
+  if (this->boot_busy_obj_ == nullptr)
     this->boot_busy_obj_ = this->boot_busy_.make(lv_layer_top(), 72, this->assets_.color("accent", 0x4B9EF3));
-    lv_obj_align(this->boot_busy_obj_, LV_ALIGN_CENTER, 0, 190);
+  const bool wifi_shown = this->wifi_button_ != 0 && !this->adding_;
+  const int busy_y = wifi_shown ? 236 : 190;
+  if (busy_y != this->boot_busy_y_) {
+    this->boot_busy_y_ = busy_y;
+    lv_obj_align(this->boot_busy_obj_, LV_ALIGN_CENTER, 0, busy_y);
   }
-  BusyIcons::show(this->boot_busy_obj_, !this->main_shown_ && this->shown_progress_ < 0 && !this->language_needed() && !this->adding_);
+  BusyIcons::show(this->boot_busy_obj_, !this->main_shown_ && this->shown_progress_ < 0 && !this->language_needed() &&
+                                            !this->adding_ && !(wifi_shown && this->strip_));
   this->boot_busy_.animate(millis());
   // the progress bar follows the task (in 2% steps: fewer redraws)
   const int step_now = this->step_.load();

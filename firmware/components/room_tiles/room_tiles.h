@@ -480,6 +480,7 @@ class RoomTiles : public Component {
   void apply_backlight_();
   BusyIcons boot_busy_;
   lv_obj_t *boot_busy_obj_{nullptr};
+  int boot_busy_y_{0};  // (where it sits now: under Change Wi-Fi when that shows)
 };
 
 /// `on_status:` - the status line changed.
