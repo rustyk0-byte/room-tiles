@@ -13,7 +13,8 @@
 // A ROOM PHOTO (`photo`; `map` = photoMap(photo)): the picture instead of
 // the drawing, with the photo's markers on it - one layer, never zoomed or
 // panned: the camera is this element's view of the photo's frame (viewBox),
-// again on every resize. Taps, long presses and marker editing as on a map.
+// again on every resize. Taps, long presses and marker editing as on a map;
+// a sideways swipe fires "swipe" {dir} (1: the next photo, -1: the one before).
 //
 // Taps (house rule: fewest presses): a marker always controls its OWN entity -
 // a light group is simply placed as its own marker (e.g. on a "Groups"
@@ -143,6 +144,7 @@ function markerLayer(mk: MapMarker): string {
   return mk.layer ?? ((mk as unknown as { detail?: boolean }).detail ? "rooms" : "house");
 }
 const LONG_PRESS_MS = 500;
+const SWIPE_PX = 60; // a photo: a sideways drag this far (and more sideways than up / down) goes to the next photo
 const DRAG_PX = 8; // a press that moves further is a pan, not a tap
 const ZOOM_MS = 280;
 /** marker editing suggests a new layer from this many times the last layer's start */
@@ -1145,6 +1147,13 @@ export class RtMap extends LitElement {
       this._afterDrag = false;
       this._emit("stack", { ids: [] });
       this._emit("select", { ids: [] }); // a tap on empty map clears the selection
+      return;
+    }
+    if (this.photo && !this.editing && p.moved && !p.long && e.type !== "pointercancel") {
+      // a photo: a sideways swipe - the area's next / previous photo ("swipe" {dir})
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) this._emit("swipe", { dir: dx < 0 ? 1 : -1 });
       return;
     }
     if (p.moved || p.long || e.type === "pointercancel") return;

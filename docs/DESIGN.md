@@ -1400,8 +1400,14 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   Add: a tap (on a photo also a drag) puts the circle there - on a map too,
   where a drag still pans; new markers are kept inside the photo's view /
   the map's bounds, and the Add tool stays on.
-- **Getting there**: a Photo tile, or a photo's camera marker on a map
-  (`pins`), opens that photo; then swipes go through its area's photos.
+- **Getting there**: the tiles' Photos button (beside the Map button,
+  when the area has photos) opens the area's photos - the last one looked
+  at there, else its first; a Photo tile, or a photo's camera marker on a
+  map (`pins`), opens that photo; then swipes go through its area's photos.
+  The photo view: markers as on the map (a tap switches, a long press opens
+  the tile), a sideways swipe or the arrows go to the area's next photo, the
+  title picks another area's; the Photo editor from there opens on the photo
+  on screen and comes back to it.
   `links`: optional spots on a photo that open another photo or a map (a
   doorway into the hall's photo). Back goes where you came from.
 - **Everything a photo has lives in it** - markers, links, pins and its

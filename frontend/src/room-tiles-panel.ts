@@ -221,6 +221,7 @@ export class RoomTilesPanel extends LitElement {
     _photoSettings: { state: true },
     _photoOpen: { state: true },
     _photoArea: { state: true },
+    _photoMode: { state: true },
     _photoPick: { state: true },
     _photoAdd: { state: true },
     _runFlash: { state: true },
@@ -422,7 +423,11 @@ export class RoomTilesPanel extends LitElement {
    *  yet). `_photoBack`: the dialog to reopen after (from Areas' Photos…) */
   private _photoArea?: string;
   private _photoOpen?: string;
-  private _photoBack?: { dialog: RoomTilesPanel["_dialog"] };
+  /** "view": the photo view (the tiles' Photos button - markers work as on
+   *  the map); "edit": the Photo Editor */
+  private _photoMode: "view" | "edit" = "view";
+  /** where the Photo Editor goes back to: a dialog (Areas), or the photo view */
+  private _photoBack?: { dialog?: RoomTilesPanel["_dialog"]; view?: boolean };
   private _photoSettings = false; // its Photo settings
   private _photoPick = false; // the title's picker: every area's photos
   private _photoAdd?: File; // a picture chosen to add: its crop is open
@@ -1271,9 +1276,14 @@ export class RoomTilesPanel extends LitElement {
    *  the last one edited there, else its first). Another editor with
    *  unsaved changes: asked first. `back`: opened from a dialog (Areas) - back to it. */
   private async _openPhotoEditor(area?: string, photo?: string, back?: RoomTilesPanel["_photoBack"]): Promise<void> {
+    // from the photo view: on the photo on screen, back to the view after
+    const fromView = this._photoArea && this._photoMode === "view" ? { area: this._photoArea, photo: this._photoOpen } : undefined;
     if (!(await this._leaveEditors())) return;
-    const where = area ?? this._photoEditorArea();
+    const where = area ?? fromView?.area ?? this._photoEditorArea();
     if (!where) return;
+    photo = photo ?? fromView?.photo;
+    if (fromView && !back) back = { view: true };
+    this._photoMode = "edit";
     if (this._editing) this._toggleEditing();
     this._photoBack = back;
     this._dialog = undefined;
@@ -1293,8 +1303,20 @@ export class RoomTilesPanel extends LitElement {
     this._photoPick = false;
     if (!p) return;
     save(STORE_LAST_PHOTO, p.id);
+    if (this._photoMode !== "edit") return; // (the photo view: no editing)
     await this.updateComplete;
     this._me.start({ kind: "photo", photo: p });
+  }
+
+  /** The tiles' Photos button: the area's photos (the last one looked at
+   *  there, else its first), markers working as on the map. */
+  private _openPhotoView(): void {
+    const area = this._current?.id;
+    if (!area) return;
+    if (this._editing) this._toggleEditing();
+    this._photoMode = "view";
+    this._photoBack = undefined;
+    void this._showPhoto(area);
   }
 
   /** Another photo (the arrows, the picker): unsaved changes asked first. */
@@ -1368,6 +1390,15 @@ export class RoomTilesPanel extends LitElement {
   /** The Photo Editor closes: back to the dialog it was opened from. */
   private _closePhoto(): void {
     const back = this._photoBack;
+    if (back?.view && this._photoArea) {
+      // the Photo Editor opened from the photo view: back to it (same photo)
+      this._photoBack = undefined;
+      this._photoMode = "view";
+      this._photoPick = false;
+      this._photoSettings = false;
+      this._photoAdd = undefined;
+      return;
+    }
     this._photoArea = undefined;
     this._photoOpen = undefined;
     this._photoBack = undefined;
@@ -1375,13 +1406,14 @@ export class RoomTilesPanel extends LitElement {
     this._photoAdd = undefined;
     this._photoAwait = undefined;
     this._photoSettings = false;
-    if (back) this._dialog = back.dialog;
+    if (back?.dialog) this._dialog = back.dialog;
   }
 
   /** The Photo Editor: an area's photo full screen, placing its markers
    *  (marker-edit.ts - the Layer Editor's editing on the photo's one layer);
    *  the arrows go through the area's photos, the title picks another. */
   private _renderPhotoScreen(): TemplateResult {
+    if (this._photoMode === "view") return this._renderPhotoView();
     const area = this._photoArea!;
     const list = areaPhotos(this._doc, area);
     const photo = list.find((p) => p.id === this._photoOpen);
@@ -1524,6 +1556,60 @@ export class RoomTilesPanel extends LitElement {
               }}
             ></rt-unsaved>`
           : nothing}
+      </div>
+    `;
+  }
+
+  /** The photo view (the tiles' Photos button): an area's photo full screen,
+   *  its markers working as on the map (a tap switches a light, a long press
+   *  opens its tile); swipes and the arrows go through the area's photos,
+   *  the title picks another; X: back to the tiles. */
+  private _renderPhotoView(): TemplateResult {
+    const area = this._photoArea!;
+    const list = areaPhotos(this._doc, area);
+    const photo = list.find((p) => p.id === this._photoOpen);
+    const a = this._doc?.areas.find((x) => x.id === area);
+    return html`
+      <div class="mapscreen">
+        <div class="toolbar">
+          ${this._screenButton()}
+          <button class="map-title area-name" title=${t("photos.pick")} @click=${() => (this._photoPick = !this._photoPick)}>
+            <span class="area-text">${a?.short_name ?? a?.name ?? area}${photo ? html`<span class="of-mode"> · ${photo.name}</span>` : nothing}</span>
+            <ha-icon icon="mdi:menu-down"></ha-icon>
+          </button>
+          <div class="tools">
+            <button class="layout" title=${t("help.dialog")} @click=${() => (this._mapHelp = true)}>${this._helpIcon()}</button>
+            ${this._settingsButton()}
+            <button class="layout" title=${t("photos.close_view")} @click=${() => this._closePhoto()}>
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
+          </div>
+        </div>
+        ${photo
+          ? html`<rt-map
+              .hass=${this.hass}
+              .doc=${this._doc}
+              .map=${photoMap(photo)}
+              .photo=${photo}
+              .remember=${false}
+              .theme=${this.theme}
+              @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
+              @swipe=${(e: CustomEvent) => this._stepPhoto(e.detail.dir)}
+            ></rt-map>`
+          : html`<div class="photo-empty">
+              <ha-icon icon="mdi:image-off-outline"></ha-icon>
+              <div>${t("photos.none_in", { area: a?.name ?? area })}</div>
+            </div>`}
+        ${photo && list.length > 1
+          ? html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
+                <ha-icon icon="mdi:chevron-left"></ha-icon>
+              </button>
+              <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
+                <ha-icon icon="mdi:chevron-right"></ha-icon>
+              </button>`
+          : nothing}
+        ${this._photoPick ? this._renderPhotoPicker() : nothing}
+        ${this._mapHelp ? html`<rt-map-help mode="photo-view" @close=${() => (this._mapHelp = false)}></rt-map-help>` : nothing}
       </div>
     `;
   }
@@ -2477,6 +2563,12 @@ export class RoomTilesPanel extends LitElement {
                   ? html`<img class="bar-art" alt="" src=${this._art("bar_map")} />`
                   : html`<ha-icon icon="mdi:floor-plan"></ha-icon>`}
               </button>
+              ${this._doc?.dev_build && areaPhotos(this._doc, area.id).length
+                ? // the area's room photos (room photos: in a developer build until they're done)
+                  html`<button class="layout head-btn" title=${t("photos.view")} @click=${() => this._openPhotoView()}>
+                    <ha-icon icon="mdi:image-multiple-outline"></ha-icon>
+                  </button>`
+                : nothing}
               <!-- MIRRORED: firmware/components/room_tiles/board.cpp paint_clock (the panels' top-bar time) - a change here must be made there too. -->
               <!-- the time, centred between the buttons - hidden whole when it doesn't fit (_fitClock) -->
               <div class="bar-clock"><span>${this._clockText()}</span></div>`}
@@ -2517,7 +2609,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._mapOpen ? (this._planEdit ? this._renderPlanEditor() : this._renderMapScreen()) : nothing}
       ${this._photoArea ? this._renderPhotoScreen() : nothing}
       ${this._menu ? this._renderMenu() : nothing}
-      ${this._help ? html`<rt-map-help mode=${this._help} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
+      ${this._help ? html`<rt-map-help mode=${this._help} .photos=${!!this._doc?.dev_build} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
       ${this._editSlot !== undefined
         ? html`<rt-tile-editor
             .hass=${this.hass}

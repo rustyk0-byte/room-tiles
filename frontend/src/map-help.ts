@@ -1,7 +1,8 @@
 // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_help (the panel's Help pages) - a change here must be made there too.
 // <rt-map-help>: the Help pages - the tiles (mode "tiles"), the vacuum's room queue ("queue"), the tile editor
 // ("tile-edit"), the map itself ("view"), marker editing ("markers"), the
-// Photo Editor ("photo") and the map editor ("plan") - short, scannable tables (the same rules as docs/UI.md
+// photo view ("photo-view"), the Photo Editor ("photo") and the map editor
+// ("plan") - short, scannable tables (the same rules as docs/UI.md
 // "Input" / input.ts; keep them in step). Fires "close", and in marker
 // mode "layer-settings" (its Layer settings link: Map settings' layers).
 
@@ -49,6 +50,7 @@ const TILE_BUTTONS: [string, string][] = [
   ["mdi:menu-down", "help.tile_buttons.menu_down.text"],
   ["mdi:grid", "help.tile_buttons.grid.text"],
   ["mdi:floor-plan", "help.tile_buttons.floor_plan.text"],
+  ["mdi:image-multiple-outline", "help.tile_buttons.photos.text"], // (room photos: a developer build only, until they're done)
   ["mdi:lightbulb-group-outline", "help.tile_buttons.lightbulb_group_outline.text"],
   ["mdi:cog", "help.tile_buttons.cog.text"],
 ];
@@ -87,6 +89,20 @@ const GESTURES: [string, string, string][] = [
   ["help.common.deselect_all", "help.common.tap_empty_map", "help.common.click_empty_map"],
   ["help.gestures.pan_zoom.what", "help.gestures.pan_zoom.touch", "help.gestures.pan_zoom.mouse"],
   ["help.gestures.another_room_or_map.what", "help.gestures.another_room_or_map.touch", "help.same"],
+];
+
+// the photo view (room-tiles-panel.ts _renderPhotoView): markers as on the map
+const PHOTO_VIEW_MOVING: [string, string, string][] = [
+  ["help.photo_gestures.another_photo.what", "help.photo_view.another_photo.touch", "help.photo_view.another_photo.mouse"],
+  ["help.photo_view.another_area.what", "help.photo_view.another_area.touch", "help.same"],
+];
+
+const PHOTO_VIEW_BUTTONS: [string, string][] = [
+  ["mdi:fullscreen", "help.common.full_screen_when_it_s_on_the_m"],
+  ["mdi:chevron-right", "help.photo_buttons.arrows.text"],
+  ["mdi:menu-down", "help.photo_buttons.menu_down.text"],
+  ["mdi:cog", "help.photo_view_buttons.cog.text"],
+  ["mdi:close", "help.view_buttons.close.text"],
 ];
 
 // the Photo Editor (room-tiles-panel.ts _renderPhotoScreen): the same
@@ -207,7 +223,7 @@ const QUEUE_BUTTONS: [string, string][] = [
   ["mdi:home-assistant", "help.queue_buttons.home_assistant.text"],
 ];
 
-export type HelpMode = "tiles" | "tile-edit" | "view" | "markers" | "photo" | "plan" | "queue";
+export type HelpMode = "tiles" | "tile-edit" | "view" | "markers" | "photo-view" | "photo" | "plan" | "queue";
 
 // (keys: the dialog's title per page)
 const TITLES: Record<HelpMode, string> = {
@@ -215,6 +231,7 @@ const TITLES: Record<HelpMode, string> = {
   "tile-edit": "help.title.tile_edit",
   view: "help.title.view",
   markers: "help.title.markers",
+  "photo-view": "photos.view",
   photo: "photos.editor",
   plan: "help.title.plan",
   queue: "help.title.queue",
@@ -226,8 +243,10 @@ export class RtMapHelp extends LitElement {
 
   /** the dialog's top edge stays put while its content changes (dialog-pin.ts) */
   readonly dialogPin = new DialogPin(this);
-  static properties = { mode: { type: String } };
+  static properties = { mode: { type: String }, photos: { type: Boolean } };
   mode: HelpMode = "markers";
+  /** room photos shown (a developer build, until they're done): their tiles' button in the list */
+  photos = false;
   private _opened = Date.now();
 
   private _close(): void {
@@ -253,6 +272,7 @@ export class RtMapHelp extends LitElement {
           view: () => this._view(),
           markers: () => this._markers(),
           photo: () => this._photo(),
+          "photo-view": () => this._photoView(),
           tiles: () => this._tiles(),
           "tile-edit": () => this._tileEdit(),
           queue: () => this._queue(),
@@ -299,7 +319,9 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${TILE_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${TILE_BUTTONS.filter(([icon]) => this.photos || icon !== "mdi:image-multiple-outline").map(
+          ([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`,
+        )}
       </div>
     </div>`;
   }
@@ -369,6 +391,22 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.keyboard")} <span class="dim">${t("help.cmd_on_mac")}</span></div>
       ${this._keys(KEYS)}
+    </div>`;
+  }
+
+  private _photoView() {
+    return html`<div class="list">
+      <div class="section">${t("help.section.markers")}</div>
+      ${this._gestures(VIEW_MARKERS)}
+      <div class="hint">${t("help.view_hint")}</div>
+
+      <div class="section">${t("help.section.moving")}</div>
+      ${this._gestures(PHOTO_VIEW_MOVING)}
+
+      <div class="section">${t("help.section.buttons")}</div>
+      <div class="buttons">
+        ${PHOTO_VIEW_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+      </div>
     </div>`;
   }
 
