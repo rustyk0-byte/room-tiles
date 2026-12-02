@@ -46,6 +46,7 @@ import { areaName, canBeTile, fullName, offWord, profileSources } from "./picker
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
+import "./photos";
 import "./panels-page";
 import "./short-names";
 import "./report";
@@ -247,6 +248,7 @@ export class RoomTilesPanel extends LitElement {
     _restarting: { state: true },
     _dialog: { state: true },
     _areaLightsFor: { state: true },
+    _areaPhotosFor: { state: true },
     _runFlash: { state: true },
     theme: { type: String },
   };
@@ -454,6 +456,7 @@ export class RoomTilesPanel extends LitElement {
   };
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
+  private _areaPhotosFor?: string; // area whose photos are open
   private _pressTimer?: number;
   private _pressed?: { slot: number; long: boolean };
   private _lastSwatch: Record<string, string> = {}; // a light's colour while it's off
@@ -894,6 +897,7 @@ export class RoomTilesPanel extends LitElement {
       this._editSlot !== undefined ||
       this._colorFor ||
       this._areaLightsFor ||
+      this._areaPhotosFor ||
       this._autoAsk ||
       this._tilesAsk ||
       this._restartAsk ||
@@ -2736,6 +2740,7 @@ export class RoomTilesPanel extends LitElement {
             .doc=${this._doc}
             @close=${() => (this._dialog = undefined)}
             @area-lights=${(e: CustomEvent) => (this._areaLightsFor = e.detail.area)}
+            @area-photos=${(e: CustomEvent) => (this._areaPhotosFor = e.detail.area)}
           ></rt-area-settings>`
         : nothing}
       ${this._dialog === "panels"
@@ -2770,6 +2775,14 @@ export class RoomTilesPanel extends LitElement {
             .area=${this._areaLightsFor}
             @close=${() => (this._areaLightsFor = undefined)}
           ></rt-area-lights>`
+        : nothing}
+      ${this._areaPhotosFor
+        ? html`<rt-area-photos
+            .hass=${this.hass}
+            .doc=${this._doc}
+            .area=${this._areaPhotosFor}
+            @close=${() => (this._areaPhotosFor = undefined)}
+          ></rt-area-photos>`
         : nothing}
       ${this._popup ? this._renderPopup() : nothing}
       ${this._colorFor

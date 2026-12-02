@@ -66,6 +66,8 @@ export interface RoomTilesDoc {
   areas: Area[];
   maps: unknown[];
   markers: unknown[];
+  /** room photos (photos.py): each with its own markers, links, pins and tile places */
+  photos?: PhotoData[];
   catalog: { entries: CatalogEntry[]; hidden: string[] };
   settings: { auto_add_areas: boolean; auto_update_panels?: boolean };
   /** the wall panels and their firmware (Panels page; integration: update.py firmware_rows) */
@@ -279,4 +281,19 @@ export interface RecordingView {
   ended: number | null;
   description: string;
   opened: boolean; // Open GitHub was pressed: "Did the report go through?"
+}
+
+/** A room photo (model.py Photo): its picture is `file` (photos.ts photoUrl);
+ *  coordinates are the stored picture's pixels (`size`). An area's photos,
+ *  in the doc's order, are what a swipe goes through. */
+export interface PhotoData {
+  id: string;
+  name: string;
+  file: string;
+  size: [number, number];
+  area: string;
+  markers: { id: string; map: string; entity: string; x: number; y: number; layer: string; show_name: boolean }[];
+  links: { to: string; at: [number, number]; label: string }[];
+  pins: { map: string; x: number; y: number }[];
+  tiles: { area: string; layout: string; slot: number }[];
 }

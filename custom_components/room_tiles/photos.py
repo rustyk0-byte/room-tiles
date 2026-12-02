@@ -43,7 +43,8 @@ DIR_NAME = "room_tiles_photos"  # (in HA's config folder)
 CACHE = ".cache"
 PANEL = (1024, 552)  # a panel's photo view: the screen below its top bar
 MASTER = 2048  # px, the stored picture's width at most (2048 x 1104)
-QUALITY = 85
+QUALITY = 85  # (the stored picture)
+PANEL_QUALITY = 80  # (panel and thumb sizes: ~85 KB a panel picture - no visible difference at 1024 x 552)
 MAX_UPLOAD = 16 * 1024 * 1024  # (HA's own request limit)
 MAX_PIXELS = 60_000_000  # bigger than any phone's photo; refuses a "decompression bomb"
 SIZES: dict[str, tuple[int, int]] = {"thumb": (480, 259), "panel": PANEL}
@@ -169,7 +170,7 @@ def read(folder: Path, name: str, size: str) -> bytes | None:
         im.draft("RGB", SIZES[size])
         im = im.convert("RGB").resize(SIZES[size], Image.Resampling.LANCZOS)  # (same shape: an exact size)
         out = io.BytesIO()
-        im.save(out, "JPEG", quality=QUALITY, optimize=True)
+        im.save(out, "JPEG", quality=PANEL_QUALITY, optimize=True)
     jpeg = out.getvalue()
     save(folder / CACHE, kept.name, jpeg)
     return jpeg
