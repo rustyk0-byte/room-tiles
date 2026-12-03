@@ -496,11 +496,18 @@ void Board::build_bar_(const PanelModel &model, const AreaSpec *area) {
       lv_obj_add_event_cb(pb, [](lv_event_t *e) {
         static_cast<Board *>(lv_event_get_user_data(e))->rt_->open_photo("");
       }, LV_EVENT_CLICKED, this);
-      lv_obj_t *g = lv_label_create(pb);
-      lv_label_set_text(g, "\U000F02EF");  // mdi:image-multiple-outline
-      lv_obj_set_style_text_font(g, this->fonts_.glyph, 0);
-      lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
-      lv_obj_center(g);
+      // MIRRORED: frontend/src/theme.ts BUTTON_ART (bar_photos) - a change here must be made there too.
+      if (const lv_image_dsc_t *art = this->rt_->image(IMG_BAR_PHOTOS)) {  // (the theme's own picture)
+        lv_obj_t *img = lv_image_create(pb);
+        lv_image_set_src(img, art);
+        lv_obj_center(img);
+      } else {
+        lv_obj_t *g = lv_label_create(pb);
+        lv_label_set_text(g, "\U000F02EF");  // mdi:image-multiple-outline
+        lv_obj_set_style_text_font(g, this->fonts_.glyph, 0);
+        lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
+        lv_obj_center(g);
+      }
       x += BAR_BTN_W + 8;
     }
 
