@@ -177,6 +177,7 @@ class PanelLink:
         "area_lights",  # (the area lights button: which lights it switches)
         "disabled",  # (entities disabled in HA: their tiles' "Disabled" cards)
         "needs_input",  # (scripts that need an input: "Needs input" cards)
+        "photos",  # (room photos: their links, markers, Photo tiles)
     )
 
     def __init__(self) -> None:

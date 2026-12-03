@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.room_tiles.const import DOMAIN
 from custom_components.room_tiles.model import Area, Panel, RoomTilesData, Tile
+from custom_components.room_tiles import ops as ops_mod
 from custom_components.room_tiles import panels as panels_mod
 from custom_components.room_tiles.panels import (
     ACTION_URL,
@@ -1163,3 +1164,11 @@ async def test_old_panel_notices_from_its_version(hass: HomeAssistant) -> None:
     from custom_components.room_tiles.panels import firmware_needs
 
     assert firmware_needs("") is None and firmware_needs("0.1.7") is None and firmware_needs("dev") is None
+
+
+def test_photo_edits_reach_panels():
+    """A photo edit (its links, markers, Photo tiles) changes what panels show."""
+    link = panels_mod.PanelLink()
+    before = link.revision
+    link.sections_changed((ops_mod.SECTION_PHOTOS,))
+    assert link.revision == before + 1
