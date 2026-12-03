@@ -3765,7 +3765,10 @@ export class RoomTilesPanel extends LitElement {
       display: inline-flex;
       gap: 4px;
     }
-    .nudge {
+    /* (.nudges .nudge: over the tiles' .icon rule - the buttons are
+       "icon" buttons too, never placed like a tile's icon) */
+    .nudges .nudge {
+      position: static;
       touch-action: none;
       width: 40px;
       height: 36px;
