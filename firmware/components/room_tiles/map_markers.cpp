@@ -602,6 +602,10 @@ void MapView::markers_loop_() {
         this->popup_touched_ = now;
         break;
       }
+  // a dialog opened from it (a light's colour picker): it waits - closing
+  // that dialog comes back to the pop-up
+  if (this->rt_->picker().is_open())
+    this->popup_touched_ = now;
   if (now - this->popup_touched_ > POPUP_IDLE_MS)
     this->close_popup_();
 }

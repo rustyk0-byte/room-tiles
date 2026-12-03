@@ -22,7 +22,8 @@ static const char *const TAG = "room_tiles.edit";
 
 // the picker's categories: which kinds each shows, and its icon. The last
 // one, "..." (three dots, no icon), gathers the kinds a home has only a few
-// of - thermostats, appliances, pools, vacuums - and the Map tile.
+// of - thermostats, appliances, pools, vacuums - and the Map tile and the
+// room photos (Photo tiles).
 struct Category {
   const char *kinds[4];
   AssetId icon;
@@ -37,7 +38,7 @@ static const Category CATEGORIES[] = {
     {{"script", nullptr, nullptr, nullptr}, IMG_ICON_SCRIPT_M},
     {{"climate", "appliance", "water", "vacuum"}, IMG_COUNT},
 };
-static const int CAT_MORE = 7;  // ("...": also the Map tile)
+static const int CAT_MORE = 7;  // ("...": also the Map tile and the room photos)
 // a row's icon by its kind (a light's, a lock's... its category's)
 static AssetId kind_icon(const std::string &kind) {
   if (kind == "climate")
@@ -1092,6 +1093,7 @@ void Board::open_picker_(int slot) {
   this->pick_area_ = this->area_;
   this->pick_entity_ = tv ? tv->entity : "";
   this->pick_map_ = tv != nullptr && tv->kind == "map";
+  this->pick_photo_ = tv != nullptr && tv->kind == "photo" ? tv->photo : "";
 
   // the types across the top: All, then one icon each (one at a time)
   this->pick_cat_btns_.clear();
@@ -1184,6 +1186,15 @@ void Board::open_picker_(int slot) {
         auto *self = static_cast<Board *>(lv_event_get_user_data(e));
         if (self->model_ == nullptr)
           return;
+        if (!self->pick_photo_.empty()) {  // a Photo tile: its photo
+          const std::string data = "{\"area\":" + json_str(self->area_) + ",\"layout\":" + json_str(self->layout_) +
+                                   ",\"slot\":" + std::to_string(self->pick_slot_) +
+                                   ",\"kind\":\"photo\",\"photo\":" + json_str(self->pick_photo_) + "}";
+          self->rt_->actions().call("room_tiles.set_tile", "", data);
+          self->wait_for_({self->pick_slot_});
+          self->close_dialog_();
+          return;
+        }
         if (self->pick_map_) {  // the Map tile: no entity
           const std::string data = "{\"area\":" + json_str(self->area_) + ",\"layout\":" + json_str(self->layout_) +
                                    ",\"slot\":" + std::to_string(self->pick_slot_) + ",\"kind\":\"map\"}";
@@ -1323,6 +1334,7 @@ void Board::picker_fill_() {
           auto *self = static_cast<Board *>(lv_event_get_user_data(e));
           self->pick_map_ = true;
           self->pick_entity_.clear();
+          self->pick_photo_.clear();
           lv_async_call([](void *p) { static_cast<Board *>(p)->picker_fill_(); }, self);
         },
         LV_EVENT_CLICKED, this);
@@ -1338,8 +1350,40 @@ void Board::picker_fill_() {
     lv_obj_t *l = label(row, this->rt_->t("tile_editor.map_tile"), this->fonts_.name, text_c);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 56, 0);
     y += 52;
+    // MIRRORED: frontend/src/editor.ts _renderPhotos - a change here must be made there too.
+    // then the room photos (a Photo tile each): the area picked's, or all
+    for (const PhotoSpec &p : this->model_->photos) {
+      if (this->pick_area_ == "-" || (!this->pick_area_.empty() && p.area != this->pick_area_))
+        continue;
+      const bool on = p.id == this->pick_photo_;
+      lv_obj_t *prow = button(this->pick_list_, 540, 48, on ? accent : this->color_("dialog", 0x2A2A2A));
+      lv_obj_set_pos(prow, 6, y);
+      lv_obj_set_user_data(prow, (void *) &p);
+      lv_obj_add_event_cb(
+          prow,
+          [](lv_event_t *e) {
+            auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+            auto *ph = static_cast<const PhotoSpec *>(lv_obj_get_user_data(static_cast<lv_obj_t *>(lv_event_get_current_target(e))));
+            self->pick_photo_ = ph->id;
+            self->pick_map_ = false;
+            self->pick_entity_.clear();
+            lv_async_call([](void *q) { static_cast<Board *>(q)->picker_fill_(); }, self);
+          },
+          LV_EVENT_CLICKED, this);
+      lv_obj_t *g = label(prow, "\U000F0976", this->fonts_.glyph, text_c);  // mdi:image-outline
+      lv_obj_align(g, LV_ALIGN_LEFT_MID, 10, 0);
+      lv_obj_t *pl = label(prow, p.name, this->fonts_.name, text_c);
+      lv_obj_align(pl, LV_ALIGN_LEFT_MID, 56, 0);
+      std::string where = p.area;
+      for (const AreaSpec &a : this->model_->areas)
+        if (a.id == p.area)
+          where = a.name;
+      lv_obj_t *al = label(prow, where, this->fonts_.prefix_s, on ? text_c : this->color_("textSecondary", 0x9E9E9E));
+      lv_obj_align(al, LV_ALIGN_RIGHT_MID, -12, 0);
+      y += 52;
+    }
   };
-  const bool show_map = this->pick_cat_ < 0 || this->pick_cat_ == CAT_MORE;
+  const bool show_map = this->pick_cat_ < 0 || this->pick_cat_ == CAT_MORE;  // (and the room photos after it)
   bool map_done = !show_map;
   int shown = 0;
   for (const CatalogItem *c : items) {
@@ -1348,7 +1392,7 @@ void Board::picker_fill_() {
       map_done = true;
     }
     shown++;
-    const bool sel = !this->pick_map_ && c->entity == this->pick_entity_;
+    const bool sel = !this->pick_map_ && this->pick_photo_.empty() && c->entity == this->pick_entity_;
     lv_obj_t *row = button(this->pick_list_, 540, 48, sel ? accent : this->color_("dialog", 0x2A2A2A));
     lv_obj_set_pos(row, 6, y);
     lv_obj_set_user_data(row, (void *) c);
@@ -1359,6 +1403,7 @@ void Board::picker_fill_() {
           auto *item = static_cast<const CatalogItem *>(lv_obj_get_user_data(static_cast<lv_obj_t *>(lv_event_get_current_target(e))));
           self->pick_entity_ = item->entity;
           self->pick_map_ = false;
+          self->pick_photo_.clear();
           lv_async_call([](void *p) { static_cast<Board *>(p)->picker_fill_(); }, self);
         },
         LV_EVENT_CLICKED, this);
@@ -1398,7 +1443,8 @@ void Board::picker_fill_() {
     }
   }
   // Assign only with a pick
-  lv_obj_set_style_bg_opa(this->pick_assign_, this->pick_entity_.empty() && !this->pick_map_ ? LV_OPA_40 : LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_opa(this->pick_assign_,
+                         this->pick_entity_.empty() && !this->pick_map_ && this->pick_photo_.empty() ? LV_OPA_40 : LV_OPA_COVER, 0);
 }
 
 }  // namespace esphome::room_tiles

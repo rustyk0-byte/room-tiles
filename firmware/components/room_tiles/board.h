@@ -334,6 +334,7 @@ class Board {
   int pick_cat_{0};
   std::string pick_entity_;
   bool pick_map_{false};  // the Map tile picked (no entity)
+  std::string pick_photo_;  // a Photo tile picked: its photo
   lv_obj_t *pick_list_{nullptr};
   lv_obj_t *pick_areas_{nullptr};
   lv_obj_t *pick_assign_{nullptr};

@@ -279,11 +279,11 @@ font:
     # + Wi-Fi setup: the networks' signal (open / locked), show / hide the
     # password
     # + room photos: the Photos button (image-multiple-outline), the photo
-    # view's arrows (chevron-left / -right)
+    # view's arrows (chevron-left / -right), the tile picker's photos (image-outline)
     glyphs: ["\U000F0238", "\U000F0717", "\U000F0821", "\U000F0156", "\U000F004D", "\U000F0415", "\U000F0374",
              "\U000F040A", "\U000F03E4", "\U000F04AD", "\U000F04DB", "\U000F1253", "\U000F1254", "\U000F0625",
              "\U000F091F", "\U000F0921", "\U000F0922", "\U000F0924", "\U000F0925", "\U000F0927", "\U000F0928",
-             "\U000F092A", "\U000F0208", "\U000F0209", "\U000F02EF", "\U000F0141", "\U000F0142"]
+             "\U000F092A", "\U000F0208", "\U000F0209", "\U000F02EF", "\U000F0141", "\U000F0142", "\U000F0976"]
   - file:
       type: web
       url: "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/fonts/materialdesignicons-webfont.ttf"
