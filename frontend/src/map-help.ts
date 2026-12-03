@@ -25,7 +25,9 @@ const VIEW_MOVING: [string, string, string][] = [
   ["help.common.pan", "help.common.drag", "help.common.drag"],
   ["help.view_moving.another_map.what", "help.view_moving.another_map.touch", "help.same"],
   ["help.view_moving.more_detail.what", "help.view_moving.more_detail.touch", "help.same"],
+  ["help.view_moving.open_photo.what", "help.view_moving.open_photo.touch", "help.same"], // (room photos: a developer build only)
 ];
+const PHOTO_LINK_ROW = "help.view_moving.open_photo.what";
 
 const VIEW_BUTTONS: [string, string][] = [
   ["mdi:fullscreen", "help.common.full_screen_when_it_s_on_the_m"],
@@ -68,6 +70,7 @@ const BUTTONS: [string, string][] = [
   ["mdi:cursor-default-outline", "help.buttons.cursor_default_outline.text"],
   ["mdi:selection-drag", "help.buttons.selection_drag.text"],
   ["mdi:map-marker-plus-outline", "help.buttons.map_marker_plus_outline.text"],
+  ["mdi:image-outline", "help.buttons.photo_link.text"], // (room photos: a developer build only)
   ["mdi:magnify-plus-outline", "help.buttons.magnify_plus_outline.text"],
   ["mdi:undo", "help.buttons.undo.text"],
   ["mdi:content-save-outline", "help.buttons.content_save_outline.text"],
@@ -95,6 +98,7 @@ const GESTURES: [string, string, string][] = [
 const PHOTO_VIEW_MOVING: [string, string, string][] = [
   ["help.photo_gestures.another_photo.what", "help.photo_view.another_photo.touch", "help.photo_view.another_photo.mouse"],
   ["help.photo_view.another_area.what", "help.photo_view.another_area.touch", "help.same"],
+  ["help.view_moving.open_photo.what", "help.view_moving.open_photo.touch", "help.same"],
 ];
 
 const PHOTO_VIEW_BUTTONS: [string, string][] = [
@@ -115,6 +119,7 @@ const PHOTO_BUTTONS: [string, string][] = [
   ["mdi:cursor-default-outline", "help.buttons.cursor_default_outline.text"],
   ["mdi:selection-drag", "help.buttons.selection_drag.text"],
   ["mdi:map-marker-plus-outline", "help.photo_buttons.add.text"],
+  ["mdi:image-outline", "help.buttons.photo_link.text"],
   ["mdi:undo", "help.buttons.undo.text"],
   ["mdi:content-save-outline", "help.buttons.content_save_outline.text"],
   ["mdi:label-outline", "help.buttons.label_outline.text"],
@@ -245,7 +250,8 @@ export class RtMapHelp extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = { mode: { type: String }, photos: { type: Boolean } };
   mode: HelpMode = "markers";
-  /** room photos shown (a developer build, until they're done): their tiles' button in the list */
+  /** room photos shown (a developer build, until they're done): their tiles'
+   *  button, photo links on maps and Add's Photo link in the lists */
   photos = false;
   private _opened = Date.now();
 
@@ -346,8 +352,13 @@ export class RtMapHelp extends LitElement {
       </div>
 
       <div class="section">${t("help.section.moving")}</div>
-      ${this._gestures(VIEW_MOVING)}
+      ${this._gestures(this._moving())}
     </div>`;
+  }
+
+  /** Getting around a map (a photo link's row: when there are photos). */
+  private _moving(): [string, string, string][] {
+    return VIEW_MOVING.filter(([what]) => this.photos || what !== PHOTO_LINK_ROW);
   }
 
   private _view() {
@@ -357,7 +368,7 @@ export class RtMapHelp extends LitElement {
       <div class="hint">${t("help.view_hint")}</div>
 
       <div class="section">${t("help.section.moving")}</div>
-      ${this._gestures(VIEW_MOVING)}
+      ${this._gestures(this._moving())}
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
@@ -382,7 +393,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${BUTTONS.filter(([icon]) => this.photos || icon !== "mdi:image-outline").map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.selecting")}</div>

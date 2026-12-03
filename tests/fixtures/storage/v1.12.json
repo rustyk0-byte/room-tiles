@@ -348,21 +348,13 @@
             "show_name": false
           }
         ],
-        "links": [
-          {
-            "to": "photo_e5f6a7b8",
-            "at": [
-              2000.0,
-              768.0
-            ],
-            "label": ""
-          }
-        ],
+        "links": [],
         "pins": [
           {
             "map": "home",
             "x": 120.0,
-            "y": 80.0
+            "y": 80.0,
+            "layer": "house"
           }
         ],
         "tiles": [
@@ -393,7 +385,14 @@
             "label": ""
           }
         ],
-        "pins": [],
+        "pins": [
+          {
+            "map": "photo_a1b2c3d4",
+            "x": 2000.0,
+            "y": 768.0,
+            "layer": "house"
+          }
+        ],
         "tiles": []
       }
     ]

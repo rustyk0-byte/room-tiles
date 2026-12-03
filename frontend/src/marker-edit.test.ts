@@ -37,7 +37,19 @@ const PHOTO: PhotoData = {
   pins: [],
   tiles: [],
 };
-const doc = { maps: [MAP], markers: [mk("m1", "house"), mk("m2", "house", 50, "lamps")], photos: [PHOTO] } as unknown as RoomTilesDoc;
+// (a link to the hall's photo on the desk photo and on the map's Lamps layer)
+const HALL: PhotoData = {
+  ...PHOTO,
+  id: "photo_hall0001",
+  name: "Hall",
+  area: "hall",
+  markers: [],
+  pins: [
+    { map: PHOTO.id, x: 2000, y: 700, layer: "house" },
+    { map: "house", x: 300, y: 200, layer: "lamps" },
+  ],
+};
+const doc = { maps: [MAP], markers: [mk("m1", "house"), mk("m2", "house", 50, "lamps")], photos: [PHOTO, HALL] } as unknown as RoomTilesDoc;
 
 function editor() {
   const calls: { service: string; data: Record<string, unknown> }[] = [];
@@ -65,8 +77,8 @@ describe("a view: a map or a photo", () => {
     expect(editViewOf(doc, "house")?.kind).toBe("map");
     expect(editViewOf(doc, PHOTO.id)?.kind).toBe("photo");
     expect(editViewOf(doc, "nope")).toBeUndefined();
-    expect(savedMarkers(doc, "house").map((m) => m.id)).toEqual(["m1", "m2"]);
-    expect(savedMarkers(doc, PHOTO.id).map((m) => m.id)).toEqual(["p1"]);
+    expect(savedMarkers(doc, "house").map((m) => m.id)).toEqual(["m1", "m2", "photo:photo_hall0001"]);
+    expect(savedMarkers(doc, PHOTO.id).map((m) => m.id)).toEqual(["p1", "photo:photo_hall0001"]);
     expect(viewLayers({ kind: "photo", photo: PHOTO })).toEqual([PHOTO_LAYER]);
   });
 });
@@ -87,6 +99,7 @@ describe("placing markers", () => {
     expect(await me.save()).toBe(true);
     expect(calls.map((c) => c.service)).toEqual(["set_markers", "set_map"]);
     expect(calls[0].data.map).toBe("house");
+    expect(calls[0].data.photos).toEqual([{ photo: HALL.id, x: 300, y: 200, layer: "lamps" }]);
     expect(me.session).toBeUndefined(); // (not "stay": the editor ends)
   });
 
@@ -96,9 +109,21 @@ describe("placing markers", () => {
     expect(me.session).toMatchObject({ view: PHOTO.id, kind: "photo", layer: "house" });
     me.sel = ["p1"];
     me.deleteSelected();
-    expect(me.session?.draft).toEqual([]);
+    expect(me.session?.draft.map((m) => m.id)).toEqual(["photo:photo_hall0001"]);
     await me.save();
-    expect(calls).toEqual([{ service: "set_markers", data: { map: PHOTO.id, markers: [] } }]);
+    expect(calls).toEqual([{ service: "set_markers", data: { map: PHOTO.id, markers: [], photos: [{ photo: HALL.id, x: 2000, y: 700, layer: "house" }] } }]);
+  });
+
+  it("a photo link moves and goes like a marker: saved as set_markers' photos, apart from the markers", async () => {
+    const { me, calls } = editor();
+    me.start({ kind: "photo", photo: PHOTO });
+    me.moved(["photo:photo_hall0001"], -100, 10);
+    await me.save(true);
+    expect(calls[0].data).toMatchObject({ markers: [{ id: "p1", entity: "light.p1" }], photos: [{ photo: HALL.id, x: 1900, y: 710 }] });
+    me.sel = ["photo:photo_hall0001"];
+    me.deleteSelected();
+    await me.save();
+    expect(calls[1].data.photos).toEqual([]);
   });
 });
 

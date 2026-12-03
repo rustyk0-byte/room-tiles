@@ -405,12 +405,29 @@ SET_MARKERS_SCHEMA = vol.Schema(
                 extra=vol.REMOVE_EXTRA,
             )
         ],
+        vol.Optional("photos"): [
+            vol.Schema(
+                {
+                    vol.Required("photo"): cv.string,
+                    vol.Required("x"): _COORD,
+                    vol.Required("y"): _COORD,
+                    vol.Optional("layer"): cv.string,
+                },
+                extra=vol.REMOVE_EXTRA,
+            )
+        ],
     }
 )
 
 
 async def _set_markers(call: ServiceCall) -> None:
-    _edit(call, lambda w: ops.set_markers(w, call.data["map"], [dict(m) for m in call.data["markers"]]))
+    photos = call.data.get("photos")
+    _edit(
+        call,
+        lambda w: ops.set_markers(
+            w, call.data["map"], [dict(m) for m in call.data["markers"]], None if photos is None else [dict(p) for p in photos]
+        ),
+    )
 
 
 SET_MAP_SCHEMA = vol.Schema(

@@ -11,7 +11,7 @@ import uuid
 from typing import Any
 
 from .const import KIND_BLANK, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
-from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, RoomTilesData, Tile
+from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, PhotoPin, RoomTilesData, Tile
 from .shortnames import fits, suggest
 from . import wording
 
@@ -547,13 +547,18 @@ def set_settings(
     return (SECTION_SETTINGS,)
 
 
-def set_markers(data: RoomTilesData, map_id: str, markers: list[dict]) -> tuple[str, ...]:
+def set_markers(
+    data: RoomTilesData, map_id: str, markers: list[dict], photos: list[dict] | None = None
+) -> tuple[str, ...]:
     """Replace ALL of a map's markers in one step (the map editor's Save).
     Each item: entity, x, y, layer (default: the map's first), show_name,
-    id (kept when given, else a new one). Validated as a whole."""
+    id (kept when given, else a new one). `photos` (given: ALL the photo
+    links on the map, or on the photo `map_id` names): photo, x, y, layer -
+    kept in each linked photo's `pins`. Validated as a whole."""
     m = data.view(map_id)
     if m is None:
         raise ModelError(f"no map '{map_id}'")
+    sections = _set_photo_links(data, map_id, photos) if photos is not None else ()
     layers = {lay.id for lay in m.layers}
     photo = data.photo(map_id)
     others = [mk for mk in data.markers if mk.map != map_id]
@@ -585,7 +590,49 @@ def set_markers(data: RoomTilesData, map_id: str, markers: list[dict]) -> tuple[
         photo.markers = new
         return (SECTION_PHOTOS,)
     data.markers = others + new
-    return (SECTION_MARKERS,)
+    return (SECTION_MARKERS, *sections)
+
+
+def _set_photo_links(data: RoomTilesData, view_id: str, links: list[dict]) -> tuple[str, ...]:
+    """The photo links on a map / photo (set_markers' `photos`): each linked
+    photo's pin there, the others' pins there gone."""
+    view = data.view(view_id)
+    if view is None:
+        raise ModelError(f"no map '{view_id}'")
+    layers = {lay.id for lay in view.layers}
+    want: dict[str, PhotoPin] = {}
+    for item in links:
+        pid = str(item.get("photo") or "")
+        if data.photo(pid) is None or pid == view_id:
+            raise ModelError(f"no photo '{pid}' to link to")
+        if pid in want:
+            raise ModelError(f"photo '{pid}' is linked twice on '{view_id}'")
+        layer = str(item.get("layer") or "") or view.layers[0].id
+        if layer not in layers:
+            raise ModelError(f"'{view_id}' has no layer '{layer}'")
+        want[pid] = PhotoPin(map=view_id, x=float(item["x"]), y=float(item["y"]), layer=layer)
+    changed = False
+    for p in data.photos:
+        pins = [pin for pin in p.pins if pin.map != view_id] + ([want[p.id]] if p.id in want else [])
+        if [x.as_dict() for x in pins] != [x.as_dict() for x in p.pins]:
+            p.pins = pins
+            changed = True
+    return (SECTION_PHOTOS,) if changed else ()
+
+
+def _fix_pin_layers(data: RoomTilesData, map_id: str) -> bool:
+    """Photo links on a layer the map no longer has go to its first."""
+    m = data.map(map_id)
+    if m is None:
+        return False
+    layers = {lay.id for lay in m.layers}
+    moved = False
+    for p in data.photos:
+        for pin in p.pins:
+            if pin.map == map_id and pin.layer not in layers:
+                pin.layer = m.layers[0].id
+                moved = True
+    return moved
 
 
 # ---- maps (the map editor) ------------------------------------------------------
@@ -628,6 +675,8 @@ def set_map(data: RoomTilesData, map_id: str, fields: dict) -> tuple[str, ...]:
             mk.layer = new.layers[0].id
             if SECTION_MARKERS not in sections:
                 sections.append(SECTION_MARKERS)
+    if _fix_pin_layers(data, map_id):
+        sections.append(SECTION_PHOTOS)
     return tuple(sections)
 
 
@@ -700,7 +749,12 @@ def start_over_maps(
     # (links on other maps to these stay: the maps keep their ids)
     done = set(targets)
     data.markers = [mk for mk in data.markers if mk.map not in done]
-    return (SECTION_MAPS, SECTION_MARKERS), ([t for t in targets if t not in added], added)
+    # (photo links on them stay, on the new drawing's first layer if theirs went)
+    pins = [_fix_pin_layers(data, t) for t in targets]
+    return (SECTION_MAPS, SECTION_MARKERS, *((SECTION_PHOTOS,) if any(pins) else ())), (
+        [t for t in targets if t not in added],
+        added,
+    )
 
 
 def add_map(data: RoomTilesData, name: str, ha_floor: str | None = None) -> tuple[tuple[str, ...], str]:
@@ -800,14 +854,14 @@ def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ..
 
 
 def remove_photo(data: RoomTilesData, photo_id: str) -> tuple[tuple[str, ...], str]:
-    """Delete a photo with its markers; other photos' links to it go too.
-    Returns (sections, its file - the caller deletes it)."""
+    """Delete a photo with its markers and the links to it; other photos'
+    links on it go too. Returns (sections, its file - the caller deletes it)."""
     photo = data.photo(photo_id)
     if photo is None:
         raise ModelError(f"no photo '{photo_id}'")
     data.photos = [p for p in data.photos if p.id != photo_id]
     for p in data.photos:
-        p.links = [lk for lk in p.links if lk.to != photo_id]
+        p.pins = [pin for pin in p.pins if pin.map != photo_id]
     return (SECTION_PHOTOS,), photo.file
 
 

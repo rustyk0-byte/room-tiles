@@ -493,18 +493,27 @@ PHOTO_FILE = re.compile(r"^[a-z0-9_]+-[0-9a-f]{8}\.jpg$")  # (photos.py names th
 
 @dataclass
 class PhotoPin:
-    """Where a photo's camera marker sits on a map (a tap opens the photo)."""
+    """A link to the photo on a map or on another photo (`map`: that map's
+    or photo's id): a pill with the photo's name - a tap opens the photo.
+    The same on maps and photos; placed with the markers (on a map's marker
+    `layer`; a photo's: its one). At most one per map / photo."""
 
     map: str
     x: float
     y: float
+    layer: str = LAYER_HOUSE
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> PhotoPin:
-        return cls(map=_req(d, "map", str), x=_num(_req(d, "x", (int, float))), y=_num(_req(d, "y", (int, float))))
+        return cls(
+            map=_req(d, "map", str),
+            x=_num(_req(d, "x", (int, float))),
+            y=_num(_req(d, "y", (int, float))),
+            layer=str(d.get("layer") or LAYER_HOUSE),
+        )
 
     def as_dict(self) -> dict[str, Any]:
-        return {"map": self.map, "x": self.x, "y": self.y}
+        return {"map": self.map, "x": self.x, "y": self.y, "layer": self.layer}
 
 
 @dataclass
@@ -544,8 +553,10 @@ class Photo:
 
     Every photo is in an area; an area's photos, in `photos` order, are what
     a swipe (or the arrows) goes through - photos taken turning on one spot,
-    or a few chosen angles alike. `links`: tappable spots that open another
-    photo or a map (a doorway). `pins`: the photo's camera markers on maps. Everything a photo has lives in it (its markers too),
+    or a few chosen angles alike. `links`: tappable spots that open a map.
+    `pins`: the links to this photo on maps and other photos (a doorway
+    into the hall's photo) - kept here, not on the map: an older Room Tiles
+    reading a map would not know them. Everything a photo has lives in it (its markers too),
     so an older Room Tiles, which doesn't know photos, ignores them whole.
     The picture is a file in <config>/room_tiles_photos (photos.py)."""
 
@@ -1142,11 +1153,15 @@ class RoomTilesData:
             if p.area not in area_ids:
                 raise ModelError(f"photo '{p.id}' is in unknown area '{p.area}'")
             for lk in p.links:
-                if lk.to not in views or lk.to == p.id:
-                    raise ModelError(f"link in photo '{p.id}' goes to unknown map or photo '{lk.to}'")
+                if lk.to not in map_ids:
+                    raise ModelError(f"link in photo '{p.id}' goes to unknown map '{lk.to}'")
+            _unique([pin.map for pin in p.pins], f"link to photo '{p.id}' on a map or photo")
             for pin in p.pins:
-                if pin.map not in map_ids:
-                    raise ModelError(f"photo '{p.id}' is pinned on unknown map '{pin.map}'")
+                if pin.map not in views or pin.map == p.id:
+                    raise ModelError(f"link to photo '{p.id}' is on unknown map or photo '{pin.map}'")
+                on = maps.get(pin.map)
+                if pin.layer not in ({lay.id for lay in on.layers} if on else {LAYER_HOUSE}):
+                    raise ModelError(f"link to photo '{p.id}' is on unknown layer '{pin.layer}'")
             for t in p.tiles:
                 if t.area not in area_ids:
                     raise ModelError(f"photo '{p.id}' has a tile in unknown area '{t.area}'")

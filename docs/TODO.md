@@ -282,8 +282,9 @@ settings). Nothing left.
      title's picker, arrows through the area's photos, Add photo) - done;
      its Photo settings (name, area, change the frame, order, delete;
      Areas' Photos… opens the Photo Editor) - done; the photo view (the
-     tiles' Photos button) - done; then: links on a photo (to another
-     photo or a map); Photo tile; a photo's camera marker on the maps.
+     tiles' Photos button) - done; photo links (a pill that opens a
+     photo, the same on maps and photos, placed with the markers) - done;
+     then: Photo tile.
   4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
      photos either side fetched ahead; same view and taps. Decoded by the
      P4's JPEG engine, never LVGL's software decoder - prove it on the

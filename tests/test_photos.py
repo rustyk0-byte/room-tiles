@@ -173,22 +173,37 @@ def test_links_and_pins_follow_what_they_point_at() -> None:
     data = _data()
     _add(data, "photo_a")
     _add(data, "photo_b", "hall")
-    ops.set_photo(
-        data,
-        "photo_a",
-        {
-            "links": [{"to": "photo_b", "at": [2000, 768]}, {"to": "house", "at": [10, 10]}],
-            "pins": [{"map": "house", "x": 50, "y": 50}],
-        },
-    )
+    ops.set_photo(data, "photo_a", {"links": [{"to": "house", "at": [10, 10]}]})
+    # photo links: set with a view's markers, kept in the linked photo's pins
+    ops.set_markers(data, "house", [], photos=[{"photo": "photo_a", "x": 50, "y": 50}])
+    ops.set_markers(data, "photo_b", [], photos=[{"photo": "photo_a", "x": 900, "y": 400}])
+    assert [(p.map, p.layer) for p in data.photo("photo_a").pins] == [("house", "house"), ("photo_b", "house")]
     data.validate()
     work = RoomTilesData.from_dict(data.as_dict())  # (as a service: a copy, refused whole)
     with pytest.raises(ModelError):
-        ops.set_photo(work, "photo_a", {"links": [{"to": "nowhere", "at": [1, 1]}]})
+        ops.set_photo(work, "photo_a", {"links": [{"to": "photo_b", "at": [1, 1]}]})  # (a link to a photo: a pin)
         work.validate()
-    _sections, file = ops.remove_photo(data, "photo_b")
-    assert file == "photo_b-0123abcd.jpg"
-    assert [lk.to for lk in data.photo("photo_a").links] == ["house"]
+    for bad in ([{"photo": "photo_b", "x": 1, "y": 1}], [{"photo": "nope", "x": 1, "y": 1}], [{"photo": "photo_a", "x": 1, "y": 1, "layer": "rooms"}]):
+        with pytest.raises(ModelError):
+            ops.set_markers(RoomTilesData.from_dict(data.as_dict()), "photo_b", [], photos=bad)  # (itself, unknown, no such layer)
+    # set_markers without photos keeps them; an empty list removes this view's
+    ops.set_markers(data, "photo_b", [])
+    assert len(data.photo("photo_a").pins) == 2
+    ops.set_markers(data, "photo_b", [], photos=[])
+    assert [p.map for p in data.photo("photo_a").pins] == ["house"]
+    # a map layer removed: its photo links go to the first layer
+    ops.set_map(data, "house", {"layers": [{"id": "house", "name": "Main"}, {"id": "rooms", "name": "Rooms", "min_zoom": 2}]})
+    ops.set_markers(data, "house", [], photos=[{"photo": "photo_a", "x": 50, "y": 50, "layer": "rooms"}])
+    assert ops.set_map(data, "house", {"layers": [{"id": "house", "name": "Main"}]}) == ("maps", "photos")
+    assert data.photo("photo_a").pins[0].layer == "house"
+    data.validate()
+    ops.set_markers(data, "photo_a", [], photos=[{"photo": "photo_b", "x": 5, "y": 5}])
+    _sections, file = ops.remove_photo(data, "photo_a")  # (its pins, and the links on it, go)
+    assert file == "photo_a-0123abcd.jpg"
+    assert not data.photo("photo_b").pins
+    _add(data, "photo_a")
+    ops.set_markers(data, "house", [], photos=[{"photo": "photo_a", "x": 50, "y": 50}])
+    ops.set_photo(data, "photo_a", {"links": [{"to": "house", "at": [10, 10]}]})
     ops.add_map(data, "Yard")
     ops.remove_map(data, "house")
     assert not data.photo("photo_a").links and not data.photo("photo_a").pins
@@ -254,11 +269,13 @@ async def test_a_removed_area_takes_its_photos(hass: HomeAssistant, entry, hass_
     hall = next(a.id for a in ar.async_get(hass).async_list_areas() if a.name == "Hall")
     a = (await (await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office", data=_jpeg(100, 100))).json())["photo"]
     b = (await (await client.post(f"{photos.UPLOAD_URL}?name=Door&area={hall}", data=_jpeg(100, 100))).json())["photo"]
-    await hass.services.async_call(DOMAIN, "set_photo", {"photo": a, "links": [{"to": b, "at": [5, 5]}]}, blocking=True)
+    # (a link to photo a on photo b, and one to b on a)
+    await hass.services.async_call(DOMAIN, "set_markers", {"map": b, "markers": [], "photos": [{"photo": a, "x": 5, "y": 5}]}, blocking=True)
+    await hass.services.async_call(DOMAIN, "set_markers", {"map": a, "markers": [], "photos": [{"photo": b, "x": 5, "y": 5}]}, blocking=True)
     ar.async_get(hass).async_delete(hall)
     await hass.async_block_till_done()
     data = entry.runtime_data.data
-    assert [p.id for p in data.photos] == [a] and data.photo(a).links == []
+    assert [p.id for p in data.photos] == [a] and data.photo(a).pins == []
 
 
 async def test_a_bad_edit_changes_nothing(hass: HomeAssistant, entry) -> None:

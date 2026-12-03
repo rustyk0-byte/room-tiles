@@ -389,6 +389,10 @@
         "markers": {
           "name": "Repères",
           "description": "La liste complète des repères de la carte."
+        },
+        "photos": {
+          "name": "Liens vers des photos",
+          "description": "Facultatif : tous les liens vers des photos sur la carte ou la photo (chacun : photo, x, y, layer). Non indiqué : ils restent inchangés."
         }
       }
     },

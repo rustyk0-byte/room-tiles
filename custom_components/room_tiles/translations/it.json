@@ -389,6 +389,10 @@
         "markers": {
           "name": "Indicatori",
           "description": "L'elenco completo degli indicatori della mappa."
+        },
+        "photos": {
+          "name": "Collegamenti a foto",
+          "description": "Facoltativo: tutti i collegamenti a foto sulla mappa o sulla foto (ognuno: photo, x, y, layer). Se non indicato, restano invariati."
         }
       }
     },

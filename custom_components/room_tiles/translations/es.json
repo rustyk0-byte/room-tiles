@@ -389,6 +389,10 @@
         "markers": {
           "name": "Marcadores",
           "description": "La lista completa de marcadores del mapa."
+        },
+        "photos": {
+          "name": "Enlaces a fotos",
+          "description": "Opcional: todos los enlaces a fotos del mapa o de la foto (cada uno: photo, x, y, layer). Si no se indica, se mantienen."
         }
       }
     },

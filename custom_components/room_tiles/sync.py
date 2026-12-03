@@ -68,7 +68,7 @@ def sync_areas(
         data.photos = [p for p in data.photos if p.area not in gone]
         for p in data.photos:
             p.tiles = [t for t in p.tiles if t.area not in gone]
-            p.links = [lk for lk in p.links if data.view(lk.to) is not None]
+            p.pins = [pin for pin in p.pins if data.view(pin.map) is not None]
         changed = True
 
     # renamed / moved to another floor

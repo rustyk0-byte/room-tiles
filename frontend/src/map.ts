@@ -38,6 +38,7 @@ import { applianceIcon, vacuumIcon, vacuumStatus, isEntryCover, tileIcon } from 
 import { LABEL_PX, planBase, planLabels, planStyles } from "./plan-draw";
 import { queueBadges, queueRooms, queueStyles, type QueueView } from "./vacqueue";
 import { noSelectStyles } from "./ui";
+import { mdiImageOutline } from "@mdi/js";
 import { photoUrl, viewBox } from "./photos";
 import { t, th } from "./i18n";
 
@@ -90,6 +91,38 @@ export interface MapMarker {
   y: number;
   layer: string;
   show_name: boolean;
+  /** a photo link (no entity): this photo opens - a pill with its name.
+   *  Kept in that photo's `pins`; here a marker so placing it is placing a
+   *  marker (marker-edit.ts). id: photoLinkId */
+  photo?: string;
+}
+
+/** A photo link's marker id on a map / photo (one per photo there). */
+export const photoLinkId = (photo: string): string => `photo:${photo}`;
+
+const linksCache = new WeakMap<object, Map<string, MapMarker[]>>();
+/** The photo links on a map or photo (each photo's pin there), as markers -
+ *  the same array while the document is the same. */
+export function photoLinks(doc: RoomTilesDoc | undefined, view: string): MapMarker[] {
+  if (!doc?.photos?.length) return [];
+  let byView = linksCache.get(doc);
+  if (!byView) linksCache.set(doc, (byView = new Map()));
+  let out = byView.get(view);
+  if (!out) {
+    out = doc.photos.flatMap((p) =>
+      (p.pins ?? [])
+        .filter((pin) => pin.map === view)
+        .map((pin) => ({ id: photoLinkId(p.id), map: view, entity: "", x: pin.x, y: pin.y, layer: pin.layer ?? "house", show_name: true, photo: p.id })),
+    );
+    byView.set(view, out);
+  }
+  return out;
+}
+
+/** A photo link's pill: its size in screen px at map scale 1 (MIRRORED in
+ *  _markersAt's hit test). */
+function linkPill(name: string): { w: number; h: number } {
+  return { w: name.length * 7.5 + 44, h: 28 };
 }
 
 export interface Camera {
@@ -1175,9 +1208,16 @@ export class RtMap extends LitElement {
   /** The markers (on the layer shown / edited) under map point p, nearest
    *  first - overlapping ones all count. */
   private _markersAt(p: [number, number]): string[] {
-    const r = (MARKER_PX / 2) * this._scale;
+    const s = this._scale;
+    const r = (MARKER_PX / 2) * s;
     return this._visibleMarkers()
-      .map((mk) => ({ id: mk.id, d: Math.hypot(mk.x - p[0], mk.y - p[1]) }))
+      .map((mk) => {
+        if (!mk.photo) return { id: mk.id, d: Math.hypot(mk.x - p[0], mk.y - p[1]) };
+        // a photo link: anywhere on its pill
+        const { w, h } = linkPill(this._photoName(mk.photo));
+        const inside = Math.abs(mk.x - p[0]) <= (w / 2) * s && Math.abs(mk.y - p[1]) <= (h / 2) * s;
+        return { id: mk.id, d: inside ? Math.abs(mk.y - p[1]) : Infinity };
+      })
       .filter((x) => x.d <= r)
       .sort((a, b) => a.d - b.d)
       .map((x) => x.id);
@@ -1188,8 +1228,8 @@ export class RtMap extends LitElement {
     if (!m) return [];
     // editing: the edited layer's (any zoom); else every layer showing now
     const layers = new Set(this.editing ? [this.editLayer ?? this._layer?.id] : this._shownLayers.map((l) => l.id));
-    const source = this.markersOverride ?? (this.photo ? this.photo.markers : (this.doc?.markers as MapMarker[] | undefined)) ?? [];
-    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || !offWord(this.doc, mk.entity)));
+    const source: MapMarker[] = this.markersOverride ?? [...((this.photo ? this.photo.markers : (this.doc?.markers as MapMarker[] | undefined)) ?? []), ...photoLinks(this.doc, m.id)];
+    return source.filter((mk) => mk.map === m.id && layers.has(markerLayer(mk)) && (this.editing || mk.photo || !offWord(this.doc, mk.entity)));
   }
 
   /** Placing markers: the OTHER layers showing at this zoom - drawn faded,
@@ -1198,8 +1238,8 @@ export class RtMap extends LitElement {
     const m = this.map;
     if (!m || !this.editing || this.photo) return [];
     const others = new Set(this._shownLayers.map((l) => l.id).filter((id) => id !== this.editLayer));
-    const source = this.markersOverride ?? (this.doc?.markers as MapMarker[] | undefined) ?? [];
-    return source.filter((mk) => mk.map === m.id && others.has(markerLayer(mk)) && !offWord(this.doc, mk.entity));
+    const source = this.markersOverride ?? [...((this.doc?.markers as MapMarker[] | undefined) ?? []), ...photoLinks(this.doc, m.id)];
+    return source.filter((mk) => mk.map === m.id && others.has(markerLayer(mk)) && (mk.photo || !offWord(this.doc, mk.entity)));
   }
 
   /** visible marker ids (the panel's Ctrl+A) */
@@ -1234,13 +1274,25 @@ export class RtMap extends LitElement {
   // ---- actions ---------------------------------------------------------------------
 
   private _popup(m: MapMarker, x: number, y: number): void {
+    if (m.photo) return this._goPhoto(m.photo);
     this._resetPointers(); // the pop-up covers the map: this finger's "up" won't come here
     this.dispatchEvent(
       new CustomEvent("popup", { detail: { entity: m.entity, kind: kindFor(m.entity, this.doc), x, y }, bubbles: true, composed: true }),
     );
   }
 
+  /** A photo link: its photo opens ("go-photo" {photo}). */
+  private _goPhoto(photo: string): void {
+    this._resetPointers();
+    this._emit("go-photo", { photo });
+  }
+
+  private _photoName(photo: string): string {
+    return this.doc?.photos?.find((p) => p.id === photo)?.name ?? "";
+  }
+
   private _tap(m: MapMarker, x: number, y: number): void {
+    if (m.photo) return this._goPhoto(m.photo);
     const hass = this.hass;
     if (!hass) return;
     const kind = kindFor(m.entity, this.doc);
@@ -1509,7 +1561,44 @@ export class RtMap extends LitElement {
     </g>`;
   }
 
+  /** A photo link: a pill with the photo's name, as a link to a map (the
+   *  same on maps and photos); placed and moved like a marker. */
+  private _renderPhotoLink(mk: MapMarker, s: number, ghost: boolean) {
+    const p = this.doc?.photos?.find((x) => x.id === mk.photo);
+    const name = p?.name ?? "";
+    const { w, h } = linkPill(name);
+    const area = p ? this.doc?.areas.find((a) => a.id === p.area)?.name : undefined;
+    const icon = 18 * s;
+    return svg`<g
+      class="plink ${this.editing && !ghost ? "editing" : ""} ${ghost ? "ghost" : ""} ${this.selectedIds.includes(mk.id) ? "selected" : ""}"
+      transform="translate(${mk.x} ${mk.y})"
+      @pointerdown=${(e: PointerEvent) => {
+        e.stopPropagation();
+        this._down(e, mk);
+      }}
+      @pointermove=${this._move}
+      @pointerup=${(e: PointerEvent) => {
+        e.stopPropagation();
+        this._up(e);
+      }}
+      @pointercancel=${this._up}
+      @contextmenu=${(e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._resetPointers();
+        if (this.editing) this._emit("select", { ids: applySelect(this.selectedIds, [mk.id], selectMode(e)) });
+        else this._goPhoto(mk.photo!);
+      }}
+    >
+      <title>${area ? `${area} · ${name}` : name}</title>
+      <rect x=${(-w / 2) * s} y=${(-h / 2) * s} width=${w * s} height=${h * s} rx=${(h / 2) * s}></rect>
+      <svg x=${(-w / 2 + 10) * s} y=${-icon / 2} width=${icon} height=${icon} viewBox="0 0 24 24"><path d=${mdiImageOutline}></path></svg>
+      <text x=${10 * s} font-size=${13 * s}>${name}</text>
+    </g>`;
+  }
+
   private _renderMarker(mk: MapMarker, s: number, ghost = false) {
+    if (mk.photo) return this._renderPhotoLink(mk, s, ghost);
     const kind = kindFor(mk.entity, this.doc);
     const st = this.hass?.states[mk.entity];
     const flashing = (this._flash[mk.entity] ?? 0) > Date.now();
@@ -1715,6 +1804,40 @@ export class RtMap extends LitElement {
       to {
         transform: translateX(${unsafeCSS(-SHEET_COLS)}px);
       }
+    }
+    /* a photo link: the map links' pill, a picture icon and the photo's name */
+    .plink {
+      cursor: pointer;
+    }
+    .plink rect {
+      fill: var(--rt-dialog);
+      stroke: var(--rt-accent);
+      stroke-width: 1.5px;
+      vector-effect: non-scaling-stroke;
+    }
+    .plink path {
+      fill: var(--rt-accent);
+    }
+    .plink text {
+      fill: var(--rt-text);
+      text-anchor: middle;
+      dominant-baseline: central;
+      font-family: Roboto, sans-serif;
+      pointer-events: none;
+    }
+    .plink.ghost {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .plink.editing {
+      cursor: grab;
+    }
+    .plink.editing rect {
+      stroke-dasharray: 4 3;
+    }
+    .plink.selected rect {
+      stroke-dasharray: none;
+      stroke-width: 3px;
     }
     /* placing markers: another layer showing at this zoom - seen, not touched */
     .marker.ghost {

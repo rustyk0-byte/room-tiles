@@ -323,6 +323,10 @@ set_markers:
       example: '[{"entity": "light.kitchen", "x": 120, "y": 80, "layer": "rooms"}]'
       selector:
         object:
+    photos:
+      example: '[{"photo": "photo_a1b2c3d4", "x": 300, "y": 120, "layer": "house"}]'
+      selector:
+        object:
 
 set_map:
   fields:

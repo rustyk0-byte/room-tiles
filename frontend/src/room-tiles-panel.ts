@@ -1319,6 +1319,17 @@ export class RoomTilesPanel extends LitElement {
     void this._showPhoto(area);
   }
 
+  /** A photo link (on a map or a photo): its photo in the photo view - over
+   *  the map, X goes back there; from a photo, the view goes on. */
+  private _openLinkedPhoto(id: string): void {
+    const p = this._doc?.photos?.find((x) => x.id === id);
+    if (!p) return;
+    if (this._photoArea && this._photoMode === "view") return this._goPhoto(p.area, p.id);
+    this._photoMode = "view";
+    this._photoBack = undefined;
+    void this._showPhoto(p.area, p.id);
+  }
+
   /** Another photo (the arrows, the picker): unsaved changes asked first. */
   private _goPhoto(area: string, photo?: string): void {
     this._photoPick = false;
@@ -1595,6 +1606,7 @@ export class RoomTilesPanel extends LitElement {
               .theme=${this.theme}
               @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
               @swipe=${(e: CustomEvent) => this._stepPhoto(e.detail.dir)}
+              @go-photo=${(e: CustomEvent) => this._openLinkedPhoto(e.detail.photo)}
             ></rt-map>`
           : html`<div class="photo-empty">
               <ha-icon icon="mdi:image-off-outline"></ha-icon>
@@ -1872,6 +1884,7 @@ export class RoomTilesPanel extends LitElement {
             this._mapOpen = e.detail.to;
             this._mapZone = null;
           }}
+          @go-photo=${(e: CustomEvent) => !this._mapEdit && this._openLinkedPhoto(e.detail.photo)}
         ></rt-map>
         ${q
           ? html`<div class="qlegend" aria-label=${t("queue.colors")}>
@@ -1884,6 +1897,7 @@ export class RoomTilesPanel extends LitElement {
         ${this._me.renderPicker()}
         ${this._mapHelp ? html`<rt-map-help
               mode=${this._vacQueue ? "queue" : this._mapEdit ? "markers" : "view"}
+              .photos=${!!this._doc?.dev_build}
               @close=${() => (this._mapHelp = false)}
               @layer-settings=${() => {
                 this._mapHelp = false;
@@ -4088,6 +4102,12 @@ export class RoomTilesPanel extends LitElement {
       padding: 7px 12px;
       border: 1px solid var(--rt-tile-border);
       background: var(--rt-button);
+    }
+    .pill.icon-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      --mdc-icon-size: 18px;
     }
     .pill.primary {
       background: var(--rt-accent);

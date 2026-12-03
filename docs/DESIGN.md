@@ -1402,14 +1402,25 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   the map's bounds, and the Add tool stays on.
 - **Getting there**: the tiles' Photos button (beside the Map button,
   when the area has photos) opens the area's photos - the last one looked
-  at there, else its first; a Photo tile, or a photo's camera marker on a
-  map (`pins`), opens that photo; then swipes go through its area's photos.
+  at there, else its first; a Photo tile, or a photo link, opens that
+  photo; then swipes go through its area's photos.
   The photo view: markers as on the map (a tap switches, a long press opens
   the tile), a sideways swipe or the arrows go to the area's next photo, the
   title picks another area's; the Photo editor from there opens on the photo
-  on screen and comes back to it.
-  `links`: optional spots on a photo that open another photo or a map (a
-  doorway into the hall's photo). Back goes where you came from.
+  on screen and comes back to it. X goes back where the view was opened
+  from (the tiles, the map).
+- **Photo links**: a pill with a picture icon and the photo's name (a map
+  link's pill) - a tap or long press opens that photo. The same on a map
+  and on a photo (a doorway into the hall's photo), placed the same way:
+  with the markers (Layer Editor / Photo Editor: Add's "Photo link", then
+  moved, nudged, deleted, undone like a marker; on a map, on a marker
+  layer). One per photo on a map / photo. Kept in the linked photo
+  (`pins`: map = the map's or photo's id, x, y, layer), never on the map -
+  an older Room Tiles reading the map wouldn't know a photo; saved with
+  the view's markers (`set_markers`' `photos`: all the links on it). A
+  removed layer moves its links to the map's first; a removed map or photo
+  takes the links on it. `links` (a photo's spots that open a map) are
+  for later.
 - **Everything a photo has lives in it** - markers, links, pins and its
   tiles (`tiles`: its places on area boards; the boards' own slots stay
   empty there). An older Room Tiles reading the data ignores `photos` whole

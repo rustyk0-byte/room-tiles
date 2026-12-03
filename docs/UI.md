@@ -178,6 +178,9 @@ system; Option on a Mac means "duplicate" elsewhere).
   editor, Photo editor): the tiles and the map have the same top-right buttons - Help (?)
   and Settings (the gear) - and the gear opens the same menu on both. One
   name and one icon per editor everywhere (Map editor = `mdi:pencil-ruler`).
+- **What goes somewhere is a pill, a device is a round marker**: map links
+  (↗ and the map's name) and photo links (a picture icon and the photo's
+  name) are pills, the same on maps and on photos.
 - **Every editor behaves the same**: the same gestures and selection rules
   (the first tap after a drag starts a new selection; dragging near the
   map's edge scrolls it), Help + gear top right, Save changes / Discard /

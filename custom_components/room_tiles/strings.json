@@ -341,6 +341,10 @@
         "markers": {
           "name": "Markers",
           "description": "The map's complete marker list."
+        },
+        "photos": {
+          "name": "Photo links",
+          "description": "Optional: all photo links on the map or photo (each: photo, x, y, layer). Not given: they stay as they are."
         }
       }
     },
