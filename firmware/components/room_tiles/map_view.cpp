@@ -978,8 +978,8 @@ void MapView::on_drag_(lv_event_t *e) {
 
 // A tap (not a drag): the room under it, zoomed to
 bool MapView::press_near_zoom_box_() const {
-  if (this->zoom_box_ == nullptr)
-    return false;
+  if (this->zoom_box_ == nullptr || this->photo_mode_)
+    return false;  // (a photo has no zoom box - it's only hidden meanwhile)
   lv_area_t a;
   lv_obj_get_coords(this->zoom_box_, &a);  // (also while it shows as a picture)
   const lv_point_t &p = this->press_at_;
