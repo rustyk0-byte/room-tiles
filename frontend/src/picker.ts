@@ -289,8 +289,11 @@ export class RtEntityPicker extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
-  /** Opened: the search box has the focus - type straight away. */
+  /** Opened with a mouse as the main pointer (a computer): the search box
+   *  has the focus - type straight away. Never on a phone / tablet: no
+   *  on-screen keyboard popping up over the list. */
   protected firstUpdated(): void {
+    if (typeof matchMedia !== "function" || !matchMedia("(pointer: fine)").matches) return;
     this.renderRoot.querySelector<HTMLInputElement>('.search input[type="search"]')?.focus({ preventScroll: true });
   }
 
