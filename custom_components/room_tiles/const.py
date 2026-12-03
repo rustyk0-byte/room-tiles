@@ -46,7 +46,7 @@ MAX_SHORT_NAME = 15
 # more than a few isn't usable). Checked on edits, never on load.
 MAX_MAPS = 8
 MAX_LAYERS = 6
-MAX_PHOTOS = 60  # (each picture ~0.3-0.7 MB in HA's config folder and backups)
+MAX_PHOTOS = 200  # (each ~0.8 MB in HA's config folder and its backups - with its smaller copies: 200 ~ 170 MB)
 
 # Exports / import backups / pre-migration copies, inside the config folder.
 BACKUP_DIR = "room_tiles_backups"

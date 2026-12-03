@@ -64,7 +64,7 @@ export function refusal(error: string | undefined, doc: RoomTilesDoc | undefined
     case "too_big":
       return t("photos.err_too_big");
     case "full":
-      return t("photos.full", { max: doc?.max_photos ?? 60 });
+      return t("photos.full", { max: doc?.max_photos ?? 200 });
     case "area":
       return t("photos.err_area");
     default:

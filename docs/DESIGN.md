@@ -1467,7 +1467,9 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   address too, so a new frame is never an old cached picture). In HA's
   backups; never in exports, reports or diagnostics (those count photos
   and their markers' kinds only). A removed photo's files go with it. At
-  most 60 photos.
+  most 200 photos (MAX_PHOTOS; ~0.8 MB each with its smaller copies:
+  ~170 MB at most - disk and backups; the panels' memory doesn't grow with
+  them). The dashboard reads the limit from HA (`max_photos`).
 - **Panels (planned)**: a photo is fetched when opened (~0.1-0.2 s), the
   compressed pictures kept in a capped PSRAM cache, only the one on screen
   decoded (1024 x 552 x 16 bit = 1.1 MB; Kitchen 10 has ~27.9 MB PSRAM
