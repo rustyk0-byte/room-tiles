@@ -829,10 +829,22 @@ def order_maps(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
 # ---- photos ---------------------------------------------------------------------
 
 
+def check_photo_name(data: RoomTilesData, name: str, photo_id: str | None = None) -> str:
+    """A new or changed photo name, tidied: 1 to MAX_SHORT_NAME characters
+    (a short name's - it's what tiles show), no other photo's (any case)."""
+    name = " ".join(str(name or "").split())
+    if not name:
+        raise ModelError("a photo needs a name")
+    if len(name) > MAX_SHORT_NAME:
+        raise ModelError(f"a photo name is at most {MAX_SHORT_NAME} characters")
+    if any(p.id != photo_id and p.name.casefold() == name.casefold() for p in data.photos):
+        raise ModelError(f"another photo is called '{name}'")
+    return name
+
+
 def check_new_photo(data: RoomTilesData, name: str, area: str) -> None:
     """Refused before the picture is processed (photos.PhotoUploadView)."""
-    if not " ".join(str(name or "").split()):
-        raise ModelError("a photo needs a name")
+    check_photo_name(data, name)
     if len(data.photos) >= MAX_PHOTOS:
         raise ModelError(f"at most {MAX_PHOTOS} photos")
     if not area or data.area(area) is None:
@@ -874,6 +886,8 @@ def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ..
     unknown = set(fields) - set(PHOTO_FIELDS)
     if unknown:
         raise ModelError(f"unknown photo field(s): {', '.join(sorted(unknown))}")
+    if "name" in fields and " ".join(str(fields["name"] or "").split()) != photo.name:
+        fields = {**fields, "name": check_photo_name(data, fields["name"], photo_id)}
     new = Photo.from_dict({**photo.as_dict(), **fields})
     i = data.photos.index(photo)
     if new.area != photo.area:

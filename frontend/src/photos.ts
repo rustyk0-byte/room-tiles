@@ -21,6 +21,34 @@ export const PHOTO_UPLOAD_URL = "/api/room_tiles/photo";
 /** a panel's photo view: the screen below its top bar (photos.py PANEL) */
 export const PHOTO_ASPECT = 1024 / 552;
 
+// MIRRORED: custom_components/room_tiles/const.py MAX_SHORT_NAME (ops.check_photo_name) - a change here must be made there too.
+/** a photo name's length at most: a short name's (it's what tiles show) */
+export const MAX_PHOTO_NAME = 15;
+
+/** What's wrong with a photo name ("": nothing) - 1 to MAX_PHOTO_NAME
+ *  characters, no other photo's (any case). `own`: the photo renamed. */
+export function photoNameProblem(doc: RoomTilesDoc | undefined, name: string, own?: string): string {
+  const n = name.split(/\s+/).filter(Boolean).join(" ");
+  if (!n || n.length > MAX_PHOTO_NAME) return t("photos.name_length", { max: MAX_PHOTO_NAME });
+  const k = n.toLocaleLowerCase();
+  if ((doc?.photos ?? []).some((p) => p.id !== own && p.name.toLocaleLowerCase() === k)) return t("photos.name_taken");
+  return "";
+}
+
+/** A new photo's name: the area's short name and a number - "Photo" and a
+ *  number when that's too long - one no other photo has. */
+export function freePhotoName(doc: RoomTilesDoc | undefined, area: string, from: number): string {
+  for (let n = Math.max(1, from); n < from + 100; n++) {
+    const name = t("photos.default_name", { area, n });
+    if (!photoNameProblem(doc, name)) return name;
+    if (name.length > MAX_PHOTO_NAME) break;
+  }
+  for (let n = 1; ; n++) {
+    const name = t("photos.default_generic", { n });
+    if (!photoNameProblem(doc, name)) return name;
+  }
+}
+
 /** `full` (the whole picture), `thumb`, `panel` or a screen's "<w>x<h>" */
 export type PhotoSize = string;
 
@@ -227,9 +255,16 @@ export class RtPhotoSettings extends LitElement {
     if (Date.now() - this._opened > 400) this._close();
   }
 
-  private _rename(p: PhotoData, name: string): void {
-    name = name.trim();
-    if (name && name !== p.name) void this._call("set_photo", { photo: p.id, name });
+  private _rename(p: PhotoData, input: HTMLInputElement): void {
+    const name = input.value.split(/\s+/).filter(Boolean).join(" ");
+    if (name === p.name) return;
+    const problem = photoNameProblem(this.doc, name, p.id);
+    if (problem) {
+      this._error = problem;
+      input.value = p.name; // (as it was)
+      return;
+    }
+    void this._call("set_photo", { photo: p.id, name });
   }
 
   /** Another area: the photo becomes that area's last (the Photo Editor follows it). */
@@ -274,9 +309,9 @@ export class RtPhotoSettings extends LitElement {
           <span>${t("common.name")}</span>
           <input
             .value=${p.name}
-            maxlength="40"
+            maxlength=${MAX_PHOTO_NAME}
             @keydown=${(e: KeyboardEvent) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            @change=${(e: Event) => this._rename(p, (e.target as HTMLInputElement).value)}
+            @change=${(e: Event) => this._rename(p, e.target as HTMLInputElement)}
           />
         </label>
         <label class="field">
@@ -405,6 +440,7 @@ export class RtPhotoCrop extends LitElement {
     hass: { attribute: false },
     file: { attribute: false },
     photo: { attribute: false },
+    doc: { attribute: false },
     area: { type: String },
     defaultName: { type: String },
     _src: { state: true },
@@ -419,6 +455,8 @@ export class RtPhotoCrop extends LitElement {
   file?: File;
   /** or a photo whose frame changes (Change the frame) */
   photo?: PhotoData;
+  /** (the other photos' names: a new one is its own) */
+  doc?: RoomTilesDoc;
   area = "";
   defaultName = "";
   private _src = "";
@@ -563,6 +601,8 @@ export class RtPhotoCrop extends LitElement {
     const f = this._frame;
     const h = f ? this._h(f.w) : 0;
     const framing = !!this.photo; // (Change the frame - not adding)
+    // (said only once the user typed: the suggested name is always fine)
+    const nameProblem = framing || this._name === undefined ? "" : photoNameProblem(this.doc, this._name);
     const title = framing ? t("photos.frame") : t("photos.crop_title");
     return html`
       <div class="scrim" style="--z:40"></div>
@@ -598,16 +638,16 @@ export class RtPhotoCrop extends LitElement {
               <span>${t("common.name")}</span>
               <input
                 .value=${this._name ?? this.defaultName}
-                maxlength="40"
+                maxlength=${MAX_PHOTO_NAME}
                 @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
               />
             </label>`}
-        ${this._error ? html`<div class="warn">${this._error}</div>` : nothing}
+        ${this._error || nameProblem ? html`<div class="warn">${this._error || nameProblem}</div>` : nothing}
         <div class="footer">
           <button ?disabled=${this._busy} @click=${this._close}>${t("common.cancel")}</button>
           ${framing
             ? html`<button class="primary" ?disabled=${this._busy || !f} @click=${() => this._reframe()}>${t("common.save_changes")}</button>`
-            : html`<button class="primary" ?disabled=${this._busy || !f || !(this._name ?? this.defaultName).trim()} @click=${() => this._add()}>
+            : html`<button class="primary" ?disabled=${this._busy || !f || !!photoNameProblem(this.doc, this._name ?? this.defaultName)} @click=${() => this._add()}>
                 ${this._busy ? t("photos.adding") : t("photos.add")}
               </button>`}
         </div>

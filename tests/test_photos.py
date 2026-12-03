@@ -150,6 +150,28 @@ def test_an_areas_photos_in_order() -> None:
         work.validate()
 
 
+def test_photo_names_short_and_unique() -> None:
+    """A photo name is what its tile shows: a short name's length, its own."""
+    data = _data()
+    _add(data, "photo_a")  # "Photo_A"
+    for bad in ("", "  ", "x" * 16, "photo_a", "PHOTO_A"):
+        with pytest.raises(ModelError):
+            ops.check_new_photo(data, bad, "office")
+    ops.check_new_photo(data, "  Desk   view ", "office")
+    _add(data, "photo_b")
+    with pytest.raises(ModelError):
+        ops.set_photo(data, "photo_b", {"name": "photo_A"})  # (another's)
+    with pytest.raises(ModelError):
+        ops.set_photo(data, "photo_b", {"name": "Fifteen chars ok!"})
+    ops.set_photo(data, "photo_b", {"name": "  Window  side "})
+    assert data.photo("photo_b").name == "Window side"
+    ops.set_photo(data, "photo_b", {"name": "WINDOW SIDE"})  # (its own, another case)
+    # a name from before the limit stays while it isn't changed
+    data.photo("photo_a").name = "Master Bathroom 1"
+    ops.set_photo(data, "photo_a", {"area": "hall", "name": "Master Bathroom 1"})
+    assert data.photo("photo_a").name == "Master Bathroom 1"
+
+
 def test_markers_on_a_photo() -> None:
     data = _data()
     _add(data, "photo_a")
@@ -245,14 +267,15 @@ async def test_upload_view_and_remove(hass: HomeAssistant, entry, tmp_path, hass
     assert entry.runtime_data.data.photo(photo.id).bounds == (0, 0, 1280, 690)
     with pytest.raises(ServiceValidationError):  # (outside the picture)
         await hass.services.async_call(DOMAIN, "set_photo", {"photo": photo.id, "crop": [2000, 0, 1280, 690]}, blocking=True)
-    bad = await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office&crop=1,2", data=_jpeg(10, 10))
+    bad = await client.post(f"{photos.UPLOAD_URL}?name=Lamp&area=office&crop=1,2", data=_jpeg(10, 10))
     assert (await bad.json())["error"] == "refused"
     assert (await client.get("/api/room_tiles/photo/photo_zzzzzzzz-0123abcd.jpg")).status == 404
     assert (await client.get("/api/room_tiles/photo/..%2Fsecrets.yaml")).status in (400, 404)  # (HA's own check first)
 
-    # refused: no area, not a picture
-    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Desk", data=_jpeg(10, 10))).json())["error"] == "refused"
-    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office", data=b"nope")).json())["error"] == "format"
+    # refused: no area, a name taken, not a picture
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Lamp", data=_jpeg(10, 10))).json())["error"] == "refused"
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=desk&area=office", data=_jpeg(10, 10))).json())["error"] == "refused"
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Lamp&area=office", data=b"nope")).json())["error"] == "format"
 
     await hass.services.async_call(DOMAIN, "remove_photo", {"photo": photo.id}, blocking=True)
     assert entry.runtime_data.data.photos == [] and not list(tmp_path.glob("*.jpg"))

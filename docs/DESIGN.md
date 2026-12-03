@@ -1403,6 +1403,10 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   you're on, arrows go through the area's photos, the title picks another
   photo of the area or another area; Add photo; Photo settings (name,
   area, order, Change the frame, delete). Areas' Photos… opens it too.
+  A photo's name is what its tile and pills show, so it's a short name:
+  1 to 15 characters, no other photo's (any case; `ops.check_photo_name`).
+  A new photo is offered the area's short name and a free number, else
+  "Photo" and one.
   Add: a tap (on a photo also a drag) puts the circle there - on a map too,
   where a drag still pans; new markers are kept inside the photo's view /
   the map's bounds, and the Add tool stays on.

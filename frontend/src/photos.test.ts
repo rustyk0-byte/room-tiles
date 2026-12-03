@@ -1,7 +1,7 @@
 // Room photos on the dashboard: an area's photos (order = swipe order),
 // and the crop - always the panels' shape, inside the picture.
 import { describe, expect, it } from "vitest";
-import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, photoMap, photoPath, reorder, viewBox } from "./photos";
+import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, freePhotoName, photoMap, photoNameProblem, photoPath, reorder, viewBox } from "./photos";
 import type { PhotoData, RoomTilesDoc } from "./types";
 
 const photo = (id: string, area: string): PhotoData => ({
@@ -108,5 +108,20 @@ describe("a photo on the map view", () => {
     expect(m).toMatchObject({ id: "a1", bounds: [0, 270, 2560, 1650], zones: [], walls: [], links: [] });
     expect(m.layers.map((l) => l.id)).toEqual(["house"]);
     expect(photoMap(p)).toBe(m);
+  });
+});
+
+describe("photo names: a short name's length, each its own", () => {
+  const doc = { photos: [{ ...photo("a", "office"), name: "Office 1" }, { ...photo("b", "office"), name: "Photo 1" }] } as unknown as RoomTilesDoc;
+  it("too long, empty or another's is a problem; its own name isn't", () => {
+    expect(photoNameProblem(doc, "Desk")).toBe("");
+    expect(photoNameProblem(doc, "  ")).not.toBe("");
+    expect(photoNameProblem(doc, "x".repeat(16))).not.toBe("");
+    expect(photoNameProblem(doc, "office 1")).not.toBe("");
+    expect(photoNameProblem(doc, "OFFICE 1", "a")).toBe("");
+  });
+  it("a new photo gets a free name: the area's and a number, else Photo and a number", () => {
+    expect(freePhotoName(doc, "Office", 1)).toBe("Office 2");
+    expect(freePhotoName(doc, "Master Bathroom", 1)).toBe("Photo 2");
   });
 });

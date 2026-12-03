@@ -42,7 +42,7 @@ import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
-import { areaPhotos, photoMap } from "./photos";
+import { areaPhotos, freePhotoName, photoMap } from "./photos";
 import "./panels-page";
 import "./short-names";
 import "./report";
@@ -1577,8 +1577,9 @@ export class RoomTilesPanel extends LitElement {
           ? html`<rt-photo-crop
               .hass=${this.hass}
               .file=${this._photoAdd}
+              .doc=${this._doc}
               .area=${area}
-              .defaultName=${t("photos.default_name", { area: a?.short_name ?? a?.name ?? "", n: list.length + 1 })}
+              .defaultName=${freePhotoName(this._doc, a?.short_name ?? a?.name ?? "", list.length + 1)}
               @close=${(e: CustomEvent) => {
                 // added: that photo opens once the doc has it (the doc can
                 // come before or after the upload's answer)
