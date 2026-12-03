@@ -507,7 +507,9 @@ void MapView::build_bar_() {
         if (a.id == zone->area)
           name = a.name;
   }
-  const int title_cap = 320 + (lead - 20);  // (the title's room: as before the icon)
+  // the title's room: as before the icon - a photo's (no map buttons after
+  // it) up to Help
+  const int title_cap = this->photo_mode_ ? 1024 - 12 - 3 * BAR_BTN_W - 2 * 8 - 16 : 320 + (lead - 20);
   int title_end = title_x;  // (where the nav may start)
   if (this->queue_mode_) {
     lv_obj_t *title = lv_label_create(this->bar_);

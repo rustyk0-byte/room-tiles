@@ -296,6 +296,7 @@ lv_obj_t *dropdown_title(lv_obj_t *parent, const std::string &text, const Fonts 
   if (text_w > max_w - tri_w) {
     lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_width(name, std::max(0, max_w - tri_w));
+    lv_obj_set_height(name, lv_font_get_line_height(fonts.bar));  // (one line: else it wraps under the bar)
   }
   return row;
 }
