@@ -63,8 +63,9 @@ def _photo(p: dict, prefix: str) -> str:
 
 
 def fill_gallery(out: Path) -> None:
-    """The gallery's photos (gallery/photos.json) on its page - and the first
-    few on the landing page ("Room Tiles in the wild"; none: no section)."""
+    """The gallery's photos (gallery/photos.json) on its page - and on the
+    landing page, at its end, a link to it ("Room Tiles in the wild"; no
+    photos: no section)."""
     photos = json.loads((out / "gallery" / "photos.json").read_text(encoding="utf-8"))
     page = out / "gallery" / "index.html"
     grid = (
@@ -80,17 +81,14 @@ def fill_gallery(out: Path) -> None:
         <div class="wrap">
           <h2>Room Tiles in the wild</h2>
           <p class="sub">Panels, tablets and phones in real homes.</p>
-          <div class="photos">{"".join(_photo(p, "gallery/") for p in photos[:TEASER])}</div>
-          <div class="buttons" style="margin-top: 28px">
-            <a class="button primary" href="gallery/index.html">See more</a>
+          <div class="buttons">
+            <a class="button primary" href="gallery/index.html">See the gallery</a>
             <a class="button" href="https://github.com/rustyk0-byte/room-tiles/discussions/new?category=show-and-tell">Show off yours</a>
           </div>
         </div>
       </section>"""
     landing.write_text(landing.read_text(encoding="utf-8").replace("<!-- WILD -->", teaser), encoding="utf-8")
 
-
-TEASER = 3  # photos on the landing page
 
 
 def main() -> int:
