@@ -1704,7 +1704,7 @@ export class RoomTilesPanel extends LitElement {
     this._popup = detail;
     this._popupAt = Date.now();
     window.clearTimeout(this._popupTimer);
-    this._popupTimer = window.setTimeout(() => (this._popup = undefined), 10000); // idle: close
+    this._armPopupTimer(); // idle: close
   }
 
   /** The map editor, over the map screen. */
@@ -2233,6 +2233,16 @@ export class RoomTilesPanel extends LitElement {
     if (fit.maps !== this._navFit.maps || fit.layers !== this._navFit.layers) this._navFit = fit;
   }
 
+  /** The pop-up tile closes after 10 s untouched - not while a dialog opened
+   *  from it (a light's color picker) is up: closing that comes back to it. */
+  private _armPopupTimer(): void {
+    window.clearTimeout(this._popupTimer);
+    this._popupTimer = window.setTimeout(() => {
+      if (this._colorFor) this._armPopupTimer();
+      else this._popup = undefined;
+    }, 10000);
+  }
+
   private _renderPopup(): TemplateResult {
     const p = this._popup!;
     // its own tile, then every group it's in (closest first), then the
@@ -2263,11 +2273,11 @@ export class RoomTilesPanel extends LitElement {
         style="left:${left}px;top:${top}px;width:${boxW}px;--pw:${w}px;--pg:${gap}px"
         @pointerdown=${() => {
           window.clearTimeout(this._popupTimer);
-          this._popupTimer = window.setTimeout(() => (this._popup = undefined), 10000);
+          this._armPopupTimer();
         }}
         @scroll=${() => {
           window.clearTimeout(this._popupTimer);
-          this._popupTimer = window.setTimeout(() => (this._popup = undefined), 10000);
+          this._armPopupTimer();
         }}
       >
         ${tiles.map(
