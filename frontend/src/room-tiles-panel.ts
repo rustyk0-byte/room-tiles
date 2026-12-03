@@ -166,6 +166,16 @@ function forget(key: string): void {
 }
 
 
+/** A touch on a dialog, a picker or the scrim behind one - any of them,
+ *  wherever drawn (the map and photo screens', the editors'). */
+function onOverlay(e: Event): boolean {
+  return e.composedPath().some(
+    (n) =>
+      n instanceof Element &&
+      (n.getAttribute("role") === "dialog" || n.getAttribute("role") === "alertdialog" || n.classList.contains("scrim") || n.classList.contains("menu-scrim") || n.classList.contains("picker")),
+  );
+}
+
 export class RoomTilesPanel extends LitElement {
   /** fades where a scrolling area has more (ui.ts ScrollFades) */
   protected readonly _scrollFades = new ScrollFades(this, ".menu[role=\"dialog\"], .picker, .navlist");
@@ -399,7 +409,7 @@ export class RoomTilesPanel extends LitElement {
   // never the board or the page behind (a phone hands a drag on something
   // that can't scroll to whatever can, behind it)
   private _onTouchMove = (e: TouchEvent) => {
-    if (!this._modalOpen()) return;
+    if (!this._modalOpen() && !onOverlay(e)) return;
     for (const n of e.composedPath()) {
       if (n === this) break;
       if (!(n instanceof HTMLElement)) continue;
