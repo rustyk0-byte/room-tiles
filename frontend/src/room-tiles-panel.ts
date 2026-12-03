@@ -773,6 +773,18 @@ export class RoomTilesPanel extends LitElement {
     void reloadFresh();
   }
 
+  /** The photo views' previous / next arrows - on the photo's frame, where
+   *  the panels have theirs. */
+  private _photoArrows(count: number): unknown {
+    if (count < 2) return nothing;
+    return html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
+        <ha-icon icon="mdi:chevron-left"></ha-icon>
+      </button>
+      <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
+        <ha-icon icon="mdi:chevron-right"></ha-icon>
+      </button>`;
+  }
+
   // ---- layout: portrait panning / landscape fit / full screen -----------------
 
   private _onWindowResize = () => {
@@ -1515,7 +1527,7 @@ export class RoomTilesPanel extends LitElement {
             )
           : nothing}
         ${photo
-          ? html`<rt-map
+          ? html`<div class="photo-stage"><div class="photo-frame"><rt-map
               .hass=${this.hass}
               .doc=${this._doc}
               .map=${photoMap(photo)}
@@ -1536,20 +1548,12 @@ export class RoomTilesPanel extends LitElement {
               @stack=${(e: CustomEvent) => (me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
               @markers-moved=${(e: CustomEvent) => me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
               @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
-            ></rt-map>`
+            ></rt-map>${this._photoArrows(list.length)}</div></div>`
           : html`<div class="photo-empty">
               <ha-icon icon="mdi:image-off-outline"></ha-icon>
               <div>${t("photos.none_in", { area: a?.name ?? area })}</div>
               ${admin ? addLabel("pill primary add-photo") : nothing}
             </div>`}
-        ${photo && list.length > 1
-          ? html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
-                <ha-icon icon="mdi:chevron-left"></ha-icon>
-              </button>
-              <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
-                <ha-icon icon="mdi:chevron-right"></ha-icon>
-              </button>`
-          : nothing}
         ${ed ? me.renderSheet() : nothing}
         ${me.renderPicker()}
         ${this._photoPick ? this._renderPhotoPicker() : nothing}
@@ -1647,7 +1651,7 @@ export class RoomTilesPanel extends LitElement {
           </div>
         </div>
         ${photo
-          ? html`<rt-map
+          ? html`<div class="photo-stage"><div class="photo-frame"><rt-map
               .hass=${this.hass}
               .doc=${this._doc}
               .map=${photoMap(photo)}
@@ -1657,19 +1661,11 @@ export class RoomTilesPanel extends LitElement {
               @popup=${(e: CustomEvent) => this._openPopup(e.detail)}
               @swipe=${(e: CustomEvent) => this._stepPhoto(e.detail.dir)}
               @go-photo=${(e: CustomEvent) => this._openLinkedPhoto(e.detail.photo)}
-            ></rt-map>`
+            ></rt-map>${this._photoArrows(list.length)}</div></div>`
           : html`<div class="photo-empty">
               <ha-icon icon="mdi:image-off-outline"></ha-icon>
               <div>${t("photos.none_in", { area: a?.name ?? area })}</div>
             </div>`}
-        ${photo && list.length > 1
-          ? html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
-                <ha-icon icon="mdi:chevron-left"></ha-icon>
-              </button>
-              <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
-                <ha-icon icon="mdi:chevron-right"></ha-icon>
-              </button>`
-          : nothing}
         ${this._photoPick ? this._renderPhotoPicker() : nothing}
         ${this._mapHelp ? html`<rt-map-help mode="photo-view" @close=${() => (this._mapHelp = false)}></rt-map-help>` : nothing}
       </div>
@@ -3960,6 +3956,34 @@ export class RoomTilesPanel extends LitElement {
     }
     .photo-empty .pill {
       --mdc-icon-size: 20px;
+    }
+    /* a photo: shown in the panels' shape (photos.ts PHOTO_ASPECT) - bars
+       around it in a window of another shape; a phone upright: the whole
+       screen (rt-map moves along the photo) */
+    .photo-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      container-type: size;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--rt-map-bg);
+    }
+    .photo-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    @container (orientation: landscape) {
+      .photo-frame {
+        width: min(100cqw, calc(100cqh * 1024 / 552));
+        height: min(100cqh, calc(100cqw * 552 / 1024));
+      }
+    }
+    .photo-frame rt-map {
+      position: absolute;
+      inset: 0;
     }
     .photo-arrow {
       position: absolute;
