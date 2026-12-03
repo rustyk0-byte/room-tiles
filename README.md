@@ -11,7 +11,9 @@ tiles: lights, fans, blinds, locks, thermostats, and live tiles for your
 washer, dryer, dishwasher, pool / spa and robot vacuum. A map of your home
 shows the same things where they are - and so do **room photos**: your own
 photos of each room, where a tap on the lamp in the picture switches the
-lamp.
+lamp, and doorways and stairs take you into the next room.
+
+<img src="tools/site/img/photo.jpg" width="640" alt="A living room photo with a marker on each lamp, the fan, the blinds and the thermostat, and links to the kitchen and the entry">
 
 - See it and try it: [rustyk0-byte.github.io/room-tiles](https://rustyk0-byte.github.io/room-tiles/) - a demo in your browser, and Room Tiles in real homes
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
