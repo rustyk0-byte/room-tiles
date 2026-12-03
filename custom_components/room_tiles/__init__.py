@@ -149,8 +149,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
             if now == demo_seen[0]:
                 return
             demo_seen[0] = now
-            store.demo_names, store.demo_home = await hass.async_add_executor_job(demo.read, demo_dir)
-            store.demo_picks = {}  # (a demo's picks end with it)
+            names, store.demo_home = await hass.async_add_executor_job(demo.read, demo_dir)
+            if names != store.demo_names:
+                store.demo_picks = {}  # (a demo's picks end with it - not when only its home is made again)
+            store.demo_names = names
             if store.demo_names:
                 _LOGGER.info("Demo home on panels: %s%s", ", ".join(sorted(store.demo_names)), "" if store.demo_home else " (no panel.json yet)")
             store.panel_link.bump()
