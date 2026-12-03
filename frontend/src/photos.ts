@@ -36,17 +36,23 @@ export function photoNameProblem(doc: RoomTilesDoc | undefined, name: string, ow
 }
 
 /** A new photo's name: the area's short name and a number - "Photo" and a
- *  number when that's too long - one no other photo has. */
+ *  number when that's too long or none is free - one no other photo has,
+ *  1 to MAX_PHOTO_NAME characters (photoNameProblem). "": none (can't
+ *  happen: fewer photos than numbers tried). */
 export function freePhotoName(doc: RoomTilesDoc | undefined, area: string, from: number): string {
-  for (let n = Math.max(1, from); n < from + 100; n++) {
-    const name = t("photos.default_name", { area, n });
+  const tidy = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+  const tries = (doc?.photos?.length ?? 0) + 1; // (that many numbers: one is free)
+  const start = Math.max(1, from);
+  for (let n = start; n < start + tries; n++) {
+    const name = tidy(t("photos.default_name", { area, n }));
+    if (name.length > MAX_PHOTO_NAME) break; // (longer with every number)
     if (!photoNameProblem(doc, name)) return name;
-    if (name.length > MAX_PHOTO_NAME) break;
   }
-  for (let n = 1; ; n++) {
-    const name = t("photos.default_generic", { n });
+  for (let n = 1; n <= tries; n++) {
+    const name = tidy(t("photos.default_generic", { n }));
     if (!photoNameProblem(doc, name)) return name;
   }
+  return "";
 }
 
 /** `full` (the whole picture), `thumb`, `panel` or a screen's "<w>x<h>" */

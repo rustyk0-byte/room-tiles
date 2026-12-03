@@ -122,6 +122,18 @@ describe("photo names: a short name's length, each its own", () => {
   });
   it("a new photo gets a free name: the area's and a number, else Photo and a number", () => {
     expect(freePhotoName(doc, "Office", 1)).toBe("Office 2");
-    expect(freePhotoName(doc, "Master Bathroom", 1)).toBe("Photo 2");
+    expect(freePhotoName(doc, "Master Bathroom", 1)).toBe("Photo 2"); // (15 + " 1": too long)
+    expect(freePhotoName(doc, "x".repeat(13), 1)).toBe(`${"x".repeat(13)} 1`); // (just fits)
+    expect(freePhotoName(doc, "x".repeat(13), 10)).toBe("Photo 2"); // ("… 10": one too many)
+    expect(freePhotoName(doc, "", 1)).toBe("1");
+    expect(freePhotoName(doc, "  Den  ", 3)).toBe("Den 3");
+  });
+  it("always legal, however many photos there are", () => {
+    const many = { photos: Array.from({ length: 60 }, (_, i) => ({ ...photo(`p${i}`, "office"), name: i % 2 ? `Photo ${i}` : `Den ${i + 1}` })) } as unknown as RoomTilesDoc;
+    for (const area of ["Den", "", "x".repeat(15), "Living Room"]) {
+      const name = freePhotoName(many, area, 1);
+      expect(name).not.toBe("");
+      expect(photoNameProblem(many, name)).toBe("");
+    }
   });
 });
