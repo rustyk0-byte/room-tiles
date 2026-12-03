@@ -1418,7 +1418,8 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   The same on a map and on a photo (a doorway into the hall's photo), and
   placed as the Map Editor places map links: the Link tool (Layer Editor /
   Photo Editor) - a tap where it goes puts a link to a photo not linked
-  there yet, selected, back to Select - then its settings: Opens (the
+  there yet, selected (the tool stays on for the next; the Map Editor's
+  Link too) - then its settings: Opens (the
   photo, by area) and Label. Moved, nudged, deleted, undone like a marker;
   on a map, on a marker layer. One per photo on a map / photo. Kept in the
   linked photo (`pins`: map = the map's or photo's id, x, y, layer,

@@ -918,8 +918,9 @@ export class RtPlanEditor extends LitElement {
       const to = this._otherMap();
       if (!to) return; // (the hint line says to add another map)
       this._change((m) => m.links.push({ to, at: a, label: "" }));
+      // its sheet opens (Opens, Label) - the tool stays for the next, as for a new room
       this._sel = [`link:${this._draft!.links.length - 1}`];
-      this._tool = "select";
+      this._justAdded = this._sel[0];
       return;
     }
     if (tool === "wall") {
@@ -1019,10 +1020,10 @@ export class RtPlanEditor extends LitElement {
     this._justAdded = ref;
   }
 
-  /** The selection sheet: in Select - and in the Room tool for the room just drawn. */
+  /** The selection sheet: in Select - and in the Room / Link tool for the room / link just put in. */
   private get _sheetOpen(): boolean {
     if (!this._sel.length) return false;
-    return this._tool === "select" || ((this._tool === "zone" || this._tool === "shape") && this._sel.length === 1 && this._sel[0] === this._justAdded);
+    return this._tool === "select" || ((this._tool === "zone" || this._tool === "shape" || this._tool === "link") && this._sel.length === 1 && this._sel[0] === this._justAdded);
   }
 
   // ---- selection actions ----------------------------------------------------------

@@ -517,8 +517,8 @@ export class MarkerEditor implements ReactiveController {
   }
 
   /** The Link tool's tap (rt-map "place"): a link to the first photo it may
-   *  open (its settings pick another), selected; back to Select - as the Map
-   *  Editor's Link. One undo step. */
+   *  open (its settings pick another), selected; the tool stays for the
+   *  next - as the Map Editor's Link. One undo step. */
   place(x: number, y: number): void {
     const ed = this._session;
     if (!ed || this._tool !== "link" || this._saving) return;
@@ -528,7 +528,6 @@ export class MarkerEditor implements ReactiveController {
     this.change((d) => [...d, { id, map: ed.view, entity: "", x: Math.round(x), y: Math.round(y), layer: ed.layer, show_name: true, photo: photo.id, label: "" }]);
     this._sel = [id];
     this._stack = [id];
-    this._tool = "select";
     this.host.requestUpdate();
   }
 

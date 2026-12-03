@@ -128,7 +128,7 @@ describe("placing markers", () => {
 });
 
 describe("the Link tool (the Map Editor's map links' way)", () => {
-  it("a tap puts a link to a photo not linked there yet, selected, back to Select; none left: nothing", async () => {
+  it("a tap puts a link to a photo not linked there yet, selected, the tool staying; none left: nothing", async () => {
     const { me, calls } = editor();
     me.start({ kind: "map", map: MAP }, "house", false);
     me.tool = "link";
@@ -136,8 +136,7 @@ describe("the Link tool (the Map Editor's map links' way)", () => {
     const link = me.session?.draft.find((m) => m.id === "photo:photo_a1b2c3d4");
     expect(link).toMatchObject({ photo: PHOTO.id, x: 120, y: 81, layer: "house", label: "" });
     expect(me.sel).toEqual(["photo:photo_a1b2c3d4"]);
-    expect(me.tool).toBe("select");
-    me.tool = "link";
+    expect(me.tool).toBe("link"); // (stays for the next)
     const before = me.session?.draft.length;
     me.place(10, 10); // (both photos are linked on the map now)
     expect(me.session?.draft.length).toBe(before);
