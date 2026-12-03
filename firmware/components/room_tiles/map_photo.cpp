@@ -124,22 +124,32 @@ void MapView::show_photo_(const PhotoSpec &p) {
   this->map_id_.clear();      // (a photo isn't the map to go back to)
   lv_obj_set_pos(this->photo_img_, this->off_x_, this->off_y_);
   this->build_photo_arrows_();
-  // the area's photos either side fetched ahead, nearest first - next,
-  // previous, the one after... up to AHEAD each way (swipes find them here;
-  // well inside the cache's cap: ~6 x 60-90 KB)
+  // fetched ahead, most wanted first: the next and previous photo (a
+  // swipe), the photos this one links to (a tap), then the area's further
+  // ones, up to AHEAD each way - the cache keeps the first over the later
+  // ones; whatever doesn't fit is fetched when it's shown
   static constexpr int AHEAD = 3;
   std::vector<std::string> ahead;
+  auto add = [&](const std::string &id) {
+    if (id != p.id && std::find(ahead.begin(), ahead.end(), id) == ahead.end())
+      ahead.push_back(id);
+  };
   auto list = this->model_->area_photos(p.area);
   const int n = (int) list.size();
+  const auto it = std::find(list.begin(), list.end(), &p);
+  const int i = it == list.end() ? 0 : (int) (it - list.begin());
+  auto step = [&](int d) { return list[((i + d) % n + n) % n]->id; };
   if (n > 1) {
-    const auto it = std::find(list.begin(), list.end(), &p);
-    const int i = it == list.end() ? 0 : (int) (it - list.begin());
-    for (int d = 1; d <= AHEAD; d++)
-      for (int dir : {1, -1}) {
-        const std::string &id = list[((i + dir * d) % n + n) % n]->id;
-        if (id != p.id && std::find(ahead.begin(), ahead.end(), id) == ahead.end())
-          ahead.push_back(id);
-      }
+    add(step(1));
+    add(step(-1));
+  }
+  for (const PhotoSpec &other : this->model_->photos)
+    for (const PhotoPin &pin : other.pins)
+      if (pin.map == p.id)
+        add(other.id);
+  for (int d = 2; d <= AHEAD && n > 1; d++) {
+    add(step(d));
+    add(step(-d));
   }
   this->rt_->photos().show(this->rt_->base_url(), p.id, ahead);
 }

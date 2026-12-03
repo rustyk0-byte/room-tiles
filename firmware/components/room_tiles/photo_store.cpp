@@ -17,6 +17,7 @@ namespace esphome::room_tiles {
 static const char *const TAG = "room_tiles.photos";
 static const char *const PHOTO_PATH = "/api/room_tiles/panel/photo";
 static constexpr size_t MAX_JPEG = 512 * 1024;  // (a panel picture is ~50-90 KB)
+static constexpr size_t GUESS_BYTES = 96 * 1024;  // (a picture's size before it's fetched: room checked for this)
 static constexpr int ROWS = (PhotoStore::H + 15) / 16 * 16;  // (the engine writes whole 16-row blocks)
 
 // ---- the main loop's side ---------------------------------------------------------
@@ -119,18 +120,21 @@ void PhotoStore::run_() {
         xSemaphoreGive(this->lock_);
         continue;  // (asked again meanwhile: that first)
       }
+      // in the order asked (the neighbours, the photo's links...): one at a
+      // time, a new wish first; the cache full of what's asked: the rest
+      // waits until it's shown (fetched then)
       bool fetched = false;
       for (const std::string &id : ahead) {
         xSemaphoreTake(this->lock_, portMAX_DELAY);
         const bool have = this->find_(id) != nullptr, changed = this->asked_ != asked;
+        const bool room = have || this->make_room_(GUESS_BYTES, id, true);
         xSemaphoreGive(this->lock_);
-        if (changed)
+        if (changed || !room)
           break;
         if (have)
           continue;
-        this->fetch_(url, id, error);
-        fetched = true;
-        break;  // (one at a time: a new wish goes first)
+        fetched = this->fetch_(url, id, error) || error != "no room";
+        break;
       }
       if (!fetched)
         break;
@@ -154,18 +158,47 @@ size_t PhotoStore::cached_bytes_() const {
   return n;
 }
 
-// The cap kept: the pictures used longest ago go (never the one shown)
-void PhotoStore::make_room_(size_t len) {
-  while (!this->cache_.empty() && this->cached_bytes_() + len > CACHE_BYTES) {
-    auto oldest = this->cache_.end();
+// Where a picture stands: the one shown first (-1), then the ones asked
+// ahead in their order; anything else after them all
+int PhotoStore::rank_(const std::string &id) const {
+  if (id == this->want_)
+    return -1;
+  const auto it = std::find(this->ahead_.begin(), this->ahead_.end(), id);
+  return it == this->ahead_.end() ? (int) this->ahead_.size() : (int) (it - this->ahead_.begin());
+}
+
+// Room in the cap for `len` more bytes for picture `id`: what's no longer
+// asked for goes first (used longest ago first), then what's asked for
+// after `id` (the last asked first) - never the one shown, never one asked
+// before `id`. `test`: only say whether there's room. False: no room.
+bool PhotoStore::make_room_(size_t len, const std::string &id, bool test) {
+  const int mine = this->rank_(id);
+  std::vector<Entry *> order;  // (what may go, in the order it goes)
+  for (auto &e : this->cache_)
+    if (this->rank_(e.id) > mine)
+      order.push_back(&e);
+  std::sort(order.begin(), order.end(), [this](const Entry *a, const Entry *b) {
+    const int ra = this->rank_(a->id), rb = this->rank_(b->id);
+    return ra != rb ? ra > rb : a->used < b->used;
+  });
+  size_t have = this->cached_bytes_(), freed = 0;
+  size_t n = 0;
+  while (have - freed + len > CACHE_BYTES && n < order.size())
+    freed += order[n++]->cap;
+  if (have - freed + len > CACHE_BYTES)
+    return false;
+  if (test)
+    return true;
+  for (size_t i = 0; i < n; i++) {
+    const std::string gone = order[i]->id;
     for (auto it = this->cache_.begin(); it != this->cache_.end(); ++it)
-      if (it->id != this->want_ && (oldest == this->cache_.end() || it->used < oldest->used))
-        oldest = it;
-    if (oldest == this->cache_.end())
-      break;
-    free(oldest->jpeg);
-    this->cache_.erase(oldest);
+      if (it->id == gone) {
+        free(it->jpeg);
+        this->cache_.erase(it);
+        break;
+      }
   }
+  return true;
 }
 
 static esp_err_t on_header(esp_http_client_event_t *evt) {
@@ -246,7 +279,12 @@ bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std:
     return false;
   }
   xSemaphoreTake(this->lock_, portMAX_DELAY);
-  this->make_room_(cap);
+  if (!this->make_room_(cap, id, false)) {  // (asked ahead, and the cap's full of what's asked first)
+    xSemaphoreGive(this->lock_);
+    free(buf);
+    error = "no room";
+    return false;
+  }
   this->cache_.push_back(Entry{id, buf, len, cap, ++this->tick_});
   const size_t kept = this->cached_bytes_();
   const size_t n = this->cache_.size();

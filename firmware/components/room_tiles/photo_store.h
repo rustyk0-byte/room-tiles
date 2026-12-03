@@ -33,8 +33,10 @@ class PhotoStore {
   static constexpr size_t CACHE_BYTES = 1024 * 1024;  // the compressed pictures kept (~12 at ~85 KB)
 
   /// Show photo `id`: fetched (unless kept) and decoded in the background;
-  /// then the photos `ahead` are fetched too. `base_url`: HA's. The picture
-  /// shown before must be off the screen already (its buffer is reused).
+  /// then the photos `ahead` are fetched too, in their order (the first the
+  /// most wanted: kept over the later ones when the cache is full - the
+  /// rest wait until shown). `base_url`: HA's. The picture shown before
+  /// must be off the screen already (its buffer is reused).
   void show(const std::string &base_url, const std::string &id, const std::vector<std::string> &ahead);
   /// The picture of the photo show() asked for, once decoded (else nullptr).
   const lv_image_dsc_t *ready(const std::string &id) const;
@@ -55,7 +57,8 @@ class PhotoStore {
   bool fetch_(const std::string &base_url, const std::string &id, std::string &error);
   bool decode_(const Entry &e, std::string &error);
   Entry *find_(const std::string &id);
-  void make_room_(size_t len);
+  bool make_room_(size_t len, const std::string &id, bool test);
+  int rank_(const std::string &id) const;
   size_t cached_bytes_() const;
 
   TaskHandle_t task_handle_{nullptr};
