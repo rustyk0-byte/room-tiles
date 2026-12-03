@@ -148,6 +148,16 @@ describe("the Link tool (the Map Editor's map links' way)", () => {
   });
 });
 
+describe("editing a photo link", () => {
+  it("a new label alone is saved", async () => {
+    const { me, calls } = editor();
+    me.start({ kind: "photo", photo: PHOTO });
+    me.change((d) => d.map((m) => (m.id === "photo:photo_hall0001" ? { ...m, label: "Spin Around" } : m)));
+    await me.save();
+    expect(calls[0].data.photos).toEqual([{ photo: HALL.id, x: 2000, y: 700, layer: "house", label: "Spin Around" }]);
+  });
+});
+
 describe("new markers stay inside", () => {
   const box: [number, number, number, number] = [0, 0, 1000, 600];
   it("a ring over the edge moves in as a group, its shape kept", () => {
