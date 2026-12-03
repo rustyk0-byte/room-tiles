@@ -481,12 +481,15 @@ export class MarkerEditor implements ReactiveController {
     if (!ed || !entities.length || this._saving) return;
     const [x, y] = rtMap?.viewCenter() ?? [0, 0];
     const size = rtMap?.markerSize() ?? 0;
-    // inside what they're placed on: a photo's part on screen (the rest can't
-    // be seen or dragged here), a map's bounds
+    // inside what they're placed on: a photo's part on screen and on the
+    // panels (the rest can't be seen or dragged here), a map's bounds
     const view = editViewOf(this.deps.doc(), ed.view);
     const cam = rtMap?.camera();
-    const box: [number, number, number, number] | undefined =
-      view?.kind === "photo" && cam ? [cam.x, cam.y, cam.x + cam.w, cam.y + cam.h] : view?.kind === "map" ? view.map.bounds : undefined;
+    let box: [number, number, number, number] | undefined = view?.kind === "map" ? view.map.bounds : undefined;
+    if (view?.kind === "photo" && cam && rtMap) {
+      const [x0, y0, x1, y1] = rtMap.photoBox();
+      box = [Math.max(cam.x, x0), Math.max(cam.y, y0), Math.min(cam.x + cam.w, x1), Math.min(cam.y + cam.h, y1)];
+    }
     const ring = ringLayout(entities.length, x, y, size) as [number, number][];
     const spots = box ? fitInside(ring, box, size / 2) : ring;
     const added: MapMarker[] = entities.map((entity, i) => ({

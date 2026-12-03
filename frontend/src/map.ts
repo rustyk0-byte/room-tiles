@@ -11,9 +11,10 @@
 // on-screen size at any zoom.
 //
 // A ROOM PHOTO (`photo`; `map` = photoMap(photo)): the picture instead of
-// the drawing, with the photo's markers on it - one layer, never zoomed or
-// panned: the camera is this element's view of the photo's frame (viewBox),
-// again on every resize. Taps, long presses and marker editing as on a map;
+// the drawing, with the photo's markers on it - one layer, never zoomed: the
+// camera shows what the panels show of it (photoBox), again on every resize -
+// bars where the window's shape differs, moved along on a phone upright;
+// markers and links are placed and dragged only there. Taps, long presses and marker editing as on a map;
 // a sideways swipe fires "swipe" {dir} (1: the next photo, -1: the one before).
 //
 // Taps (house rule: fewest presses): a marker always controls its OWN entity -
@@ -651,12 +652,46 @@ export class RtMap extends LitElement {
 
   // ---- camera --------------------------------------------------------------------
 
-  /** A photo: this element's view of its frame (photos.ts viewBox) - the
-   *  same shape as the element, so it fills it. */
+  /** A photo: what the panels show of it (photos.ts viewBox for their
+   *  screen's shape) - every screen shows only that, so nothing is placed
+   *  where a panel can't show it. A window held sideways shows all of it
+   *  (bars where its shape differs); one held upright, its full height
+   *  (moved along sideways - never past its edges). */
   private _photoCam(): Camera {
-    const p = this.photo!;
-    const [x0, y0, x1, y1] = viewBox(p.size, p.crop, [this._size.w, this._size.h]);
-    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const [x0, y0, x1, y1] = this.photoBox();
+    const vw = x1 - x0;
+    const vh = y1 - y0;
+    const a = this._size.w / Math.max(1, this._size.h);
+    let w: number, h: number;
+    if (a < 1 || a > vw / vh) [w, h] = [vh * a, vh]; // (upright: full height; wider: bars at the sides)
+    else [w, h] = [vw, vw / a]; // (taller: bars above and below)
+    return { x: x0 + (vw - w) / 2, y: y0 + (vh - h) / 2, w, h };
+  }
+
+  /** A photo: the part of it the panels show (x0, y0, x1, y1, in its
+   *  pixels); markers and links go only there. */
+  photoBox(): [number, number, number, number] {
+    const p = this.photo;
+    if (!p) return [0, 0, 1, 1];
+    return viewBox(p.size, p.crop, [REF_VIEW.w, REF_VIEW.h]);
+  }
+
+  /** Bars over the picture outside the panels' part (a window of another
+   *  shape) - what's there isn't on the panels. */
+  private _photoBars(): unknown {
+    const [x0, y0, x1, y1] = this.photoBox();
+    const c = this._cam;
+    if (c.x >= x0 - 0.5 && c.y >= y0 - 0.5 && c.x + c.w <= x1 + 0.5 && c.y + c.h <= y1 + 0.5) return nothing;
+    const [X0, Y0, X1, Y1] = [c.x - c.w, c.y - c.h, c.x + 2 * c.w, c.y + 2 * c.h];
+    return svg`<path class="photo-bars" fill-rule="evenodd" d=${`M${X0} ${Y0}H${X1}V${Y1}H${X0}Z M${x0} ${y0}H${x1}V${y1}H${x0}Z`}></path>`;
+  }
+
+  /** A point kept inside the panels' part of the photo, `r` in from its edges. */
+  private _inPhoto(x: number, y: number, r = 0): [number, number] {
+    const [x0, y0, x1, y1] = this.photoBox();
+    const rx = Math.min(r, (x1 - x0) / 2);
+    const ry = Math.min(r, (y1 - y0) / 2);
+    return [Math.min(x1 - rx, Math.max(x0 + rx, x)), Math.min(y1 - ry, Math.max(y0 + ry, y))];
   }
 
   private _loadPhoto(): void {
@@ -830,11 +865,10 @@ export class RtMap extends LitElement {
     return a[0] >= c.x && a[0] <= c.x + c.w && a[1] >= c.y && a[1] <= c.y + c.h ? [a[0], a[1]] : undefined;
   }
 
-  /** The Add circle to the pointer (a photo's: kept on the picture). */
+  /** The Add circle to the pointer (a photo's: kept in the panels' part). */
   private _aimAt(cx: number, cy: number): void {
     const [x, y] = this._toMap(cx, cy);
-    const p = this.photo;
-    this._aim = p ? [Math.min(p.size[0], Math.max(0, x)), Math.min(p.size[1], Math.max(0, y))] : [x, y];
+    this._aim = this.photo ? this._inPhoto(x, y) : [x, y];
   }
 
   /** A marker's diameter in map units at the current zoom (markers keep
@@ -1078,12 +1112,14 @@ export class RtMap extends LitElement {
     }
     if (p.moved && this.photo) {
       // a photo: a drag moves along it where the screen shows less than the
-      // picture (a phone upright) - never past its edges
+      // panels' part (a phone upright) - never past that part's edges
       const s = this._scale;
-      const [w, h] = this.photo.size;
+      const [x0, y0, x1, y1] = this.photoBox();
       const c = this._cam;
-      const x = Math.min(Math.max(c.x - (e.clientX - prev.x) * s, 0), Math.max(w - c.w, 0));
-      const y = Math.min(Math.max(c.y - (e.clientY - prev.y) * s, 0), Math.max(h - c.h, 0));
+      const along = (v: number, lo: number, len: number, size: number) =>
+        size >= len ? lo + (len - size) / 2 : Math.min(Math.max(v, lo), lo + len - size);
+      const x = along(c.x - (e.clientX - prev.x) * s, x0, x1 - x0, c.w);
+      const y = along(c.y - (e.clientY - prev.y) * s, y0, y1 - y0, c.h);
       if (Math.abs(x - c.x) > 0.5 || Math.abs(y - c.y) > 0.5) {
         this._cam = { ...c, x, y };
         p.panned = true;
@@ -1110,12 +1146,23 @@ export class RtMap extends LitElement {
     }
     if (!p.marker) return;
     const inSel = this.selectedIds.includes(p.marker.id);
-    this._drag = {
-      ids: inSel ? new Set(this.selectedIds) : new Set([p.marker.id]),
-      dx: Math.round(mx - p.start[0]),
-      dy: Math.round(my - p.start[1]),
-      sel: inSel,
-    };
+    const ids = inSel ? new Set(this.selectedIds) : new Set([p.marker.id]);
+    let dx = mx - p.start[0];
+    let dy = my - p.start[1];
+    if (this.photo) {
+      // (a photo: the dragged ones stay in the panels' part)
+      const moved = this._visibleMarkers().filter((m) => ids.has(m.id));
+      if (moved.length) {
+        const r = this.markerSize() / 2;
+        const b = bbox(moved.map((m) => [m.x, m.y] as [number, number]));
+        const [x0, y0, x1, y1] = this.photoBox();
+        const lo = (min: number, edge: number) => Math.min(0, edge + r - min); // (already outside: not pushed further)
+        const hi = (max: number, edge: number) => Math.max(0, edge - r - max);
+        dx = Math.min(Math.max(dx, lo(b.x0, x0)), hi(b.x1, x1));
+        dy = Math.min(Math.max(dy, lo(b.y0, y0)), hi(b.y1, y1));
+      }
+    }
+    this._drag = { ids, dx: Math.round(dx), dy: Math.round(dy), sel: inSel };
   }
 
   /** Dragging near the map's edge scrolls it that way - faster the closer
@@ -1160,7 +1207,10 @@ export class RtMap extends LitElement {
     }
     if (this.editing && this.placing && !p.marker && !p.moved) {
       // the Link tool: the link goes where the tap was
-      if (e.type !== "pointercancel" && p.start) this._emit("place", { x: p.start[0], y: p.start[1] });
+      if (e.type !== "pointercancel" && p.start) {
+        const [x, y] = this.photo ? this._inPhoto(p.start[0], p.start[1], this.markerSize() / 2) : p.start;
+        this._emit("place", { x, y });
+      }
       return;
     }
     if (this.editing && p.box && !(p.marker && !p.moved)) {
@@ -1393,7 +1443,7 @@ export class RtMap extends LitElement {
         ${svg`
           ${this.photo
             ? this._photoSrc
-              ? svg`<image class="photo" href=${this._photoSrc} x="0" y="0" width=${this.photo.size[0]} height=${this.photo.size[1]} preserveAspectRatio="none"></image>`
+              ? svg`<image class="photo" href=${this._photoSrc} x="0" y="0" width=${this.photo.size[0]} height=${this.photo.size[1]} preserveAspectRatio="none"></image>${this._photoBars()}`
               : nothing
             : planBase(m, { s, focusZone: this._zone, outlineZones: m.generated, vacuum: this.queueView?.vacuum }, c)}
           ${this.queueView ? queueRooms(m, this.queueView) : nothing}
@@ -1736,6 +1786,10 @@ export class RtMap extends LitElement {
     .vzoom rt-roller {
       margin: 0 6px;
       --rt-roller-selected-size: 22px;
+    }
+    .photo-bars {
+      fill: var(--rt-map-bg);
+      pointer-events: none;
     }
     :host {
       display: block;

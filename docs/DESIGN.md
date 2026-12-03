@@ -1387,8 +1387,10 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   are in the picture's pixels, so they stay on what they mark whatever
   part a screen shows.
 - **Never zoomed** (no pinch): a screen shows its view of the photo. So a
-  photo has one marker layer. Where a screen shows less than the picture
-  (a phone upright: the frame's full height, its sides cut), a drag moves
+  photo has one marker layer. The dashboard shows only what the panels
+  show (bars where the window's shape differs), so markers and links are
+  placed and dragged only where a panel shows them. Where a screen shows
+  less (a phone upright: the full height, its sides cut), a drag moves
   along it, never past its edges - in the editor too; a sideways swipe
   goes to the next photo once at the edge (a drag that moved along the
   photo isn't a swipe). The panels' screens are the frame's shape: no
