@@ -309,8 +309,12 @@ async def _photos(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     store.async_changed(("photos",))
     await hass.async_block_till_done()
     # the appliances' own tiles (their entity: Room Tiles' sensor for each)
-    own = {f"<{a['id']}>": next(t.entity for ar_ in store.data.areas for t in ar_.tiles.get("6x3", []) if t.entity and a["id"] in t.entity)
-           for _area, a in APPLIANCES}
+    own = {
+        f"<{a['id']}>": next(
+            t.entity for ar_ in store.data.areas for t in ar_.tiles.get("6x3", []) if t.kind == "appliance" and t.entity and a["id"] in t.entity
+        )
+        for _area, a in APPLIANCES
+    }
     for pid, marks in PHOTO_MARKERS.items():
         markers = [{"entity": own.get(e, e), "x": x, "y": y} for e, x, y in marks]
         links = [{"photo": to, "x": x, "y": y, "label": label} for to, x, y, label in PHOTO_LINKS.get(pid, [])]
