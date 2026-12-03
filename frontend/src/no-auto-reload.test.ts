@@ -12,6 +12,8 @@ const ALLOWED = [
 ];
 // _reload(): the bar's Reload button (checked below to have no other caller)
 const RELOAD_METHOD = /\n  private _reload\(\): void \{\n[\s\S]*?\n  \}\n/;
+// reloadFresh(): the reload itself (checked below: only from a button or _reload)
+const RELOAD_FRESH = /\nasync function reloadFresh\(\): Promise<void> \{\n[\s\S]*?\n\}\n/;
 
 describe("no automatic reload", () => {
   it("location.reload() runs only from the user's own action", () => {
@@ -20,12 +22,21 @@ describe("no automatic reload", () => {
       if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
       readFileSync(join(SRC, f), "utf8")
         .replace(RELOAD_METHOD, "\n")
+        .replace(RELOAD_FRESH, "\n")
         .split("\n")
         .forEach((line, i) => {
           if (line.includes("location.reload(") && !ALLOWED.some((re) => re.test(line))) found.push(`${f}:${i + 1}: ${line.trim()}`);
         });
     }
     expect(found).toEqual([]);
+  });
+
+  it("reloadFresh() runs only from a Reload button", () => {
+    const src = readFileSync(join(SRC, "room-tiles-panel.ts"), "utf8").replace(RELOAD_FRESH, "\n").replace(RELOAD_METHOD, "\n");
+    const lines = src.split("\n").filter((l) => l.includes("reloadFresh("));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).toMatch(/@click=\$\{\(\) => void reloadFresh\(\)\}/);
+    expect(src).not.toMatch(RELOAD_FRESH);
   });
 
   it("the bar's Reload is the only caller of _reload()", () => {

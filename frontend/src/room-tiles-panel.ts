@@ -96,6 +96,18 @@ const ROLLER_GEOMETRY: Record<string, { x: number; w: number; font: number }> = 
   water: { x: 40, w: 70, font: 28 },
 };
 
+/** Reload onto the installed build: this page's code fetched anew first
+ *  (the browser may keep its copy and load that again - its address only
+ *  changes when HA starts). */
+async function reloadFresh(): Promise<void> {
+  try {
+    await fetch(import.meta.url, { cache: "reload" });
+  } catch {
+    /* (offline: the reload still goes) */
+  }
+  location.reload();
+}
+
 // set by build.mjs; compared with the installed version.json
 declare const BUILD_ID: string;
 
@@ -758,7 +770,7 @@ export class RoomTilesPanel extends LitElement {
       url.searchParams.set("open", this._dialog);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     }
-    location.reload();
+    void reloadFresh();
   }
 
   // ---- layout: portrait panning / landscape fit / full screen -----------------
@@ -2576,7 +2588,7 @@ export class RoomTilesPanel extends LitElement {
   protected render(): TemplateResult {
     if (!languageReady()) return html``; // (its first language loading: a blink, never English)
     if (this._error === UPDATED)
-      return this._screen(t("screen.updated"), undefined, html`<button class="screen-btn primary" @click=${() => location.reload()}>${t("screen.reload")}</button>`);
+      return this._screen(t("screen.updated"), undefined, html`<button class="screen-btn primary" @click=${() => void reloadFresh()}>${t("screen.reload")}</button>`);
     if (this._error) return this._screen(t("screen.not_running"), t("screen.not_running_sub"));
     if (!this._doc) return this._screen(t("screen.loading"), undefined, undefined, true);
     const area = this._current;
