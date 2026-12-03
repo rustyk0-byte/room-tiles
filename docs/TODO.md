@@ -292,6 +292,21 @@ settings). Nothing left.
 - Keep in mind: 16-bit sprite sheets (faster drawing, ~3x size) if the asset
   area ever has room.
 
+- **A 7" ESP32-S3 panel: Elecrow CrowPanel Advance 7 (800 x 480 IPS,
+  ESP32-S3 240 MHz, 8 MB PSRAM, 16 MB flash - the round panel's memory).**
+  Get one (V1.4 on sale), then port with the map and room photos:
+  1. Board file: the screen (most likely RGB parallel - check the schematic
+     in Elecrow-RD's CrowPanel-Advance-7 repo), touch at 0x5D (GT911?), the
+     backlight through its STC8H1K28 at 0x30 (V1.2 on: send 0x10 first).
+  2. A test build first, measured on the board: the map's frames per second
+     (the S3 reads its screen from PSRAM all the time - less left for
+     drawing) and a photo's software JPEG decode (no JPEG engine on the S3;
+     ESP-IDF's S3-tuned decoder). Then decide map / photos / tiles only.
+  3. The 800 x 480 layout: ~0.78 of the 1024 x 600 one - one scale for the
+     grid, bar, dialogs and map, smaller fonts; the photo view's size from
+     the screen (PhotoStore W / H).
+  4. Smaller memory budgets than the P4's (map tile pool, photo pictures).
+
 ## 5. Dashboard - later
 
 - **Room photos** (on main, the dashboard's Photos button in a developer build
