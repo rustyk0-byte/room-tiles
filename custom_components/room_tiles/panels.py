@@ -53,7 +53,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
-from .const import DOMAIN, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
+from .const import DOMAIN, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
 from .model import Panel, RoomTilesData
 from .packs import Pack, header as pack_header, pack_file
 
@@ -442,7 +442,7 @@ ROOM_TILES_SERVICES: dict[str, set[str]] = {
 ENTRY_COVERS = ("garage", "gate", "door")  # (rules.ts isEntryCover)
 # tile editing on the panel (its boards only): Room Tiles' own board actions
 EDIT_SERVICES: dict[str, set[str]] = {
-    "set_tile": {"area", "layout", "slot", "entity", "kind"},
+    "set_tile": {"area", "layout", "slot", "entity", "kind", "photo"},
     "clear_tile": {"area", "layout", "slot"},
     "move_tile": {"area", "layout", "from_slot", "to_slot"},
 }
@@ -450,15 +450,15 @@ PANEL_SETTINGS = ("area", "layout", "theme", "language")
 
 
 def board_entities(data: RoomTilesData) -> set[str]:
-    """Entities on the boards of the shown areas and on the maps (markers):
-    all a panel may act on."""
+    """Entities on the boards of the shown areas, on the maps and the room
+    photos (markers): all a panel may act on."""
     out: set[str] = set()
     for a in data.areas:
         if a.hidden:
             continue
         for grid in a.tiles.values():
             out |= {t.entity for t in grid if t.entity}
-    out |= {mk.entity for mk in data.markers if mk.entity}
+    out |= {mk.entity for mk in data.all_markers() if mk.entity}
     return out
 
 
@@ -486,7 +486,13 @@ def check_action(
             # only what the panel's tile picker offers: a catalog entry (its
             # kind the catalog's), or a tile without an entity (Map, blank) -
             # else a placed tile would open any entity to the panel's actions
-            if edit.get("entity"):
+            if edit.get("kind") == KIND_PHOTO:
+                # a Photo tile: one of Room Tiles' photos
+                if data.photo(str(edit.get("photo") or "")) is None:
+                    return f"no photo {edit.get('photo')}"
+                edit.pop("entity", None)
+            elif edit.get("entity"):
+                edit.pop("photo", None)
                 entry = data.catalog.get(str(edit["entity"]))
                 if entry is None:
                     return f"{edit['entity']} isn't in the tile list"

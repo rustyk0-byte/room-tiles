@@ -317,6 +317,16 @@ def test_a_panel_places_only_what_its_tile_picker_offers():
     assert edit(kind="map")[3]["kind"] == "map"
     assert edit()[1] == "set_tile"  # (no entity, no kind: cleared)
     assert isinstance(edit(kind="lock"), str)
+    # a Photo tile: one of Room Tiles' photos (no entity with it)
+    from custom_components.room_tiles import ops
+
+    ops.add_photo(data, "Desk", "photo_a1b2c3d4-0123abcd.jpg", (2048, 1536), "kitchen", photo_id="photo_a1b2c3d4")
+    ok = edit(kind="photo", photo="photo_a1b2c3d4", entity="lock.front_door")
+    assert ok[3] == {"area": "kitchen", "layout": "5x2", "slot": 0, "kind": "photo", "photo": "photo_a1b2c3d4"}
+    assert "no photo" in edit(kind="photo", photo="photo_nope")
+    # a photo's markers may be acted on, like a map's
+    ops.set_markers(data, "photo_a1b2c3d4", [{"entity": "fan.attic", "x": 5, "y": 5}])
+    assert check_action(data, {"service": "fan.toggle", "entity": "fan.attic"}) == ("fan", "toggle", "fan.attic", {})
 
 
 async def test_room_lights_are_the_device_areas_area_lights(hass: HomeAssistant) -> None:
