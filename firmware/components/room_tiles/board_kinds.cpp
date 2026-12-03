@@ -638,15 +638,49 @@ void Board::build_map_(TileView &tv) {
 
 // MIRRORED: frontend/src/room-tiles-panel.ts _renderTile (kind "photo") - a change here must be made there too.
 void Board::build_photo_(TileView &tv) {
-  // a Photo tile: its name; the picture icon in the middle (the photo's own
-  // picture comes later); a tap anywhere opens the photo
+  // a Photo tile: its name; its picture under it (the tile's own size - the
+  // photo's frame in the tile's shape: photos.py view_box), the picture icon
+  // until it's here; a tap anywhere opens the photo
   lv_obj_add_flag(tv.box, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(tv.box, &Board::on_tap_, LV_EVENT_CLICKED, &tv);
-  lv_obj_t *g = lv_label_create(tv.box);
-  lv_label_set_text(g, "\U000F0976");  // mdi:image-outline
-  lv_obj_set_style_text_font(g, tv.big ? this->fonts_.play : this->fonts_.play_s, 0);
-  lv_obj_set_style_text_color(g, lv_color_hex(this->color_("accent", 0x4B9EF3)), 0);
-  lv_obj_align(g, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
+  tv.photo_glyph = lv_label_create(tv.box);
+  lv_label_set_text(tv.photo_glyph, "\U000F0976");  // mdi:image-outline
+  lv_obj_set_style_text_font(tv.photo_glyph, tv.big ? this->fonts_.play : this->fonts_.play_s, 0);
+  lv_obj_set_style_text_color(tv.photo_glyph, lv_color_hex(this->color_("accent", 0x4B9EF3)), 0);
+  lv_obj_align(tv.photo_glyph, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
+  // (sizes in whole 16 px blocks - the JPEG engine's - 10-11 px in from the
+  // sides, under the name: 5x2 198 x 254 -> 176 x 208; 6x3 164 x 173 -> 144 x 128)
+  tv.photo_w = tv.big ? 176 : 144;
+  tv.photo_h = tv.big ? 208 : 128;
+  lv_obj_update_layout(tv.box);
+  const int bw = lv_obj_get_width(tv.box), bh = lv_obj_get_height(tv.box);
+  tv.photo_img = lv_image_create(tv.box);
+  lv_obj_remove_flag(tv.photo_img, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_pos(tv.photo_img, (bw - tv.photo_w) / 2, bh - tv.photo_h - (tv.big ? 8 : 8));
+  if (const lv_image_dsc_t *pic = this->rt_->photos().tile(tv.photo, tv.photo_w, tv.photo_h)) {
+    lv_image_set_src(tv.photo_img, pic);
+    lv_obj_add_flag(tv.photo_glyph, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_add_flag(tv.photo_img, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
+// The Photo tiles' pictures decoded since: shown (their icons go)
+void Board::show_photo_pictures_() {
+  const uint32_t gen = this->rt_->photos().tiles_ready();
+  if (gen == this->photo_gen_)
+    return;
+  this->photo_gen_ = gen;
+  for (auto &tv : this->tiles_) {
+    if (tv.kind != "photo" || tv.photo_img == nullptr || !lv_obj_has_flag(tv.photo_img, LV_OBJ_FLAG_HIDDEN))
+      continue;
+    if (const lv_image_dsc_t *pic = this->rt_->photos().tile(tv.photo, tv.photo_w, tv.photo_h)) {
+      lv_image_cache_drop(pic);
+      lv_image_set_src(tv.photo_img, pic);
+      lv_obj_remove_flag(tv.photo_img, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(tv.photo_glyph, LV_OBJ_FLAG_HIDDEN);
+    }
+  }
 }
 
 }  // namespace esphome::room_tiles

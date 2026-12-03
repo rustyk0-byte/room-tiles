@@ -120,6 +120,9 @@ void PhotoStore::run_() {
         xSemaphoreGive(this->lock_);
         continue;  // (asked again meanwhile: that first)
       }
+      // the board's Photo tiles (each small and quick) before fetching ahead
+      if (this->do_tiles_(url))
+        continue;
       // in the order asked (the neighbours, the photo's links...): one at a
       // time, a new wish first; the cache full of what's asked: the rest
       // waits until it's shown (fetched then)
@@ -211,21 +214,18 @@ static esp_err_t on_header(esp_http_client_event_t *evt) {
   return ESP_OK;
 }
 
-// Fetch a photo's picture into the cache (kept already: nothing to do)
-bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std::string &error) {
-  xSemaphoreTake(this->lock_, portMAX_DELAY);
-  const bool have = this->find_(id) != nullptr;
-  xSemaphoreGive(this->lock_);
-  if (have)
-    return true;
+// One signed download of a picture into memory the JPEG engine reads
+uint8_t *PhotoStore::download_(const std::string &base_url, const std::string &id, const std::string &size, size_t &len,
+                               size_t &cap, std::string &error) {
+  len = cap = 0;
   std::string query;
-  if (sign_request("GET", PHOTO_PATH, "&photo=" + id, nullptr, query) != SignResult::OK) {
+  if (sign_request("GET", PHOTO_PATH, "&photo=" + id + (size.empty() ? "" : "&size=" + size), nullptr, query) !=
+      SignResult::OK) {
     error = "not signed";
-    return false;
+    return nullptr;
   }
   const std::string url = base_url + PHOTO_PATH + query;
   const std::string request_sig = query.substr(query.rfind("&sig=") + 5);
-  const int64_t t0 = esp_timer_get_time();
   esp_http_client_config_t cfg = {};
   cfg.url = url.c_str();
   cfg.timeout_ms = 15000;
@@ -236,7 +236,6 @@ bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std:
   cfg.user_data = this->answer_sig_;
   esp_http_client_handle_t client = esp_http_client_init(&cfg);
   uint8_t *buf = nullptr;
-  size_t len = 0, cap = 0;
   int status = 0;
   if (client == nullptr) {
     error = "client init failed";
@@ -275,9 +274,24 @@ bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std:
     error = "the answer isn't signed by Home Assistant";
   if (!error.empty()) {
     free(buf);
-    ESP_LOGW(TAG, "Photo %s: not fetched (%s)", id.c_str(), error.c_str());
-    return false;
+    ESP_LOGW(TAG, "Photo %s%s%s: not fetched (%s)", id.c_str(), size.empty() ? "" : " ", size.c_str(), error.c_str());
+    return nullptr;
   }
+  return buf;
+}
+
+// Fetch a photo's picture into the cache (kept already: nothing to do)
+bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std::string &error) {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const bool have = this->find_(id) != nullptr;
+  xSemaphoreGive(this->lock_);
+  if (have)
+    return true;
+  const int64_t t0 = esp_timer_get_time();
+  size_t len = 0, cap = 0;
+  uint8_t *buf = this->download_(base_url, id, "", len, cap, error);
+  if (buf == nullptr)
+    return false;
   xSemaphoreTake(this->lock_, portMAX_DELAY);
   if (!this->make_room_(cap, id, false)) {  // (asked ahead, and the cap's full of what's asked first)
     xSemaphoreGive(this->lock_);
@@ -295,19 +309,62 @@ bool PhotoStore::fetch_(const std::string &base_url, const std::string &id, std:
   return true;
 }
 
-// Decode a picture into the one buffer (the JPEG engine: RGB565, as LVGL draws it)
-bool PhotoStore::decode_(const Entry &e, std::string &error) {
-  if (this->engine_ == nullptr) {
-    jpeg_decode_engine_cfg_t ecfg = {};
-    ecfg.intr_priority = 0;
-    ecfg.timeout_ms = 200;
-    jpeg_decoder_handle_t h = nullptr;
-    if (jpeg_new_decoder_engine(&ecfg, &h) != ESP_OK) {
-      error = "no JPEG engine";
-      return false;
-    }
-    this->engine_ = h;
+bool PhotoStore::engine_ready_(std::string &error) {
+  if (this->engine_ != nullptr)
+    return true;
+  jpeg_decode_engine_cfg_t ecfg = {};
+  ecfg.intr_priority = 0;
+  ecfg.timeout_ms = 200;
+  jpeg_decoder_handle_t h = nullptr;
+  if (jpeg_new_decoder_engine(&ecfg, &h) != ESP_OK) {
+    error = "no JPEG engine";
+    return false;
   }
+  this->engine_ = h;
+  return true;
+}
+
+// Decode a picture into `out` (the JPEG engine: RGB565, as LVGL draws it)
+bool PhotoStore::decode_into_(const uint8_t *jpeg, size_t len, uint8_t *out, size_t out_cap, int w, int max_h,
+                              lv_image_dsc_t &dsc, const std::string &what, std::string &error) {
+  if (!this->engine_ready_(error))
+    return false;
+  jpeg_decode_picture_info_t info = {};
+  if (jpeg_decoder_get_info(jpeg, len, &info) != ESP_OK || info.width != (uint32_t) w ||
+      (size_t) w * ((info.height + 15) / 16 * 16) * 2 > out_cap) {
+    error = "not the picture asked for";
+    return false;
+  }
+  jpeg_decode_cfg_t cfg = {};
+  cfg.output_format = JPEG_DECODE_OUT_FORMAT_RGB565;
+  cfg.rgb_order = JPEG_DEC_RGB_ELEMENT_ORDER_BGR;  // (little-endian RGB565: LVGL's)
+  cfg.conv_std = JPEG_YUV_RGB_CONV_STD_BT601;
+  uint32_t got = 0;
+  const int64_t t0 = esp_timer_get_time();
+  const esp_err_t err = jpeg_decoder_process(static_cast<jpeg_decoder_handle_t>(this->engine_), &cfg, jpeg, len, out,
+                                             out_cap, &got);
+  const int64_t us = esp_timer_get_time() - t0;
+  if (err != ESP_OK) {
+    error = esp_err_to_name(err);
+    ESP_LOGW(TAG, "Photo %s: not decoded (%s)", what.c_str(), error.c_str());
+    return false;
+  }
+  dsc = {};
+  dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+  dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+  dsc.header.w = w;
+  dsc.header.h = (uint32_t) std::min<uint32_t>(info.height, (uint32_t) max_h);
+  dsc.header.stride = w * 2;
+  dsc.data = out;
+  dsc.data_size = (uint32_t) w * 2 * dsc.header.h;
+  ESP_LOGI(TAG, "Photo %s decoded: %ux%u in %.1f ms by the JPEG engine (PSRAM free %u KB)", what.c_str(),
+           (unsigned) info.width, (unsigned) info.height, us / 1000.0f,
+           (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+  return true;
+}
+
+// The photo view's picture: into its one buffer
+bool PhotoStore::decode_(const Entry &e, std::string &error) {
   if (this->pixels_ == nullptr) {
     // once, then kept: the photo view's one picture
     jpeg_decode_memory_alloc_cfg_t mem = {};
@@ -318,37 +375,127 @@ bool PhotoStore::decode_(const Entry &e, std::string &error) {
       return false;
     }
   }
-  jpeg_decode_picture_info_t info = {};
-  if (jpeg_decoder_get_info(e.jpeg, e.len, &info) != ESP_OK || info.width != (uint32_t) W || info.height > (uint32_t) ROWS) {
-    error = "not a panel picture";
-    return false;
+  return this->decode_into_(e.jpeg, e.len, this->pixels_, this->pixels_cap_, W, H, this->dsc_, e.id, error);
+}
+
+// ---- Photo tiles --------------------------------------------------------------------
+
+static std::string tile_key(const std::string &id, int w, int h) {
+  return id + "@" + std::to_string(w) + "x" + std::to_string(h);
+}
+
+void PhotoStore::want_tiles(const std::string &base_url, const std::vector<TileWish> &wishes) {
+  if (this->lock_ == nullptr)
+    this->lock_ = xSemaphoreCreateMutex();
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  this->base_url_ = base_url;
+  this->tile_wishes_ = wishes;
+  this->tiles_failed_.clear();  // (asked again: tried again)
+  if (this->tile_wishes_.size() > (size_t) TILE_SLOTS)
+    this->tile_wishes_.resize(TILE_SLOTS);
+  bool missing = false;
+  for (auto &w : this->tile_wishes_) {
+    bool have = false;
+    for (auto &t : this->tiles_)
+      have |= t.ready && t.key == tile_key(w.id, w.w, w.h);
+    missing |= !have;
   }
-  jpeg_decode_cfg_t cfg = {};
-  cfg.output_format = JPEG_DECODE_OUT_FORMAT_RGB565;
-  cfg.rgb_order = JPEG_DEC_RGB_ELEMENT_ORDER_BGR;  // (little-endian RGB565: LVGL's)
-  cfg.conv_std = JPEG_YUV_RGB_CONV_STD_BT601;
-  uint32_t out = 0;
-  const int64_t t0 = esp_timer_get_time();
-  const esp_err_t err = jpeg_decoder_process(static_cast<jpeg_decoder_handle_t>(this->engine_), &cfg, e.jpeg, e.len,
-                                             this->pixels_, this->pixels_cap_, &out);
-  const int64_t us = esp_timer_get_time() - t0;
-  if (err != ESP_OK) {
-    error = esp_err_to_name(err);
-    ESP_LOGW(TAG, "Photo %s: not decoded (%s)", e.id.c_str(), error.c_str());
-    return false;
+  xSemaphoreGive(this->lock_);
+  if (!missing)
+    return;
+  if (this->task_handle_ == nullptr &&
+      xTaskCreatePinnedToCore(&PhotoStore::task_, "rt_photo", 6144, this, 2, &this->task_handle_, 0) != pdPASS) {
+    this->task_handle_ = nullptr;
+    return;
   }
-  this->dsc_ = {};
-  this->dsc_.header.magic = LV_IMAGE_HEADER_MAGIC;
-  this->dsc_.header.cf = LV_COLOR_FORMAT_RGB565;
-  this->dsc_.header.w = W;
-  this->dsc_.header.h = (uint32_t) std::min<uint32_t>(info.height, H);
-  this->dsc_.header.stride = W * 2;
-  this->dsc_.data = this->pixels_;
-  this->dsc_.data_size = (uint32_t) W * 2 * this->dsc_.header.h;
-  ESP_LOGI(TAG, "Photo %s decoded: %ux%u in %.1f ms by the JPEG engine (picture buffer %u KB; PSRAM free %u KB)",
-           e.id.c_str(), (unsigned) info.width, (unsigned) info.height, us / 1000.0f, (unsigned) (this->pixels_cap_ / 1024),
-           (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
-  return true;
+  xTaskNotifyGive(this->task_handle_);
+}
+
+const lv_image_dsc_t *PhotoStore::tile(const std::string &id, int w, int h) const {
+  if (this->lock_ == nullptr)
+    return nullptr;
+  const std::string key = tile_key(id, w, h);
+  const lv_image_dsc_t *out = nullptr;
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  for (auto &t : this->tiles_)
+    if (t.ready && t.key == key)
+      out = &t.dsc;
+  xSemaphoreGive(this->lock_);
+  return out;
+}
+
+// One tile picture the board wants and doesn't have: into a free slot (or
+// one no board shows, used longest ago). True: one was done (more may wait).
+bool PhotoStore::do_tiles_(const std::string &base_url) {
+  xSemaphoreTake(this->lock_, portMAX_DELAY);
+  const std::vector<TileWish> wishes = this->tile_wishes_;
+  xSemaphoreGive(this->lock_);
+  for (const TileWish &w : wishes) {
+    const std::string key = tile_key(w.id, w.w, w.h);
+    if (w.w > TILE_MAX_W || w.h > TILE_MAX_H)
+      continue;
+    xSemaphoreTake(this->lock_, portMAX_DELAY);
+    const bool failed = std::find(this->tiles_failed_.begin(), this->tiles_failed_.end(), key) != this->tiles_failed_.end();
+    xSemaphoreGive(this->lock_);
+    if (failed)
+      continue;
+    xSemaphoreTake(this->lock_, portMAX_DELAY);
+    TilePic *slot = nullptr;
+    bool have = false;
+    for (auto &t : this->tiles_)
+      if (t.key == key) {
+        have = t.ready;
+        slot = &t;
+      }
+    if (!have && slot == nullptr) {
+      // a slot no wish holds: the never-used first, else the one used longest ago
+      for (auto &t : this->tiles_) {
+        bool wished = false;
+        for (auto &o : this->tile_wishes_)
+          wished |= t.key == tile_key(o.id, o.w, o.h);
+        if (!wished && (slot == nullptr || t.used < slot->used))
+          slot = &t;
+      }
+    }
+    if (slot != nullptr && !have) {
+      slot->ready = false;  // (not shown anywhere: it may change now)
+      slot->key = key;
+      slot->used = ++this->tick_;
+    }
+    xSemaphoreGive(this->lock_);
+    if (have)
+      continue;
+    if (slot == nullptr)
+      return false;
+    std::string error;
+    if (slot->px == nullptr) {
+      // the slot's buffer: once, big enough for any tile's picture, then kept
+      jpeg_decode_memory_alloc_cfg_t mem = {};
+      mem.buffer_direction = JPEG_DEC_ALLOC_OUTPUT_BUFFER;
+      slot->px = static_cast<uint8_t *>(jpeg_alloc_decoder_mem((size_t) TILE_MAX_W * TILE_MAX_H * 2, &mem, &slot->cap));
+      if (slot->px == nullptr)
+        return false;
+    }
+    size_t len = 0, cap = 0;
+    uint8_t *jpeg =
+        this->download_(base_url, w.id, std::to_string(w.w) + "x" + std::to_string(w.h), len, cap, error);
+    lv_image_dsc_t dsc{};
+    const bool ok = jpeg != nullptr && this->decode_into_(jpeg, len, slot->px, slot->cap, w.w, w.h, dsc, key, error);
+    free(jpeg);  // (a tile's picture is kept decoded - small - not compressed)
+    xSemaphoreTake(this->lock_, portMAX_DELAY);
+    if (ok && slot->key == key) {
+      slot->dsc = dsc;
+      slot->ready = true;
+    } else if (!ok) {
+      slot->key.clear();
+      this->tiles_failed_.push_back(key);  // (not tried again until the board asks again)
+    }
+    xSemaphoreGive(this->lock_);
+    if (ok)
+      this->tiles_gen_++;
+    return true;
+  }
+  return false;
 }
 
 }  // namespace esphome::room_tiles

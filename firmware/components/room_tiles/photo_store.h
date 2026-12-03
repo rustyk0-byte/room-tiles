@@ -45,6 +45,23 @@ class PhotoStore {
   /// A photo's picture changed (its frame): fetched again when shown.
   void forget(const std::string &id);
 
+  // ---- Photo tiles' pictures: each at its tile's own size, decoded once and
+  // kept in a fixed pool (one per tile a board can hold) - never replaced
+  // while a board shows it
+  static constexpr int TILE_SLOTS = 18;  // (a 6x3 board)
+  static constexpr int TILE_MAX_W = 176, TILE_MAX_H = 208;  // (the biggest: a 5x2 tile's)
+  struct TileWish {
+    std::string id;
+    int w, h;  // (multiples of 16: the JPEG engine's blocks)
+  };
+  /// The pictures the board's Photo tiles show now (fetched and decoded in
+  /// the background; any others in the pool may be replaced).
+  void want_tiles(const std::string &base_url, const std::vector<TileWish> &wishes);
+  /// A Photo tile's picture, once decoded (else nullptr).
+  const lv_image_dsc_t *tile(const std::string &id, int w, int h) const;
+  /// Bumped each time a tile's picture is ready.
+  uint32_t tiles_ready() const { return this->tiles_gen_.load(); }
+
  protected:
   struct Entry {
     std::string id;
@@ -55,7 +72,28 @@ class PhotoStore {
   static void task_(void *arg);
   void run_();
   bool fetch_(const std::string &base_url, const std::string &id, std::string &error);
+  /// One signed download of a picture (`size`: "" = the photo view's) into
+  /// memory the JPEG engine reads; the caller frees it.
+  uint8_t *download_(const std::string &base_url, const std::string &id, const std::string &size, size_t &len,
+                     size_t &cap, std::string &error);
   bool decode_(const Entry &e, std::string &error);
+  /// Decode into `out` (a picture `w` wide, at most `max_h` high); its image in `dsc`.
+  bool decode_into_(const uint8_t *jpeg, size_t len, uint8_t *out, size_t out_cap, int w, int max_h,
+                    lv_image_dsc_t &dsc, const std::string &what, std::string &error);
+  bool engine_ready_(std::string &error);
+  struct TilePic {
+    std::string key;  // "<id>@<w>x<h>"
+    uint8_t *px{nullptr};
+    size_t cap{0};
+    lv_image_dsc_t dsc{};
+    bool ready{false};
+    uint32_t used{0};
+  };
+  TilePic tiles_[TILE_SLOTS];
+  std::vector<TileWish> tile_wishes_;
+  std::vector<std::string> tiles_failed_;
+  std::atomic<uint32_t> tiles_gen_{0};
+  bool do_tiles_(const std::string &base_url);
   Entry *find_(const std::string &id);
   bool make_room_(size_t len, const std::string &id, bool test);
   int rank_(const std::string &id) const;

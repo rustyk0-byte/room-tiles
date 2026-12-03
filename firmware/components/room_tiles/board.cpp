@@ -254,6 +254,14 @@ void Board::build(const PanelModel &model) {
     if (this->editing_)
       this->build_edit_(tv);
   }
+  // the Photo tiles' pictures: fetched and decoded in the background (the
+  // pool keeps what this board shows; any others may go)
+  std::vector<PhotoStore::TileWish> wishes;
+  for (auto &tv : this->tiles_)
+    if (tv.kind == "photo" && !tv.photo.empty())
+      wishes.push_back(PhotoStore::TileWish{tv.photo, tv.photo_w, tv.photo_h});
+  this->rt_->photos().want_tiles(this->rt_->base_url(), wishes);
+  this->photo_gen_ = 0xFFFFFFFF;  // (shown when ready: loop)
   ESP_LOGI(TAG, "Board: %s, %s, %u tiles, built in %u ms", area->name.c_str(), model.layout.c_str(),
            (unsigned) this->tiles_.size(), (unsigned) (millis() - started));
 }
@@ -1404,6 +1412,7 @@ void Board::loop() {
   this->animate_(now);
   this->busy_icons_.animate(now);
   this->popup_busy_.animate(now);
+  this->show_photo_pictures_();
 }
 
 // A tile's timers: held values running out, flashes, waits

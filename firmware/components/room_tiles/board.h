@@ -178,6 +178,9 @@ class Board {
     lv_obj_t *swatch_fill{nullptr};
     std::string name_text;
     std::string photo;      // a Photo tile: its photo
+    lv_obj_t *photo_img{nullptr};    // (its picture, once decoded)
+    lv_obj_t *photo_glyph{nullptr};  // (the picture icon meanwhile)
+    int photo_w{0}, photo_h{0};
     std::string icon_hint;  // from Room Tiles (garage door, the vacuum's maker)
     // disabled in HA, or a script that needs an input: a dimmed card with its
     // name and why - this word's key ("" = a working tile)
@@ -255,6 +258,8 @@ class Board {
   bool draw_vacuum_map_(TileView &tv);
   void build_map_(TileView &tv);
   void build_photo_(TileView &tv);
+  void show_photo_pictures_();  // (the Photo tiles' pictures ready since)
+  uint32_t photo_gen_{0xFFFFFFFF};
   void animate_(uint32_t now);
   bool water_on_(const TileView &tv) const;
   int water_switch_(const TileView &tv) const;  // 0 none, 1 the body, 2 the heater
