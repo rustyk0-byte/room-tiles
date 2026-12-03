@@ -25,9 +25,8 @@ const VIEW_MOVING: [string, string, string][] = [
   ["help.common.pan", "help.common.drag", "help.common.drag"],
   ["help.view_moving.another_map.what", "help.view_moving.another_map.touch", "help.same"],
   ["help.view_moving.more_detail.what", "help.view_moving.more_detail.touch", "help.same"],
-  ["help.view_moving.open_photo.what", "help.view_moving.open_photo.touch", "help.same"], // (room photos: a developer build only)
+  ["help.view_moving.open_photo.what", "help.view_moving.open_photo.touch", "help.same"],
 ];
-const PHOTO_LINK_ROW = "help.view_moving.open_photo.what";
 
 const VIEW_BUTTONS: [string, string][] = [
   ["mdi:fullscreen", "help.common.full_screen_when_it_s_on_the_m"],
@@ -45,7 +44,7 @@ const TILE_CONTROLS: [string, string, string][] = [
   ["help.tile_controls.appliance.what", "help.tile_controls.appliance.touch", "help.common.click_it"],
   ["help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch", "help.common.click_it"],
   ["help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch", "help.common.click_it"],
-  ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.common.click_it"], // (room photos: a developer build only)
+  ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.common.click_it"],
 ];
 
 const TILE_BUTTONS: [string, string][] = [
@@ -53,7 +52,7 @@ const TILE_BUTTONS: [string, string][] = [
   ["mdi:menu-down", "help.tile_buttons.menu_down.text"],
   ["mdi:grid", "help.tile_buttons.grid.text"],
   ["mdi:floor-plan", "help.tile_buttons.floor_plan.text"],
-  ["mdi:image-multiple-outline", "help.tile_buttons.photos.text"], // (room photos: a developer build only, until they're done)
+  ["mdi:image-multiple-outline", "help.tile_buttons.photos.text"],
   ["mdi:lightbulb-group-outline", "help.tile_buttons.lightbulb_group_outline.text"],
   ["mdi:cog", "help.tile_buttons.cog.text"],
 ];
@@ -71,7 +70,7 @@ const BUTTONS: [string, string][] = [
   ["mdi:cursor-default-outline", "help.buttons.cursor_default_outline.text"],
   ["mdi:selection-drag", "help.buttons.selection_drag.text"],
   ["mdi:map-marker-plus-outline", "help.buttons.map_marker_plus_outline.text"],
-  ["mdi:image-outline", "help.buttons.photo_link.text"], // (room photos: a developer build only)
+  ["mdi:image-outline", "help.buttons.photo_link.text"],
   ["mdi:magnify-plus-outline", "help.buttons.magnify_plus_outline.text"],
   ["mdi:undo", "help.buttons.undo.text"],
   ["mdi:content-save-outline", "help.buttons.content_save_outline.text"],
@@ -251,11 +250,8 @@ export class RtMapHelp extends LitElement {
 
   /** the dialog's top edge stays put while its content changes (dialog-pin.ts) */
   readonly dialogPin = new DialogPin(this);
-  static properties = { mode: { type: String }, photos: { type: Boolean } };
+  static properties = { mode: { type: String } };
   mode: HelpMode = "markers";
-  /** room photos shown (a developer build, until they're done): their tiles'
-   *  button, photo links on maps and Add's Photo link in the lists */
-  photos = false;
   private _opened = Date.now();
 
   private _close(): void {
@@ -323,12 +319,12 @@ export class RtMapHelp extends LitElement {
   private _tiles() {
     return html`<div class="list">
       <div class="section">${t("help.section.tiles")}</div>
-      ${this._gestures(TILE_CONTROLS.filter(([what]) => this.photos || what !== "help.tile_controls.photo.what"))}
+      ${this._gestures(TILE_CONTROLS)}
       <div class="hint">${t("help.tiles_hint")}</div>
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${TILE_BUTTONS.filter(([icon]) => this.photos || icon !== "mdi:image-multiple-outline").map(
+        ${TILE_BUTTONS.map(
           ([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`,
         )}
       </div>
@@ -361,7 +357,7 @@ export class RtMapHelp extends LitElement {
 
   /** Getting around a map (a photo link's row: when there are photos). */
   private _moving(): [string, string, string][] {
-    return VIEW_MOVING.filter(([what]) => this.photos || what !== PHOTO_LINK_ROW);
+    return VIEW_MOVING;
   }
 
   private _view() {
@@ -396,7 +392,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${BUTTONS.filter(([icon]) => this.photos || icon !== "mdi:image-outline").map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.selecting")}</div>

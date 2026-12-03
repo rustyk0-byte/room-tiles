@@ -1945,7 +1945,6 @@ export class RoomTilesPanel extends LitElement {
         ${this._me.renderPicker()}
         ${this._mapHelp ? html`<rt-map-help
               mode=${this._vacQueue ? "queue" : this._mapEdit ? "markers" : "view"}
-              .photos=${!!this._doc?.dev_build}
               @close=${() => (this._mapHelp = false)}
               @layer-settings=${() => {
                 this._mapHelp = false;
@@ -2636,8 +2635,8 @@ export class RoomTilesPanel extends LitElement {
                   ? html`<img class="bar-art" alt="" src=${this._art("bar_map")} />`
                   : html`<ha-icon icon="mdi:floor-plan"></ha-icon>`}
               </button>
-              ${this._doc?.dev_build && areaPhotos(this._doc, area.id).length
-                ? // the area's room photos (room photos: in a developer build until they're done)
+              ${areaPhotos(this._doc, area.id).length
+                ? // the area's room photos
                   html`<button class="layout head-btn" title=${t("photos.view")} @click=${() => this._openPhotoView()}>
                     ${hasArt(this.theme, "bar_photos")
                       ? html`<img class="bar-art" alt="" src=${this._art("bar_photos")} />`
@@ -2684,7 +2683,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._mapOpen ? (this._planEdit ? this._renderPlanEditor() : this._renderMapScreen()) : nothing}
       ${this._photoArea ? this._renderPhotoScreen() : nothing}
       ${this._menu ? this._renderMenu() : nothing}
-      ${this._help ? html`<rt-map-help mode=${this._help} .photos=${!!this._doc?.dev_build} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
+      ${this._help ? html`<rt-map-help mode=${this._help} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
       ${this._editSlot !== undefined
         ? html`<rt-tile-editor
             .hass=${this.hass}
@@ -2875,9 +2874,7 @@ export class RoomTilesPanel extends LitElement {
         )}
         ${navRow("mdi:layers-edit", t("menu.layer_editor"), leaving(() => this._openLayerEditor(), !!this._mapEdit))}
         ${navRow("mdi:pencil-ruler", t("menu.map_editor"), leaving(() => this._openMapEditor(), !!this._planEdit))}
-        ${this._doc?.dev_build
-          ? navRow("mdi:image-edit-outline", t("menu.photo_editor"), leaving(() => void this._openPhotoEditor(), !!this._photoArea))
-          : nothing}
+        ${navRow("mdi:image-edit-outline", t("menu.photo_editor"), leaving(() => void this._openPhotoEditor(), !!this._photoArea))}
         ${navRow("mdi:floor-plan", t("areas.title"), open(() => (this._dialog = "areas")))}
         ${navRow(
           "mdi:washing-machine",

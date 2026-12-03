@@ -768,7 +768,7 @@ export class MarkerEditor implements ReactiveController {
               ${this._renderLayerStart(ed)}`
           : nothing}
         <div class="modes" role="toolbar" aria-label=${t("editor.tools")}>
-          ${MARKER_TOOLS.filter((tool) => tool.id !== "link" || this.deps.doc()?.dev_build).map(
+          ${MARKER_TOOLS.map(
             (tool) => html`<button
               class="mode ${this._tool === tool.id ? "on" : ""}"
               title=${t(`layers.tool_${tool.id}`)}

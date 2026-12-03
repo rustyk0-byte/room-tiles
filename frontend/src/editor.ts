@@ -267,9 +267,8 @@ export class RtTileEditor extends LitElement {
             <button class=${target.kind === "map" ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("map")}>
               <ha-icon icon="mdi:floor-plan"></ha-icon> ${t("tile_editor.map")}
             </button>
-            ${this.doc?.dev_build && this.doc.photos?.length
-              ? // (room photos: a developer build only, until they're released)
-                html`<button class=${photoMode ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("photo", undefined, this._tile?.photo)}>
+            ${this.doc?.photos?.length
+              ? html`<button class=${photoMode ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("photo", undefined, this._tile?.photo)}>
                   <ha-icon icon="mdi:image-outline"></ha-icon> ${t("tile_editor.photo")}
                 </button>`
               : nothing}
