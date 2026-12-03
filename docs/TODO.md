@@ -302,6 +302,11 @@ settings). Nothing left.
   settings: heat or chill, the "pump with heater" setting, spa mode on a
   shared system; a press elsewhere on the tile keeps opening the HA Card
   (the heater's thermostat dialog) like now.
+- **Music tile (Music Assistant):** a media player's tile showing what's
+  playing (title, artist; the cover art if it fits the panels) with
+  play / pause and skip (next track); off / idle: the player's name. Music
+  Assistant's players first (any HA media_player should work the same);
+  same on panels and the dashboard, a marker for it on maps / photos.
 - **Device profiles** - only if there's demand (they make setup harder to
   follow): an on / off entity or a standard-phases sensor as hand-added
   fallbacks; a preset `door_states` for a brand that reports its door
