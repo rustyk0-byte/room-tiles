@@ -553,7 +553,7 @@ def set_markers(
     """Replace ALL of a map's markers in one step (the map editor's Save).
     Each item: entity, x, y, layer (default: the map's first), show_name,
     id (kept when given, else a new one). `photos` (given: ALL the photo
-    links on the map, or on the photo `map_id` names): photo, x, y, layer -
+    links on the map, or on the photo `map_id` names): photo, x, y, layer, label -
     kept in each linked photo's `pins`. Validated as a whole."""
     m = data.view(map_id)
     if m is None:
@@ -610,7 +610,8 @@ def _set_photo_links(data: RoomTilesData, view_id: str, links: list[dict]) -> tu
         layer = str(item.get("layer") or "") or view.layers[0].id
         if layer not in layers:
             raise ModelError(f"'{view_id}' has no layer '{layer}'")
-        want[pid] = PhotoPin(map=view_id, x=float(item["x"]), y=float(item["y"]), layer=layer)
+        label = " ".join(str(item.get("label") or "").split())
+        want[pid] = PhotoPin(map=view_id, x=float(item["x"]), y=float(item["y"]), layer=layer, label=label)
     changed = False
     for p in data.photos:
         pins = [pin for pin in p.pins if pin.map != view_id] + ([want[p.id]] if p.id in want else [])

@@ -392,7 +392,7 @@
         },
         "photos": {
           "name": "Liens vers des photos",
-          "description": "Facultatif : tous les liens vers des photos sur la carte ou la photo (chacun : photo, x, y, layer). Non indiqué : ils restent inchangés."
+          "description": "Facultatif : tous les liens vers des photos sur la carte ou la photo (chacun : photo, x, y, layer, label). Non indiqué : ils restent inchangés."
         }
       }
     },

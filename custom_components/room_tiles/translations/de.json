@@ -391,8 +391,8 @@
           "description": "Die vollständige Markierungsliste der Karte."
         },
         "photos": {
-          "name": "Foto-Links",
-          "description": "Optional: alle Foto-Links auf der Karte oder dem Foto (jeweils photo, x, y, layer). Nicht angegeben: Sie bleiben unverändert."
+          "name": "Foto-Verknüpfungen",
+          "description": "Optional: alle Verknüpfungen zu Fotos auf der Karte oder dem Foto (jeweils photo, x, y, layer, label). Nicht angegeben: Sie bleiben unverändert."
         }
       }
     },

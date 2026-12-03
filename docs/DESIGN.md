@@ -1409,13 +1409,16 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   title picks another area's; the Photo editor from there opens on the photo
   on screen and comes back to it. X goes back where the view was opened
   from (the tiles, the map).
-- **Photo links**: a pill with a picture icon and the photo's name (a map
-  link's pill) - a tap or long press opens that photo. The same on a map
-  and on a photo (a doorway into the hall's photo), placed the same way:
-  with the markers (Layer Editor / Photo Editor: Add's "Photo link", then
-  moved, nudged, deleted, undone like a marker; on a map, on a marker
-  layer). One per photo on a map / photo. Kept in the linked photo
-  (`pins`: map = the map's or photo's id, x, y, layer), never on the map -
+- **Photo links**: a pill with a picture icon and its label (none: the
+  photo's name) - a map link's pill; a tap or long press opens that photo.
+  The same on a map and on a photo (a doorway into the hall's photo), and
+  placed as the Map Editor places map links: the Link tool (Layer Editor /
+  Photo Editor) - a tap where it goes puts a link to a photo not linked
+  there yet, selected, back to Select - then its settings: Opens (the
+  photo, by area) and Label. Moved, nudged, deleted, undone like a marker;
+  on a map, on a marker layer. One per photo on a map / photo. Kept in the
+  linked photo (`pins`: map = the map's or photo's id, x, y, layer,
+  label), never on the map -
   an older Room Tiles reading the map wouldn't know a photo; saved with
   the view's markers (`set_markers`' `photos`: all the links on it). A
   removed layer moves its links to the map's first; a removed map or photo

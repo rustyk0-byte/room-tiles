@@ -324,7 +324,7 @@ set_markers:
       selector:
         object:
     photos:
-      example: '[{"photo": "photo_a1b2c3d4", "x": 300, "y": 120, "layer": "house"}]'
+      example: '[{"photo": "photo_a1b2c3d4", "x": 300, "y": 120, "layer": "house", "label": "Hall"}]'
       selector:
         object:
 

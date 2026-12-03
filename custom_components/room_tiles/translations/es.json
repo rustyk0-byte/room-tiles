@@ -392,7 +392,7 @@
         },
         "photos": {
           "name": "Enlaces a fotos",
-          "description": "Opcional: todos los enlaces a fotos del mapa o de la foto (cada uno: photo, x, y, layer). Si no se indica, se mantienen."
+          "description": "Opcional: todos los enlaces a fotos del mapa o de la foto (cada uno: photo, x, y, layer, label). Si no se indica, se mantienen."
         }
       }
     },

@@ -412,6 +412,7 @@ SET_MARKERS_SCHEMA = vol.Schema(
                     vol.Required("x"): _COORD,
                     vol.Required("y"): _COORD,
                     vol.Optional("layer"): cv.string,
+                    vol.Optional("label"): cv.string,
                 },
                 extra=vol.REMOVE_EXTRA,
             )

@@ -1482,6 +1482,8 @@ export class RoomTilesPanel extends LitElement {
               .selectedIds=${me.sel}
               .boxMode=${me.tool === "box"}
               .crosshair=${me.tool === "add"}
+              .placing=${me.tool === "link"}
+              @place=${(e: CustomEvent) => me.place(e.detail.x, e.detail.y)}
               @select=${(e: CustomEvent) => (me.sel = e.detail.ids)}
               @stack=${(e: CustomEvent) => (me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
               @markers-moved=${(e: CustomEvent) => me.moved(e.detail.ids, e.detail.dx, e.detail.dy)}
@@ -1867,6 +1869,8 @@ export class RoomTilesPanel extends LitElement {
           .selectedIds=${this._me.sel}
           .boxMode=${this._me.tool === "box"}
           .crosshair=${this._me.tool === "add"}
+          .placing=${this._me.tool === "link"}
+          @place=${(e: CustomEvent) => this._me.place(e.detail.x, e.detail.y)}
           @crosshair-area=${(e: CustomEvent) => (this._me.crossArea = e.detail.area)}
           @select=${(e: CustomEvent) => (this._me.sel = e.detail.ids)}
           @stack=${(e: CustomEvent) => (this._me.stack = e.detail.ids.length ? e.detail.ids : undefined)}
@@ -4102,12 +4106,6 @@ export class RoomTilesPanel extends LitElement {
       padding: 7px 12px;
       border: 1px solid var(--rt-tile-border);
       background: var(--rt-button);
-    }
-    .pill.icon-text {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      --mdc-icon-size: 18px;
     }
     .pill.primary {
       background: var(--rt-accent);

@@ -298,6 +298,6 @@ export interface PhotoData {
   markers: { id: string; map: string; entity: string; x: number; y: number; layer: string; show_name: boolean }[];
   links: { to: string; at: [number, number]; label: string }[];
   /** the links to this photo on maps and other photos (map: that map / photo) */
-  pins: { map: string; x: number; y: number; layer: string }[];
+  pins: { map: string; x: number; y: number; layer: string; label?: string }[];
   tiles: { area: string; layout: string; slot: number }[];
 }

@@ -99,7 +99,7 @@ describe("placing markers", () => {
     expect(await me.save()).toBe(true);
     expect(calls.map((c) => c.service)).toEqual(["set_markers", "set_map"]);
     expect(calls[0].data.map).toBe("house");
-    expect(calls[0].data.photos).toEqual([{ photo: HALL.id, x: 300, y: 200, layer: "lamps" }]);
+    expect(calls[0].data.photos).toEqual([{ photo: HALL.id, x: 300, y: 200, layer: "lamps", label: "" }]);
     expect(me.session).toBeUndefined(); // (not "stay": the editor ends)
   });
 
@@ -111,7 +111,7 @@ describe("placing markers", () => {
     me.deleteSelected();
     expect(me.session?.draft.map((m) => m.id)).toEqual(["photo:photo_hall0001"]);
     await me.save();
-    expect(calls).toEqual([{ service: "set_markers", data: { map: PHOTO.id, markers: [], photos: [{ photo: HALL.id, x: 2000, y: 700, layer: "house" }] } }]);
+    expect(calls).toEqual([{ service: "set_markers", data: { map: PHOTO.id, markers: [], photos: [{ photo: HALL.id, x: 2000, y: 700, layer: "house", label: "" }] } }]);
   });
 
   it("a photo link moves and goes like a marker: saved as set_markers' photos, apart from the markers", async () => {
@@ -124,6 +124,28 @@ describe("placing markers", () => {
     me.deleteSelected();
     await me.save();
     expect(calls[1].data.photos).toEqual([]);
+  });
+});
+
+describe("the Link tool (the Map Editor's map links' way)", () => {
+  it("a tap puts a link to a photo not linked there yet, selected, back to Select; none left: nothing", async () => {
+    const { me, calls } = editor();
+    me.start({ kind: "map", map: MAP }, "house", false);
+    me.tool = "link";
+    me.place(120.4, 80.6);
+    const link = me.session?.draft.find((m) => m.id === "photo:photo_a1b2c3d4");
+    expect(link).toMatchObject({ photo: PHOTO.id, x: 120, y: 81, layer: "house", label: "" });
+    expect(me.sel).toEqual(["photo:photo_a1b2c3d4"]);
+    expect(me.tool).toBe("select");
+    me.tool = "link";
+    const before = me.session?.draft.length;
+    me.place(10, 10); // (both photos are linked on the map now)
+    expect(me.session?.draft.length).toBe(before);
+    await me.save();
+    expect(calls[0].data.photos).toEqual([
+      { photo: HALL.id, x: 300, y: 200, layer: "lamps", label: "" },
+      { photo: PHOTO.id, x: 120, y: 81, layer: "house", label: "" },
+    ]);
   });
 });
 

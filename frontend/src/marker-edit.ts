@@ -3,8 +3,10 @@
 // draft with undo / redo, select / box / the "Here:" row, drag, nudge,
 // arrange, add with the entity picker, names / state view choices, Save =
 // set_markers (docs/UI.md: undo / redo). Photo links (a pill that opens a
-// photo - the same on maps and photos) are placed here too: markers with
-// `photo` in the draft, saved as set_markers' `photos`. What only a map has stays behind
+// photo - the same on maps and photos) are placed here too, the Map
+// Editor's map links' way: the Link tool, a tap where it goes, then its
+// settings (Opens, Label). Markers with `photo` in the draft, saved as
+// set_markers' `photos`. What only a map has stays behind
 // `view.kind === "map"`: the layer list and "+ Add layer", where a layer
 // starts / ends, and the bounds refit after a save.
 //
@@ -21,7 +23,6 @@ import { areaAt, layersOf, MAX_LAYERS, photoLinkId, photoLinks, type MapData, ty
 import { mergeLayerRanges, mergeMarkers } from "./map-merge";
 import { areaName, fullName } from "./picker";
 import { fitBounds } from "./plan-model";
-import "./photos"; // (<rt-photo-img>: the photo link picker's pictures)
 import { SheetDrag } from "./sheet-drag";
 import type { ThemeName } from "./theme";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
@@ -98,13 +99,14 @@ export interface EditSession {
 }
 
 /** marker editing's tools (the map editor's tool bar, smaller) */
-export type MarkerTool = "select" | "box" | "add";
+export type MarkerTool = "select" | "box" | "add" | "link";
 const ADD_LAYER = "__add_layer"; // the layer list's "+ Add layer" entry
 // (their words: layers.tool_<id> / layers.hint_<id>, read when drawn)
 const MARKER_TOOLS: { id: MarkerTool; icon: string }[] = [
   { id: "select", icon: "mdi:cursor-default-outline" },
   { id: "box", icon: "mdi:selection-drag" },
   { id: "add", icon: "mdi:map-marker-plus-outline" },
+  { id: "link", icon: "mdi:image-outline" }, // (a link to a photo: when there are photos)
 ];
 
 const STORE_NAMES = "room-tiles:marker-names"; // the Names / State choices (this browser)
@@ -157,7 +159,7 @@ export class MarkerEditor implements ReactiveController {
   private _tool: MarkerTool = "select"; // box: a drag draws a selection box; add: the crosshair
   private _crossArea?: string | null; // the area under the Add crosshair
   private _adding = false; // the Add picker
-  private _linking = false; // the photo link picker
+  private _linkNote = false; // the Link tool: no photo left to link to
   private _addArea?: string; // the area the Add picker starts with
   private _pickArea?: string; // the picker's area, as last set by hand (kept while the page is open - other photos and maps too)
   private _names: ViewChoice = viewChoice(STORE_NAMES);
@@ -208,6 +210,7 @@ export class MarkerEditor implements ReactiveController {
   }
   set tool(v: MarkerTool) {
     this._tool = v;
+    this._linkNote = false;
     this.host.requestUpdate();
   }
   set crossArea(v: string | null | undefined) {
@@ -276,7 +279,7 @@ export class MarkerEditor implements ReactiveController {
     this._stack = undefined;
     this._tool = "select";
     this._adding = false;
-    this._linking = false;
+    this._linkNote = false;
     this.host.requestUpdate();
   }
 
@@ -406,7 +409,7 @@ export class MarkerEditor implements ReactiveController {
     // the photo links (a photo deleted meanwhile: its link goes)
     const photos = merged
       .filter((m) => m.photo && doc?.photos?.some((p) => p.id === m.photo))
-      .map((m) => ({ photo: m.photo!, x: Math.round(m.x), y: Math.round(m.y), layer: layerIds.has(m.layer) ? m.layer : firstLayer }));
+      .map((m) => ({ photo: m.photo!, x: Math.round(m.x), y: Math.round(m.y), layer: layerIds.has(m.layer) ? m.layer : firstLayer, label: m.label ?? "" }));
     this._saving = true;
     this.host.requestUpdate();
     try {
@@ -505,22 +508,43 @@ export class MarkerEditor implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  /** Insert a link to `photo` on the dotted circle (one per photo on a map /
-   *  photo): selected; one undo step; the Add tool stays. */
-  private _addLink(photo: string): void {
+  /** The photos a link on this view may open: every other photo, the ones
+   *  already linked here left out (but `keep`'s) - this area's first. */
+  private _linkable(ed: EditSession, keep?: string): PhotoData[] {
+    const doc = this.deps.doc();
+    const linked = new Set(ed.draft.filter((m) => m.photo && m.photo !== keep).map((m) => m.photo));
+    const view = editViewOf(doc, ed.view);
+    const here = view?.kind === "photo" ? view.photo.area : this._crossArea ?? undefined;
+    const list = (doc?.photos ?? []).filter((p) => p.id !== ed.view && !linked.has(p.id));
+    return [...list.filter((p) => p.area === here), ...list.filter((p) => p.area !== here)];
+  }
+
+  /** The Link tool's tap (rt-map "place"): a link to the first photo it may
+   *  open (its settings pick another), selected; back to Select - as the Map
+   *  Editor's Link. One undo step. */
+  place(x: number, y: number): void {
     const ed = this._session;
-    const rtMap = this.deps.rtMap();
-    this._linking = false;
-    if (!ed || this._saving || ed.draft.some((m) => m.photo === photo)) return this.host.requestUpdate();
-    const [x, y] = rtMap?.viewCenter() ?? [0, 0];
-    const view = editViewOf(this.deps.doc(), ed.view);
-    const cam = rtMap?.camera();
-    const box: [number, number, number, number] | undefined =
-      view?.kind === "photo" && cam ? [cam.x, cam.y, cam.x + cam.w, cam.y + cam.h] : view?.kind === "map" ? view.map.bounds : undefined;
-    const [[px, py]] = box ? fitInside([[x, y]], box, (rtMap?.markerSize() ?? 0) / 2) : [[x, y]];
-    const id = photoLinkId(photo);
-    this.change((d) => [...d, { id, map: ed.view, entity: "", x: Math.round(px), y: Math.round(py), layer: ed.layer, show_name: true, photo }]);
+    if (!ed || this._tool !== "link" || this._saving) return;
+    const photo = this._linkable(ed)[0];
+    if (!photo) {
+      this._linkNote = true;
+      this.host.requestUpdate();
+      return;
+    }
+    const id = photoLinkId(photo.id);
+    this.change((d) => [...d, { id, map: ed.view, entity: "", x: Math.round(x), y: Math.round(y), layer: ed.layer, show_name: true, photo: photo.id, label: "" }]);
     this._sel = [id];
+    this._stack = [id];
+    this._tool = "select";
+    this.host.requestUpdate();
+  }
+
+  /** A link's settings: the photo it opens (its id goes with it). */
+  private _setLinkPhoto(id: string, photo: string): void {
+    const next = photoLinkId(photo);
+    this.change((d) => d.map((m) => (m.id === id ? { ...m, id: next, photo } : m)));
+    this._sel = this._sel.map((x) => (x === id ? next : x));
+    this._stack = this._stack?.map((x) => (x === id ? next : x));
     this.host.requestUpdate();
   }
 
@@ -532,7 +556,7 @@ export class MarkerEditor implements ReactiveController {
 
   /** A marker's name in the editor: its entity's, a photo link's photo's. */
   private _label(m: MapMarker): string {
-    return m.photo ? this.deps.doc()?.photos?.find((p) => p.id === m.photo)?.name ?? "" : this._name(m.entity);
+    return m.photo ? m.label || (this.deps.doc()?.photos?.find((p) => p.id === m.photo)?.name ?? "") : this._name(m.entity);
   }
 
   private _renderNudge(): TemplateResult {
@@ -609,6 +633,7 @@ export class MarkerEditor implements ReactiveController {
               </select>
             </div>`
           : nothing}
+        ${one?.photo ? this._renderLinkFields(ed, one) : nothing}
         ${links
           ? nothing
           : html`<div class="setting">
@@ -748,7 +773,7 @@ export class MarkerEditor implements ReactiveController {
               ${this._renderLayerStart(ed)}`
           : nothing}
         <div class="modes" role="toolbar" aria-label=${t("editor.tools")}>
-          ${MARKER_TOOLS.map(
+          ${MARKER_TOOLS.filter((tool) => tool.id !== "link" || (this.deps.doc()?.photos ?? []).some((p) => p.id !== ed.view)).map(
             (tool) => html`<button
               class="mode ${this._tool === tool.id ? "on" : ""}"
               title=${t(`layers.tool_${tool.id}`)}
@@ -816,26 +841,18 @@ export class MarkerEditor implements ReactiveController {
               ];
             })()}</span>
           </span>`
-        : html`<span class="hint">${t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
+        : html`<span class="hint">${this._linkNote ? t("layers.no_photo_to_link") : t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
       ${adding
         ? html`<span class="area-at">${area ? areaName(hass, this.deps.doc(), area) : t("layers.no_area_here")}</span>
             <button class="pill primary" @click=${() => this._startAdd(view)}>${t("layers.insert_here")}</button>
-            ${(this.deps.doc()?.photos ?? []).some((p) => p.id !== ed.view)
-              ? html`<button class="pill icon-text" title=${t("photos.add_link_tip")} @click=${() => {
-                  this._linking = true;
-                  this.host.requestUpdate();
-                }}>
-                  <ha-icon icon="mdi:image-outline"></ha-icon> ${t("photos.add_link")}
-                </button>`
-              : nothing}`
+`
         : nothing}
     </div>`;
   }
 
-  /** Add's entity picker, or the photo link picker (while open). */
+  /** Add's entity picker (while open). */
   renderPicker(): TemplateResult | typeof nothing {
     const ed = this._session;
-    if (ed && this._linking) return this._renderLinkPicker(ed);
     if (!this._adding || !ed) return nothing;
     return html`<rt-entity-picker
       .hass=${this.deps.hass()}
@@ -852,33 +869,36 @@ export class MarkerEditor implements ReactiveController {
     ></rt-entity-picker>`;
   }
 
-  /** Add's Photo link: every photo by area - the area here first (a photo's,
-   *  or the room's under the circle); the one being edited left out, one
-   *  already linked here can't be picked again. */
-  private _renderLinkPicker(ed: EditSession): TemplateResult {
+  /** A photo link's settings, the Map Editor's link fields: Opens (the
+   *  photos by area; one already linked here can't be picked) and Label
+   *  (none: the photo's name). */
+  private _renderLinkFields(ed: EditSession, link: MapMarker): TemplateResult {
     const doc = this.deps.doc();
-    const close = () => {
-      this._linking = false;
-      this.host.requestUpdate();
-    };
-    const view = editViewOf(doc, ed.view);
-    const here = view?.kind === "photo" ? view.photo.area : this._crossArea ?? undefined;
-    const areas = [...(doc?.areas ?? [])].sort((a, b) => (a.id === here ? -1 : b.id === here ? 1 : 0));
-    const linked = new Set(ed.draft.filter((m) => m.photo).map((m) => m.photo));
+    const photos = this._linkable(ed, link.photo);
+    const areas = [...new Set(photos.map((p) => p.area))];
+    const name = doc?.photos?.find((p) => p.id === link.photo)?.name ?? "";
     return html`
-      <div class="scrim" style="z-index:6" @click=${close}></div>
-      <div class="picker" style="z-index:7" role="dialog" aria-label=${t("photos.add_link")}>
-        ${areas.map((a) => {
-          const list = (doc?.photos ?? []).filter((p) => p.area === a.id && p.id !== ed.view);
-          if (!list.length) return nothing;
-          return html`<div class="pick-head">${a.name}</div>
-            ${list.map(
-              (p) => html`<button class="pick photo" title=${p.name} ?disabled=${linked.has(p.id)} @click=${() => this._addLink(p.id)}>
-                <rt-photo-img .hass=${this.deps.hass()} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
-                <span>${linked.has(p.id) ? t("photos.linked_here", { name: p.name }) : p.name}</span>
-              </button>`,
-            )}`;
-        })}
+      <div class="setting">
+        <span class="label">${t("editor.opens")}</span>
+        <select @change=${(e: Event) => this._setLinkPhoto(link.id, (e.target as HTMLSelectElement).value)}>
+          ${areas.map(
+            (a) => html`<optgroup label=${areaName(this.deps.hass(), doc, a)}>
+              ${photos.filter((p) => p.area === a).map((p) => html`<option value=${p.id} ?selected=${p.id === link.photo}>${p.name}</option>`)}
+            </optgroup>`,
+          )}
+        </select>
+      </div>
+      <div class="setting">
+        <span class="label">${t("editor.label")}</span>
+        <input
+          type="text"
+          placeholder=${name}
+          .value=${link.label ?? ""}
+          @change=${(e: Event) => {
+            const label = (e.target as HTMLInputElement).value.trim();
+            this.change((d) => d.map((m) => (m.id === link.id ? { ...m, label } : m)));
+          }}
+        />
       </div>
     `;
   }

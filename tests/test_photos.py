@@ -176,8 +176,8 @@ def test_links_and_pins_follow_what_they_point_at() -> None:
     ops.set_photo(data, "photo_a", {"links": [{"to": "house", "at": [10, 10]}]})
     # photo links: set with a view's markers, kept in the linked photo's pins
     ops.set_markers(data, "house", [], photos=[{"photo": "photo_a", "x": 50, "y": 50}])
-    ops.set_markers(data, "photo_b", [], photos=[{"photo": "photo_a", "x": 900, "y": 400}])
-    assert [(p.map, p.layer) for p in data.photo("photo_a").pins] == [("house", "house"), ("photo_b", "house")]
+    ops.set_markers(data, "photo_b", [], photos=[{"photo": "photo_a", "x": 900, "y": 400, "label": "  Back to  the desk "}])
+    assert [(p.map, p.layer, p.label) for p in data.photo("photo_a").pins] == [("house", "house", ""), ("photo_b", "house", "Back to the desk")]
     data.validate()
     work = RoomTilesData.from_dict(data.as_dict())  # (as a service: a copy, refused whole)
     with pytest.raises(ModelError):

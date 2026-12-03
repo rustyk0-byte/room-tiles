@@ -494,7 +494,8 @@ PHOTO_FILE = re.compile(r"^[a-z0-9_]+-[0-9a-f]{8}\.jpg$")  # (photos.py names th
 @dataclass
 class PhotoPin:
     """A link to the photo on a map or on another photo (`map`: that map's
-    or photo's id): a pill with the photo's name - a tap opens the photo.
+    or photo's id): a pill with its `label` (none: the photo's name) - a tap
+    opens the photo.
     The same on maps and photos; placed with the markers (on a map's marker
     `layer`; a photo's: its one). At most one per map / photo."""
 
@@ -502,6 +503,7 @@ class PhotoPin:
     x: float
     y: float
     layer: str = LAYER_HOUSE
+    label: str = ""
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> PhotoPin:
@@ -510,10 +512,11 @@ class PhotoPin:
             x=_num(_req(d, "x", (int, float))),
             y=_num(_req(d, "y", (int, float))),
             layer=str(d.get("layer") or LAYER_HOUSE),
+            label=str(d.get("label") or ""),
         )
 
     def as_dict(self) -> dict[str, Any]:
-        return {"map": self.map, "x": self.x, "y": self.y, "layer": self.layer}
+        return {"map": self.map, "x": self.x, "y": self.y, "layer": self.layer, "label": self.label}
 
 
 @dataclass

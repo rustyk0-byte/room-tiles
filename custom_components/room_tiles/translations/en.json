@@ -344,7 +344,7 @@
         },
         "photos": {
           "name": "Photo links",
-          "description": "Optional: all photo links on the map or photo (each: photo, x, y, layer). Not given: they stay as they are."
+          "description": "Optional: all photo links on the map or photo (each: photo, x, y, layer, label). Not given: they stay as they are."
         }
       }
     },

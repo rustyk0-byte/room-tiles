@@ -391,8 +391,8 @@
           "description": "De volledige markeringslijst van de kaart."
         },
         "photos": {
-          "name": "Fotolinks",
-          "description": "Optioneel: alle fotolinks op de kaart of foto (elk: photo, x, y, layer). Niet opgegeven: ze blijven zoals ze zijn."
+          "name": "Koppelingen naar foto's",
+          "description": "Optioneel: alle koppelingen naar foto's op de kaart of foto (elk: photo, x, y, layer, label). Niet opgegeven: ze blijven zoals ze zijn."
         }
       }
     },

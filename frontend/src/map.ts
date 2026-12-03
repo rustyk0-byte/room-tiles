@@ -91,10 +91,12 @@ export interface MapMarker {
   y: number;
   layer: string;
   show_name: boolean;
-  /** a photo link (no entity): this photo opens - a pill with its name.
+  /** a photo link (no entity): this photo opens - a pill with `label` (none:
+   *  the photo's name).
    *  Kept in that photo's `pins`; here a marker so placing it is placing a
    *  marker (marker-edit.ts). id: photoLinkId */
   photo?: string;
+  label?: string;
 }
 
 /** A photo link's marker id on a map / photo (one per photo there). */
@@ -112,7 +114,17 @@ export function photoLinks(doc: RoomTilesDoc | undefined, view: string): MapMark
     out = doc.photos.flatMap((p) =>
       (p.pins ?? [])
         .filter((pin) => pin.map === view)
-        .map((pin) => ({ id: photoLinkId(p.id), map: view, entity: "", x: pin.x, y: pin.y, layer: pin.layer ?? "house", show_name: true, photo: p.id })),
+        .map((pin) => ({
+          id: photoLinkId(p.id),
+          map: view,
+          entity: "",
+          x: pin.x,
+          y: pin.y,
+          layer: pin.layer ?? "house",
+          show_name: true,
+          photo: p.id,
+          label: pin.label ?? "",
+        })),
     );
     byView.set(view, out);
   }
@@ -447,6 +459,7 @@ export class RtMap extends LitElement {
     selectedIds: { attribute: false },
     boxMode: { type: Boolean },
     crosshair: { type: Boolean },
+    placing: { type: Boolean },
     remember: { type: Boolean },
     startView: { attribute: false },
     _drag: { state: true },
@@ -499,6 +512,9 @@ export class RtMap extends LitElement {
    *  middle of the view, or where it was tapped; "crosshair-area" {area}
    *  says when the area under it changes */
   crosshair = false;
+  /** marker editing's Link tool: a tap on the map / photo (not on a marker)
+   *  says where ("place" {x, y}, in its units) */
+  placing = false;
   /** this visit saves where the map is left (opened from the area picker -
    *  not from a Map tile) */
   remember = true;
@@ -1127,6 +1143,11 @@ export class RtMap extends LitElement {
       if (e.type !== "pointercancel") this._aimAt(p.x, p.y);
       return;
     }
+    if (this.editing && this.placing && !p.marker && !p.moved) {
+      // the Link tool: the link goes where the tap was
+      if (e.type !== "pointercancel" && p.start) this._emit("place", { x: p.start[0], y: p.start[1] });
+      return;
+    }
     if (this.editing && p.box && !(p.marker && !p.moved)) {
       const box = this._box;
       this._box = undefined;
@@ -1214,7 +1235,7 @@ export class RtMap extends LitElement {
       .map((mk) => {
         if (!mk.photo) return { id: mk.id, d: Math.hypot(mk.x - p[0], mk.y - p[1]) };
         // a photo link: anywhere on its pill
-        const { w, h } = linkPill(this._photoName(mk.photo));
+        const { w, h } = linkPill(mk.label || this._photoName(mk.photo));
         const inside = Math.abs(mk.x - p[0]) <= (w / 2) * s && Math.abs(mk.y - p[1]) <= (h / 2) * s;
         return { id: mk.id, d: inside ? Math.abs(mk.y - p[1]) : Infinity };
       })
@@ -1565,7 +1586,7 @@ export class RtMap extends LitElement {
    *  same on maps and photos); placed and moved like a marker. */
   private _renderPhotoLink(mk: MapMarker, s: number, ghost: boolean) {
     const p = this.doc?.photos?.find((x) => x.id === mk.photo);
-    const name = p?.name ?? "";
+    const name = mk.label || (p?.name ?? "");
     const { w, h } = linkPill(name);
     const area = p ? this.doc?.areas.find((a) => a.id === p.area)?.name : undefined;
     const icon = 18 * s;
@@ -1590,7 +1611,7 @@ export class RtMap extends LitElement {
         else this._goPhoto(mk.photo!);
       }}
     >
-      <title>${area ? `${area} · ${name}` : name}</title>
+      <title>${area ? `${area} · ${p?.name ?? ""}` : p?.name ?? ""}</title>
       <rect x=${(-w / 2) * s} y=${(-h / 2) * s} width=${w * s} height=${h * s} rx=${(h / 2) * s}></rect>
       <svg x=${(-w / 2 + 10) * s} y=${-icon / 2} width=${icon} height=${icon} viewBox="0 0 24 24"><path d=${mdiImageOutline}></path></svg>
       <text x=${10 * s} font-size=${13 * s}>${name}</text>
