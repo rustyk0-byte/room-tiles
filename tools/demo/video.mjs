@@ -5,8 +5,8 @@
 //
 //   node tools/demo/video.mjs <demo url, ending in /> <out dir>
 //
-// Needs Playwright (as screenshots.mjs) and ffmpeg. Writes <out>/photos.mp4,
-// photos.webm and photos-poster.jpg. The spots tapped are the demo house's
+// Needs Playwright (as screenshots.mjs) and ffmpeg. Writes <out>/photos.mp4
+// and photos.webm (the page's poster: screenshots.mjs's photo.jpg). The spots tapped are the demo house's
 // markers and links (tools/demo/make_demo.py PHOTO_MARKERS / PHOTO_LINKS).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -163,8 +163,5 @@ const ff = (...args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f"
 const vf = `fps=30,scale=${SIZE.width}:${SIZE.height}:flags=lanczos,format=yuv420p`;
 ff("-vf", vf, "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-movflags", "+faststart", "-an", join(out, "photos.mp4"));
 ff("-vf", vf, "-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0", "-row-mt", "1", "-an", join(out, "photos.webm"));
-// the poster: a frame from the photo view (before anything plays)
-const poster = frames.find((f) => f.t - frames[0].t > 4.2) ?? frames[0];
-writeFileSync(join(out, "photos-poster.jpg"), Buffer.from(poster.data, "base64"));
 rmSync(tmp, { recursive: true, force: true });
 console.log(`photos.mp4, photos.webm: ${frames.length} frames, ${(frames.at(-1).t - frames[0].t).toFixed(1)} s`);
