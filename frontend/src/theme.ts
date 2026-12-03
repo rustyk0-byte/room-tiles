@@ -70,6 +70,7 @@ export const OFF_ART: Record<ThemeName, readonly string[]> = DATA.offArt;
  *  as a picture.
  *    bar_area_lights (+ _off)  the top bar's Area Lights
  *    bar_map                   the top bar's Map
+ *    bar_photos                the top bar's Photos (room photos)
  *    tile_map                  the Map tile's picture
  *    run_gift                  the scene / script tiles' play button
  *    icon_settings             the gear */

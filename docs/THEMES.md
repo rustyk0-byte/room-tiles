@@ -122,6 +122,7 @@ Without one, the button shows its plain symbol.
 |---|---|---|
 | `bar_grid` | any (see [Top bar](#top-bar)) | the top bar's "more tiles" button |
 | `bar_map` | any | the top bar's Map button |
+| `bar_photos` | any | the top bar's Photos button |
 | `bar_area_lights` (+ `_off`) | any | the top bar's lights button |
 | `bar_help` | any | the top bars' Help button |
 | `tile_map`, `tile_map_s` | 76×58, 52×40 | the Map tile, on big and small tiles |
@@ -130,7 +131,7 @@ Without one, the button shows its plain symbol.
 
 ### Top bar
 
-The top bars' buttons - `bar_grid`, `bar_map`, `bar_area_lights` (and its
+The top bars' buttons - `bar_grid`, `bar_map`, `bar_photos`, `bar_area_lights` (and its
 `_off`), `bar_help` and the gear `icon_settings` - all come out the **same
 size**, on the dashboard and on the panels, and the same size as the plain
 symbols beside them. Draw them at **any size** (up to 2048 px a side): the build trims the empty

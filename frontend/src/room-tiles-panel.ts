@@ -2630,7 +2630,9 @@ export class RoomTilesPanel extends LitElement {
               ${this._doc?.dev_build && areaPhotos(this._doc, area.id).length
                 ? // the area's room photos (room photos: in a developer build until they're done)
                   html`<button class="layout head-btn" title=${t("photos.view")} @click=${() => this._openPhotoView()}>
-                    <ha-icon icon="mdi:image-multiple-outline"></ha-icon>
+                    ${hasArt(this.theme, "bar_photos")
+                      ? html`<img class="bar-art" alt="" src=${this._art("bar_photos")} />`
+                      : html`<ha-icon icon="mdi:image-multiple-outline"></ha-icon>`}
                   </button>`
                 : nothing}
               <!-- MIRRORED: firmware/components/room_tiles/board.cpp paint_clock (the panels' top-bar time) - a change here must be made there too. -->

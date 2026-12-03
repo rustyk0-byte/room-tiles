@@ -27,7 +27,7 @@ from . import fmt
 # same as a theme that comes with Room Tiles (none starts with it)
 PREFIX = "user:"
 # MIRRORED: frontend/theme-data.mjs BUTTONS (the buttons a theme may draw) - a change here must be made there too.
-BUTTONS = ("bar_grid", "bar_area_lights", "bar_map", "bar_help", "tile_map", "run_gift", "icon_settings")
+BUTTONS = ("bar_grid", "bar_area_lights", "bar_map", "bar_photos", "bar_help", "tile_map", "run_gift", "icon_settings")
 BUILDER = 1  # (bump when the build's output changes: every installed theme builds again)
 ZIP_MAX_BYTES = 64 * 1024 * 1024  # a theme zip, unpacked
 ZIP_MAX_FILES = 2000

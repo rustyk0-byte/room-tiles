@@ -371,7 +371,7 @@ def pack(kind: int, ident: str, entries: list[tuple[str, int, int, int, int, int
 # draws the 6x3 sizes (_s, _65), the map's markers (_mk, _30, the Map
 # button), the tile picker's icons (_m) or the wall panels' large clock (_l)
 ROUND_SKIP_ENDINGS = ("_s", "_s_off", "_m", "_mk", "_mk_off", "_30", "_65", "_l")
-ROUND_SKIP = {"bar_map", "bar_grid", "bar_grid_plain", "bar_help"}
+ROUND_SKIP = {"bar_map", "bar_photos", "bar_grid", "bar_grid_plain", "bar_help"}
 ROUND_KEEP = {"icon_settings_s"}  # (its settings button: board_strip.cpp)
 
 

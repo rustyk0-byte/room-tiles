@@ -394,6 +394,27 @@ def cottage(w, h):
          '</g>')
     return svg(b, w, h)
 
+# ---- Photos (room photos): two brass picture frames, a holly sprig on the front one ----
+def frames(w, h):
+    sx, sy = w / 304, h / 232
+    b = (f'<g transform="scale({sx},{sy})">'
+         # the one behind: a winter sunset over the hills
+         f'<rect x="124" y="10" width="170" height="140" rx="10" fill="url(#brassV)" {BR}/>'
+         f'<rect x="142" y="28" width="134" height="104" fill="url(#pane)" {OUT}/>'
+         '<path d="M142,132 L142,104 C170,88 196,96 214,106 C236,92 258,94 276,100 L276,132 Z" fill="url(#ivory)"/>'
+         # the front one: a stone cottage on a snowy night, its window lit
+         f'<rect x="10" y="62" width="190" height="162" rx="10" fill="url(#brassV)" {BR}/>'
+         f'<rect x="30" y="82" width="150" height="122" fill="url(#night)" {OUT}/>'
+         '<circle cx="152" cy="104" r="9" fill="#FFF3C4" opacity="0.9"/>'
+         '<path d="M30,204 L30,178 C64,164 120,166 180,176 L180,204 Z" fill="url(#ivory)"/>'
+         f'<path d="M62,186 L62,146 L98,120 L134,146 L134,186 Z" fill="url(#stone)" {OUT}/>'
+         '<path d="M56,150 L98,116 L140,150" fill="none" stroke="#5E2B22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'
+         f'<rect x="72" y="152" width="20" height="18" rx="2" fill="url(#pane)" {OUT}/>'
+         f'<path d="M106,186 L106,162 C106,152 122,152 122,162 L122,186 Z" fill="url(#velvet)" {OUT}/>'
+         '</g>'
+         + sprig(52 * sx, 72 * sy, 0.75 * min(sx, sy), -10))
+    return svg(b, w, h)
+
 # ---- the run button: a brass lantern, lit ----
 def lantern(w=240):
     s = w / 240
@@ -516,6 +537,7 @@ ART = {
     "icon_ac": thermometer, "icon_dishwasher": plate, "icon_laundry": turtleneck,
     "icon_robot_vacuum": vacuum, "icon_matic": matic,
     "icon_pool": pool, "icon_spa": spa, "icon_script": scroll, "icon_settings": gear,
+    "bar_photos": lambda: frames(304, 232),
     "bar_map": lambda: cottage(304, 232), "tile_map": lambda: cottage(304, 232), "tile_map_s": lambda: cottage(208, 160),
     "run_gift": lambda: lantern(240), "run_gift_s": lambda: lantern(164),
     "knob_switch": lambda: knob(120), "knob_grip_v": lambda: knob(160),

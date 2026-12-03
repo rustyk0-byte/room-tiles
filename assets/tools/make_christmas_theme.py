@@ -1112,6 +1112,40 @@ def gingerbread_house(size: tuple[int, int] = (44, 34)) -> Image.Image:
     return c.out(size=size)
 
 
+def photo_frames(size: tuple[int, int] = (44, 34)) -> Image.Image:
+    """Photos (room photos): two gold picture frames, the front one a snowy
+    night with a little pine, a holly sprig on its corner - the top bar's
+    button (drawn in 44 x 34 units)."""
+    c = Canvas(44, 34, ss=max(SS, round(SS * size[0] / 44)))
+    back = c.layer()
+    back.rect(14, 2.5, 41.5, 23.5, fill=GOLD_DK, radius=1.2)  # the one behind
+    back.rect(16.6, 5.1, 38.9, 20.9, fill=(150, 196, 228, 255))  # a winter day
+    back.poly([(16.6, 20.9), (16.6, 16.5), (24, 13.5), (32, 16), (38.9, 14.5), (38.9, 20.9)], fill=WHITE)
+    back.outlined(0.9)
+    c.paste(back)
+    f = c.layer()
+    f.rect(2.5, 9, 31.5, 31.5, fill=GOLD, radius=1.2)  # the front frame
+    f.outlined(0.9)
+    d = f.layer()
+    d.rect(5.2, 11.7, 28.8, 28.8, fill=(36, 52, 96, 255))  # a night sky
+    for x, y in ((9, 15), (15, 13.6), (24.5, 15.4), (20, 18)):
+        d.ellipse(x, y, 0.55, fill=WHITE)  # stars
+    # snowy hills, inside the picture
+    def hill(x0, x1, top, base, color):
+        pts = [(x0 + (x1 - x0) * i / 24, base - (base - top) * math.sin(math.pi * i / 24)) for i in range(25)]
+        d.poly(pts + [(x1, 28.8), (x0, 28.8)], fill=color)
+
+    hill(5.2, 28.8, 21.0, 28.8, (232, 238, 246, 255))
+    hill(5.2, 22.0, 22.5, 28.8, WHITE)
+    d.poly([(20.5, 14.5), (16.2, 25.5), (24.8, 25.5)], fill=GREEN)  # a little pine
+    d.rect(19.8, 25.5, 21.2, 27.2, fill=(110, 60, 28, 255))
+    d.rect(5.2, 11.7, 28.8, 28.8, outline=GOLD_DK, width=0.7)
+    f.paste(d)
+    c.paste(f)
+    holly(c, 7.0, 10.0, 0.6, rot=-30, berries=2)
+    return c.out(size=size)
+
+
 def gift(size: int) -> Image.Image:
     """Scene / script tiles' play button: a present to open (white box, red
     ribbon - it reads on the teal, the orange and the gray)."""
@@ -1598,6 +1632,7 @@ def main() -> None:
         ui / "bar_area_lights.png": lambda: c8_string(True),
         ui / "bar_area_lights_off.png": lambda: c8_string(False),
         ui / "bar_map.png": gingerbread_house,
+        ui / "bar_photos.png": photo_frames,
         ui / "tile_map.png": lambda: gingerbread_house((76, 58)),
         ui / "tile_map_s.png": lambda: gingerbread_house((52, 40)),
         ui / "run_gift.png": lambda: gift(60),

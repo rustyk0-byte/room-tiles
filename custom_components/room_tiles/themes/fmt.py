@@ -104,7 +104,7 @@ def colours(doc: dict, base: dict) -> dict[str, str]:
 # than a symbol: a drawing reads smaller than a clean glyph.
 # MIRRORED: frontend/src/room-tiles-panel.ts .bar-art (BAR_BOX_WEB / 2 in CSS px) and
 # firmware/components/room_tiles/board.cpp (the bar buttons) - a change here must be made there too.
-BAR_ART = ("bar_grid", "bar_map", "bar_area_lights", "bar_area_lights_off", "bar_help", "icon_settings")
+BAR_ART = ("bar_grid", "bar_map", "bar_photos", "bar_area_lights", "bar_area_lights_off", "bar_help", "icon_settings")
 BAR_BOX_PANEL = (32, 26)  # panel px
 BAR_BOX_WEB = (48, 40)  # px - shown at 24 x 20 CSS px (sharp on 2x screens)
 # a picture fitted with another's scale and trim: its on / off pair never jumps
