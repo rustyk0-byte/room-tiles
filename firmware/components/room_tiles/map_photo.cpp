@@ -50,6 +50,7 @@ void MapView::show_root_() {
   lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
 }
 
+#if USE_ROOM_TILES_PHOTOS
 void MapView::open_photo(const PanelModel &model, const std::string &photo_id, const std::string &area) {
   if (this->parent_ == nullptr || model.photos.empty())
     return;
@@ -384,5 +385,16 @@ void MapView::open_photo_list_() {
   if (scrolls)
     dragbar_attach(this->rooms_scrim_, list, this->rt_->color("textSecondary", 0x9E9E9E));
 }
+
+#else  // (no photos - photo_store.h: never opened, never shown)
+void MapView::open_photo(const PanelModel &, const std::string &, const std::string &) {}
+void MapView::leave_photo_() {}
+void MapView::show_photo_(const PhotoSpec &) {}
+std::string MapView::photo_title_() const { return ""; }
+void MapView::build_photo_arrows_() {}
+void MapView::step_photo_(int) {}
+void MapView::photo_loop_() {}
+void MapView::open_photo_list_() {}
+#endif  // USE_ROOM_TILES_PHOTOS
 
 }  // namespace esphome::room_tiles

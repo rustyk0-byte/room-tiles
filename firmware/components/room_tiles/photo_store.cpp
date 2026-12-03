@@ -1,5 +1,7 @@
 #include "photo_store.h"
 
+#if USE_ROOM_TILES_PHOTOS  // (the P4 panels only - photo_store.h)
+
 #include <algorithm>
 #include <cstring>
 
@@ -9,29 +11,10 @@
 #include <esp_http_client.h>
 #include <esp_timer.h>
 
-#include <soc/soc_caps.h>
-
 #include "esphome/core/log.h"
 #include "signing.h"
 
-#if !SOC_JPEG_CODEC_SUPPORTED
-// A chip without the JPEG engine (the round panel's ESP32-S3 - it shows no
-// photos: never asked for any): its driver isn't there to link - these stand
-// in, and say so if anything ever calls them.
-extern "C" {
-esp_err_t jpeg_new_decoder_engine(const jpeg_decode_engine_cfg_t *, jpeg_decoder_handle_t *) { return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t jpeg_decoder_get_info(const uint8_t *, uint32_t, jpeg_decode_picture_info_t *) { return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t jpeg_decoder_process(jpeg_decoder_handle_t, const jpeg_decode_cfg_t *, const uint8_t *, uint32_t, uint8_t *, uint32_t,
-                               uint32_t *) {
-  return ESP_ERR_NOT_SUPPORTED;
-}
-void *jpeg_alloc_decoder_mem(size_t, const jpeg_decode_memory_alloc_cfg_t *, size_t *allocated) {
-  if (allocated != nullptr)
-    *allocated = 0;
-  return nullptr;
-}
-}
-#endif
+
 
 namespace esphome::room_tiles {
 
@@ -520,3 +503,5 @@ bool PhotoStore::do_tiles_(const std::string &base_url) {
 }
 
 }  // namespace esphome::room_tiles
+
+#endif  // USE_ROOM_TILES_PHOTOS

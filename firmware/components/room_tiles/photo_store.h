@@ -23,9 +23,38 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <lvgl.h>
+#include <soc/soc_caps.h>
+
+// Room photos only where the chip has the JPEG engine (the P4 panels): the
+// round panel's ESP32-S3 has none - its build leaves photos out (the store
+// below an empty one, map_photo.cpp's photo view out; it never asks for any)
+#if SOC_JPEG_CODEC_SUPPORTED
+#define USE_ROOM_TILES_PHOTOS 1
+#else
+#define USE_ROOM_TILES_PHOTOS 0
+#endif
 
 namespace esphome::room_tiles {
 
+#if !USE_ROOM_TILES_PHOTOS
+class PhotoStore {
+ public:
+  static constexpr int W = 1024, H = 552;
+  static constexpr int TILE_SLOTS = 18;
+  static constexpr int TILE_MAX_W = 176, TILE_MAX_H = 208;
+  struct TileWish {
+    std::string id;
+    int w, h;
+  };
+  void show(const std::string &, const std::string &, const std::vector<std::string> &) {}
+  const lv_image_dsc_t *ready(const std::string &) const { return nullptr; }
+  std::string failed(const std::string &) const { return ""; }
+  void forget(const std::string &) {}
+  void want_tiles(const std::string &, const std::vector<TileWish> &) {}
+  const lv_image_dsc_t *tile(const std::string &, int, int) const { return nullptr; }
+  uint32_t tiles_ready() const { return 0; }
+};
+#else
 class PhotoStore {
  public:
   // MIRRORED: custom_components/room_tiles/photos.py PANEL - a change here must be made there too.
@@ -118,5 +147,6 @@ class PhotoStore {
   void *engine_{nullptr};  // jpeg_decoder_handle_t
   char answer_sig_[80]{};
 };
+#endif  // USE_ROOM_TILES_PHOTOS
 
 }  // namespace esphome::room_tiles
