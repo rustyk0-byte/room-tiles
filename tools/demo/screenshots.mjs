@@ -49,7 +49,12 @@ async function open({ area = "living_room", theme = "dark", viewport = DESKTOP, 
 const failed = [];
 
 /** One picture - a failure is reported, and the rest still taken. */
-async function shot(name, setup, take = (page) => page.screenshot({ path: join(out, name) })) {
+async function shot(
+  name,
+  setup,
+  // (a photo's picture: JPEG - a PNG of it is several MB)
+  take = (page) => page.screenshot({ path: join(out, name), ...(name.endsWith(".jpg") ? { quality: 85 } : {}) }),
+) {
   const { page, ctx } = await open(setup);
   try {
     if (setup.then) await setup.then(page);
@@ -71,6 +76,29 @@ const openMap = async (page) => {
 
 // a room's board, the size of a panel's screen (the opening's picture until a photo)
 await shot("hero.png", { area: "living_room", viewport: PANEL });
+// the room photos: the living room's, a panel's size - a marker on each
+// lamp, fan, blind... and the links into the rooms beside it
+await shot("photo.jpg", {
+  area: "living_room",
+  viewport: PANEL,
+  then: async (page) => {
+    await page.locator('room-tiles-panel button.head-btn[title="Photos"]').click();
+    await page.locator("room-tiles-panel rt-map").waitFor();
+    await page.waitForTimeout(2000);
+  },
+});
+// the Photo Editor: the entry hall, its links and the front door's lock
+await shot("photo-editor.jpg", {
+  area: "living_room",
+  then: async (page) => {
+    await page.locator("room-tiles-panel button.gear").first().click();
+    await page.getByText("Photo editor").click();
+    await page.locator("room-tiles-panel rt-map").waitFor();
+    await page.waitForTimeout(1500);
+    await page.locator("room-tiles-panel .photo-arrow.prev").click(); // (the area's last: the entry)
+    await page.waitForTimeout(2000);
+  },
+});
 // a room's tiles
 await shot("tiles.png", { area: "living_room" });
 // the map: the whole floor, then its Devices layer (2x, about the middle)

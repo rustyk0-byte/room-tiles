@@ -368,6 +368,60 @@ footer .support {
   }
 }
 
+/* ---- room photos: the headline feature ---- */
+.kicker {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.photo-show {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 36px;
+  align-items: center;
+}
+.photo-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: 1.05rem;
+}
+.photo-points li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.photo-points .dot {
+  flex: none;
+  margin-top: 5px;
+}
+.photo-points div {
+  color: var(--dim);
+}
+.photo-points b {
+  color: var(--text);
+}
+.photo-editor {
+  max-width: 920px;
+  margin: 44px auto 0;
+}
+@media (max-width: 900px) {
+  .photo-show {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
 /* ---- the panels' own screens (1024 x 600) ---- */
 .screens {
   display: grid;
