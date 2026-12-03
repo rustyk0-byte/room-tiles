@@ -1426,8 +1426,10 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   (`tiles`: area, layout, slot - the board's own slot stays empty: an older
   Room Tiles sees an empty slot); `set_tile` kind `photo` + `photo`. Any
   tile put in that slot, or the slot cleared, takes its place; `move_tile`
-  moves it; Auto configure starts that board over without it; it goes with
-  its photo. Clients get it on the board (`client_dict`: kind `photo`,
+  moves it; it goes with its photo. An automatic board (a new area, Auto
+  configure) shows the area's first photo as one Photo tile, right after
+  its tiles - one slot fewer for devices, only one so the rest stays for
+  them (`defaults.place_photo`). Clients get it on the board (`client_dict`: kind `photo`,
   `photo`); the panels' payload leaves it out until the panel firmware
   draws photos.
 - **Photo links**: a pill with a picture icon and its label (none: the

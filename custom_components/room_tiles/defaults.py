@@ -59,7 +59,7 @@ from .const import (
 )
 from .kinds import infer_kind
 from .light import area_light_id, wanted
-from .model import Area, RoomTilesData, Tile
+from .model import Area, Photo, PhotoTile, RoomTilesData, Tile
 from .pool import switch_body, switch_keys, switch_name, switch_uid, tile_name
 from .source_device import appliance_source, pool_source, robot_source
 
@@ -326,30 +326,50 @@ def area_lights_entity(hass: HomeAssistant, data: RoomTilesData, area: Area) -> 
     return (eid, kind, wording.t("names.area_lights", area=area.name))
 
 
-def board_items(first: Item | None, items: list[Item], count: int) -> list[Item]:
+def board_items(first: Item | None, items: list[Item], count: int, photo: bool = False) -> list[Item]:
     """What a `count`-slot board shows: the area's lights, then what fits of
-    the rest (pick). (No Map tile: the map button sits by the area's name;
-    a Map tile is placed by hand.)"""
-    slots = count - (1 if first else 0)
+    the rest (pick) - one slot kept for a Photo tile when the area has a
+    photo (`photo`; first_photo). (No Map tile: the map button sits by the
+    area's name; a Map tile is placed by hand.)"""
+    slots = count - (1 if first else 0) - (1 if photo else 0)
     return ([first] if first else []) + pick(items, slots)
 
 
-def default_board(first: Item | None, items: list[Item], count: int) -> list[Tile]:
-    """`count` slots: board_items, then empty slots."""
-    grid = [Tile(kind=it[1], entity=it[0]) for it in board_items(first, items, count)]
+def default_board(first: Item | None, items: list[Item], count: int, photo: bool = False) -> list[Tile]:
+    """`count` slots: board_items, then empty slots (a Photo tile goes in
+    the first of them - place_photo)."""
+    grid = [Tile(kind=it[1], entity=it[0]) for it in board_items(first, items, count, photo)]
     return grid + [Tile() for _ in range(count - len(grid))]
 
 
+def first_photo(data: RoomTilesData, area: Area) -> Photo | None:
+    """The area's first photo: an automatic board's one Photo tile (only
+    one - the rest of the board is for the area's devices)."""
+    return next((p for p in data.photos if p.area == area.id), None)
+
+
+def place_photo(data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item]) -> set[str]:
+    """An automatic board's Photo tile: the area's first photo, right after
+    its tiles (default_board kept the slot); the changed sections."""
+    photo = first_photo(data, area)
+    gone = ops._drop_photo_tiles(data, area.id, layout)
+    if photo is None:
+        return {ops.SECTION_PHOTOS} if gone else set()
+    slot = len(board_items(first, items, LAYOUTS[layout], True))
+    photo.tiles.append(PhotoTile(area=area.id, layout=layout, slot=slot))
+    return {ops.SECTION_PHOTOS}
+
+
 def _fill(hass: HomeAssistant, data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item]) -> set[str]:
-    """Make `layout` the area's automatic board (its photo tiles go); the
-    changed sections."""
+    """Make `layout` the area's automatic board (its photo tiles go; the
+    first photo's tile comes - place_photo); the changed sections."""
     count = LAYOUTS[layout]
-    area.tiles[layout] = default_board(first, items, count)
+    photo = first_photo(data, area) is not None
+    area.tiles[layout] = default_board(first, items, count, photo)
     area.edited = [x for x in area.edited if x != layout]
     sections: set[str] = {ops.SECTION_AREAS}
-    if ops._drop_photo_tiles(data, area.id, layout):
-        sections.add(ops.SECTION_PHOTOS)
-    for eid, kind, name, _ in board_items(first, items, count):
+    sections |= place_photo(data, area, layout, first, items)
+    for eid, kind, name, _ in board_items(first, items, count, photo):
         sections.update(ops.catalog_add(data, eid, kind, name)[0])
     return sections
 
@@ -459,7 +479,8 @@ def auto_board(
             sections |= _fill(hass, data, area, lay, first, items)
         if not area.edited:
             # every board automatic: it starts on 6x3 when 5x2 can't hold all of it
-            area.layout = "5x2" if (1 if first else 0) + len(items) <= LAYOUTS["5x2"] else "6x3"
+            photo = 1 if first_photo(data, area) else 0
+            area.layout = "5x2" if (1 if first else 0) + len(items) + photo <= LAYOUTS["5x2"] else "6x3"
     return sections
 
 
@@ -482,13 +503,17 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
     for area in todo:
         first, items = _area_items(hass, data, area, ctx)
         placed: dict[str, Item] = {}
+        photo = first_photo(data, area) is not None  # (an area shown again may have photos)
         for layout, count in LAYOUTS.items():
-            if all(t.kind == KIND_BLANK for t in area.tiles[layout]):
-                area.tiles[layout] = default_board(first, items, count)
-                placed.update((it[0], it) for it in board_items(first, items, count))
+            if all(t.kind == KIND_BLANK for t in area.tiles[layout]) and not any(
+                t.area == area.id and t.layout == layout for p in data.photos for t in p.tiles
+            ):
+                area.tiles[layout] = default_board(first, items, count, photo)
+                placed.update((it[0], it) for it in board_items(first, items, count, photo))
+                sections |= place_photo(data, area, layout, first, items)
         if placed and area.layout is None:
             # it starts on 6x3 when 5x2 can't hold all of it
-            fits = (1 if first else 0) + len(items) <= LAYOUTS["5x2"]
+            fits = (1 if first else 0) + len(items) + (1 if photo else 0) <= LAYOUTS["5x2"]
             area.layout = "5x2" if fits else "6x3"
         for eid, kind, name, _ in placed.values():
             sections.update(ops.catalog_add(data, eid, kind, name)[0])

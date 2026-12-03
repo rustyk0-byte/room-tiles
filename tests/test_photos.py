@@ -330,3 +330,26 @@ def test_a_photo_tile_lives_in_the_photo() -> None:
     with pytest.raises(ModelError):
         ops.set_tile(data, area, "5x2", 0, kind="photo", photo="nope")
     data.validate()
+
+
+def test_an_automatic_board_shows_the_areas_first_photo() -> None:
+    """One Photo tile (the area's first photo) right after the tiles - one
+    slot fewer for devices; none without photos."""
+    from custom_components.room_tiles import defaults
+
+    data = _data()
+    office = data.area("office")
+    items = [(f"light.l{i}", "onoff_light", f"L{i}", False) for i in range(12)]
+    defaults._fill(None, data, office, "5x2", None, items)
+    assert all(t.entity for t in office.tiles["5x2"])  # (no photo: every slot a device)
+    _add(data, "photo_a")
+    _add(data, "photo_b")
+    defaults._fill(None, data, office, "5x2", None, items)
+    tiles = office.tiles["5x2"]
+    assert [t.entity is not None for t in tiles] == [True] * 9 + [False]
+    assert [(t.layout, t.slot) for t in data.photo("photo_a").tiles] == [("5x2", 9)] and not data.photo("photo_b").tiles
+    defaults._fill(None, data, office, "6x3", None, items[:3])  # (room left: right after the tiles)
+    assert [(t.layout, t.slot) for t in data.photo("photo_a").tiles] == [("5x2", 9), ("6x3", 3)]
+    defaults._fill(None, data, office, "5x2", None, items)  # (again: still one)
+    assert len(data.photo("photo_a").tiles) == 2
+    data.validate()
