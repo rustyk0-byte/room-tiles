@@ -58,6 +58,13 @@ await page.locator("room-tiles-panel .tile").first().waitFor();
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(1500);
 
+// (the photos the story opens, loaded once before it starts: no blank
+// picture while one loads)
+await page.locator('room-tiles-panel button.head-btn[title="Photos"]').click();
+await page.waitForTimeout(2500);
+await page.locator('room-tiles-panel button[title="Close the photos"], room-tiles-panel .toolbar button.layout:has(ha-icon[icon="mdi:close"])').first().click();
+await page.waitForTimeout(1200);
+
 // ---- recording: every frame the browser paints, with its time ----
 const frames = [];
 const cdp = await ctx.newCDPSession(page);
@@ -105,6 +112,28 @@ async function swipe(x1, y, x2, ms = 420) {
   await finger(`document.getElementById("vf").classList.remove("down")`);
   at = { x: x2, y };
 }
+// a long press: down, held (the pop-up opens), up
+async function hold(box, ms = 900) {
+  await tap(box, ms);
+}
+// a drag up or down (a roller): the finger goes along
+async function drag(x, y1, y2, ms = 700) {
+  await moveTo(x, y1);
+  await finger(`(() => { const f = document.getElementById("vf"); f.classList.add("down");
+    f.style.transition = "transform .12s, top ${ms}ms ease-in-out"; })()`);
+  await page.mouse.move(x, y1);
+  await page.mouse.down();
+  const steps = 20;
+  await finger(`document.getElementById("vf").style.top = "${y2}px"`);
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(x, y1 + ((y2 - y1) * i) / steps);
+    await wait(ms / steps);
+  }
+  await wait(120);
+  await page.mouse.up();
+  await finger(`document.getElementById("vf").classList.remove("down")`);
+  at = { x, y: y2 };
+}
 const hide = () => finger(`document.getElementById("vf").style.opacity = 0`);
 const caption = (text) =>
   finger(`(() => { const c = document.getElementById("vc"); c.textContent = ${JSON.stringify(text)}; c.style.opacity = ${text ? 1 : 0}; })()`);
@@ -115,33 +144,47 @@ const box = async (locator) => {
 const marker = (x, y) => page.locator(`room-tiles-panel rt-map .marker[transform="translate(${x} ${y})"]`).first();
 const link = (text) => page.locator("room-tiles-panel rt-map .plink", { hasText: text }).first();
 
-// ---- the story ----
+// ---- the story (paced to read: each caption first, then what it says) ----
 await caption("Every room's tiles - and its photos");
-await wait(1800);
+await wait(2800);
 await tap(await box(page.locator('room-tiles-panel button.head-btn[title="Photos"]')));
-await wait(1600);
+await wait(2200);
 await caption("Tap what you see");
-await wait(600);
-await tap(await box(marker(253, 627))); // the floor lamp
-await wait(1100);
-await tap(await box(marker(920, 215))); // the ceiling fan
+await wait(1600);
+await tap(await box(marker(253, 627))); // the floor lamp: off
+await wait(2200);
+await caption("Hold it for more");
+await wait(1600);
+await hold(await box(marker(920, 215))); // the ceiling fan: its tile
+await wait(1500);
+{
+  // its speed: up two (the roller dragged down - the faster rows are above)
+  const sel = await box(page.locator("room-tiles-panel .popup rt-roller .opt.sel").first());
+  const x = Math.round(sel.x + sel.width / 2), y = Math.round(sel.y + sel.height / 2);
+  await drag(x, y, y + Math.round(sel.height * 2));
+}
+await wait(2200);
+await tap({ x: 760, y: 470, width: 0, height: 0 }); // (beside the pop-up: it closes)
 await wait(1400);
 await caption("Swipe to the next photo");
-await swipe(760, 330, 260);
-await wait(1800);
+await wait(1400);
+await swipe(760, 330, 260, 520);
+await wait(2400);
 await caption("Doorways and stairs open the next room");
+await wait(1800);
 await tap(await box(link("Entry")));
-await wait(1700);
+await wait(2400);
 await tap(await box(link("Upstairs")));
-await wait(1700);
+await wait(2400);
 await tap(await box(link("Bedroom")));
-await wait(1500);
+await wait(2200);
 await caption("Good night");
+await wait(1400);
 await tap(await box(marker(1009, 653))); // the bedside lamps
-await wait(1500);
+await wait(2000);
 await hide();
 await caption("Room Tiles - every room, one tap away");
-await wait(2600);
+await wait(3200);
 
 await cdp.send("Page.stopScreencast");
 await browser.close();
