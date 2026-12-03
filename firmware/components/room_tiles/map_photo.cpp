@@ -124,15 +124,22 @@ void MapView::show_photo_(const PhotoSpec &p) {
   this->map_id_.clear();      // (a photo isn't the map to go back to)
   lv_obj_set_pos(this->photo_img_, this->off_x_, this->off_y_);
   this->build_photo_arrows_();
-  // its neighbours fetched ahead (a swipe finds them here)
+  // the area's photos either side fetched ahead, nearest first - next,
+  // previous, the one after... up to AHEAD each way (swipes find them here;
+  // well inside the cache's cap: ~6 x 60-90 KB)
+  static constexpr int AHEAD = 3;
   std::vector<std::string> ahead;
   auto list = this->model_->area_photos(p.area);
-  if (list.size() > 1) {
+  const int n = (int) list.size();
+  if (n > 1) {
     const auto it = std::find(list.begin(), list.end(), &p);
-    const size_t i = it == list.end() ? 0 : (size_t) (it - list.begin());
-    ahead.push_back(list[(i + 1) % list.size()]->id);
-    if (list.size() > 2)
-      ahead.push_back(list[(i + list.size() - 1) % list.size()]->id);
+    const int i = it == list.end() ? 0 : (int) (it - list.begin());
+    for (int d = 1; d <= AHEAD; d++)
+      for (int dir : {1, -1}) {
+        const std::string &id = list[((i + dir * d) % n + n) % n]->id;
+        if (id != p.id && std::find(ahead.begin(), ahead.end(), id) == ahead.end())
+          ahead.push_back(id);
+      }
   }
   this->rt_->photos().show(this->rt_->base_url(), p.id, ahead);
 }
