@@ -904,17 +904,19 @@ export class RtPlanEditor extends LitElement {
 
   // ---- drawing -----------------------------------------------------------------
 
+  /** The map a new link opens first (any but this one; none: undefined). */
+  private _otherMap(): string | undefined {
+    return (this.doc?.maps as MapData[] | undefined)?.find((m) => m.id !== this._draft?.id)?.id;
+  }
+
   /** A tap (a) or a drag (a -> b) in a drawing tool. */
   private _drawAt(a: Pt, b: Pt, dragged: boolean, touch: boolean): void {
     const tool = this._tool;
     const same = (p: Pt, q: Pt) => dist(p, q) <= this._tol(touch) * 0.5;
     const chain = this._chain?.kind === tool ? this._chain : undefined;
     if (tool === "link") {
-      const to = (this.doc?.maps as MapData[] | undefined)?.find((m) => m.id !== this._draft?.id)?.id;
-      if (!to) {
-        this._error = tr("editor.need_other_map");
-        return;
-      }
+      const to = this._otherMap();
+      if (!to) return; // (the hint line says to add another map)
       this._change((m) => m.links.push({ to, at: a, label: "" }));
       this._sel = [`link:${this._draft!.links.length - 1}`];
       this._tool = "select";
@@ -1821,7 +1823,9 @@ export class RtPlanEditor extends LitElement {
                 ? tr("editor.hint_vacuum_area")
                 : this._boxMode
                   ? tr("editor.hint_box")
-                  : hint(t)}</span
+                  : t === "link" && !this._otherMap()
+                    ? tr("editor.need_other_map") // (said when chosen, not only on a tap)
+                    : hint(t)}</span
           >`}
       ${chain && (chain.kind === "zone" || chain.kind === "shape")
         ? html`<button class="pill" title=${tr("editor.last_corner_tip")} ?disabled=${!chain.pts.length} @click=${() => this._undoStep()}>

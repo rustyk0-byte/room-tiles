@@ -106,7 +106,7 @@ const MARKER_TOOLS: { id: MarkerTool; icon: string }[] = [
   { id: "select", icon: "mdi:cursor-default-outline" },
   { id: "box", icon: "mdi:selection-drag" },
   { id: "add", icon: "mdi:map-marker-plus-outline" },
-  { id: "link", icon: "mdi:image-outline" }, // (a link to a photo: when there are photos)
+  { id: "link", icon: "mdi:image-outline" }, // (room photos: a developer build only, until they're released)
 ];
 
 const STORE_NAMES = "room-tiles:marker-names"; // the Names / State choices (this browser)
@@ -159,7 +159,6 @@ export class MarkerEditor implements ReactiveController {
   private _tool: MarkerTool = "select"; // box: a drag draws a selection box; add: the crosshair
   private _crossArea?: string | null; // the area under the Add crosshair
   private _adding = false; // the Add picker
-  private _linkNote = false; // the Link tool: no photo left to link to
   private _addArea?: string; // the area the Add picker starts with
   private _pickArea?: string; // the picker's area, as last set by hand (kept while the page is open - other photos and maps too)
   private _names: ViewChoice = viewChoice(STORE_NAMES);
@@ -210,7 +209,6 @@ export class MarkerEditor implements ReactiveController {
   }
   set tool(v: MarkerTool) {
     this._tool = v;
-    this._linkNote = false;
     this.host.requestUpdate();
   }
   set crossArea(v: string | null | undefined) {
@@ -279,7 +277,6 @@ export class MarkerEditor implements ReactiveController {
     this._stack = undefined;
     this._tool = "select";
     this._adding = false;
-    this._linkNote = false;
     this.host.requestUpdate();
   }
 
@@ -526,11 +523,7 @@ export class MarkerEditor implements ReactiveController {
     const ed = this._session;
     if (!ed || this._tool !== "link" || this._saving) return;
     const photo = this._linkable(ed)[0];
-    if (!photo) {
-      this._linkNote = true;
-      this.host.requestUpdate();
-      return;
-    }
+    if (!photo) return; // (the hint line says to add another photo)
     const id = photoLinkId(photo.id);
     this.change((d) => [...d, { id, map: ed.view, entity: "", x: Math.round(x), y: Math.round(y), layer: ed.layer, show_name: true, photo: photo.id, label: "" }]);
     this._sel = [id];
@@ -773,7 +766,7 @@ export class MarkerEditor implements ReactiveController {
               ${this._renderLayerStart(ed)}`
           : nothing}
         <div class="modes" role="toolbar" aria-label=${t("editor.tools")}>
-          ${MARKER_TOOLS.filter((tool) => tool.id !== "link" || (this.deps.doc()?.photos ?? []).some((p) => p.id !== ed.view)).map(
+          ${MARKER_TOOLS.filter((tool) => tool.id !== "link" || this.deps.doc()?.dev_build).map(
             (tool) => html`<button
               class="mode ${this._tool === tool.id ? "on" : ""}"
               title=${t(`layers.tool_${tool.id}`)}
@@ -841,7 +834,7 @@ export class MarkerEditor implements ReactiveController {
               ];
             })()}</span>
           </span>`
-        : html`<span class="hint">${this._linkNote ? t("layers.no_photo_to_link") : t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
+        : html`<span class="hint">${tool.id === "link" && !this._linkable(ed).length ? t("layers.no_photo_to_link") : t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
       ${adding
         ? html`<span class="area-at">${area ? areaName(hass, this.deps.doc(), area) : t("layers.no_area_here")}</span>
             <button class="pill primary" @click=${() => this._startAdd(view)}>${t("layers.insert_here")}</button>
