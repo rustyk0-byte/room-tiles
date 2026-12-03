@@ -44,7 +44,7 @@ def version_files(page: Path) -> None:
         return f"{m.group(1)}?v={hashlib.sha256(f.read_bytes()).hexdigest()[:10]}"
 
     text = page.read_text(encoding="utf-8")
-    ref = r"((?:\.\./)?(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpg|webp|css))(?=[\"'])"
+    ref = r"((?:\.\./)?(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpg|webp|css|mp4|webm))(?=[\"'])"
     page.write_text(re.sub(ref, stamp, text), encoding="utf-8")
 
 

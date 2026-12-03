@@ -43,6 +43,10 @@ jobs:
           python -m http.server 8000 --directory site >/dev/null 2>&1 &
           sleep 2
           node tools/demo/screenshots.mjs http://localhost:8000/demo/ shots
+      - name: The room photos video
+        run: |
+          sudo apt-get install -y -qq ffmpeg
+          node tools/demo/video.mjs http://localhost:8000/demo/ shots
       - uses: actions/upload-artifact@v4
         if: always()  # (the pictures taken, also when one failed)
         with:

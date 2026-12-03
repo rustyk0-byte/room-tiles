@@ -72,7 +72,22 @@
           </p>
           <div class="photo-show">
             <figure class="photo-main">
-              <img src="img/photo.jpg" alt="A living room photo with a marker on each lamp, the fan, the blinds and the thermostat, and links to the kitchen and the entry" loading="lazy" width="2048" height="1200" onerror="this.parentNode.classList.add('missing')" />
+              <!-- (muted, looping, no sound; a reduced-motion setting: still, with controls) -->
+              <video id="photos-video" autoplay muted loop playsinline preload="metadata" width="1024" height="600"
+                poster="img/photos-poster.jpg"
+                aria-label="Room Tiles on a panel: a lamp and a fan switched off by tapping them in a living room photo, a swipe to the next photo, then doorways and stairs into the entry, the upstairs hall and the bedroom">
+                <source src="img/photos.webm" type="video/webm" />
+                <source src="img/photos.mp4" type="video/mp4" />
+                <img src="img/photo.jpg" alt="A living room photo with a marker on each lamp, the fan, the blinds and the thermostat, and links to the kitchen and the entry" width="2048" height="1200" />
+              </video>
+              <script>
+                if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                  const v = document.getElementById("photos-video");
+                  v.removeAttribute("autoplay");
+                  v.controls = true;
+                  v.pause();
+                }
+              </script>
             </figure>
             <ul class="photo-points">
               <li><span class="dot amber"></span><div><b>Tap what you see.</b> A lamp, a fan, a blind - no lists, no names to remember.</div></li>

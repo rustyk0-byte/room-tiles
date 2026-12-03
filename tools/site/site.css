@@ -171,7 +171,8 @@ nav a:hover {
 figure {
   margin: 0;
 }
-figure img {
+figure img,
+figure video {
   display: block;
   width: 100%;
   height: auto;
