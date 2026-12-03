@@ -9,7 +9,9 @@ phones, tablets and computers, and firmware for ESP32 panels (on a wall or a des
 Each room (a Home Assistant area) gets a board of large, touch-friendly
 tiles: lights, fans, blinds, locks, thermostats, and live tiles for your
 washer, dryer, dishwasher, pool / spa and robot vacuum. A map of your home
-shows the same things where they are.
+shows the same things where they are - and so do **room photos**: your own
+photos of each room, where a tap on the lamp in the picture switches the
+lamp.
 
 - See it and try it: [rustyk0-byte.github.io/room-tiles](https://rustyk0-byte.github.io/room-tiles/) - a demo in your browser, and Room Tiles in real homes
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
@@ -58,6 +60,9 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - A tile's switch turns it on and off; its roller sets brightness, position,
   speed or temperature; the rest of the tile opens Home Assistant's controls.
 - On the map, tap a marker to switch it; long-press it for its tile.
+- The **Photos** button (beside the map's) shows the room's photos: tap a
+  marker on a lamp to switch it, swipe for the next photo, and tap a photo
+  link to step into the next room.
 - A tile that says **Disabled** is disabled in Home Assistant. One that
   says **Needs input** is a script that asks for something first, so one
   tap can't run it.
@@ -86,6 +91,9 @@ Everything is in the settings menu (the gear):
 - **Map editor** - draw your home: walls, rooms, doors, windows, a yard - or
   trace a photo of your floor plan.
 - **Layer editor** - place markers on the map.
+- **Photo editor** - add photos of your rooms, then place markers on what's
+  in them and links to other photos. A **Photo tile** puts a photo on a
+  room's board.
 - **Panels** - your ESP32 panels and their updates (see below).
 - **Send feedback** - report a bug, suggest an idea or ask a question (see
   below).
@@ -177,10 +185,11 @@ appliance presets - with no names or entity ids.
 ### Panel or dashboard?
 
 Everyday use works on both: switching rooms, tiles, the lights button, the
-map. Some things live in only one place:
+map and room photos. Some things live in only one place:
 
 **Only on the dashboard** (phone, tablet or computer):
 - Map editor and Layer editor (and each map's **Backups**, in Map settings)
+- Photo editor - adding room photos, their markers and links
 - Areas (with each area's **Area lights**) and Short names
 - Appliances - setting up washers, dryers, dishwashers, pools and vacuums,
   and **Report a problem** with one
