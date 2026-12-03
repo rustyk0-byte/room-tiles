@@ -306,7 +306,13 @@ settings). Nothing left.
      photos either side fetched ahead; same view and taps. Decoded by the
      P4's JPEG engine, never LVGL's software decoder - prove it on the
      hardware (the decode-time log line; TJPGD out of the build).
-  5. Docs (README, Help, landing page), then a release.
+  5. Screenshots and docs, then a release: new screenshots of the photo
+     view, the Photo Editor, photo links and the Photo tile - dashboard and
+     panels (the demo home's photos: pictures that are no one's house) -
+     on the landing page and in the README; update every doc for photos
+     (README incl. "Panel or dashboard?", docs/UI.md, DESIGN.md,
+     SUPPORTED.md, THEMES.md for the new icons, Help pages, the release
+     notes).
 - **Pool / Spa tile: its own controls dialog** (the tile's switch = pump /
   spa mode, its heater button = heater on / off already). For the rare
   settings: heat or chill, the "pump with heater" setting, spa mode on a
