@@ -203,8 +203,11 @@ void MapView::build_markers_() {
   const MapSpec &m = *this->map_;
   const std::vector<std::string> shown = this->layers_shown_();
   auto &st = this->rt_->states();
-  this->markers_.reserve(this->model_->markers.size());  // (user data: no reallocation)
-  for (const MapMarker &mk : this->model_->markers) {
+  // a photo's markers are in the photo (map_photo.cpp: its stand-in map's id is the photo's)
+  const PhotoSpec *photo = this->photo_mode_ ? this->model_->photo(m.id) : nullptr;
+  const std::vector<MapMarker> &source = photo != nullptr ? photo->markers : this->model_->markers;
+  this->markers_.reserve(source.size());  // (user data: no reallocation)
+  for (const MapMarker &mk : source) {
     if (mk.map != m.id || std::find(shown.begin(), shown.end(), mk.layer.empty() ? "house" : mk.layer) == shown.end())
       continue;
     MarkerView mv;
@@ -263,20 +266,36 @@ void MapView::build_markers_() {
   this->build_links_();
 }
 
-// Links to other maps (stairs, a yard door): a chip "↗ name"; a tap opens that map
+// MIRRORED: frontend/src/map.ts _renderLinks / _renderPhotoLink - a change here must be made there too.
+// Links to other maps (stairs, a yard door): a chip "↗ name"; a tap opens that
+// map. Photo links (on a map or a photo - each photo's pins here): a chip with
+// a picture and the label / the photo's name; a tap opens the photo.
 void MapView::build_links_() {
   this->links_.clear();
   const MapSpec &m = *this->map_;
-  this->links_.reserve(m.links.size());
+  struct Chip {
+    std::string to, text;
+    Pt at;
+    bool photo;
+  };
+  std::vector<Chip> chips;
   for (const MapLink &l : m.links) {
     std::string text = l.label;
     if (text.empty())
       for (auto &other : this->model_->maps)
         if (other->id == l.to)
           text = other->name;
-    if (text.empty())
-      text = l.to;
-    this->links_.push_back(LinkView{this, l.to});
+    chips.push_back({l.to, text.empty() ? l.to : text, l.at, false});
+  }
+  const std::vector<std::string> shown = this->layers_shown_();
+  for (const PhotoSpec &p : this->model_->photos)
+    for (const PhotoPin &pin : p.pins)
+      if (pin.map == m.id && std::find(shown.begin(), shown.end(), pin.layer.empty() ? "house" : pin.layer) != shown.end())
+        chips.push_back({p.id, pin.label.empty() ? p.name : pin.label, pin.at, true});
+  this->links_.reserve(chips.size());  // (event user data: no reallocation)
+  for (const Chip &c : chips) {
+    const std::string &text = c.text;
+    this->links_.push_back(LinkView{this, c.to, c.photo});
     lv_obj_t *chip = lv_obj_create(this->markers_layer_);
     lv_obj_remove_style_all(chip);
     lv_obj_set_size(chip, LV_SIZE_CONTENT, 26);
@@ -292,7 +311,7 @@ void MapView::build_links_() {
     lv_obj_set_ext_click_area(chip, 11);              // (48 px to hit)
     const uint32_t tc = this->rt_->color("text", 0xFFFFFF);
     lv_obj_t *arrow = lv_label_create(chip);
-    lv_label_set_text(arrow, "\U000F005C");  // mdi:arrow-top-right
+    lv_label_set_text(arrow, c.photo ? "\U000F0976" : "\U000F005C");  // mdi:image-outline / mdi:arrow-top-right
     lv_obj_set_style_text_font(arrow, this->fonts_->tiny, 0);
     lv_obj_set_style_text_color(arrow, lv_color_hex(tc), 0);
     lv_obj_set_align(arrow, LV_ALIGN_LEFT_MID);
@@ -301,8 +320,8 @@ void MapView::build_links_() {
     lv_obj_set_style_text_font(name, this->fonts_->roll_s, 0);
     lv_obj_set_style_text_color(name, lv_color_hex(tc), 0);
     lv_obj_align(name, LV_ALIGN_LEFT_MID, 18, 0);
-    lv_obj_set_pos(chip, (int) lroundf((l.at.x - m.bounds[0]) * this->k_) + this->off_x_,
-                   (int) lroundf((l.at.y - m.bounds[1]) * this->k_) + this->off_y_ - 13);
+    lv_obj_set_pos(chip, (int) lroundf((c.at.x - m.bounds[0]) * this->k_) + this->off_x_,
+                   (int) lroundf((c.at.y - m.bounds[1]) * this->k_) + this->off_y_ - 13);
     lv_obj_set_style_translate_x(chip, lv_pct(-50), 0);
     lv_obj_add_event_cb(
         chip,
@@ -311,12 +330,17 @@ void MapView::build_links_() {
           MapView *self = lv->view;
           if (self->panning_ || self->model_ == nullptr)
             return;
-          // (opening the map deletes this chip: after its event)
+          // (opening the map / photo deletes this chip: after its event)
           self->go_to_ = lv->to;
+          self->go_to_photo_ = lv->photo;
           lv_async_call(
               [](void *p) {
                 auto *s = static_cast<MapView *>(p);
-                if (s->open_ && s->model_ != nullptr)
+                if (!s->open_ || s->model_ == nullptr)
+                  return;
+                if (s->go_to_photo_)
+                  s->open_photo(*s->model_, s->go_to_, "");
+                else
                   s->open(*s->model_, s->go_to_, "");
               },
               self);

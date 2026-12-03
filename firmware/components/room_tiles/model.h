@@ -14,6 +14,7 @@ struct TileSpec {
   std::string kind;  // "" = blank
   std::string entity;
   std::string name;  // the tile's own name ("Map"), else the entity's short name
+  std::string photo;  // a Photo tile ("photo"): its photo
 };
 
 // ---- maps (Room Tiles' map data: plan units; drawn by map_view) ------------------
@@ -74,6 +75,26 @@ struct MapMarker {
   std::string entity;
   float x{0}, y{0};
   bool show_name{false};
+};
+
+// ---- room photos (panels.py panel_photos; photos the panel shows - never the round panel) ----
+
+struct PhotoPin {  // a link to the photo on a map or another photo: a pill, a tap opens the photo
+  std::string map;  // the map's / photo's id
+  Pt at{0, 0};
+  std::string layer;
+  std::string label;  // (none: the photo's name)
+};
+
+struct PhotoSpec {
+  std::string id;
+  std::string name;
+  std::string area;
+  /// the part of the picture the photo view shows (x0, y0, x1, y1 in the
+  /// picture's pixels): the downloaded picture is exactly it at 1024 x 552
+  float view[4]{0, 0, 1, 1};
+  std::vector<MapMarker> markers;  // (their map: the photo's id; one layer)
+  std::vector<PhotoPin> pins;
 };
 
 // A marker's pop-up after its own tile: the groups it's in, the scenes that
@@ -138,6 +159,7 @@ struct PanelModel {
   // (shared: the map drawing task keeps the version it started with)
   std::vector<std::shared_ptr<const MapSpec>> maps;
   std::vector<MapMarker> markers;
+  std::vector<PhotoSpec> photos;  // (in order: an area's photos are swiped through in it)
   std::map<std::string, PopupSpec> popups;  // marker entity -> its pop-up's extras
   std::vector<RobotSpec> robots;
   // the settings menu: the languages with wording (code -> its own name),
@@ -153,6 +175,21 @@ struct PanelModel {
       if (r.sensor == entity || r.vacuum == entity)
         return &r;
     return nullptr;
+  }
+
+  const PhotoSpec *photo(const std::string &id) const {
+    for (auto &p : this->photos)
+      if (p.id == id)
+        return &p;
+    return nullptr;
+  }
+  /// An area's photos, in order.
+  std::vector<const PhotoSpec *> area_photos(const std::string &area) const {
+    std::vector<const PhotoSpec *> out;
+    for (auto &p : this->photos)
+      if (p.area == area)
+        out.push_back(&p);
+    return out;
   }
 
   const AreaSpec *current() const {

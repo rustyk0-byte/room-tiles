@@ -278,10 +278,12 @@ font:
     # + the top bar's area lights (on / off) and help
     # + Wi-Fi setup: the networks' signal (open / locked), show / hide the
     # password
+    # + room photos: the Photos button (image-multiple-outline), the photo
+    # view's arrows (chevron-left / -right)
     glyphs: ["\U000F0238", "\U000F0717", "\U000F0821", "\U000F0156", "\U000F004D", "\U000F0415", "\U000F0374",
              "\U000F040A", "\U000F03E4", "\U000F04AD", "\U000F04DB", "\U000F1253", "\U000F1254", "\U000F0625",
              "\U000F091F", "\U000F0921", "\U000F0922", "\U000F0924", "\U000F0925", "\U000F0927", "\U000F0928",
-             "\U000F092A", "\U000F0208", "\U000F0209"]
+             "\U000F092A", "\U000F0208", "\U000F0209", "\U000F02EF", "\U000F0141", "\U000F0142"]
   - file:
       type: web
       url: "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/fonts/materialdesignicons-webfont.ttf"
@@ -296,8 +298,9 @@ font:
     id: rt_icon_tiny
     size: 14
     bpp: 4
-    # a map link's arrow; play (the room the vacuum is cleaning)
-    glyphs: ["\U000F005C", "\U000F040A"]
+    # a map link's arrow; play (the room the vacuum is cleaning); a photo
+    # link's picture (image-outline)
+    glyphs: ["\U000F005C", "\U000F040A", "\U000F0976"]
   # the drop-down triangle after a top bar name that opens a list: the
   # dashboard's mdi:menu-down (24 px by a 25.6 px name), scaled to the bar's
   # 24 px name; + the Help page's button icons (menu-down, grid, floor plan,
@@ -312,7 +315,8 @@ font:
     # stop / auto-start and the map Help's close
     glyphs: ["\U000F035D", "\U000F02C1", "\U000F0821", "\U000F1254", "\U000F0493", "\U000F012C", "\U000F040A",
              "\U000F03E4", "\U000F04AD", "\U000F04DB", "\U000F0A1A", "\U000F0156",
-             "\U000F09FE", "\U000F0140"]  # + the map nav: layers-outline, chevron-down
+             "\U000F09FE", "\U000F0140",  # + the map nav: layers-outline, chevron-down
+             "\U000F02EF", "\U000F0142"]  # + Help's Photos button and photo arrows
   # Material Design Icons glyphs: play (scene / script button), floor plan (Map tile)
   - file:
       type: web
@@ -320,14 +324,14 @@ font:
     id: rt_icon_play
     size: 64
     bpp: 4
-    glyphs: ["\U000F040A", "\U000F0821"]
+    glyphs: ["\U000F040A", "\U000F0821", "\U000F0976"]  # + a Photo tile's picture icon
   - file:
       type: web
       url: "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/fonts/materialdesignicons-webfont.ttf"
     id: rt_icon_play_s
     size: 44
     bpp: 4
-    glyphs: ["\U000F040A", "\U000F0821"]
+    glyphs: ["\U000F040A", "\U000F0821", "\U000F0976"]
 
 image:
   # built into the firmware so it shows before anything is downloaded.

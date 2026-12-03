@@ -299,6 +299,7 @@ static const HelpRow TILE_ROWS[] = {
     {"help.tile_controls.appliance.what", "help.tile_controls.appliance.touch"},
     {"help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch"},
     {"help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch"},
+    {"help.tile_controls.photo.what", "help.tile_controls.photo.touch"},  // (LAST: only when there are photos)
 };
 static const HelpBtn TILE_BTNS[] = {
     {"\U000F035D", "help.tile_buttons.menu_down.text"},                // mdi:menu-down
@@ -306,6 +307,7 @@ static const HelpBtn TILE_BTNS[] = {
     {"\U000F0821", "help.tile_buttons.floor_plan.text"},               // mdi:floor-plan
     {"\U000F1254", "help.tile_buttons.lightbulb_group_outline.text"},  // mdi:lightbulb-group-outline
     {"\U000F0493", "help.tile_buttons.cog.panel"},                     // mdi:cog (the panel's settings)
+    {"\U000F02EF", "help.tile_buttons.photos.text"},  // mdi:image-multiple-outline (LAST: only when there are photos)
 };
 static const HelpRow EDIT_ROWS[] = {
     {"help.tile_edit.change_a_tile.what", "help.tile_edit.change_a_tile.touch"},
@@ -325,6 +327,20 @@ static const HelpRow MOVING_ROWS[] = {
     {"help.common.pan", "help.common.drag"},
     {"help.view_moving.another_map.what", "help.view_moving.another_map.touch"},
     {"help.view_moving.more_detail.what", "help.view_moving.more_detail.touch"},
+    {"help.view_moving.open_photo.what", "help.view_moving.open_photo.touch"},  // (LAST: only when there are photos)
+};
+// MIRRORED: frontend/src/map-help.ts PHOTO_VIEW_MOVING / PHOTO_VIEW_BUTTONS - a change here must be made there too.
+// the photo view (map_photo.cpp): markers as on the map
+static const HelpRow PHOTO_ROWS[] = {
+    {"help.photo_gestures.another_photo.what", "help.photo_view.another_photo.touch"},
+    {"help.photo_view.another_area.what", "help.photo_view.another_area.touch"},
+    {"help.view_moving.open_photo.what", "help.view_moving.open_photo.touch"},
+};
+static const HelpBtn PHOTO_BTNS[] = {
+    {"\U000F0142", "help.photo_buttons.arrows.text"},     // mdi:chevron-right
+    {"\U000F035D", "help.photo_buttons.menu_down.text"},  // mdi:menu-down
+    {"\U000F0493", "help.tile_buttons.cog.panel"},        // mdi:cog
+    {"\U000F0156", "help.view_buttons.close.text"},       // mdi:close
 };
 static const HelpBtn VIEW_BTNS[] = {
     {"\U000F0493", "help.tile_buttons.cog.panel"},  // mdi:cog
@@ -347,13 +363,20 @@ static const HelpBtn QUEUE_BTNS[] = {
 void Board::open_help(const std::string &mode) {
   std::vector<HelpSection> page;
   const char *title = "help.title.tiles";
-  if (mode == "tile-edit") {
+  // (room photos' rows - the last of their tables - only when there are photos)
+  const int no_photos = this->model_ != nullptr && !this->model_->photos.empty() ? 0 : 1;
+  if (mode == "photo-view") {
+    title = "photos.view";
+    page = {{"help.section.markers", MARKER_ROWS, HELP_N(MARKER_ROWS), "help.view_hint", nullptr, 0},
+            {"help.section.moving", PHOTO_ROWS, HELP_N(PHOTO_ROWS), nullptr, nullptr, 0},
+            {"help.section.buttons", nullptr, 0, nullptr, PHOTO_BTNS, HELP_N(PHOTO_BTNS)}};
+  } else if (mode == "tile-edit") {
     title = "help.title.tile_edit";
     page = {{"help.section.board", EDIT_ROWS, HELP_N(EDIT_ROWS), nullptr, nullptr, 0}};
   } else if (mode == "view") {
     title = "help.title.view";
     page = {{"help.section.markers", MARKER_ROWS, HELP_N(MARKER_ROWS), "help.view_hint", nullptr, 0},
-            {"help.section.moving", MOVING_ROWS, HELP_N(MOVING_ROWS), nullptr, nullptr, 0},
+            {"help.section.moving", MOVING_ROWS, HELP_N(MOVING_ROWS) - no_photos, nullptr, nullptr, 0},
             {"help.section.buttons", nullptr, 0, nullptr, VIEW_BTNS, HELP_N(VIEW_BTNS)},
             // (maps are changed on the dashboard - the panel only shows them)
             {"help.section.changing_map", nullptr, 0, "help.view_edit_panel", nullptr, 0}};
@@ -361,10 +384,10 @@ void Board::open_help(const std::string &mode) {
     title = "help.title.queue";
     page = {{"help.section.picking_rooms", QUEUE_ROWS, HELP_N(QUEUE_ROWS), "help.queue_hint", nullptr, 0},
             {"help.section.buttons", nullptr, 0, nullptr, QUEUE_BTNS, HELP_N(QUEUE_BTNS)},
-            {"help.section.moving", MOVING_ROWS, HELP_N(MOVING_ROWS), nullptr, nullptr, 0}};
+            {"help.section.moving", MOVING_ROWS, HELP_N(MOVING_ROWS) - no_photos, nullptr, nullptr, 0}};
   } else {
-    page = {{"help.section.tiles", TILE_ROWS, HELP_N(TILE_ROWS), "help.tiles_hint", nullptr, 0},
-            {"help.section.buttons", nullptr, 0, nullptr, TILE_BTNS, HELP_N(TILE_BTNS)}};
+    page = {{"help.section.tiles", TILE_ROWS, HELP_N(TILE_ROWS) - no_photos, "help.tiles_hint", nullptr, 0},
+            {"help.section.buttons", nullptr, 0, nullptr, TILE_BTNS, HELP_N(TILE_BTNS) - no_photos}};
   }
 
   // (the text clear of the scroll bar's strip on the right: 44 px)

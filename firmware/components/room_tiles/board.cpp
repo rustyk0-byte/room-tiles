@@ -235,6 +235,7 @@ void Board::build(const PanelModel &model) {
     tv.board = this;
     tv.kind = specs[i].kind;
     tv.entity = specs[i].entity;
+    tv.photo = specs[i].photo;
     tv.big = big;
     tv.slot = (int) i;
     tv.icon_hint = model.icon(tv.entity);
@@ -243,6 +244,10 @@ void Board::build(const PanelModel &model) {
     this->build_tile_(tv, x0 + col * (w + GAP), BOARD_Y + row * (h + GAP), w, h);
     // the tile's own name (a Map tile has no entity), else the entity's
     tv.name_text = specs[i].name.empty() ? model.short_name(tv.entity) : specs[i].name;
+    if (tv.kind == "photo") {  // (a Photo tile: its photo's name)
+      const PhotoSpec *p = model.photo(tv.photo);
+      tv.name_text = p != nullptr ? p->name : "";
+    }
     if (tv.name != nullptr)
       lv_label_set_text(tv.name, tv.name_text.c_str());
     this->paint_(tv);
@@ -395,7 +400,10 @@ void Board::build_bar_(const PanelModel &model, const AreaSpec *area) {
   }
   // the leftmost button on the right
   const int right_x = done != nullptr ? lv_obj_get_x(done) : lights ? help_x - 8 - BAR_BTN_W : help_x;
-  const int left_btns = this->editing_ ? 0 : 12 + BAR_BTN_W + (model.maps.empty() ? 0 : 8 + BAR_BTN_W);
+  // the area's room photos: the Photos button after the Map button
+  const bool photos = area != nullptr && !model.area_photos(area->id).empty();
+  const int left_btns =
+      this->editing_ ? 0 : 12 + BAR_BTN_W + (model.maps.empty() ? 0 : 8 + BAR_BTN_W) + (photos ? 8 + BAR_BTN_W : 0);
   // the Room Tiles icon, far left; the name after it
   const int lead = brand_icon(this->root_, this->fonts_, btn_y + BAR_BTN_H / 2, 20, this->rt_->image(IMG_BRAND_BAR));
   // (room left for the edit hint while editing)
@@ -469,6 +477,22 @@ void Board::build_bar_(const PanelModel &model, const AreaSpec *area) {
         lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
         lv_obj_center(g);
       }
+      x += BAR_BTN_W + 8;
+    }
+
+    // MIRRORED: frontend/src/room-tiles-panel.ts (the tiles bar's Photos button) - a change here must be made there too.
+    // the area's room photos (when it has some)
+    if (photos) {
+      lv_obj_t *pb = bar_button(this->root_, btn_bg, btn_border, 4);
+      lv_obj_set_pos(pb, x, btn_y);
+      lv_obj_add_event_cb(pb, [](lv_event_t *e) {
+        static_cast<Board *>(lv_event_get_user_data(e))->rt_->open_photo("");
+      }, LV_EVENT_CLICKED, this);
+      lv_obj_t *g = lv_label_create(pb);
+      lv_label_set_text(g, "\U000F02EF");  // mdi:image-multiple-outline
+      lv_obj_set_style_text_font(g, this->fonts_.glyph, 0);
+      lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
+      lv_obj_center(g);
       x += BAR_BTN_W + 8;
     }
 
@@ -627,6 +651,8 @@ void Board::build_tile_(TileView &tv, int x, int y, int w, int h, lv_obj_t *pare
     this->build_vacuum_(tv);
   } else if (tv.kind == "map") {
     this->build_map_(tv);
+  } else if (tv.kind == "photo") {
+    this->build_photo_(tv);
   } else if (is_run(tv.kind)) {
     // one big play button in the middle
     const int d = px(96);
@@ -1234,6 +1260,8 @@ void Board::on_tap_(lv_event_t *e) {
     return;
   if (tv->kind == "map")
     tv->board->rt_->open_map("");
+  else if (tv->kind == "photo")
+    tv->board->rt_->open_photo(tv->photo);
   else if (tv->kind == "vacuum")
     tv->board->rt_->open_queue(tv->entity);
   else if (is_run(tv->kind))

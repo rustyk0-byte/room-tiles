@@ -55,6 +55,12 @@ class MapView {
   /// A robot vacuum's room queue: the map it cleans on, in queue mode (its
   /// rooms coloured by the queue; a tap on a room queues it / takes it off).
   void open_queue(const PanelModel &model, const RobotSpec &robot);
+  /// A room photo (map_photo.cpp - the map screen in photo mode, as the
+  /// dashboard's map view shows a photo): `photo_id`, else the area's last
+  /// one shown, else its first. Markers work as on the map; the arrows and a
+  /// sideways swipe go through the area's photos, the title picks another.
+  void open_photo(const PanelModel &model, const std::string &photo_id, const std::string &area);
+  bool photo_shown() const { return this->open_ && this->photo_mode_; }
   /// A new payload: an unchanged map keeps its tiles (the same MapSpec).
   void model_changed(const PanelModel &model);
   /// New theme colours: every tile is drawn again.
@@ -223,9 +229,28 @@ class MapView {
   struct LinkView {
     MapView *view;
     std::string to;
+    bool photo{false};  // a photo link: `to` is a photo
   };
   std::vector<LinkView> links_;  // (event user data: reserved before use)
-  std::string go_to_;            // a link tapped: the map to open
+  std::string go_to_;            // a link tapped: the map (or photo) to open
+  bool go_to_photo_{false};
+  // map_photo.cpp: photo mode
+  bool photo_mode_{false};
+  std::string photo_id_;                       // the photo shown
+  std::map<std::string, std::string> last_photo_;  // area -> its photo shown last
+  lv_obj_t *photo_img_{nullptr};               // its picture (under the markers)
+  lv_obj_t *photo_prev_{nullptr}, *photo_next_{nullptr};  // the arrows
+  lv_obj_t *photo_note_{nullptr};              // "couldn't get the photo"
+  bool photo_ready_{false};                    // its picture is on screen
+  std::vector<std::string> photo_ids_;         // the title's list: photos ("p:<id>") / areas ("a:<id>")
+  void show_photo_(const PhotoSpec &p);
+  void leave_photo_();
+  void step_photo_(int dir);
+  void photo_loop_();
+  void build_photo_arrows_();
+  void open_photo_list_();
+  std::string photo_title_() const;
+  void show_root_();
   void request_tiles_();
   int take_slot_();
   void drop_slot_(Slot &s);

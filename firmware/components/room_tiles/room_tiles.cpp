@@ -606,6 +606,13 @@ void RoomTiles::open_map(const std::string &map_id) {
   this->map_view_.open(this->model_, map_id, area ? area->floor : "");
 }
 
+void RoomTiles::open_photo(const std::string &photo_id) {
+  if (!this->map_ || this->model_.photos.empty())
+    return;
+  const AreaSpec *area = this->model_.current();
+  this->map_view_.open_photo(this->model_, photo_id, area ? area->id : "");
+}
+
 void RoomTiles::show_screen_(bool main) {
   if (main == this->main_shown_)
     return;
@@ -1458,7 +1465,9 @@ void RoomTiles::start_job_(Job job) {
   else if (job == JOB_PAYLOAD)  // (what it runs: for updates)
     params = std::string("&board=") + this->board_id_ + "&build=" + this->build_ + "&generic=" + (this->generic_ ? "1" : "0") +
              "&built=" + std::to_string((long long) App.get_build_time()) +
-             (*this->release_ ? std::string("&release=") + this->release_ : std::string());
+             (*this->release_ ? std::string("&release=") + this->release_ : std::string()) +
+             // it shows room photos (not the round panel): their list and Photo tiles come
+             (this->map_ ? "&photos=1" : "");
   else if (job == JOB_FIRMWARE)
     params = "&build=" + this->want_build_;
   const char *path = job == JOB_PAYLOAD ? PANEL_PATH : job == JOB_FIRMWARE ? FIRMWARE_PATH : PACK_PATH;
@@ -1748,6 +1757,7 @@ void RoomTiles::finish_payload_() {
               ts.kind = t["kind"] | "";
               ts.entity = t["entity"] | "";
               ts.name = t["name"] | "";
+              ts.photo = t["photo"] | "";
             }
             out.push_back(ts);
           }
@@ -1834,6 +1844,26 @@ void RoomTiles::finish_payload_() {
       for (JsonObject kj : markers)
         m.markers.push_back(MapMarker{kj["id"] | "", kj["map"] | "", kj["layer"] | "", kj["entity"] | "",
                                       kj["x"] | 0.0f, kj["y"] | 0.0f, kj["show_name"] | false});
+      // room photos (only to a panel that asks for them: photos=1)
+      JsonArray photos_a = root["photos"].as<JsonArray>();  // (a local: GCC 14 dangling-reference warning)
+      for (JsonObject pj : photos_a) {
+        PhotoSpec p;
+        p.id = pj["id"] | "";
+        p.name = pj["name"] | "";
+        p.area = pj["area"] | "";
+        JsonArray v = pj["view"].as<JsonArray>();
+        for (int i = 0; i < 4; i++)
+          p.view[i] = v[i] | (i < 2 ? 0.0f : 1.0f);
+        JsonArray pm = pj["markers"].as<JsonArray>();
+        for (JsonObject kj : pm)
+          p.markers.push_back(MapMarker{kj["id"] | "", p.id, "house", kj["entity"] | "", kj["x"] | 0.0f, kj["y"] | 0.0f,
+                                        kj["show_name"] | false});
+        JsonArray pins = pj["pins"].as<JsonArray>();
+        for (JsonObject nj : pins)
+          p.pins.push_back(PhotoPin{nj["map"] | "", Pt{nj["x"] | 0.0f, nj["y"] | 0.0f}, nj["layer"] | "house", nj["label"] | ""});
+        if (!p.id.empty())
+          m.photos.push_back(std::move(p));
+      }
       JsonObject popups = root["popups"].as<JsonObject>();
       for (JsonPair kv : popups) {
         PopupSpec p;
@@ -1935,6 +1965,7 @@ void RoomTiles::finish_payload_() {
         // pictures made at startup)
         m.maps.clear();
         m.markers.clear();
+        m.photos.clear();
       }
       this->model_ = std::move(m);
       this->have_model_ = true;

@@ -22,6 +22,7 @@
 #include "board.h"
 #include "idle_clock.h"
 #include "map_view.h"
+#include "photo_store.h"
 #include "model.h"
 #include "picker.h"
 #include "screen_policy.h"
@@ -78,6 +79,13 @@ class RoomTiles : public Component {
   void open_map(const std::string &map_id);
   /// A vacuum tile's room queue: its map in queue mode (when it has one).
   void open_queue(const std::string &entity);
+  /// A room photo (the tiles' Photos button, a Photo tile): `photo_id`, else
+  /// this area's last one shown, else its first. Not on the round panel.
+  void open_photo(const std::string &photo_id);
+  /// Room photos' pictures (fetched, kept, decoded - photo_store.h).
+  PhotoStore &photos() { return this->photos_; }
+  /// HA's address (from the panel link sensor).
+  const std::string &base_url() const { return this->base_url_; }
   /// Back to the tiles (the map / queue closed, when open).
   void close_map();
   /// A screenshot, sent to the integration (its PNG in HA's media folder);
@@ -338,6 +346,7 @@ class RoomTiles : public Component {
   PanelModel model_;
   Board board_;
   MapView map_view_;
+  PhotoStore photos_;
   ColorPicker picker_;
   WifiSetup wifi_setup_;
   // this firmware: its board, generic or hand-built, and its build (the

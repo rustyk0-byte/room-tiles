@@ -636,4 +636,17 @@ void Board::build_map_(TileView &tv) {
   lv_obj_align(g, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
 }
 
+// MIRRORED: frontend/src/room-tiles-panel.ts _renderTile (kind "photo") - a change here must be made there too.
+void Board::build_photo_(TileView &tv) {
+  // a Photo tile: its name; the picture icon in the middle (the photo's own
+  // picture comes later); a tap anywhere opens the photo
+  lv_obj_add_flag(tv.box, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(tv.box, &Board::on_tap_, LV_EVENT_CLICKED, &tv);
+  lv_obj_t *g = lv_label_create(tv.box);
+  lv_label_set_text(g, "\U000F0976");  // mdi:image-outline
+  lv_obj_set_style_text_font(g, tv.big ? this->fonts_.play : this->fonts_.play_s, 0);
+  lv_obj_set_style_text_color(g, lv_color_hex(this->color_("accent", 0x4B9EF3)), 0);
+  lv_obj_align(g, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
+}
+
 }  // namespace esphome::room_tiles

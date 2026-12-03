@@ -28,6 +28,9 @@ static const int DRAG_PX = 6;  // a press that moves further is a pan, not a tap
 static const float ZONE_MARGIN = 0.18f;    // a room zoomed into: this much around it (the dashboard)
 static const uint32_t BUSY_AFTER_MS = 250; // tiles still missing this long: the stopwatch
 
+// MIRRORED: frontend/src/map.ts SWIPE_PX - a change here must be made there too.
+static constexpr int SWIPE_PX = 60;  // a photo: a sideways drag this far (and more sideways than up / down) - the next one
+
 // ---- opening / closing ------------------------------------------------------------
 
 // A pop-up / the room list open over the map closes when the view changes -
@@ -66,26 +69,14 @@ void MapView::open(const PanelModel &model, const std::string &map_id, const std
     pick = find([&](const MapSpec &m) { return m.id == this->map_id_; });
   if (!pick)
     pick = model.maps.front();
-  if (this->jobs_ == nullptr) {
-    this->jobs_ = xQueueCreate(SLOTS, sizeof(Job *));
-    this->done_ = xQueueCreate(SLOTS, sizeof(Job *));
-    // core 0, low priority: drawing never holds up the main loop (LVGL)
-    xTaskCreatePinnedToCore(&MapView::worker_, "rt_map", 6144, this, 1, nullptr, 0);
-  }
-  if (this->root_ == nullptr)
-    this->build_();
+  const bool was_open = this->open_;
+  if (!was_open)
+    this->show_root_();  // (map_photo.cpp)
+  else
+    this->missing_since_ = millis();
   if (!this->opening_queue_)
     this->leave_queue_();  // (a plain map: out of any vacuum's queue view)
-  this->open_ = true;
-  this->missing_since_ = millis();
-  lv_obj_remove_flag(this->root_, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(this->board_, LV_OBJ_FLAG_HIDDEN);  // (nothing under the map redraws)
-  // the screen and the display's bottom layer aren't painted under the map
-  // (their opacity only: never HIDDEN on a screen - an LVGL 9.5 crash)
-  this->screen_opa_ = lv_obj_get_style_bg_opa(this->parent_, LV_PART_MAIN);
-  this->bottom_opa_ = lv_obj_get_style_bg_opa(lv_layer_bottom(), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(this->parent_, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
+  this->leave_photo_();    // (and out of a photo: a photo link to a map)
   this->phase_(ZOOM, "Map open " + pick->id);
   this->opening_ = true;
   const uint32_t t_open = millis();
@@ -135,6 +126,11 @@ void MapView::close() {
   this->open_ = false;
   this->close_popup_();
   this->close_rooms_();
+  if (this->photo_mode_ && this->photo_img_ != nullptr) {
+    // (its picture's buffer is free for the next photo)
+    lv_obj_add_flag(this->photo_img_, LV_OBJ_FLAG_HIDDEN);
+    this->photo_ready_ = false;
+  }
   this->markers_lite_(false);  // (closed mid-drag: the zoom box itself again)
   this->epoch_++;  // (tiles still queued: not needed now)
   // its markers and room names go (made again when it opens - quick: their
@@ -171,6 +167,20 @@ void MapView::model_changed(const PanelModel &model) {
   }
   if (!this->open_)
     return;
+  if (this->photo_mode_) {
+    // the photo shown: gone - closed; moved, renamed, its markers or view
+    // changed - shown again (its picture fetched again if its view changed)
+    const PhotoSpec *p = model.photo(this->photo_id_);
+    if (p == nullptr) {
+      this->close();
+      return;
+    }
+    const bool same_view = this->map_ && std::equal(p->view, p->view + 4, this->map_->bounds);
+    if (!same_view)
+      this->rt_->photos().forget(p->id);
+    this->show_photo_(*p);
+    return;
+  }
   std::shared_ptr<const MapSpec> now;
   for (auto &m : model.maps)
     if (m->id == this->map_id_)
@@ -202,6 +212,9 @@ void MapView::theme_changed() {
     this->q_auto_ = nullptr;
     this->rooms_scrim_ = nullptr;
     this->queue_mode_ = false;
+    this->photo_mode_ = false;  // (its picture, arrows, note were in the root)
+    this->photo_img_ = this->photo_prev_ = this->photo_next_ = this->photo_note_ = nullptr;
+    this->photo_ready_ = false;
     this->style_.reset();
     this->area_y_ = BAR_H;
     this->area_h_ = AREA_H;
@@ -483,6 +496,8 @@ void MapView::build_bar_() {
     title_x = back_x + BAR_BTN_W + 18;  // (clear of its tap area and the title's)
   }
   std::string name = this->map_ ? this->map_->name : "";
+  if (this->photo_mode_)  // "Office · Desk"
+    name = this->photo_title_();
   if (this->queue_mode_)  // "Matic · Queue"
     name = this->q_.name + " \xC2\xB7 " + this->rt_->t("help.title.queue");
   if (zone != nullptr) {
@@ -516,7 +531,7 @@ void MapView::build_bar_() {
     // the map groups start after the WIDEST map name, not this one's: picking
     // another map never moves the pills under the finger (a room's own view,
     // with its back button and name, keeps its own)
-    if (zone == nullptr && this->model_ != nullptr) {
+    if (zone == nullptr && this->model_ != nullptr && !this->photo_mode_) {
       const int tri_w = this->fonts_->menu != nullptr ? lv_font_get_glyph_width(this->fonts_->menu, 0xF035D, 0) + 2 : 0;
       int widest = 0;
       for (auto &m : this->model_->maps) {
@@ -530,7 +545,15 @@ void MapView::build_bar_() {
         title,
         [](lv_event_t *e) {
           // (the bar is rebuilt by what's picked: the list opens after this event)
-          lv_async_call([](void *p) { static_cast<MapView *>(p)->open_rooms_(); }, lv_event_get_user_data(e));
+          lv_async_call(
+              [](void *p) {
+                auto *s = static_cast<MapView *>(p);
+                if (s->photo_mode_)
+                  s->open_photo_list_();  // (a photo: the area's photos, the other areas)
+                else
+                  s->open_rooms_();
+              },
+              lv_event_get_user_data(e));
         },
         LV_EVENT_CLICKED, this);
   }
@@ -551,7 +574,7 @@ void MapView::build_bar_() {
   };
   lv_obj_t *help = tool(2, "\U000F0625", [](lv_event_t *e) {  // mdi:help-circle-outline
     auto *self = static_cast<MapView *>(lv_event_get_user_data(e));
-    self->rt_->board().open_help(self->queue_mode_ ? "queue" : "view");
+    self->rt_->board().open_help(self->queue_mode_ ? "queue" : self->photo_mode_ ? "photo-view" : "view");
   });
   bar_art(help, this->rt_->image(IMG_BAR_HELP));  // (the theme's own picture, if it has one)
   if (const lv_image_dsc_t *gear = this->rt_->bar_gear()) {
@@ -585,7 +608,7 @@ void MapView::build_bar_() {
   this->layer_pills_.clear();
   this->layer_menu_label_ = nullptr;
   std::vector<std::shared_ptr<const MapSpec>> pill_maps;
-  if (this->model_ != nullptr)
+  if (this->model_ != nullptr && !this->photo_mode_)  // (a photo: no map nav)
     for (auto &m : this->model_->maps)
       if (!this->queue_mode_ || this->queue_map_(*m))
         pill_maps.push_back(m);
@@ -593,7 +616,7 @@ void MapView::build_bar_() {
   for (auto &m : pill_maps)
     this->pill_ids_.push_back(m->id);
   const bool show_maps = pill_maps.size() > 1;
-  const bool show_layers = this->map_ && this->map_->layers.size() > 1 && !this->queue_mode_;  // (queue: no markers)
+  const bool show_layers = this->map_ && this->map_->layers.size() > 1 && !this->queue_mode_ && !this->photo_mode_;  // (queue: no markers)
   const int left = title_end + 16, right = 1024 - 12 - 3 * BAR_BTN_W - 2 * 8 - 16;  // (clear of Help, settings, close)
   const int group_gap = 12;
   auto make_group = [&](bool is_maps, bool collapsed) {
@@ -923,6 +946,14 @@ void MapView::on_drag_(lv_event_t *e) {
   } else if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && self->phase_kind_ == PAN) {
     self->markers_lite_(false);
     self->phase_(IDLE, "Map idle");
+    // MIRRORED: frontend/src/map.ts (a photo's sideways swipe) - a change here must be made there too.
+    // a photo: a sideways swipe - the area's next / previous photo (the
+    // picture never moves: it's exactly the area)
+    if (self->photo_mode_ && code == LV_EVENT_RELEASED && abs(self->drag_x_) > SWIPE_PX &&
+        abs(self->drag_x_) * 2 > abs(self->drag_y_) * 3)
+      lv_async_call(self->drag_x_ < 0 ? [](void *s) { static_cast<MapView *>(s)->step_photo_(1); }
+                                      : [](void *s) { static_cast<MapView *>(s)->step_photo_(-1); },
+                    self);
   }
 }
 
@@ -939,8 +970,8 @@ bool MapView::press_near_zoom_box_() const {
 
 void MapView::on_tap_(lv_event_t *e) {
   auto *self = static_cast<MapView *>(lv_event_get_user_data(e));
-  if (!self->map_ || self->panning_ || lv_event_get_target_obj(e) != self->area_)
-    return;  // (a drag; a marker's tap, come up from it)
+  if (!self->map_ || self->panning_ || lv_event_get_target_obj(e) != self->area_ || self->photo_mode_)
+    return;  // (a drag; a marker's tap, come up from it; a photo has no rooms)
   if (self->press_near_zoom_box_())
     return;
   lv_point_t p;
@@ -1498,6 +1529,11 @@ void MapView::on_draw_labels_(lv_event_t *e) {
 // The tiles on screen: drawn ones shown, missing ones queued (nearest the
 // middle first).
 void MapView::request_tiles_() {
+  if (this->photo_mode_) {  // (a photo: its picture, no tiles)
+    this->missing_ = 0;
+    this->revealing_ = false;
+    return;
+  }
   const int zq = (int) lroundf(this->zoom_ * 100);
   const int nx = (this->content_w_ + TILE - 1) / TILE, ny = (this->content_h_ + TILE - 1) / TILE;
   // on screen, then a ring of one tile around it (panning finds them drawn)
@@ -1662,6 +1698,10 @@ void MapView::loop() {
   }
   if (!this->open_) {
     this->make_pictures_();  // (the map closed: its pictures made ahead, a few a pass)
+    return;
+  }
+  if (this->photo_mode_) {
+    this->photo_loop_();  // (map_photo.cpp)
     return;
   }
   if (got || this->missing_ > 0)
