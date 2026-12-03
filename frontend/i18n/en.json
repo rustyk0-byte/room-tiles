@@ -913,6 +913,7 @@
     "photos.next": "Next photo",
     "photos.no_photos": "No photos",
     "photos.none_in": "No photos for {area} yet",
+    "photos.not_loaded": "Couldn't get this photo",
     "photos.order": "Order",
     "photos.other_areas": "Other areas",
     "photos.pick": "Go to another photo",

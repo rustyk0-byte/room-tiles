@@ -910,6 +910,7 @@
     "photos.next": "Photo suivante",
     "photos.no_photos": "Aucune photo",
     "photos.none_in": "Pas encore de photos pour {area}",
+    "photos.not_loaded": "Impossible de charger cette photo",
     "photos.order": "Ordre",
     "photos.other_areas": "Autres zones",
     "photos.pick": "Aller à une autre photo",

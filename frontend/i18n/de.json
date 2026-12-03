@@ -907,6 +907,7 @@
     "photos.next": "Nächstes Foto",
     "photos.no_photos": "Keine Fotos",
     "photos.none_in": "Noch keine Fotos für {area}",
+    "photos.not_loaded": "Dieses Foto konnte nicht geladen werden",
     "photos.order": "Reihenfolge",
     "photos.other_areas": "Andere Bereiche",
     "photos.pick": "Zu einem anderen Foto wechseln",

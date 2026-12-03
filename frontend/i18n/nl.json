@@ -907,6 +907,7 @@
     "photos.next": "Volgende foto",
     "photos.no_photos": "Geen foto's",
     "photos.none_in": "Nog geen foto's voor {area}",
+    "photos.not_loaded": "Deze foto kon niet worden geladen",
     "photos.order": "Volgorde",
     "photos.other_areas": "Andere ruimtes",
     "photos.pick": "Naar een andere foto gaan",

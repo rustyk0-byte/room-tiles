@@ -908,6 +908,7 @@
     "photos.next": "Foto successiva",
     "photos.no_photos": "Nessuna foto",
     "photos.none_in": "Ancora nessuna foto per {area}",
+    "photos.not_loaded": "Impossibile caricare questa foto",
     "photos.order": "Ordine",
     "photos.other_areas": "Altre aree",
     "photos.pick": "Passare a un'altra foto",
