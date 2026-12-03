@@ -308,7 +308,7 @@ void MapView::build_links_() {
     lv_obj_remove_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(chip, LV_OBJ_FLAG_EVENT_BUBBLE);  // (a drag from it pans)
-    lv_obj_set_ext_click_area(chip, 11);              // (48 px to hit)
+    lv_obj_set_ext_click_area(chip, 18);              // (62 px to hit: easy on the 7")
     const uint32_t tc = this->rt_->color("text", 0xFFFFFF);
     lv_obj_t *arrow = lv_label_create(chip);
     lv_label_set_text(arrow, c.photo ? "\U000F0976" : "\U000F005C");  // mdi:image-outline / mdi:arrow-top-right
