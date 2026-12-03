@@ -55,6 +55,28 @@ export function freePhotoName(doc: RoomTilesDoc | undefined, area: string, from:
   return "";
 }
 
+/** The words for HA's refusal of a new photo (photos.py PhotoUploadView's
+ *  "error"); anything else: that it couldn't be added. */
+export function refusal(error: string | undefined, doc: RoomTilesDoc | undefined): string {
+  switch (error) {
+    case "format":
+      return t("photos.err_format");
+    case "too_big":
+      return t("photos.err_too_big");
+    case "full":
+      return t("photos.full", { max: doc?.max_photos ?? 60 });
+    case "area":
+      return t("photos.err_area");
+    default:
+      return t("photos.err");
+  }
+}
+
+/** The home has as many photos as it can have (HA's max_photos). */
+export function photosFull(doc: RoomTilesDoc | undefined): boolean {
+  return !!doc?.max_photos && (doc.photos?.length ?? 0) >= doc.max_photos;
+}
+
 /** `full` (the whole picture), `thumb`, `panel` or a screen's "<w>x<h>" */
 export type PhotoSize = string;
 
@@ -594,8 +616,7 @@ export class RtPhotoCrop extends LitElement {
       const res = await this.hass.fetchWithAuth(`${PHOTO_UPLOAD_URL}?${q}`, { method: "POST", body: this.file });
       const answer = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; photo?: string; error?: string; message?: string };
       if (answer.ok) return this._close(answer.photo);
-      this._error =
-        answer.error === "format" ? t("photos.err_format") : answer.error === "too_big" ? t("photos.err_too_big") : answer.message ?? t("photos.err");
+      this._error = refusal(answer.error, this.doc);
     } catch {
       this._error = t("photos.err");
     } finally {
@@ -746,3 +767,48 @@ export class RtPhotoCrop extends LitElement {
 if (!customElements.get("rt-photo-img")) customElements.define("rt-photo-img", RtPhotoImg);
 if (!customElements.get("rt-photo-settings")) customElements.define("rt-photo-settings", RtPhotoSettings);
 if (!customElements.get("rt-photo-crop")) customElements.define("rt-photo-crop", RtPhotoCrop);
+
+/** "No room for more photos": Add photo at the most a home can have - said
+ *  before a picture is chosen (HA refuses one past it too). */
+export class RtPhotosFull extends LitElement {
+  readonly dialogPin = new DialogPin(this);
+  static properties = { max: { type: Number } };
+  max = 0;
+  private _opened = Date.now();
+
+  private _close(): void {
+    this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+  }
+
+  render() {
+    return html`
+      <div class="scrim" style="--z:40" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="dialog" style="--z:40" role="alertdialog" aria-label=${t("photos.full_title")}>
+        <div class="head">
+          <div class="title">${t("photos.full_title")}</div>
+          <button class="x" aria-label=${t("common.close")} @click=${() => this._close()}><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        <div class="intro">${t("photos.full", { max: this.max })}</div>
+        <div class="footer">
+          <span class="grow"></span>
+          <button class="primary" @click=${() => this._close()}>${t("common.ok")}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  static styles = [
+    noSelectStyles,
+    dialogStyles,
+    css`
+      :host {
+        --dialog-w: 420px;
+      }
+      .grow {
+        flex: 1;
+      }
+    `,
+  ];
+}
+
+if (!customElements.get("rt-photos-full")) customElements.define("rt-photos-full", RtPhotosFull);

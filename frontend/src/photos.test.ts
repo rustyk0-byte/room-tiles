@@ -1,7 +1,7 @@
 // Room photos on the dashboard: an area's photos (order = swipe order),
 // and the crop - always the panels' shape, inside the picture.
 import { describe, expect, it } from "vitest";
-import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, freePhotoName, photoMap, photoNameProblem, photoPath, reorder, viewBox } from "./photos";
+import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, freePhotoName, photoMap, photoNameProblem, photoPath, photosFull, refusal, reorder, viewBox } from "./photos";
 import type { PhotoData, RoomTilesDoc } from "./types";
 
 const photo = (id: string, area: string): PhotoData => ({
@@ -135,5 +135,20 @@ describe("photo names: a short name's length, each its own", () => {
       expect(name).not.toBe("");
       expect(photoNameProblem(many, name)).toBe("");
     }
+  });
+});
+
+describe("the most photos a home can have", () => {
+  const doc = (n: number, max?: number) => ({ photos: Array.from({ length: n }, (_, i) => photo(`p${i}`, "office")), max_photos: max }) as unknown as RoomTilesDoc;
+  it("Add photo says so before a picture is chosen", () => {
+    expect(photosFull(doc(59, 60))).toBe(false);
+    expect(photosFull(doc(60, 60))).toBe(true);
+    expect(photosFull(doc(60))).toBe(false); // (HA didn't say: never stopped here - HA still refuses)
+  });
+  it("each refusal in words, never HA's own message", () => {
+    expect(refusal("full", doc(60, 60))).toContain("60");
+    expect(refusal("area", undefined)).toBe("This area isn't in Room Tiles anymore. Choose another area.");
+    expect(refusal("name", undefined)).toBe("The photo couldn't be added.");
+    expect(refusal("refused", undefined)).toBe("The photo couldn't be added.");
   });
 });

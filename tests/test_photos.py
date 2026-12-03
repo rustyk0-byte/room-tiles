@@ -272,9 +272,9 @@ async def test_upload_view_and_remove(hass: HomeAssistant, entry, tmp_path, hass
     assert (await client.get("/api/room_tiles/photo/photo_zzzzzzzz-0123abcd.jpg")).status == 404
     assert (await client.get("/api/room_tiles/photo/..%2Fsecrets.yaml")).status in (400, 404)  # (HA's own check first)
 
-    # refused: no area, a name taken, not a picture
-    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Lamp", data=_jpeg(10, 10))).json())["error"] == "refused"
-    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=desk&area=office", data=_jpeg(10, 10))).json())["error"] == "refused"
+    # refused, each with its reason: no area, a name taken, not a picture
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Lamp", data=_jpeg(10, 10))).json())["error"] == "area"
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=desk&area=office", data=_jpeg(10, 10))).json())["error"] == "name"
     assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Lamp&area=office", data=b"nope")).json())["error"] == "format"
 
     await hass.services.async_call(DOMAIN, "remove_photo", {"photo": photo.id}, blocking=True)
@@ -353,3 +353,16 @@ def test_an_automatic_board_shows_the_areas_first_photo() -> None:
     defaults._fill(None, data, office, "5x2", None, items)  # (again: still one)
     assert len(data.photo("photo_a").tiles) == 2
     data.validate()
+
+
+async def test_a_full_home_is_told_so(hass: HomeAssistant, entry, hass_client, monkeypatch) -> None:
+    """At the most photos a home can have: refused as "full" (the dashboard
+    says so before a picture is chosen - its doc's max_photos)."""
+    from custom_components.room_tiles import const
+
+    monkeypatch.setattr(const, "MAX_PHOTOS", 1)
+    monkeypatch.setattr(ops, "MAX_PHOTOS", 1)
+    client = await hass_client()
+    assert (await (await client.post(f"{photos.UPLOAD_URL}?name=Desk&area=office", data=_jpeg(100, 100))).json())["ok"]
+    answer = await (await client.post(f"{photos.UPLOAD_URL}?name=Door&area=office", data=_jpeg(100, 100))).json()
+    assert answer["error"] == "full"

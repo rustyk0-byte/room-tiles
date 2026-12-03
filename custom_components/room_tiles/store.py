@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .backups import prune, wrap
-from .const import BACKUP_DIR, DEV_BUILD, FW_TRIES_KEY, PANEL_KEYS_KEY, STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
+from .const import BACKUP_DIR, DEV_BUILD, MAX_PHOTOS, FW_TRIES_KEY, PANEL_KEYS_KEY, STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 from .migrate import migrate
 from .model import RoomTilesData
 from .appliance_presets import PRESETS
@@ -398,6 +398,8 @@ class RoomTilesStore:
             "version": VERSION,
             # a developer build (a source checkout): its test-only menu items
             "dev_build": DEV_BUILD,
+            # the most photos a home can have (the dashboard says so before a new one is chosen)
+            "max_photos": MAX_PHOTOS,
             "appliance_found": self.appliance_found["found"],
             "appliance_again": self.appliance_found["again"],
             "pool_found": self.appliance_found["pools"],

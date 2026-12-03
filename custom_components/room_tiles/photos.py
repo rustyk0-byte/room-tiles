@@ -286,10 +286,16 @@ class PhotoUploadView(HomeAssistantView):
             return web.json_response({"ok": False, "error": "format"})
         hass: HomeAssistant = request.app["hass"]
         q = request.query
-        try:  # (refused before the work: too many, a bad area...)
+        # refused before the work - each with its reason for the dashboard's
+        # words: "full" (MAX_PHOTOS already), "area" (no such area now),
+        # "name" (empty, too long, another photo's)
+        from .const import MAX_PHOTOS
+
+        why = "full" if len(store.data.photos) >= MAX_PHOTOS else "area" if store.data.area(q.get("area", "")) is None else ""
+        try:
             ops.check_new_photo(store.data, q.get("name", ""), q.get("area", ""))
         except ModelError as err:
-            return web.json_response({"ok": False, "error": "refused", "message": str(err)})
+            return web.json_response({"ok": False, "error": why or "name", "message": str(err)})
         try:
             crop = tuple(float(v) for v in q["crop"].split(",")) if q.get("crop") else None
             if crop is not None and len(crop) != 4:

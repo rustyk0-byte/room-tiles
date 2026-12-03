@@ -42,7 +42,7 @@ import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
-import { areaPhotos, freePhotoName, photoMap } from "./photos";
+import { areaPhotos, freePhotoName, photoMap, photosFull } from "./photos";
 import "./panels-page";
 import "./short-names";
 import "./report";
@@ -232,6 +232,7 @@ export class RoomTilesPanel extends LitElement {
     _vacQueue: { state: true },
     _bandPreview: { state: true },
     _askUnsaved: { state: true },
+    _photosFull: { state: true },
     _planDialog: { state: true },
     _planEdit: { state: true },
     _popup: { state: true },
@@ -347,6 +348,7 @@ export class RoomTilesPanel extends LitElement {
   /** "Save your changes?" while placing markers: on closing the map, or on
    *  Cancel (leaving marker editing) - only when there are changes */
   private _askUnsaved: "" | "close-map" | "end-edit" | "layer-settings" | "go-room" | "go-photo" | "leave" = "";
+  private _photosFull = false; // Add photo at the most photos: the note (rt-photos-full)
   private _afterAsk?: (ok: boolean) => void; // "leave": the menu's next screen may open
   private _goAfterAsk?: { map: string; zone: string }; // "go-room": where to, after Save / Discard
   private _planDialog?: "settings"; // the map editor opens on this dialog
@@ -358,9 +360,9 @@ export class RoomTilesPanel extends LitElement {
   private _onKey = (e: KeyboardEvent) => {
     const ed = this._mapEdit;
     if (!ed) return;
-    if (this._mapHelp || this._me.adding || this._askUnsaved || this._mapPick) {
+    if (this._mapHelp || this._me.adding || this._askUnsaved || this._mapPick || this._photosFull) {
       if (e.key === "Escape") {
-        this._mapHelp = this._mapPick = false;
+        this._mapHelp = this._mapPick = this._photosFull = false;
         this._me.adding = false;
         this._askUnsaved = "";
       }
@@ -1495,10 +1497,15 @@ export class RoomTilesPanel extends LitElement {
     const a = this._doc?.areas.find((x) => x.id === area);
     const admin = !!this.hass?.user?.is_admin && !!this.hass?.fetchWithAuth;
     const addLabel = (cls: string) =>
-      html`<label class="${cls}" title=${t("photos.add")}>
-        <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
-        <input type="file" accept="image/jpeg,image/png,image/webp" @change=${(e: Event) => this._choosePhoto(e)} />
-      </label>`;
+      photosFull(this._doc)
+        ? // (as many as there can be: a note says so - before a picture is chosen)
+          html`<button class="${cls}" title=${t("photos.add")} @click=${() => (this._photosFull = true)}>
+            <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
+          </button>`
+        : html`<label class="${cls}" title=${t("photos.add")}>
+            <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
+            <input type="file" accept="image/jpeg,image/png,image/webp" @change=${(e: Event) => this._choosePhoto(e)} />
+          </label>`;
     return html`
       <div class="mapscreen">
         <div class="toolbar">
@@ -1588,6 +1595,9 @@ export class RoomTilesPanel extends LitElement {
                 this._photoAdd = undefined;
               }}
             ></rt-photo-crop>`
+          : nothing}
+        ${this._photosFull
+          ? html`<rt-photos-full .max=${this._doc?.max_photos ?? 0} @close=${() => (this._photosFull = false)}></rt-photos-full>`
           : nothing}
         ${this._askUnsaved
           ? html`<rt-unsaved
