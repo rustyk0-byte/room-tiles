@@ -225,8 +225,10 @@ void ColorPicker::build_() {
       lv_obj_t *b = lv_button_create(d);
       this->tab_btn_[i] = b;
       lv_obj_remove_style_all(b);
-      lv_obj_set_size(b, 150, 36);
-      lv_obj_align(b, LV_ALIGN_TOP_LEFT, 22 + i * 166, y);
+      // (both left of the X: a tap a little under it never lands on a tab;
+      // the round panel's X is at the bottom - centered there)
+      lv_obj_set_size(b, 124, 36);
+      lv_obj_align(b, LV_ALIGN_TOP_LEFT, (round ? (DIALOG_W - 258) / 2 : 22) + i * 134, y);
       lv_obj_set_style_radius(b, 18, 0);
       lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
       lv_obj_set_user_data(b, (void *) (intptr_t) i);
