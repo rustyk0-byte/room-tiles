@@ -483,7 +483,7 @@ def test_packs_ship_with_the_integration():
     assert light.id.startswith("light-") and light.read() != packs["theme-dark"].read()
 
 
-async def test_panel_fetches_its_payload(hass: HomeAssistant, hass_client_no_auth, tmp_path) -> None:
+async def test_panel_fetches_its_payload(hass: HomeAssistant, hass_client_no_auth, tmp_path, monkeypatch) -> None:
     hall = ar.async_get(hass).async_create("Hall")
     esp = MockConfigEntry(domain="esphome", data={"device_name": "panel-1", "noise_psk": base64.b64encode(KEY).decode()})
     esp.add_to_hass(hass)
@@ -550,6 +550,35 @@ async def test_panel_fetches_its_payload(hass: HomeAssistant, hass_client_no_aut
     assert (await client.get(PACK_URL, params={**signed("GET", PACK_URL, ts, pack="theme"), "ts": "0"})).status == 403
     # (the payload's signature isn't the pack's)
     assert (await client.get(PACK_URL, params={**signed("GET", URL, ts), "pack": "theme"})).status == 403
+
+    # room photos: only to a panel that says it shows them (photos=1), with
+    # their Photo tiles on the boards; the picture signed like a pack
+    import io
+
+    from PIL import Image
+
+    from custom_components.room_tiles import ops, photos as photos_mod
+
+    monkeypatch.setattr(photos_mod, "folder_of", lambda _hass: tmp_path)
+    buf = io.BytesIO()
+    Image.new("RGB", (2048, 1536), (200, 120, 40)).save(buf, "JPEG")
+    jpeg, size, frame = photos_mod.process(buf.getvalue())
+    photos_mod.save(tmp_path, "photo_a1b2c3d4-0123abcd.jpg", jpeg)
+    ops.add_photo(store.data, "Desk", "photo_a1b2c3d4-0123abcd.jpg", size, hall.id, photo_id="photo_a1b2c3d4", crop=frame)
+    ops.set_tile(store.data, hall.id, "5x2", 9, kind="photo", photo="photo_a1b2c3d4")
+    plain = await (await client.get(URL, params=signed("GET", URL, ts))).json()
+    assert "photos" not in plain and next(a for a in plain["areas"] if a["id"] == hall.id)["tiles"]["5x2"][9] is None
+    withp = await (await client.get(URL, params=signed("GET", URL, ts, photos="1"))).json()
+    assert [p["id"] for p in withp["photos"]] == ["photo_a1b2c3d4"]
+    assert withp["photos"][0]["view"][2] - withp["photos"][0]["view"][0] > 0
+    assert next(a for a in withp["areas"] if a["id"] == hall.id)["tiles"]["5x2"][9] == {"kind": "photo", "photo": "photo_a1b2c3d4"}
+    qph = signed("GET", panels_mod.PHOTO_URL, ts, photo="photo_a1b2c3d4")
+    r = await client.get(panels_mod.PHOTO_URL, params=qph)
+    pic = await r.read()
+    assert r.status == 200 and pic[:2] == b"\xff\xd8"
+    assert Image.open(io.BytesIO(pic)).size == photos_mod.PANEL
+    assert r.headers["X-RT-Sig"] == answer_signature(KEY, qph["sig"], 200, pic)
+    assert (await client.get(panels_mod.PHOTO_URL, params=signed("GET", panels_mod.PHOTO_URL, ts, photo="photo_nope"))).status == 404
 
     # firmware that doesn't match: refused with HA's number, and a repair
     # naming the panel and which side needs the update; gone once it matches

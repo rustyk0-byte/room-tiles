@@ -67,6 +67,7 @@ FIRMWARE_URL = "/api/room_tiles/panel/firmware"
 PACK_URL = "/api/room_tiles/panel/pack"
 ACTION_URL = "/api/room_tiles/panel/action"
 SCREENSHOT_URL = "/api/room_tiles/panel/screenshot"
+PHOTO_URL = "/api/room_tiles/panel/photo"
 PACK_DIR = Path(__file__).parent / "panel_packs"  # built by assets/build_panel.py
 MAX_SKEW_S = 300  # a request's time may be this far off HA's
 
@@ -831,14 +832,19 @@ def payload(
     round_panel: bool = False,
     disabled: list[str] | None = None,
     needs_input: list[str] | None = None,
+    photos: bool = False,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
-    with their boards, and the names / kinds of the entities on them)."""
+    with their boards, and the names / kinds of the entities on them).
+    `photos`: a panel that shows room photos (it says so: `photos=1` in its
+    request; never the round panel) - their list, Photo tiles on the boards."""
     shown = [a for a in data.areas if not a.hidden]
     used: set[str] = set()
     areas = []
+    placed = data.client_dict()["areas"] if photos else None  # (the boards with their Photo tiles)
     for a in shown:
-        tiles = {layout: [t.as_dict() for t in grid] for layout, grid in a.tiles.items()}
+        src = next((x["tiles"] for x in placed if x["id"] == a.id), None) if placed else None
+        tiles = src or {layout: [t.as_dict() for t in grid] for layout, grid in a.tiles.items()}
         for grid in tiles.values():
             used |= {t["entity"] for t in grid if t and t.get("entity")}
         areas.append({
@@ -846,6 +852,8 @@ def payload(
             "lights": list((area_lights or {}).get(a.id) or []),  # (the area lights button; [] = none)
         })
     used |= {mk.entity for mk in data.markers if mk.entity}  # (the maps' markers: their kind + name too)
+    if photos:
+        used |= {mk.entity for p in data.photos for mk in p.markers if mk.entity}  # (and the photos')
     used |= popup_entities(popups or {})  # (and what their pop-ups show)
     entities = {
         c.entity: {"kind": c.kind, "short": c.short_name} for c in data.catalog.entries if c.entity in used
@@ -883,6 +891,9 @@ def payload(
         # (a disabled entity's - or a script's that needs an input - marker is
         # hidden on the map, like the dashboard's)
         "markers": [mk.as_dict() for mk in data.markers if mk.entity not in off],
+        # room photos (a panel that shows them): each with its view, markers,
+        # links (`pins`: where links to it sit on maps / photos)
+        **({"photos": panel_photos(data, off)} if photos else {}),
         # entities disabled in HA: their tiles show a dimmed "Disabled" card
         "disabled": sorted(off - need),
         # scripts that need an input (one tap can't run them): "Needs input"
@@ -1014,7 +1025,29 @@ class _PanelRequest(HomeAssistantView):
         return await hass.async_add_executor_job(self._signed, request, dev, resp)
 
 
-def build_payload(hass: HomeAssistant, store: Any, panel: Panel, dev: PanelDevice, firmware: dict[str, Any] | None = None) -> dict[str, Any]:
+def panel_photos(data: RoomTilesData, off: set[str]) -> list[dict[str, Any]]:
+    """The photos as a panel gets them, in order: id, name, area, `view` (the
+    part of the picture its photo view shows - photos.view_box for PANEL - in
+    the picture's pixels: x0, y0, x1, y1), the markers (a hidden entity's left
+    out) and `pins` (the links to it on maps / photos)."""
+    from .photos import PANEL, view_box
+
+    out = []
+    for p in data.photos:
+        out.append({
+            "id": p.id,
+            "name": p.name,
+            "area": p.area,
+            "view": [round(v) for v in view_box(p.size, p.frame, PANEL)],
+            "markers": [mk.as_dict() for mk in p.markers if mk.entity not in off],
+            "pins": [pin.as_dict() for pin in p.pins],
+        })
+    return out
+
+
+def build_payload(
+    hass: HomeAssistant, store: Any, panel: Panel, dev: PanelDevice, firmware: dict[str, Any] | None = None, photos: bool = False
+) -> dict[str, Any]:
     """A panel's payload from the running Room Tiles (PanelView; the demo
     home's in tools/demo/make_demo.py)."""
     return payload(
@@ -1035,6 +1068,7 @@ def build_payload(hass: HomeAssistant, store: Any, panel: Panel, dev: PanelDevic
         is_round(store, dev.device_id),
         store.disabled,
         store.needs_input,
+        photos and not is_round(store, dev.device_id),
     )
 
 
@@ -1070,7 +1104,9 @@ class PanelView(_PanelRequest):
             picked = store.demo_picks.get(dev.device_id)
             body = demo.apply(build_payload(hass, store, picked or panel, dev, offer), store.demo_home, picked)
         else:
-            body = build_payload(hass, store, panel, dev, offer)
+            # (`photos=1`: its firmware shows room photos - an older one never
+            # gets a tile kind it doesn't know)
+            body = build_payload(hass, store, panel, dev, offer, request.query.get("photos") == "1")
         return self._signed(request, dev, web.json_response(body, headers={"Cache-Control": "no-store"}))
 
 
@@ -1147,6 +1183,33 @@ class PanelPackView(_PanelRequest):
             content_type="application/octet-stream",
             headers={"Cache-Control": "no-store", "X-Pack-Id": now[0]},
         )
+        return await self._signed_big(request, dev, resp)
+
+
+class PanelPhotoView(_PanelRequest):
+    """GET a photo's picture for a panel: `?photo=<id>` (`&size=<w>x<h>`, else
+    its photo view's: photos.PANEL) - the view of the photo's frame in that
+    shape, a baseline JPEG (the P4 decodes it in hardware)."""
+
+    url = PHOTO_URL
+    name = "api:room_tiles:panel:photo"
+
+    async def get(self, request: web.Request) -> web.Response:
+        found = self._panel(request)
+        if isinstance(found, web.Response):
+            return found
+        store, _panel, dev = found
+        from .photos import folder_of, read, shape_of
+
+        photo = store.data.photo(request.query.get("photo", ""))
+        size = request.query.get("size", "panel")
+        if photo is None or (size != "panel" and shape_of(size) is None):
+            return self._signed(request, dev, web.Response(status=404 if photo is None else 400))
+        hass: HomeAssistant = request.app["hass"]
+        jpeg = await hass.async_add_executor_job(read, folder_of(hass), photo.file, size, photo.frame)
+        if jpeg is None:
+            return self._signed(request, dev, web.Response(status=404))
+        resp = web.Response(body=jpeg, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
         return await self._signed_big(request, dev, resp)
 
 

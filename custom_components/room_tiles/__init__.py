@@ -208,6 +208,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
         hass.http.register_view(panels.PanelFirmwareView(_running_store))
         hass.http.register_view(panels.PanelActionView(_running_store))
         hass.http.register_view(panels.PanelScreenshotView(_running_store))
+        hass.http.register_view(panels.PanelPhotoView(_running_store))
         from .update import FirmwareUploadView
 
         hass.http.register_view(FirmwareUploadView(_running_store))
