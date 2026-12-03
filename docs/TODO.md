@@ -107,6 +107,25 @@ Upload firmware), one image per board in the folder.
 
 ## 2. Early users
 
+- **Promote room photos on the landing page - all out** (it's the
+  headline feature): a hero section for it, and a short video (20-40 s,
+  muted, looping, autoplay, with a poster frame) of someone using it - tap
+  the Photos button, a lamp's marker switches the lamp, swipe to the next
+  photo, a doorway's link into the hall, the Photo tile. How to make it:
+  - Dashboard part: the demo home in the headless browser (Playwright),
+    driven by a script of taps / swipes; a drawn finger (a soft circle that
+    presses, drags, lifts) injected into the page; Playwright's video
+    recording (or a frame per step + ffmpeg) at 1024 x 600, so it looks
+    like a panel; real state changes come from the demo home.
+  - Panel part: the panel's own screenshots (screenshot.cpp, demo home)
+    as key frames, the same finger drawn over them, joined by ffmpeg with
+    short slides / crossfades for swipes - or a real camera clip of a
+    panel on the desk frame (the user).
+  - Photos: the demo home needs room photos that are no one's house
+    (licensed stock or generated pictures - check the license), framed and
+    with markers placed like a real setup.
+  - Output: MP4 (H.264) + WebM, under ~3 MB, captions as overlays (US
+    English), the same script re-run for each release; the README links it.
 - **Theme pictures for the photos' icons**: each theme (light, dark,
   christmas, holly_ivy) draws its own picture for what photos added, as it
   does for the Map ones (`bar_map`, `tile_map`): the tiles' Photos button
