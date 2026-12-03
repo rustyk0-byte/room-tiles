@@ -225,10 +225,10 @@ void ColorPicker::build_() {
       lv_obj_t *b = lv_button_create(d);
       this->tab_btn_[i] = b;
       lv_obj_remove_style_all(b);
-      // (both left of the X: a tap a little under it never lands on a tab;
-      // the round panel's X is at the bottom - centered there)
+      // (centered, and a gap below the X: a tap a little under the X never
+      // lands on a tab; the round panel's X is at the bottom)
       lv_obj_set_size(b, 124, 36);
-      lv_obj_align(b, LV_ALIGN_TOP_LEFT, (round ? (DIALOG_W - 258) / 2 : 22) + i * 134, y);
+      lv_obj_align(b, LV_ALIGN_TOP_LEFT, (DIALOG_W - 258) / 2 + i * 134, y + (round ? 0 : 12));
       lv_obj_set_style_radius(b, 18, 0);
       lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
       lv_obj_set_user_data(b, (void *) (intptr_t) i);
@@ -236,7 +236,7 @@ void ColorPicker::build_() {
       lv_obj_center(text(b, rt->t(keys[i]), this->fonts_->prefix, text_c));
       lv_obj_set_style_bg_color(b, lv_color_hex((int) this->tab_ == i ? accent : rt->color("button", 0x3A3A3A)), 0);
     }
-    y += 52;
+    y += round ? 52 : 64;
   }
 
   if (this->tab_ == COLOR) {
