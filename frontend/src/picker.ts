@@ -289,6 +289,11 @@ export class RtEntityPicker extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
+  /** Opened: the search box has the focus - type straight away. */
+  protected firstUpdated(): void {
+    this.renderRoot.querySelector<HTMLInputElement>('.search input[type="search"]')?.focus({ preventScroll: true });
+  }
+
   protected updated(changed: PropertyValues): void {
     // the area filter changed by hand: "area-filter" {value} (an area id, or
     // All areas / No area) - an editor can open the picker on it next time
