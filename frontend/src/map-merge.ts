@@ -5,7 +5,13 @@
 import type { MapLayer, MapMarker } from "./map";
 
 const same = (a: MapMarker, b: MapMarker): boolean =>
-  a.entity === b.entity && a.x === b.x && a.y === b.y && a.layer === b.layer && !!a.show_name === !!b.show_name;
+  a.entity === b.entity &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.layer === b.layer &&
+  !!a.show_name === !!b.show_name &&
+  (a.photo ?? "") === (b.photo ?? "") && // (a photo link: what it opens, its label)
+  (a.label ?? "") === (b.label ?? "");
 
 /** A map's markers to save: `base` = when editing began, `draft` = the
  *  editor's now, `current` = what HA has now. A marker changed here: this

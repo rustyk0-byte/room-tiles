@@ -20,6 +20,12 @@ describe("mergeMarkers", () => {
   it("this editor's change wins over another's on the same marker", () => {
     expect(mergeMarkers([mk("a")], [mk("a", 3)], [mk("a", 8)])).toEqual([mk("a", 3)]);
   });
+
+  it("a photo link's new label or photo is a change here", () => {
+    const link = (label: string, photo = "p1"): MapMarker => ({ ...mk("photo:p1", 0, ""), photo, label });
+    expect(mergeMarkers([link("")], [link("Spin Around")], [link("")])).toEqual([link("Spin Around")]);
+    expect(mergeMarkers([link("")], [link("", "p2")], [link("")])).toEqual([link("", "p2")]);
+  });
 });
 
 describe("mergeLayerRanges", () => {
