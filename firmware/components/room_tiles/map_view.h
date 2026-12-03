@@ -224,6 +224,8 @@ class MapView {
   int picked_room_{-1};
   bool queue_map_(const MapSpec &m) const;  // the vacuum cleans a room on it
   bool opening_queue_{false};
+  std::string queue_back_;  // the queue opened from a map's / photo's pop-up tile: back to it (X)
+  bool queue_back_photo_{false};
   lv_obj_t *badges_layer_{nullptr};
   void build_links_();
   struct LinkView {

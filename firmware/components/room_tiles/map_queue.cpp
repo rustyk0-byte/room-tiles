@@ -173,6 +173,13 @@ void MapView::open_queue(const PanelModel &model, const RobotSpec &robot) {
   PsramScope psram;  // (psram_scope.h)
   this->pictures_to_internal_();
   this->close_overlays_later_();  // (the tap may be the pop-up's vacuum tile)
+  // from a map's / photo's pop-up tile: the queue's X goes back there
+  if (this->open_ && !this->queue_mode_) {
+    this->queue_back_ = this->photo_mode_ ? this->photo_id_ : this->map_id_;
+    this->queue_back_photo_ = this->photo_mode_;
+  } else if (!this->open_) {
+    this->queue_back_.clear();
+  }
   this->model_ = &model;
   this->q_ = robot;
   this->queue_mode_ = true;

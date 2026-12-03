@@ -892,8 +892,25 @@ void MapView::on_layer_pill_(lv_event_t *e) {
 
 void MapView::on_close_(lv_event_t *e) {
   auto *self = static_cast<MapView *>(lv_event_get_user_data(e));
-  if (self->deliberate_press_())
-    self->close();
+  if (!self->deliberate_press_())
+    return;
+  if (self->queue_mode_ && !self->queue_back_.empty() && self->model_ != nullptr) {
+    // a queue opened from a map's / photo's pop-up tile: back there (the
+    // bar is rebuilt: after this event)
+    lv_async_call(
+        [](void *p) {
+          auto *s = static_cast<MapView *>(p);
+          const std::string back = s->queue_back_;
+          s->queue_back_.clear();
+          if (s->queue_back_photo_ && s->model_->photo(back) != nullptr)
+            s->open_photo(*s->model_, back, "");
+          else
+            s->open(*s->model_, back, "");
+        },
+        self);
+    return;
+  }
+  self->close();
 }
 
 void MapView::on_back_(lv_event_t *e) {
