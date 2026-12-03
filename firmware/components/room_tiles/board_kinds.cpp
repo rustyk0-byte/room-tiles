@@ -324,6 +324,8 @@ void Board::build_appliance_(TileView &tv) {
     lv_obj_set_width(u.label, px(74));
     lv_label_set_long_mode(u.label, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_font(u.label, tv.big ? this->fonts_.prefix : this->fonts_.prefix_s, 0);
+    // (one line: a long name ends in dots - else it wraps under the status)
+    lv_obj_set_height(u.label, lv_font_get_line_height(tv.big ? this->fonts_.prefix : this->fonts_.prefix_s));
     lv_obj_set_style_text_color(u.label, lv_color_hex(this->color_("textSecondary", 0x9E9E9E)), 0);
     lv_obj_set_pos(u.label, px(100), px(18));
     u.status = lv_label_create(u.half);

@@ -346,6 +346,13 @@ settings). Nothing left.
   follow): an on / off entity or a standard-phases sensor as hand-added
   fallbacks; a preset `door_states` for a brand that reports its door
   inside its status.
+- **Panel: one-line "…" labels** - an LVGL label cut with dots needs a fixed
+  one-line height, else a long text wraps instead (seen: the photo title, an
+  appliance unit's name - both fixed). ~20 more labels set DOTS with an
+  automatic height (settings rows, pickers, lists, tile names): give each its
+  font's line height where one line is meant.
+- **Fans: the roller's speeds from the fan's own** (`percentage_step`) - today
+  every fan gets 6 (the old panels'); a one-speed vent fan shows 6 / 5.
 - A way to see a tile's full name (long-press / tooltip - not designed yet).
 - Shared C++ / TypeScript test vectors (tile behavior).
 
