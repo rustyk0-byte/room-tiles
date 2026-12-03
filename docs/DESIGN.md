@@ -1386,9 +1386,13 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   dashboard in any window, needs no photo added again; markers and links
   are in the picture's pixels, so they stay on what they mark whatever
   part a screen shows.
-- **Never zoomed** (no pinch, no pan): a screen shows its view of the
-  photo, fixed. So a photo has one marker layer, and swipes are free for
-  turning.
+- **Never zoomed** (no pinch): a screen shows its view of the photo. So a
+  photo has one marker layer. Where a screen shows less than the picture
+  (a phone upright: the frame's full height, its sides cut), a drag moves
+  along it, never past its edges - in the editor too; a sideways swipe
+  goes to the next photo once at the edge (a drag that moved along the
+  photo isn't a swipe). The panels' screens are the frame's shape: no
+  moving along there.
 - **The Photo Editor** (settings menu, beside the Layer and Map editors):
   the Layer Editor's marker editing (marker-edit.ts - one module for maps
   and photos) on a photo's one layer, the photo shown by the map view

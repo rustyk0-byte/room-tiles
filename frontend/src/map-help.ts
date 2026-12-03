@@ -97,6 +97,7 @@ const GESTURES: [string, string, string][] = [
 // the photo view (room-tiles-panel.ts _renderPhotoView): markers as on the map
 const PHOTO_VIEW_MOVING: [string, string, string][] = [
   ["help.photo_gestures.another_photo.what", "help.photo_view.another_photo.touch", "help.photo_view.another_photo.mouse"],
+  ["help.photo_gestures.see_more.what", "help.photo_gestures.see_more.touch", "help.same"],
   ["help.photo_view.another_area.what", "help.photo_view.another_area.touch", "help.same"],
   ["help.view_moving.open_photo.what", "help.view_moving.open_photo.touch", "help.same"],
 ];
@@ -130,6 +131,7 @@ const PHOTO_GESTURES: [string, string, string][] = [
   ...GESTURES.filter(([what]) => !["help.common.deselect_all", "help.gestures.pan_zoom.what", "help.gestures.another_room_or_map.what"].includes(what)),
   ["help.common.deselect_all", "help.photo_gestures.deselect.touch", "help.photo_gestures.deselect.mouse"],
   ["help.photo_gestures.another_photo.what", "help.photo_gestures.another_photo.touch", "help.same"],
+  ["help.photo_gestures.see_more.what", "help.photo_gestures.see_more.touch", "help.same"],
 ];
 
 // the map editor (plan-editor.ts TOOLS / HINT)

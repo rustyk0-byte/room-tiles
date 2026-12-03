@@ -554,6 +554,7 @@ export class RtMap extends LitElement {
     box?: boolean; // drawing a selection box
     start?: [number, number]; // map coords where the press started
     mode?: SelectMode; // the selection intent of this press
+    panned?: boolean; // a photo: this drag moved along it (no swipe then)
   };
   private _pinch?: { dist: number; cam: Camera; cx: number; cy: number };
 
@@ -1075,7 +1076,21 @@ export class RtMap extends LitElement {
       if (!this.photo) this._edgeScroll();
       return;
     }
-    if (p.moved && !this.photo) {
+    if (p.moved && this.photo) {
+      // a photo: a drag moves along it where the screen shows less than the
+      // picture (a phone upright) - never past its edges
+      const s = this._scale;
+      const [w, h] = this.photo.size;
+      const c = this._cam;
+      const x = Math.min(Math.max(c.x - (e.clientX - prev.x) * s, 0), Math.max(w - c.w, 0));
+      const y = Math.min(Math.max(c.y - (e.clientY - prev.y) * s, 0), Math.max(h - c.h, 0));
+      if (Math.abs(x - c.x) > 0.5 || Math.abs(y - c.y) > 0.5) {
+        this._cam = { ...c, x, y };
+        p.panned = true;
+      }
+      return;
+    }
+    if (p.moved) {
       const s = this._scale;
       this._cam = { ...this._cam, x: this._cam.x - (e.clientX - prev.x) * s, y: this._cam.y - (e.clientY - prev.y) * s };
       this._zone = undefined;
@@ -1204,7 +1219,9 @@ export class RtMap extends LitElement {
       return;
     }
     if (this.photo && !this.editing && p.moved && !p.long && e.type !== "pointercancel") {
-      // a photo: a sideways swipe - the area's next / previous photo ("swipe" {dir})
+      // a photo: a sideways swipe - the area's next / previous photo ("swipe"
+      // {dir}); one that moved along the photo instead isn't (at its edge it is)
+      if (p.panned) return;
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) this._emit("swipe", { dir: dx < 0 ? 1 : -1 });

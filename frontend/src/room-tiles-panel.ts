@@ -1441,12 +1441,10 @@ export class RoomTilesPanel extends LitElement {
       <div class="mapscreen">
         <div class="toolbar">
           ${this._screenButton()}
-          <div class="map-title">
-            ${t("photos.editor")}
-            <button class="of-mode room-pick" title=${t("photos.pick")} @click=${() => (this._photoPick = !this._photoPick)}>
-              · ${a?.name ?? area}${photo ? ` · ${photo.name}` : ""}<ha-icon icon="mdi:menu-down"></ha-icon>
-            </button>
-          </div>
+          <button class="map-title area-name" title=${t("photos.pick")} @click=${() => (this._photoPick = !this._photoPick)}>
+            <span class="area-text">${t("photos.editor")}<span class="of-mode"> · ${a?.name ?? area}${photo ? ` · ${photo.name}` : ""}</span></span>
+            <ha-icon icon="mdi:menu-down"></ha-icon>
+          </button>
           <div class="tools">
             ${admin ? addLabel("layout add-photo") : nothing}
             <button class="layout" title=${t("help.dialog")} @click=${() => (this._mapHelp = true)}>
@@ -1810,12 +1808,11 @@ export class RoomTilesPanel extends LitElement {
           ${q
             ? html`<div class="map-title">${q.name} <span class="of-mode">· ${t("help.title.queue")}</span></div>`
             : this._mapEdit
-            ? html`<div class="map-title">
-                ${t("help.title.markers")}
-                <button class="of-mode room-pick" title=${t("panel.go_to_room")} @click=${() => (this._mapPick = !this._mapPick)}>
-                  · ${this._roomTitle(zone) || map?.name || t("help.title.view")}<ha-icon icon="mdi:menu-down"></ha-icon>
-                </button>
-              </div>`
+            ? // the whole title picks (a phone cuts it short: the ▼ stays)
+              html`<button class="map-title area-name" title=${t("panel.go_to_room")} @click=${() => (this._mapPick = !this._mapPick)}>
+                <span class="area-text">${t("help.title.markers")}<span class="of-mode"> · ${this._roomTitle(zone) || map?.name || t("help.title.view")}</span></span>
+                <ha-icon icon="mdi:menu-down"></ha-icon>
+              </button>`
             : // like the tiles' area name: tap it to go to another room (any map)
               html`<button class="map-title area-name" title=${t("panel.go_to_room")} @click=${() => (this._mapPick = !this._mapPick)}>
                 <span class="area-text">${this._roomTitle(zone) || map?.name || t("help.title.view")}</span>
@@ -3852,17 +3849,6 @@ export class RoomTilesPanel extends LitElement {
       /* the button version (the map view): the area name's look, one line */
       color: var(--rt-text);
       cursor: pointer;
-    }
-    .room-pick {
-      /* the Layer Editor's room picker: the "· Kitchen" part of its title */
-      border: none;
-      background: none;
-      padding: 0;
-      font: inherit;
-      font-weight: 400;
-      color: var(--rt-text-secondary);
-      cursor: pointer;
-      --mdc-icon-size: 24px;
     }
     .pick-head {
       grid-column: 1 / -1;
