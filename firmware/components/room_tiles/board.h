@@ -164,6 +164,7 @@ class Board {
   };
   struct TileView {
     Board *board{nullptr};
+    int fan_speeds{0};  // a fan's roller: its speeds now (fan_speeds - HA may say later)
     std::string kind;
     std::string entity;
     bool big{true};

@@ -351,8 +351,6 @@ settings). Nothing left.
   appliance unit's name - both fixed). ~20 more labels set DOTS with an
   automatic height (settings rows, pickers, lists, tile names): give each its
   font's line height where one line is meant.
-- **Fans: the roller's speeds from the fan's own** (`percentage_step`) - today
-  every fan gets 6 (the old panels'); a one-speed vent fan shows 6 / 5.
 - A way to see a tile's full name (long-press / tooltip - not designed yet).
 - Shared C++ / TypeScript test vectors (tile behavior).
 

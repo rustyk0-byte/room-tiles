@@ -21,7 +21,17 @@ const range = (from: number, to: number, step: number) => {
 
 export const CLIMATE_MIN_F = 65;
 export const CLIMATE_MAX_F = 80;
-export const FAN_SPEEDS = 6;
+export const FAN_SPEEDS = 6; // (a fan that doesn't say its speeds: the old panels' six)
+export const FAN_MAX_SPEEDS = 10; // (a fan set by the percent: ten steps of 10%)
+
+/** A fan's speeds as HA serves them (its `percentage_step`: 100 / step),
+ *  1 to FAN_MAX_SPEEDS; none said: FAN_SPEEDS. Its roller: that many rows
+ *  and Off (the last). */
+export function fanSpeeds(stateObj?: HassEntity): number {
+  const step = Number(stateObj?.attributes?.percentage_step);
+  if (!(step > 0)) return FAN_SPEEDS;
+  return clamp(Math.round(100 / step), 1, FAN_MAX_SPEEDS);
+}
 export const BRI_OFF_ROW = 20;
 export const COV_OPEN_ROW = 0;
 export const COV_CLOSED_ROW = 10;
@@ -37,7 +47,7 @@ export function rollerSpec(kind: TileKind, stateObj?: HassEntity): RollerSpec | 
     case "color_light":
       return { options: [...range(100, 5, -5), t("roller.off")], prefix: t("roller.brightness"), color: "light" };
     case "fan":
-      return { options: [...range(FAN_SPEEDS, 1, -1), t("roller.off")], prefix: t("roller.speed"), color: "fan" };
+      return { options: [...range(fanSpeeds(stateObj), 1, -1), t("roller.off")], prefix: t("roller.speed"), color: "fan" };
     case "cover":
       // only a cover that can be SET to a position (HA's set_position
       // feature, bit 4) gets the roller; one that just opens / closes (many
@@ -125,10 +135,11 @@ export function rollerRow(kind: TileKind, stateObj?: HassEntity): number {
       return clamp(BRI_OFF_ROW - Math.floor((pct + 4) / 5), 0, BRI_OFF_ROW - 1);
     }
     case "fan": {
-      if (stateObj?.state !== "on") return FAN_SPEEDS;
+      const n = fanSpeeds(stateObj);
+      if (stateObj?.state !== "on") return n;
       const pct = typeof a.percentage === "number" ? a.percentage : 100;
-      const speed = Math.floor((pct * FAN_SPEEDS) / 100 + 0.5);
-      return FAN_SPEEDS - clamp(speed, 1, FAN_SPEEDS);
+      const speed = Math.floor((pct * n) / 100 + 0.5);
+      return n - clamp(speed, 1, n);
     }
     case "cover": {
       let pos = typeof a.current_position === "number" ? a.current_position : on ? 100 : 0;
@@ -164,11 +175,13 @@ export function rollerCall(kind: TileKind, entity: string, row: number, stateObj
       return row === BRI_OFF_ROW
         ? { domain: "light", service: "turn_off", data: t }
         : { domain: "light", service: "turn_on", data: { ...t, brightness_pct: (BRI_OFF_ROW - row) * 5 } };
-    case "fan":
-      return row === FAN_SPEEDS
+    case "fan": {
+      const n = fanSpeeds(stateObj);
+      return row === n
         ? { domain: "fan", service: "turn_off", data: t }
         : // integer-floor bucket bound, like the panels (HA's ordered-list mapping)
-          { domain: "fan", service: "set_percentage", data: { ...t, percentage: Math.floor(((FAN_SPEEDS - row) * 100) / FAN_SPEEDS) } };
+          { domain: "fan", service: "set_percentage", data: { ...t, percentage: Math.floor(((n - row) * 100) / n) } };
+    }
     case "cover":
       if (row === COV_OPEN_ROW) return { domain: "cover", service: "open_cover", data: t };
       if (row === COV_CLOSED_ROW) return { domain: "cover", service: "close_cover", data: t };

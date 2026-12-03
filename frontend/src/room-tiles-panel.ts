@@ -2544,7 +2544,7 @@ export class RoomTilesPanel extends LitElement {
 
   private _onRoller(tile: Tile, row: number): void {
     if (!tile.entity) return;
-    const spec = rollerSpec(tile.kind);
+    const spec = rollerSpec(tile.kind, this.hass?.states[tile.entity]);
     // the row decides on / off too (Off / Closed / Unlocked rows)
     const last = spec ? spec.options.length - 1 : 0;
     const on =

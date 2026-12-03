@@ -166,6 +166,19 @@ static int as_int(const std::string &s, int fallback) {
   return end == s.c_str() ? fallback : (int) v;
 }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// MIRRORED: frontend/src/rules.ts fanSpeeds - a change here must be made there too.
+// A fan's speeds as HA serves them (its percentage_step: 100 / step), 1 to
+// FAN_MAX_SPEEDS; none said: FAN_SPEEDS (the old panels' six). Its roller:
+// that many rows and Off (the last).
+static const int FAN_MAX_SPEEDS = 10;  // (a fan set by the percent: ten steps of 10%)
+static int fan_speeds(const StateHub &st, const std::string &entity) {
+  const std::string &s = st.get(entity, "percentage_step");
+  const float step = s.empty() || s == "None" ? 0.0f : (float) atof(s.c_str());
+  if (!(step > 0.0f))
+    return FAN_SPEEDS;
+  return clampi((int) lroundf(100.0f / step), 1, FAN_MAX_SPEEDS);
+}
 // field i of a "a|b|c" tile attribute ("" past the end)
 std::string field_(const std::string &s, int i) {
   size_t start = 0;
@@ -743,6 +756,8 @@ void Board::watch_(const std::string &kind, const std::string &entity) {
   this->rt_->states().watch(entity);
   for (const char *a : attrs_for(kind))
     this->rt_->states().watch(entity, a);
+  if (kind == "fan")  // (not waited for: a fan that never says keeps six speeds)
+    this->rt_->states().watch(entity, "percentage_step");
 }
 
 // Up to this many subscribed values ahead (~200 B of internal RAM each); past
@@ -850,7 +865,8 @@ void Board::build_roller_(TileView &tv) {
     add(this->rt_->t("roller.off"));
     prefix = this->rt_->t("roller.brightness");
   } else if (tv.kind == "fan") {
-    for (int v = FAN_SPEEDS; v >= 1; v--)
+    tv.fan_speeds = fan_speeds(this->rt_->states(), tv.entity);
+    for (int v = tv.fan_speeds; v >= 1; v--)
       add(std::to_string(v));
     add(this->rt_->t("roller.off"));
     prefix = this->rt_->t("roller.speed");
@@ -971,10 +987,11 @@ int Board::ha_row_(const TileView &tv) const {
     return clampi(BRI_OFF_ROW - (pct + 4) / 5, 0, BRI_OFF_ROW - 1);
   }
   if (tv.kind == "fan") {
+    const int n = tv.fan_speeds > 0 ? tv.fan_speeds : FAN_SPEEDS;
     if (state != "on")
-      return FAN_SPEEDS;
+      return n;
     const int pct = as_int(st.get(tv.entity, "percentage"), 100);
-    return FAN_SPEEDS - clampi((pct * FAN_SPEEDS + 50) / 100, 1, FAN_SPEEDS);
+    return n - clampi((pct * n + 50) / 100, 1, n);
   }
   if (tv.kind == "cover") {
     if (!(as_int(st.get(tv.entity, "supported_features"), 0) & COVER_SET_POSITION))
@@ -1058,10 +1075,11 @@ void Board::roller_picked_(TileView &tv, int row) {
     else
       act.call("light.turn_on", e, "{\"brightness_pct\":" + std::to_string((BRI_OFF_ROW - row) * 5) + "}");
   } else if (tv.kind == "fan") {
-    if (row == FAN_SPEEDS)
+    const int n = tv.fan_speeds > 0 ? tv.fan_speeds : FAN_SPEEDS;
+    if (row == n)
       act.call("fan.turn_off", e);
     else
-      act.call("fan.set_percentage", e, "{\"percentage\":" + std::to_string((FAN_SPEEDS - row) * 100 / FAN_SPEEDS) + "}");
+      act.call("fan.set_percentage", e, "{\"percentage\":" + std::to_string((n - row) * 100 / n) + "}");
   } else if (tv.kind == "cover") {
     if (row == COV_OPEN_ROW)
       act.call("cover.open_cover", e);
@@ -1089,7 +1107,7 @@ void Board::roller_picked_(TileView &tv, int row) {
   }
   // the switch follows the pick at once (off row = off)
   const bool on = tv.kind == "dimmable_light" ? row != BRI_OFF_ROW
-                  : tv.kind == "fan"          ? row != FAN_SPEEDS
+                  : tv.kind == "fan"          ? row != (tv.fan_speeds > 0 ? tv.fan_speeds : FAN_SPEEDS)
                   : tv.kind == "cover"        ? row != COV_CLOSED_ROW
                                               : row == LOCK_LOCKED_ROW;
   tv.held = on ? 1 : 0;
@@ -1168,6 +1186,19 @@ void Board::paint_(TileView &tv) {
     return;
   }
   const std::string &state = this->rt_->states().get(tv.entity);
+  if (tv.kind == "fan" && tv.roller != nullptr) {
+    // HA said how many speeds (or changed it): the roller's rows follow
+    const int n = fan_speeds(this->rt_->states(), tv.entity);
+    if (n != tv.fan_speeds) {
+      tv.fan_speeds = n;
+      std::string opts;
+      for (int v = n; v >= 1; v--)
+        opts += std::to_string(v) + "\n";
+      opts += this->rt_->t("roller.off");
+      lv_roller_set_options(tv.roller, opts.c_str(), LV_ROLLER_MODE_NORMAL);
+      tv.held_row = -1;  // (a row held from before may not be there now)
+    }
+  }
   // (a Map tile has no entity: never "unavailable")
   const bool unavailable = !tv.entity.empty() && (state.empty() || state == "unavailable");
   const bool busy = this->busy_(tv);

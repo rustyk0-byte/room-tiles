@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  FAN_MAX_SPEEDS,
+  FAN_SPEEDS,
   applianceIcon,
+  fanSpeeds,
   climateBand,
   climateTone,
   rollerCall,
@@ -184,5 +187,28 @@ describe("applianceIcon", () => {
     expect(applianceIcon(hass([{ appliance: "dishwasher" }]), "sensor.a")).toBe("icon_dishwasher");
     expect(applianceIcon(hass(undefined), "sensor.a")).toBe("icon_dishwasher");
     expect(applianceIcon(undefined, "sensor.a")).toBe("icon_dishwasher");
+  });
+});
+
+describe("a fan's speeds: as HA serves them", () => {
+  const st = (state: string, attributes: Record<string, unknown> = {}) => ({ entity_id: "fan.x", state, attributes }) as never;
+  const fan = (pct: number, step?: number) => st("on", { percentage: pct, ...(step ? { percentage_step: step } : {}) });
+  it("the roller has the fan's speeds and Off", () => {
+    expect(fanSpeeds(fan(100, 100))).toBe(1); // (a one-speed vent fan)
+    expect(fanSpeeds(fan(33, 33.333333))).toBe(3);
+    expect(fanSpeeds(fan(25, 25))).toBe(4);
+    expect(fanSpeeds(fan(50, 16.666666666666668))).toBe(6); // (six speeds)
+    expect(fanSpeeds(fan(50, 1))).toBe(FAN_MAX_SPEEDS); // (set by the percent: steps of 10%)
+    expect(fanSpeeds(fan(50))).toBe(FAN_SPEEDS); // (says nothing)
+    expect(rollerSpec("fan", fan(100, 100))?.options).toEqual(["1", "Off"]);
+    expect(rollerSpec("fan", fan(33, 33.333333))?.options.length).toBe(4);
+  });
+  it("its row and what a row sets", () => {
+    const three = fan(66, 33.333333);
+    expect(rollerRow("fan", three)).toBe(1); // (3, [2], 1, Off)
+    expect(rollerRow("fan", st("off", { percentage_step: 33.333333 }))).toBe(3);
+    expect(rollerCall("fan", "fan.x", 0, three)).toEqual({ domain: "fan", service: "set_percentage", data: { entity_id: "fan.x", percentage: 100 } });
+    expect(rollerCall("fan", "fan.x", 2, three)).toEqual({ domain: "fan", service: "set_percentage", data: { entity_id: "fan.x", percentage: 33 } });
+    expect(rollerCall("fan", "fan.x", 3, three)).toEqual({ domain: "fan", service: "turn_off", data: { entity_id: "fan.x" } });
   });
 });
