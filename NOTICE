@@ -15,5 +15,8 @@ Licensed under the Apache License, Version 2.0 (see LICENSE), except:
   for the boards' Wi-Fi chip (ESP32-C6), as built by ESPHome - Copyright
   Espressif Systems, under the Apache License 2.0.
 
+- tools/demo/photos/ holds the demo home's room photos by Curtis Adams on
+  Pexels, under the Pexels license (see its README.md).
+
 The Apache License does not grant permission to use the Room Tiles name or
 logo (section 6).

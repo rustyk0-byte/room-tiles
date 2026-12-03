@@ -241,6 +241,12 @@ async function main(): Promise<void> {
       },
     },
     formatEntityState: (s: HassEntity) => s.state,
+    /** the room photos' pictures (photos.ts photoUrl): the demo's own files
+     *  in data/photos/ (make_demo.py), the whole picture for every size */
+    async fetchWithAuth(path: string): Promise<Response> {
+      const m = /\/api\/room_tiles\/photo\/([a-z0-9_]+-[0-9a-f]{8}\.jpg)/.exec(path);
+      return m ? fetch(`data/photos/${m[1]}`) : new Response(null, { status: 404 });
+    },
   } as HomeAssistant;
 
   el.narrow = window.matchMedia("(max-width: 870px)").matches;

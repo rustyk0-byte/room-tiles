@@ -30,7 +30,9 @@ const text = [
   ...readdirSync(join(here, "src"))
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
     .map((f) => readFileSync(join(here, "src", f), "utf8")),
-  ...readdirSync(dataDir).map((f) => readFileSync(join(dataDir, f), "utf8")),
+  ...readdirSync(dataDir)
+    .filter((f) => f.endsWith(".json")) // (photos/: the pictures)
+    .map((f) => readFileSync(join(dataDir, f), "utf8")),
 ].join("\n");
 const icons = {};
 for (const [, name] of text.matchAll(/mdi:([a-z0-9-]+)/g)) {

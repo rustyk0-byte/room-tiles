@@ -240,6 +240,88 @@ def _map_changes(entry: MockConfigEntry) -> None:
     _device_layer(entry)
 
 
+# The room photos: one real house (tools/demo/photos/README.md - free stock
+# photos, no one's home here), each in its room - the frame's top (in the
+# 1920 x 1281 pictures' pixels; the frame is the panels' shape, full width),
+# its markers on what they switch, and links wherever another room is in
+# view, beside or behind - each with one back. In each area the first is
+# its Photo tile's.
+PHOTOS_DIR = Path(__file__).parent / "photos"
+PHOTO_ROOMS = [
+    # id, file, area, name, frame top
+    ("photo_outside", "front.jpg", "garage", "Driveway", 200),
+    ("photo_living", "living_sofa.jpg", "living_room", "Sofa View", 80),
+    ("photo_fireplace", "living_fireplace.jpg", "living_room", "Fireplace", 0),
+    ("photo_entry", "foyer.jpg", "living_room", "Entry", 100),
+    ("photo_kitchen", "kitchen_island.jpg", "kitchen", "Island", 100),
+    ("photo_nook", "kitchen_table.jpg", "kitchen", "Breakfast Nook", 60),
+    ("photo_dining", "dining.jpg", "dining_room", "Dining Table", 60),
+    ("photo_bedroom", "bedroom.jpg", "bedroom", "Bedside", 0),
+    ("photo_hall", "landing.jpg", "bedroom", "Upstairs Hall", 120),
+]
+PHOTO_MARKERS = {
+    "photo_outside": [("cover.garage_door", 860, 790), ("light.garage", 937, 615)],
+    "photo_living": [("fan.living_room_fan", 920, 215), ("light.living_room_lamps", 253, 627), ("light.tv_backlight", 1207, 487),
+                     ("switch.fireplace", 1207, 725), ("cover.living_room_blinds", 400, 440), ("climate.thermostat", 1773, 440)],
+    "photo_fireplace": [("fan.living_room_fan", 907, 125), ("light.reading_lamp", 396, 647), ("light.tv_backlight", 1653, 373),
+                        ("switch.fireplace", 1653, 773), ("cover.living_room_blinds", 667, 507), ("scene.movie_night", 1300, 330)],
+    "photo_entry": [("lock.front_door", 687, 673)],
+    "photo_kitchen": [("light.kitchen_pendants", 840, 427), ("light.under_cabinet", 333, 627), ("light.kitchen_ceiling", 447, 227),
+                      ("switch.coffee_maker", 723, 656), ("scene.dinner", 1410, 720), ("<dishwasher>", 600, 800)],
+    "photo_nook": [("light.kitchen_pendants", 473, 400), ("switch.coffee_maker", 816, 653), ("scene.dinner", 1333, 827)],
+    "photo_dining": [("light.chandelier", 933, 373), ("cover.dining_room_shades", 213, 533)],
+    "photo_bedroom": [("fan.bedroom_fan", 853, 127), ("light.bedside_lamps", 1009, 653), ("cover.bedroom_blinds", 507, 533)],
+    "photo_hall": [("<laundry>", 833, 707), ("light.laundry", 827, 500)],
+}
+# on a photo: (the photo it opens, x, y, label)
+PHOTO_LINKS = {
+    "photo_outside": [("photo_entry", 1267, 690, "Front Door")],
+    "photo_entry": [("photo_outside", 693, 453, "Outside"), ("photo_dining", 1053, 600, "Dining Room"),
+                    ("photo_hall", 1733, 420, "Upstairs"), ("photo_living", 700, 1080, "Living Room")],
+    "photo_living": [("photo_entry", 1830, 760, "Entry"), ("photo_kitchen", 930, 1060, "Kitchen")],
+    "photo_fireplace": [("photo_entry", 1820, 700, "Entry"), ("photo_kitchen", 930, 990, "Kitchen")],
+    "photo_kitchen": [("photo_living", 930, 1090, "Living Room"), ("photo_dining", 170, 800, "Dining Room")],
+    "photo_nook": [("photo_living", 930, 1050, "Living Room")],
+    "photo_dining": [("photo_entry", 1590, 667, "Entry"), ("photo_kitchen", 930, 1050, "Kitchen")],
+    "photo_hall": [("photo_entry", 333, 827, "Downstairs"), ("photo_bedroom", 600, 533, "Bedroom")],
+    "photo_bedroom": [("photo_hall", 930, 990, "Hall")],
+}
+
+
+async def _photos(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """The house's photos, as the dashboard adds them (the picture kept
+    whole, its frame), then their markers and links (the Photo Editor's
+    Save), the pictures written to OUT/photos/ (the demo page serves them)."""
+    from custom_components.room_tiles import ops, photos
+
+    store = entry.runtime_data
+    out = OUT / "photos"
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.jpg"):
+        old.unlink()
+    for pid, file, area, name, top in PHOTO_ROOMS:
+        raw = (PHOTOS_DIR / file).read_bytes()
+        jpeg, size, frame = photos.process(raw, (0.0, top / 1281, 1.0, 1035 / 1281))
+        stored = photos.file_name(pid, jpeg)
+        (out / stored).write_bytes(jpeg)
+        ops.add_photo(store.data, name, stored, size, area, photo_id=pid, crop=frame)
+    store.async_changed(("photos",))
+    await hass.async_block_till_done()
+    # the appliances' own tiles (their entity: Room Tiles' sensor for each)
+    own = {f"<{a['id']}>": next(t.entity for ar_ in store.data.areas for t in ar_.tiles.get("6x3", []) if t.entity and a["id"] in t.entity)
+           for _area, a in APPLIANCES}
+    for pid, marks in PHOTO_MARKERS.items():
+        markers = [{"entity": own.get(e, e), "x": x, "y": y} for e, x, y in marks]
+        links = [{"photo": to, "x": x, "y": y, "label": label} for to, x, y, label in PHOTO_LINKS.get(pid, [])]
+        await hass.services.async_call(DOMAIN, "set_markers", {"map": pid, "markers": markers, "photos": links}, blocking=True)
+    for pid in set(PHOTO_LINKS) - set(PHOTO_MARKERS):
+        links = [{"photo": to, "x": x, "y": y, "label": label} for to, x, y, label in PHOTO_LINKS[pid]]
+        await hass.services.async_call(DOMAIN, "set_markers", {"map": pid, "markers": [], "photos": links}, blocking=True)
+    # the boards made again as a new home gets them: each area's first photo on them
+    await hass.services.async_call(DOMAIN, "auto_board", {}, blocking=True)
+    await hass.async_block_till_done()
+
+
 @pytest.fixture(autouse=True)
 def _custom(enable_custom_integrations):
     yield
@@ -301,6 +383,7 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     await _appliances(hass, entry)
     await _vacuum(hass)
     _map_changes(entry)
+    await _photos(hass, entry)
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "room_tiles/subscribe"})
