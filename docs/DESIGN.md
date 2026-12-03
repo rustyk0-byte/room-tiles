@@ -1413,6 +1413,17 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   title picks another area's; the Photo editor from there opens on the photo
   on screen and comes back to it. X goes back where the view was opened
   from (the tiles, the map).
+- **The Photo tile**: picked in the tile editor (Photo, then the photo -
+  any area's; the search and the area filter work on photos), on the board
+  its name and its picture (the tile's shape of the frame, `view_box`); a
+  tap opens it in the photo view (X: back to the tiles). Kept in the photo
+  (`tiles`: area, layout, slot - the board's own slot stays empty: an older
+  Room Tiles sees an empty slot); `set_tile` kind `photo` + `photo`. Any
+  tile put in that slot, or the slot cleared, takes its place; `move_tile`
+  moves it; Auto configure starts that board over without it; it goes with
+  its photo. Clients get it on the board (`client_dict`: kind `photo`,
+  `photo`); the panels' payload leaves it out until the panel firmware
+  draws photos.
 - **Photo links**: a pill with a picture icon and its label (none: the
   photo's name) - a map link's pill; a tap or long press opens that photo.
   The same on a map and on a photo (a doorway into the hall's photo), and

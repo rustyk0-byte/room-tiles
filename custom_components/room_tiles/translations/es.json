@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Poner mosaico",
-      "description": "Pone un mosaico en la cuadrícula de un área. Solo con una entidad, su tipo y nombre vienen del catálogo; sin entidad ni tipo, la posición se vacía; el tipo 'map' no necesita entidad.",
+      "description": "Pone un mosaico en la cuadrícula de un área. Solo con una entidad, su tipo y nombre vienen del catálogo; sin entidad ni tipo, la posición se vacía; el tipo 'map' no necesita entidad; el tipo 'photo' necesita una foto.",
       "fields": {
         "area": {
           "name": "Área",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Nombre",
           "description": "El nombre corto propio de este mosaico (15 caracteres como máximo). Déjalo vacío para usar el nombre corto de la entidad."
+        },
+        "photo": {
+          "name": "Foto",
+          "description": "La foto de un mosaico de foto (tipo photo): el mosaico la abre."
         }
       }
     },

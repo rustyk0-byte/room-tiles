@@ -92,6 +92,11 @@ TILE_KINDS: tuple[str, ...] = (
     KIND_SCRIPT,
 )
 
+# A photo's tile (it opens the photo): kept in the photo (model.PhotoTile),
+# never in an area's grid - an older Room Tiles sees an empty slot there.
+# Clients get it on the board (RoomTilesData.client_dict).
+KIND_PHOTO = "photo"
+
 # Kinds that are not tied to an entity.
 NO_ENTITY_KINDS: frozenset[str] = frozenset({KIND_BLANK, KIND_MAP})
 

@@ -19,7 +19,7 @@ from . import defaults, ops
 from .appliances_ha import found_appliances
 from .source_device import appliance_source, pool_source
 from .backups import prune, unwrap
-from .const import BACKUP_DIR, DOMAIN, KIND_APPLIANCE, KIND_SWITCH, KIND_VACUUM, KIND_WATER, LAYOUTS, TILE_KINDS
+from .const import BACKUP_DIR, DOMAIN, KIND_APPLIANCE, KIND_PHOTO, KIND_SWITCH, KIND_VACUUM, KIND_WATER, LAYOUTS, TILE_KINDS
 from .pool import switch_body, switch_keys, switch_name, switch_uid, tile_name
 from .model import ModelError, RoomTilesData
 from .kinds import infer_kind
@@ -175,8 +175,9 @@ SET_TILE_SCHEMA = vol.Schema(
         **_AREA,
         vol.Required("slot"): _SLOT,
         vol.Optional("entity"): cv.entity_id,
-        vol.Optional("kind"): vol.In(list(TILE_KINDS)),
+        vol.Optional("kind"): vol.In([*TILE_KINDS, KIND_PHOTO]),
         vol.Optional("name"): cv.string,
+        vol.Optional("photo"): cv.string,
     }
 )
 CLEAR_TILE_SCHEMA = vol.Schema({**_AREA, vol.Required("slot"): _SLOT})
@@ -234,7 +235,7 @@ async def _set_tile(call: ServiceCall) -> None:
     _edit(
         call,
         lambda w: ops.set_tile(
-            w, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name")
+            w, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo")
         ),
     )
 

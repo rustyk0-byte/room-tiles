@@ -44,7 +44,7 @@
     },
     "set_tile": {
       "name": "Set tile",
-      "description": "Puts a tile in an area's grid. With only an entity, its kind and name come from the catalog; with no entity and no kind the slot is cleared; kind 'map' needs no entity.",
+      "description": "Puts a tile in an area's grid. With only an entity, its kind and name come from the catalog; with no entity and no kind the slot is cleared; kind 'map' needs no entity; kind 'photo' needs a photo.",
       "fields": {
         "area": {
           "name": "Area",
@@ -69,6 +69,10 @@
         "name": {
           "name": "Name",
           "description": "This tile's own short name (at most 15 characters). Leave empty to use the entity's short name."
+        },
+        "photo": {
+          "name": "Photo",
+          "description": "A photo tile's photo (kind photo): the tile opens it."
         }
       }
     },

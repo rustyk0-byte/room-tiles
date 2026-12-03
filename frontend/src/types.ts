@@ -26,6 +26,7 @@ export type TileKind =
   | "vacuum"
   | "water"
   | "map"
+  | "photo"
   | "scene"
   | "script";
 
@@ -33,6 +34,8 @@ export interface Tile {
   kind: TileKind;
   entity?: string;
   name?: string; // the tile's own short name (else the catalog's)
+  /** a Photo tile's photo (kept in the photo, put on the board for us: model.py client_dict) */
+  photo?: string;
 }
 
 export interface Area {

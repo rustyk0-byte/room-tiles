@@ -281,3 +281,29 @@ async def test_a_removed_area_takes_its_photos(hass: HomeAssistant, entry, hass_
 async def test_a_bad_edit_changes_nothing(hass: HomeAssistant, entry) -> None:
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "set_photo", {"photo": "photo_nope", "name": "X"}, blocking=True)
+
+
+def test_a_photo_tile_lives_in_the_photo() -> None:
+    data = _data()
+    _add(data, "photo_a")
+    _add(data, "photo_b", "hall")
+    area = data.areas[0].id
+    assert ops.set_tile(data, area, "5x2", 3, kind="photo", photo="photo_b") == ("areas", "photos")
+    assert data.area(area).tiles["5x2"][3].kind == "blank"  # (the board's own slot: empty)
+    assert [t.as_dict() for t in data.photo("photo_b").tiles] == [{"area": area, "layout": "5x2", "slot": 3}]
+    assert data.client_dict()["areas"][0]["tiles"]["5x2"][3] == {"kind": "photo", "photo": "photo_b"}
+    # another photo there takes its place; moved with the tiles
+    ops.set_tile(data, area, "5x2", 3, kind="photo", photo="photo_a")
+    assert not data.photo("photo_b").tiles
+    ops.move_tile(data, area, "5x2", 3, 7)
+    assert data.photo("photo_a").tiles[0].slot == 7
+    data.validate()
+    # any tile put there, or the slot cleared, takes its place
+    ops.set_tile(data, area, "5x2", 7, kind="map")
+    assert not data.photo("photo_a").tiles
+    ops.set_tile(data, area, "6x3", 17, kind="photo", photo="photo_a")
+    assert ops.clear_tile(data, area, "6x3", 17) == ("areas", "photos")
+    assert not data.photo("photo_a").tiles
+    with pytest.raises(ModelError):
+        ops.set_tile(data, area, "5x2", 0, kind="photo", photo="nope")
+    data.validate()

@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Kachel setzen",
-      "description": "Setzt eine Kachel in das Raster eines Bereichs. Nur mit einer Entität kommen Typ und Name aus dem Katalog; ohne Entität und ohne Typ wird der Platz geleert; der Typ 'map' braucht keine Entität.",
+      "description": "Setzt eine Kachel in das Raster eines Bereichs. Nur mit einer Entität kommen Typ und Name aus dem Katalog; ohne Entität und ohne Typ wird der Platz geleert; der Typ 'map' braucht keine Entität; der Typ 'photo' braucht ein Foto.",
       "fields": {
         "area": {
           "name": "Bereich",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Name",
           "description": "Der eigene Kurzname dieser Kachel (höchstens 15 Zeichen). Leer lassen, um den Kurznamen der Entität zu verwenden."
+        },
+        "photo": {
+          "name": "Foto",
+          "description": "Das Foto einer Foto-Kachel (Typ photo): Die Kachel öffnet es."
         }
       }
     },

@@ -35,6 +35,7 @@ from . import wording
 from .appliance import APPLIANCE_TYPES
 from .const import (
     KIND_BLANK,
+    KIND_PHOTO,
     MAX_SHORT_NAME,
     LAYOUTS,
     NO_ENTITY_KINDS,
@@ -541,6 +542,9 @@ class PhotoTile:
 
     def as_dict(self) -> dict[str, Any]:
         return {"area": self.area, "layout": self.layout, "slot": self.slot}
+
+    def at(self, area: str, layout: str, slot: int) -> bool:
+        return (self.area, self.layout, self.slot) == (area, layout, slot)
 
 
 @dataclass
@@ -1168,6 +1172,23 @@ class RoomTilesData:
             for t in p.tiles:
                 if t.area not in area_ids:
                     raise ModelError(f"photo '{p.id}' has a tile in unknown area '{t.area}'")
+                if t.slot >= LAYOUTS[t.layout]:
+                    raise ModelError(f"photo '{p.id}' has a tile past the end of the {t.layout} board")
+        places = [(t.area, t.layout, t.slot) for p in self.photos for t in p.tiles]
+        if len(places) != len(set(places)):
+            raise ModelError("two photo tiles in one slot")
+
+    def client_dict(self) -> dict[str, Any]:
+        """The document as the dashboard gets it: each photo tile on its
+        board (KIND_PHOTO, where the board's own slot is empty)."""
+        d = self.as_dict()
+        areas = {a["id"]: a for a in d["areas"]}
+        for p in self.photos:
+            for t in p.tiles:
+                grid = areas.get(t.area, {}).get("tiles", {}).get(t.layout)
+                if grid is not None and t.slot < len(grid) and grid[t.slot] is None:
+                    grid[t.slot] = {"kind": KIND_PHOTO, "photo": p.id}
+        return d
 
     # lookups
     def panel(self, panel_id: str) -> Panel | None:

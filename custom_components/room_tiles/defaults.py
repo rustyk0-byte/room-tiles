@@ -341,11 +341,14 @@ def default_board(first: Item | None, items: list[Item], count: int) -> list[Til
 
 
 def _fill(hass: HomeAssistant, data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item]) -> set[str]:
-    """Make `layout` the area's automatic board; the changed sections."""
+    """Make `layout` the area's automatic board (its photo tiles go); the
+    changed sections."""
     count = LAYOUTS[layout]
     area.tiles[layout] = default_board(first, items, count)
     area.edited = [x for x in area.edited if x != layout]
     sections: set[str] = {ops.SECTION_AREAS}
+    if ops._drop_photo_tiles(data, area.id, layout):
+        sections.add(ops.SECTION_PHOTOS)
     for eid, kind, name, _ in board_items(first, items, count):
         sections.update(ops.catalog_add(data, eid, kind, name)[0])
     return sections

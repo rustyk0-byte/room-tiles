@@ -45,6 +45,7 @@ const TILE_CONTROLS: [string, string, string][] = [
   ["help.tile_controls.appliance.what", "help.tile_controls.appliance.touch", "help.common.click_it"],
   ["help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch", "help.common.click_it"],
   ["help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch", "help.common.click_it"],
+  ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.common.click_it"], // (room photos: a developer build only)
 ];
 
 const TILE_BUTTONS: [string, string][] = [
@@ -322,7 +323,7 @@ export class RtMapHelp extends LitElement {
   private _tiles() {
     return html`<div class="list">
       <div class="section">${t("help.section.tiles")}</div>
-      ${this._gestures(TILE_CONTROLS)}
+      ${this._gestures(TILE_CONTROLS.filter(([what]) => this.photos || what !== "help.tile_controls.photo.what"))}
       <div class="hint">${t("help.tiles_hint")}</div>
 
       <div class="section">${t("help.section.buttons")}</div>

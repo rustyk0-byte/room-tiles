@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Imposta riquadro",
-      "description": "Mette un riquadro nella griglia di un'area. Con la sola entità, tipo e nome vengono dal catalogo; senza entità né tipo la posizione viene svuotata; il tipo 'map' non richiede un'entità.",
+      "description": "Mette un riquadro nella griglia di un'area. Con la sola entità, tipo e nome vengono dal catalogo; senza entità né tipo la posizione viene svuotata; il tipo 'map' non richiede un'entità; il tipo 'photo' richiede una foto.",
       "fields": {
         "area": {
           "name": "Area",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Nome",
           "description": "Il nome breve proprio di questo riquadro (al massimo 15 caratteri). Lascia vuoto per usare il nome breve dell'entità."
+        },
+        "photo": {
+          "name": "Foto",
+          "description": "La foto di un riquadro foto (tipo photo): il riquadro la apre."
         }
       }
     },

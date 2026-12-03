@@ -389,7 +389,7 @@ class RoomTilesStore:
         from .model_report import beta_units
         from .update import firmware_rows
         return {
-            **self.data.as_dict(),
+            **self.data.client_dict(),
             "area_lights": self.area_lights,
             "disabled": self.disabled,
             "needs_input": self.needs_input,

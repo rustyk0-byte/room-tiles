@@ -176,6 +176,10 @@ function onOverlay(e: Event): boolean {
   );
 }
 
+/** A Photo tile's picture: the shape of its box (182 x 202 of the tile's
+ *  198 x 254), twice the size for sharp screens. */
+const PHOTO_TILE_SIZE = "364x404";
+
 export class RoomTilesPanel extends LitElement {
   /** fades where a scrolling area has more (ui.ts ScrollFades) */
   protected readonly _scrollFades = new ScrollFades(this, ".menu[role=\"dialog\"], .picker, .navlist");
@@ -2403,6 +2407,7 @@ export class RoomTilesPanel extends LitElement {
   private _name(tile: Tile, stateObj?: HassEntity): string {
     if (tile.name) return tile.name;
     if (tile.kind === "map") return t("help.title.view");
+    if (tile.kind === "photo") return this._doc?.photos?.find((p) => p.id === tile.photo)?.name ?? "";
     return this._catalog(tile.entity)?.short_name ?? (tile.entity ? fullName(this.hass, tile.entity) : "");
   }
 
@@ -3006,6 +3011,15 @@ export class RoomTilesPanel extends LitElement {
           ${icon ? html`<img class="icon lit" alt="" src=${this._art(iconArt(icon, markerActive("vacuum", stateObj), this.theme))} />` : nothing}
         </div>`;
       }
+    }
+    if (tile.kind === "photo") {
+      // a Photo tile: the photo's name, its picture (the tile's shape of its
+      // frame - photos.py view_box); a tap opens it in the photo view
+      const p = this._doc?.photos?.find((x) => x.id === tile.photo);
+      return html`<div class="tile kind-photo" title=${p?.name ?? ""} @click=${() => tile.photo && this._openLinkedPhoto(tile.photo)}>
+        <div class="name">${name}</div>
+        ${p ? html`<rt-photo-img class="tile-photo-box" .hass=${this.hass} .file=${p.file} .crop=${p.crop} size=${PHOTO_TILE_SIZE}></rt-photo-img>` : nothing}
+      </div>`;
     }
     if (tile.kind === "map") {
       return html`<div class="tile kind-map" title=${t("help.title.view")} @click=${() => this._openMap("tile")}>
@@ -4509,6 +4523,14 @@ export class RoomTilesPanel extends LitElement {
     }
     /* a vacuum with a room queue: its map (the queue on it), the status
        beside the icon */
+    .tile-photo-box {
+      position: absolute;
+      top: calc(44 * var(--u));
+      left: calc(8 * var(--u));
+      right: calc(8 * var(--u));
+      bottom: calc(8 * var(--u));
+      aspect-ratio: auto;
+    }
     .tile-map-box {
       position: absolute;
       top: calc(44 * var(--u));

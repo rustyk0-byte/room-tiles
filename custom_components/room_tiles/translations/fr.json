@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Placer une tuile",
-      "description": "Place une tuile dans la grille d'une zone. Avec seulement une entité, son type et son nom viennent du catalogue ; sans entité ni type, l'emplacement est vidé ; le type 'map' n'a pas besoin d'entité.",
+      "description": "Place une tuile dans la grille d'une zone. Avec seulement une entité, son type et son nom viennent du catalogue ; sans entité ni type, l'emplacement est vidé ; le type 'map' n'a pas besoin d'entité ; le type 'photo' a besoin d'une photo.",
       "fields": {
         "area": {
           "name": "Zone",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Nom",
           "description": "Le nom court propre à cette tuile (15 caractères au plus). Laissez vide pour utiliser le nom court de l'entité."
+        },
+        "photo": {
+          "name": "Photo",
+          "description": "La photo d'une tuile photo (type photo) : la tuile l'ouvre."
         }
       }
     },

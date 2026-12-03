@@ -55,8 +55,13 @@ set_tile:
             - vacuum
             - water
             - map
+            - photo
     name:
       example: Counter
+      selector:
+        text:
+    photo:
+      example: photo_a1b2c3d4
       selector:
         text:
 

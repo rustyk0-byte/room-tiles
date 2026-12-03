@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Tegel plaatsen",
-      "description": "Zet een tegel in het raster van een ruimte. Met alleen een entiteit komen type en naam uit de catalogus; zonder entiteit en zonder type wordt de plek leeggemaakt; type 'map' heeft geen entiteit nodig.",
+      "description": "Zet een tegel in het raster van een ruimte. Met alleen een entiteit komen type en naam uit de catalogus; zonder entiteit en zonder type wordt de plek leeggemaakt; type 'map' heeft geen entiteit nodig; type 'photo' heeft een foto nodig.",
       "fields": {
         "area": {
           "name": "Ruimte",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Naam",
           "description": "De eigen korte naam van deze tegel (hoogstens 15 tekens). Laat leeg om de korte naam van de entiteit te gebruiken."
+        },
+        "photo": {
+          "name": "Foto",
+          "description": "De foto van een fototegel (type photo): de tegel opent hem."
         }
       }
     },

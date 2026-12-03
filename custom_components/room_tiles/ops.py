@@ -10,8 +10,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from .const import KIND_BLANK, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
-from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, PhotoPin, RoomTilesData, Tile
+from .const import KIND_BLANK, KIND_PHOTO, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
+from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, PhotoPin, PhotoTile, RoomTilesData, Tile
 from .shortnames import fits, suggest
 from . import wording
 
@@ -68,13 +68,26 @@ def set_tile(
     entity: str | None = None,
     kind: str | None = None,
     name: str | None = None,
+    photo: str | None = None,
 ) -> tuple[str, ...]:
     """Put a tile in a slot. With only `entity`, the kind comes from the
     catalog. `name` overrides the catalog's short name for this tile only
     (None / "" = use the catalog's). No entity and no kind (or kind "blank")
-    clears the slot; kind "map" needs no entity."""
+    clears the slot; kind "map" needs no entity; kind "photo" needs `photo`
+    (kept in that photo - KIND_PHOTO - the board's slot left empty). Any
+    tile put there takes the place of a photo tile."""
     area, grid = _grid(data, area_id, layout)
     _slot(grid, slot)
+    if kind == KIND_PHOTO:
+        p = data.photo(photo or "")
+        if p is None:
+            raise ModelError(f"no photo '{photo}'")
+        _drop_photo_tiles(data, area_id, layout, slot)
+        grid[slot] = Tile()
+        p.tiles.append(PhotoTile(area=area_id, layout=layout, slot=slot))
+        _edited(area, layout)
+        return (SECTION_AREAS, SECTION_PHOTOS)
+    dropped = _drop_photo_tiles(data, area_id, layout, slot)
     if kind is not None and kind not in TILE_KINDS:
         raise ModelError(f"unknown tile kind '{kind}'")
     name = " ".join(name.split()) if name else None
@@ -95,7 +108,18 @@ def set_tile(
             kind = entry.kind
         grid[slot] = Tile(kind=kind, entity=entity, name=name)
     _edited(area, layout)
-    return (SECTION_AREAS,)
+    return (SECTION_AREAS, SECTION_PHOTOS) if dropped else (SECTION_AREAS,)
+
+
+def _drop_photo_tiles(data: RoomTilesData, area_id: str, layout: str, slot: int | None = None) -> bool:
+    """Photo tiles in that slot (None: anywhere on that board) go."""
+    gone = False
+    for p in data.photos:
+        keep = [t for t in p.tiles if not (t.area == area_id and t.layout == layout and (slot is None or t.slot == slot))]
+        if len(keep) != len(p.tiles):
+            p.tiles = keep
+            gone = True
+    return gone
 
 
 def clear_tile(data: RoomTilesData, area_id: str, layout: str, slot: int) -> tuple[str, ...]:
@@ -105,12 +129,18 @@ def clear_tile(data: RoomTilesData, area_id: str, layout: str, slot: int) -> tup
 def move_tile(
     data: RoomTilesData, area_id: str, layout: str, from_slot: int, to_slot: int
 ) -> tuple[str, ...]:
-    """Swap two slots (moving onto a blank slot is a move)."""
+    """Swap two slots (moving onto a blank slot is a move) - photo tiles too."""
     area, grid = _grid(data, area_id, layout)
     a, b = _slot(grid, from_slot), _slot(grid, to_slot)
     grid[a], grid[b] = grid[b], grid[a]
+    moved = False
+    for p in data.photos:
+        for t in p.tiles:
+            if t.area == area_id and t.layout == layout and t.slot in (a, b):
+                t.slot = b if t.slot == a else a
+                moved = True
     _edited(area, layout)
-    return (SECTION_AREAS,)
+    return (SECTION_AREAS, SECTION_PHOTOS) if moved else (SECTION_AREAS,)
 
 
 def add_marker(

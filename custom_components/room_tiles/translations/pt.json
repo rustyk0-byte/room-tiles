@@ -92,7 +92,7 @@
     },
     "set_tile": {
       "name": "Definir bloco",
-      "description": "Coloca um bloco na grelha de uma área. Só com uma entidade, o tipo e o nome vêm do catálogo; sem entidade nem tipo, a posição é esvaziada; o tipo 'map' não precisa de entidade.",
+      "description": "Coloca um bloco na grelha de uma área. Só com uma entidade, o tipo e o nome vêm do catálogo; sem entidade nem tipo, a posição é esvaziada; o tipo 'map' não precisa de entidade; o tipo 'photo' precisa de uma foto.",
       "fields": {
         "area": {
           "name": "Área",
@@ -117,6 +117,10 @@
         "name": {
           "name": "Nome",
           "description": "O nome curto próprio deste bloco (15 caracteres no máximo). Deixe vazio para usar o nome curto da entidade."
+        },
+        "photo": {
+          "name": "Foto",
+          "description": "A foto de um bloco de foto (tipo photo): o bloco abre-a."
         }
       }
     },

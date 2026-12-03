@@ -16,10 +16,14 @@ import { dialogStyles, noSelectStyles, groupStyles, ScrollFades } from "./ui";
 import { ALL_AREAS, areaFilter, areaName, areaOf, candidatesIn, fullName, sameNamed, telling, type Candidate } from "./picker";
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
-import type { Area, HomeAssistant, Layout, RoomTilesDoc, Tile, TileKind } from "./types";
+import type { Area, HomeAssistant, Layout, PhotoData, RoomTilesDoc, Tile, TileKind } from "./types";
 import { t } from "./i18n";
+import "./photos"; // (<rt-photo-img>: the Photo tile's pictures)
 
 
+
+/** What the slot will hold: a tile kind with its entity, or a Photo tile's photo. */
+type Target = { kind: TileKind; entity?: string; photo?: string };
 
 export class RtTileEditor extends LitElement {
   /** fades where a scrolling area has more (ui.ts ScrollFades) */
@@ -50,8 +54,9 @@ export class RtTileEditor extends LitElement {
   private _filter?: string; // the area filter, once changed (starts at the tile's area)
   private _busy = false;
   private _error = "";
-  /** what the slot will hold once saved (undefined = unchanged) */
-  private _draft?: { kind: TileKind; entity?: string };
+  /** what the slot will hold once saved (undefined = unchanged); a Photo
+   *  tile: its photo (none yet: one to pick) */
+  private _draft?: Target;
 
   private get _tile(): Tile | null {
     return this.area?.tiles[this.layout]?.[this.slotIndex] ?? null;
@@ -120,17 +125,25 @@ export class RtTileEditor extends LitElement {
   // ---- the draft -------------------------------------------------------------------
 
   /** The tile as it will be after saving. */
-  private get _target(): { kind: TileKind; entity?: string } {
+  private get _target(): Target {
     if (this._draft) return this._draft;
     const t = this._tile;
-    return t ? { kind: t.kind, entity: t.entity } : { kind: "blank" };
+    return t ? { kind: t.kind, entity: t.entity, photo: t.photo } : { kind: "blank" };
   }
 
   private get _tileChanged(): boolean {
     const t = this._tile;
     const d = this._draft;
     if (!d) return false;
-    return (t?.kind ?? "blank") !== d.kind || (t?.entity ?? undefined) !== d.entity;
+    return (t?.kind ?? "blank") !== d.kind || (t?.entity ?? undefined) !== d.entity || (t?.photo ?? undefined) !== d.photo;
+  }
+
+  /** The Photo tile's choice: the photos in the area filter's area (all:
+   *  every photo), matching the search. */
+  private _photos(): PhotoData[] {
+    const q = this._query.trim().toLowerCase();
+    const area = this._areaFilter;
+    return (this.doc?.photos ?? []).filter((p) => (area === ALL_AREAS || p.area === area) && (!q || p.name.toLowerCase().includes(q)));
   }
 
   /** Entity-wide settings (short name...) live in their own editor. */
@@ -141,8 +154,8 @@ export class RtTileEditor extends LitElement {
   }
 
 
-  private _choose(kind: TileKind, entity?: string): void {
-    this._draft = { kind, entity };
+  private _choose(kind: TileKind, entity?: string, photo?: string): void {
+    this._draft = { kind, entity, photo };
     this._error = "";
   }
 
@@ -155,6 +168,8 @@ export class RtTileEditor extends LitElement {
           if (target.kind === "blank") await this._call("clear_tile", this._where());
           else await this._call("set_tile", { ...this._where(), kind: "map" });
         }
+      } else if (target.kind === "photo") {
+        if (changed && target.photo) await this._call("set_tile", { ...this._where(), kind: "photo", photo: target.photo });
       } else if (target.entity) {
         const inCatalog = this.doc?.catalog.entries.some((e) => e.entity === target.entity);
         // a new entity: kind worked out by HA, short name suggested
@@ -167,14 +182,45 @@ export class RtTileEditor extends LitElement {
 
   // ---- rendering -------------------------------------------------------------------
 
+  /** The Photo tile's photos to pick from: its picture, name and area. */
+  private _renderPhotos(chosen?: string) {
+    const photos = this._photos();
+    if (!photos.length)
+      return html`<div class="hint">
+        ${this._query.trim() ? t("common.nothing_in_area") : t("tile_editor.no_photos_in_area")}
+        ${this._areaFilter === ALL_AREAS ? nothing : html`<button class="link" @click=${() => (this._filter = ALL_AREAS)}>${t("tile_editor.all_photos")}</button>`}
+      </div>`;
+    return photos.map(
+      (p) => html`<button class="cand photo ${chosen === p.id ? "on" : ""}" ?disabled=${this._busy} @click=${() => this._choose("photo", undefined, p.id)}>
+        <rt-photo-img .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="thumb"></rt-photo-img>
+        <span class="pname">
+          <span class="full">${p.name}</span>
+          <span class="meta">${this._areaName(p.area)}</span>
+        </span>
+      </button>`,
+    );
+  }
+
   render() {
     const target = this._target;
     const entry = target.entity ? this.doc?.catalog.entries.find((e) => e.entity === target.entity) : undefined;
-    const dirty = this._tileChanged;
-    const list = this._candidates();
+    const photoMode = target.kind === "photo";
+    const dirty = this._tileChanged && (!photoMode || !!target.photo);
+    const list = photoMode ? [] : this._candidates();
     const dupes = sameNamed(list);
+    const photo = photoMode ? this.doc?.photos?.find((p) => p.id === target.photo) : undefined;
     const label =
-      target.kind === "blank" ? t("tile_editor.empty_tile") : target.kind === "map" ? t("tile_editor.map_tile") : (target.entity ? fullName(this.hass, target.entity) : "");
+      target.kind === "blank"
+        ? t("tile_editor.empty_tile")
+        : target.kind === "map"
+          ? t("tile_editor.map_tile")
+          : photoMode
+            ? photo
+              ? t("tile_editor.photo_tile", { name: photo.name })
+              : t("tile_editor.pick_photo")
+            : target.entity
+              ? fullName(this.hass, target.entity)
+              : "";
     return html`
       <div class="scrim" @click=${this._scrimClick}></div>
       <div class="dialog" role="dialog" aria-label=${t("tile_editor.dialog")}>
@@ -207,11 +253,11 @@ export class RtTileEditor extends LitElement {
         </section>
 
         <section class="group picker">
-          <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${t("tile_editor.change_entity")}</div>
+          <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${photoMode ? t("tile_editor.pick_photo") : t("tile_editor.change_entity")}</div>
           <div class="search">
             <input
               type="search"
-              placeholder=${t("common.search_entities")}
+              placeholder=${photoMode ? t("tile_editor.search_photos") : t("common.search_entities")}
               .value=${this._query}
               @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
             />
@@ -221,12 +267,20 @@ export class RtTileEditor extends LitElement {
             <button class=${target.kind === "map" ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("map")}>
               <ha-icon icon="mdi:floor-plan"></ha-icon> ${t("tile_editor.map")}
             </button>
+            ${this.doc?.dev_build && this.doc.photos?.length
+              ? // (room photos: a developer build only, until they're released)
+                html`<button class=${photoMode ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("photo", undefined, this._tile?.photo)}>
+                  <ha-icon icon="mdi:image-outline"></ha-icon> ${t("tile_editor.photo")}
+                </button>`
+              : nothing}
             <button class=${target.kind === "blank" ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("blank")}>
               <ha-icon icon="mdi:checkbox-blank-outline"></ha-icon> ${t("tile_editor.empty")}
             </button>
           </div>
           <div class="list">
-            ${list.length
+            ${photoMode
+              ? this._renderPhotos(target.photo)
+              : list.length
               ? list.map(
                   (c) => html`<button
                     class="cand ${target.entity === c.entity ? "on" : ""}"
@@ -380,6 +434,21 @@ export class RtTileEditor extends LitElement {
     }
     .cand.on {
       border-color: var(--rt-accent);
+    }
+    .cand.photo {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+    }
+    .cand.photo rt-photo-img {
+      flex: none;
+      width: 96px;
+    }
+    .pname {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
     .cand .meta {
       font-size: 0.8rem;

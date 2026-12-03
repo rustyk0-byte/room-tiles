@@ -284,7 +284,9 @@ settings). Nothing left.
      Areas' Photos… opens the Photo Editor) - done; the photo view (the
      tiles' Photos button) - done; photo links (a pill that opens a
      photo, the same on maps and photos, placed with the markers) - done;
-     then: Photo tile.
+     the Photo tile (tile editor: Photo, then the photo; on the board its
+     name and picture, a tap opens it) - done on the dashboard; panels:
+     step 4.
   3b. Both link kinds in both places: every Link tool (the Map Editor's;
      the Layer / Photo Editors') places a link to a map OR a photo - its
      Opens lists both. A map can link to a photo, a photo to a map or a
