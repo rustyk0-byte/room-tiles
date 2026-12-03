@@ -82,3 +82,12 @@ def test_a_demo_panels_own_picks_hold_while_it_shows_the_demo():
     for bad in ({"area": "attic"}, {"theme": "neon"}, {"layout": "9x9"}, {"wifi": "x"}):
         assert demo.pick(shown, _home(), {"settings": bad}, ("dark", "light"), ("5x2", "6x3")) is None
     assert demo.pick(shown, _home(), {"service": "light.toggle"}, ("dark",), ("5x2",)) is None
+
+
+def test_its_photos_pictures():
+    """A demo photo's picture comes from the demo folder (photos/), with its frame."""
+    home = demo.home_of({"photos": [{"id": "photo_a"}]}, {}, "den", {"photo_a": {"file": "photo_a-0123abcd.jpg", "frame": [0, 10, 100, 54]}})
+    assert home["home"]["photos"] == [{"id": "photo_a"}]
+    assert demo.picture(home, "photo_a") == ("photo_a-0123abcd.jpg", (0, 10, 100, 54))
+    assert demo.picture(home, "photo_b") is None
+    assert demo.picture({"pictures": {"photo_a": {"file": "x.jpg", "frame": [1]}}}, "photo_a") is None

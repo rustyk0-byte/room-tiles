@@ -15,7 +15,8 @@ writes <folder> (default tools/demo/out/):
                  the room the demo opens in
 - panel.json     the demo home for a panel (a developer build serves it -
                  custom_components/room_tiles/demo.py: copy it into
-                 <config>/room_tiles_demo/)
+                 <config>/room_tiles_demo/, photos/ with it)
+- photos/        the room photos' pictures (the demo page and a panel)
 
 Nothing here is a real home: names, rooms and devices are made up.
 """
@@ -407,5 +408,6 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     from custom_components.room_tiles.model import Panel
 
     dev = panels.PanelDevice("demo", "room-tiles-demo", "Demo panel", START_ROOM)
-    body = panels.build_payload(hass, entry.runtime_data, Panel(id="demo"), dev)
-    _write("panel.json", demo.home_of(body, demo.states_of(hass.states.async_all()), START_ROOM))
+    body = panels.build_payload(hass, entry.runtime_data, Panel(id="demo"), dev, photos=True)
+    pictures = {p.id: {"file": p.file, "frame": list(p.frame)} for p in entry.runtime_data.data.photos}
+    _write("panel.json", demo.home_of(body, demo.states_of(hass.states.async_all()), START_ROOM, pictures))

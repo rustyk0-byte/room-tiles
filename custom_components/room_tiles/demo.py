@@ -7,6 +7,7 @@ screenshots: the landing page's pictures, never a real home's).
                entities' states, as HA's ESPHome integration would send them
 - panels.txt   the panels that show it: their names (or ESPHome node
                names), one a line
+- photos/      its room photos' pictures (make_demo.py writes them too)
 
 A listed panel keeps its own settings (theme, language, screen) and gets
 the demo home instead of this one, its states with it (the firmware asks
@@ -25,7 +26,7 @@ from typing import Any
 
 DEMO_DIR = "room_tiles_demo"
 # a payload's parts that are the home (the rest is the panel's own)
-HOME_KEYS = ("areas", "entities", "catalog", "floors", "maps", "markers", "popups", "robots")
+HOME_KEYS = ("areas", "entities", "catalog", "floors", "maps", "markers", "popups", "robots", "photos")
 
 
 def esphome_value(value: Any) -> str:
@@ -45,10 +46,21 @@ def states_of(states: Any) -> dict[str, dict[str, str]]:
     }
 
 
-def home_of(payload: dict[str, Any], states: dict[str, dict[str, str]], area: str) -> dict[str, Any]:
+def home_of(
+    payload: dict[str, Any], states: dict[str, dict[str, str]], area: str, pictures: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """What make_demo.py writes: the demo home's part of a panel payload,
-    the area it opens in and its states."""
-    return {"area": area, "home": {k: payload.get(k) for k in HOME_KEYS}, "states": states}
+    the area it opens in, its states and its photos' pictures (photo id ->
+    {"file", "frame"}: in photos/)."""
+    return {"area": area, "home": {k: payload.get(k) for k in HOME_KEYS}, "states": states, "pictures": pictures or {}}
+
+
+def picture(home: dict[str, Any], photo_id: str) -> tuple[str, tuple[int, int, int, int]] | None:
+    """A demo photo's picture: its file in photos/ and its frame (None: no such photo)."""
+    p = (home.get("pictures") or {}).get(photo_id)
+    if not isinstance(p, dict) or not isinstance(p.get("file"), str) or len(p.get("frame") or ()) != 4:
+        return None
+    return p["file"], tuple(int(v) for v in p["frame"])
 
 
 def read(folder: Path) -> tuple[set[str], dict[str, Any] | None]:

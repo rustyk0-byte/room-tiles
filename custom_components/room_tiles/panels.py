@@ -1208,12 +1208,23 @@ class PanelPhotoView(_PanelRequest):
         store, _panel, dev = found
         from .photos import folder_of, read, shape_of
 
-        photo = store.data.photo(request.query.get("photo", ""))
-        size = request.query.get("size", "panel")
-        if photo is None or (size != "panel" and shape_of(size) is None):
-            return self._signed(request, dev, web.Response(status=404 if photo is None else 400))
         hass: HomeAssistant = request.app["hass"]
-        jpeg = await hass.async_add_executor_job(read, folder_of(hass), photo.file, size, photo.frame)
+        pid = request.query.get("photo", "")
+        size = request.query.get("size", "panel")
+        if store.demo_shows(dev):  # (a developer build's demo home: its own pictures - demo.py)
+            from pathlib import Path
+
+            from . import demo
+
+            found_pic = demo.picture(store.demo_home, pid)
+            folder = Path(hass.config.path(demo.DEMO_DIR)) / "photos"
+        else:
+            photo = store.data.photo(pid)
+            found_pic = (photo.file, photo.frame) if photo else None
+            folder = folder_of(hass)
+        if found_pic is None or (size != "panel" and shape_of(size) is None):
+            return self._signed(request, dev, web.Response(status=404 if found_pic is None else 400))
+        jpeg = await hass.async_add_executor_job(read, folder, found_pic[0], size, found_pic[1])
         if jpeg is None:
             return self._signed(request, dev, web.Response(status=404))
         resp = web.Response(body=jpeg, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
