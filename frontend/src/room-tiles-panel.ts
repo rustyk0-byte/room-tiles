@@ -300,6 +300,8 @@ export class RoomTilesPanel extends LitElement {
   private _mapFocus?: string; // the room to open zoomed into (the room picker)
   private _mapFocusArea?: string; // opened from a Map tile: its area's rooms, together
   private _mapRemember = true; // opened from the area picker: this visit saves the view
+  /** the queue opened from a map's / photo's pop-up tile: where its X goes back to */
+  private _queueBack?: { map?: string; remember?: boolean; photo?: { area: string; photo?: string } };
   private _navFit: NavFit = { maps: false, layers: false }; // map / layer groups collapsed to a button
   private _navOpen?: { which: "maps" | "layers"; left: number; top: number }; // a collapsed group's list
   private _mapZone?: MapZone | null; // the zone the map is zoomed into
@@ -1131,6 +1133,17 @@ export class RoomTilesPanel extends LitElement {
     const map = tileMap(this._maps, q) ?? this._maps[0];
     if (!map) return;
     if (this._editing) this._toggleEditing();
+    // from a pop-up tile on a map or a photo: the pop-up goes, and the queue's
+    // X goes back there (a photo's screen stays shut meanwhile)
+    this._popup = undefined;
+    if (!this._vacQueue)
+      this._queueBack =
+        this._photoArea && this._photoMode === "view"
+          ? { photo: { area: this._photoArea, photo: this._photoOpen } }
+          : this._mapOpen
+            ? { map: this._mapOpen, remember: this._mapRemember }
+            : undefined;
+    if (this._photoArea && this._photoMode === "view") this._photoArea = undefined;
     this._vacQueue = q.sensor;
     this._mapFocus = undefined;
     this._mapFocusArea = undefined;
@@ -1140,8 +1153,19 @@ export class RoomTilesPanel extends LitElement {
   }
 
   private _closeQueue(): void {
+    const back = this._queueBack;
+    this._queueBack = undefined;
     this._vacQueue = undefined;
+    if (back?.map && this._maps.some((m) => m.id === back.map)) {
+      this._mapOpen = back.map;
+      this._mapRemember = !!back.remember;
+      return;
+    }
     this._mapOpen = undefined;
+    if (back?.photo) {
+      this._photoMode = "view";
+      void this._showPhoto(back.photo.area, back.photo.photo);
+    }
   }
 
   private _queue(q: QueueInfo, action: string, area?: string, index?: number, start = false): void {
