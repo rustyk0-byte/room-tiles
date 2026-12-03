@@ -123,7 +123,7 @@ APPLIANCE_DEVICES = [
     ]),
     ("Laundry", "Dryer", "LG", "RV13D4ASJW (DEVICE_DRYER)", [
         ("sensor.dryer_current_state", "running", {"friendly_name": "Dryer Current status"}),
-        ("sensor.dryer_finish", "unknown", {"friendly_name": "Dryer Remaining time", "device_class": "timestamp"}),
+        ("sensor.dryer_finish", "<finish>", {"friendly_name": "Dryer Remaining time", "device_class": "timestamp"}),
     ]),
     ("Kitchen", "Dishwasher", "GE Appliances", "Dishwasher", [
         ("sensor.dishwasher_cycle_state", "Main Wash", {"friendly_name": "Dishwasher Cycle state"}),
@@ -362,12 +362,14 @@ def _build(hass: HomeAssistant) -> None:
 
 
 async def _appliances(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    """Set the appliances up as setup would, then finish the dryer's cycle
-    (its tile: done)."""
+    """Set the appliances up as setup would, then finish the washer's cycle:
+    the laundry tile says to switch the load over (the washer waiting, the
+    dryer still drying the one before); the dishwasher washing."""
     for _area, appliance in APPLIANCES:
         await hass.services.async_call(DOMAIN, "set_appliance", {"appliance": appliance}, blocking=True)
         await hass.async_block_till_done()  # (its tile goes in the area by itself)
-    hass.states.async_set("sensor.dryer_current_state", "end", {"friendly_name": "Dryer Current status"})
+    hass.states.async_set("sensor.washer_current_state", "end", {"friendly_name": "Washer Current status"})
+    hass.states.async_set("sensor.washer_finish", "unknown", {"friendly_name": "Washer Remaining time", "device_class": "timestamp"})
     await hass.async_block_till_done()
 
 

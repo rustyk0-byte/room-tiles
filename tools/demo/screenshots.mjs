@@ -116,7 +116,7 @@ await shot("map.png", {
     await page.waitForTimeout(1500);
   },
 });
-// the laundry tile: the dryer done, the washer running
+// the laundry tile: the dryer drying, the washer done - switch the load over
 await shot("laundry.png", { area: "laundry" }, (page) =>
   page.locator("room-tiles-panel .tile.kind-appliance").first().screenshot({ path: join(out, "laundry.png") }),
 );
