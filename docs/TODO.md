@@ -107,6 +107,14 @@ Upload firmware), one image per board in the folder.
 
 ## 2. Early users
 
+- **Theme pictures for the photos' icons**: each theme (light, dark,
+  christmas, holly_ivy) draws its own picture for what photos added, as it
+  does for the Map ones (`bar_map`, `tile_map`): the tiles' Photos button
+  (today mdi:image-multiple-outline), the Photo tile while its picture loads
+  (mdi:image-outline), the photo link pill's icon (mdi:image-outline), the
+  photo view's arrows (mdi:chevron-left / -right). New optional slots in the
+  theme format (docs/THEMES.md, BUTTON_ART / theme_format.BAR_ART), the
+  firmware falling back to the glyphs like IMG_BAR_MAP does.
 - **Map pictures for colorful theme packs**: markers, names and room names
   are 4-bit sprites (16 colors each) - fine for one color per marker, but a
   theme pack with multi-colored icons or gradients would band. Measure
