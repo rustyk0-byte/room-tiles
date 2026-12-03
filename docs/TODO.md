@@ -346,6 +346,10 @@ settings). Nothing left.
   follow): an on / off entity or a standard-phases sensor as hand-added
   fallbacks; a preset `door_states` for a brand that reports its door
   inside its status.
+- **Raise the photo limit (60 a home, const.py MAX_PHOTOS):** each picture
+  ~0.3-0.7 MB in HA's config folder and its backups; the panels keep only a
+  1 MB cache, so they don't limit it. Decide a new number (and maybe a size
+  note on the dashboard); the dashboard reads it from HA (`max_photos`).
 - **Panel: one-line "…" labels** - an LVGL label cut with dots needs a fixed
   one-line height, else a long text wraps instead (seen: the photo title, an
   appliance unit's name - both fixed). ~20 more labels set DOTS with an
