@@ -181,6 +181,11 @@ system; Option on a Mac means "duplicate" elsewhere).
 - **What goes somewhere is a pill, a device is a round marker**: map links
   (↗ and the map's name) and photo links (a picture icon and the photo's
   name) are pills, the same on maps and on photos.
+- **A room photo works like the map**: a tap on a marker switches it, a
+  long press opens its tile. A sideways swipe goes to the room's next
+  photo; where the screen shows only part of a photo (a phone held
+  upright), a drag moves along it first. Closing anything opened from a
+  photo or the map (a tile's queue, a color picker) comes back there.
 - **Every editor behaves the same**: the same gestures and selection rules
   (the first tap after a drag starts a new selection; dragging near the
   map's edge scrolls it), Help + gear top right, Save changes / Discard /
