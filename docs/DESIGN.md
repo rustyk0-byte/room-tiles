@@ -1423,7 +1423,7 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   the view's markers (`set_markers`' `photos`: all the links on it). A
   removed layer moves its links to the map's first; a removed map or photo
   takes the links on it. `links` (a photo's spots that open a map) are
-  for later.
+  for later: then every Link tool places either kind (TODO.md).
 - **Everything a photo has lives in it** - markers, links, pins and its
   tiles (`tiles`: its places on area boards; the boards' own slots stay
   empty there). An older Room Tiles reading the data ignores `photos` whole

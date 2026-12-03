@@ -285,6 +285,13 @@ settings). Nothing left.
      tiles' Photos button) - done; photo links (a pill that opens a
      photo, the same on maps and photos, placed with the markers) - done;
      then: Photo tile.
+  3b. Both link kinds in both places: every Link tool (the Map Editor's;
+     the Layer / Photo Editors') places a link to a map OR a photo - its
+     Opens lists both. A map can link to a photo, a photo to a map or a
+     photo; the same pill (↗ a map, the picture icon a photo), the same
+     steps. Where each is kept stays as now (a link to a photo: in that
+     photo's `pins`, never on the map - an older Room Tiles reads maps;
+     a photo's link to a map: the photo's `links`).
   4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
      photos either side fetched ahead; same view and taps. Decoded by the
      P4's JPEG engine, never LVGL's software decoder - prove it on the
