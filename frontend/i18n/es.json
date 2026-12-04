@@ -2,7 +2,13 @@
   "_about": "Room Tiles dashboard wording, Spanish (Español). Draft - corrections welcome (a pull request or an issue). Keys missing here fall back to English.",
   "strings": {
     "app.address": "La dirección de su Home Assistant",
+    "app.addresses": "Direcciones de Home Assistant",
+    "app.away_address": "Fuera de casa",
+    "app.away_hint": "Déjelo vacío para usar la dirección externa configurada en Home Assistant.",
     "app.connect": "Conectar",
+    "app.full_screen": "Pantalla completa",
+    "app.home_address": "En casa",
+    "app.keep_awake": "Mantener la pantalla encendida",
     "app.leave_demo": "Salir de la demo",
     "app.not_connected": "No se pudo conectar con Home Assistant.",
     "app.not_reached": "No se pudo acceder a Home Assistant en esa dirección.",

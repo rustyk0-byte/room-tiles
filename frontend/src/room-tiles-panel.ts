@@ -820,6 +820,7 @@ export class RoomTilesPanel extends LitElement {
 
   /** Room Tiles covers HA's sidebar and header (landscape, setting on). */
   private get _covering(): boolean {
+    if (host().ownScreen) return false;
     return !this._portrait && (this._cover || this._coverNow) && !this._coverOff;
   }
 
@@ -1830,6 +1831,7 @@ export class RoomTilesPanel extends LitElement {
   /** The top bar's first button - the same in the tile view and on the map:
    *  Home Assistant's menu, or full screen (covering HA's sidebar). */
   private _screenButton(): TemplateResult | typeof nothing {
+    if (host().ownScreen) return nothing; // (an app: nothing of HA's around it)
     if (this._portrait)
       return this.narrow
         ? html`<button class="layout back" title=${t("panel.ha_menu")} @click=${() => this._haMenu()}>
@@ -2945,10 +2947,12 @@ export class RoomTilesPanel extends LitElement {
         </div>
         ${this._themeNotes()}
         ${this.hass?.user?.is_admin ? this._themeLinkRow() : nothing}
-        <div class="setting">
-          <span class="label">${t("menu.cover")}</span>
-          ${toggle(this._cover, (on) => this._setCover(on), t("menu.cover"), this.theme)}
-        </div>
+        ${host().ownScreen
+          ? nothing
+          : html`<div class="setting">
+              <span class="label">${t("menu.cover")}</span>
+              ${toggle(this._cover, (on) => this._setCover(on), t("menu.cover"), this.theme)}
+            </div>`}
         <div class="setting">
           <span class="label">${t("menu.turn")}</span>
           ${toggle(this._turn, (on) => this._setTurn(on), t("menu.turn"), this.theme)}
@@ -2960,7 +2964,14 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
-        ${(host().menu?.() ?? []).map((row) => navRow(row.icon, row.label, open(() => row.run())))}
+        ${(host().menu?.() ?? []).map((row) =>
+          "run" in row
+            ? navRow(row.icon, row.label, open(() => row.run()))
+            : html`<div class="setting">
+                <span class="label">${row.label}</span>
+                ${toggle(row.on, (on) => (row.set(on), this.requestUpdate()), row.label, this.theme)}
+              </div>`,
+        )}
         </div>
         ${this._doc?.version ? html`<div class="about">${brandIcon(16)}${t("menu.about", { version: this._doc.version })}</div>` : nothing}
       </div>

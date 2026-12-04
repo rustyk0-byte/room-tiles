@@ -2,15 +2,30 @@
 // of its own (host/ha-direct.ts), on a page with no HA around it. One page
 // for the browser (browser.ts) and the phone apps (app/src/main.ts); each
 // brings its platform: where the sign-in is kept, how HA's login page is
-// shown, how a page of HA opens beside the app. The page's own screens (HA's
-// address, signing in, the demo) are in the device's language - the
-// dashboard then follows HA's, as everywhere.
+// shown, how a page of HA opens beside the app, the screen kept on / full
+// screen. The page's own screens (HA's address, signing in, the demo) are in
+// the device's language - the dashboard then follows HA's, as everywhere.
+// HA is found at whichever of its addresses answers - the home network's
+// first (ha-direct.ts socketAtAny); away, the app keeps checking for the way
+// back home.
 
 import "../room-tiles-panel";
 import { ERR_INVALID_AUTH, type Auth } from "home-assistant-js-websocket";
 import { demoHass, loadDemoHome, moveTimes } from "../host/demo-hass";
-import { connectHass, savedAuth, signOut, type Connected, type TokenStore } from "../host/ha-direct";
-import { setHost } from "../host/host";
+import {
+  addressOrder,
+  connectHass,
+  haAddresses,
+  isLocal,
+  savedAuth,
+  signOut,
+  socketAtAny,
+  takesSignIn,
+  type Addresses,
+  type Connected,
+  type TokenStore,
+} from "../host/ha-direct";
+import { setHost, type HostMenuRow } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { baseLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
@@ -27,6 +42,33 @@ export interface AppPlatform {
   openExternal(url: string): void;
   /** the demo home beside the page (its data/ and static/), if the app has one */
   demo?: string;
+  /** a wall or desk tablet: the screen kept on, the phone's bars hidden (an
+   *  app; a browser can't keep either) */
+  screen?(mode: ScreenMode): void;
+}
+
+export interface ScreenMode {
+  awake: boolean;
+  full: boolean;
+}
+
+const ADDRESSES = "room-tiles:ha-addresses";
+const SCREEN = "room-tiles:app-screen";
+
+function load<T>(key: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+function keep(key: string, value: unknown): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode: for this visit only */
+  }
 }
 
 type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean };
@@ -52,10 +94,30 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const problem = form.querySelector<HTMLElement>(".problem")!;
   const demoButton = form.querySelector<HTMLButtonElement>(".demo")!;
   const root = document.getElementById("app-root")!;
+  const where = document.getElementById("app-addresses") as HTMLFormElement;
+  const [homeInput, awayInput] = where.querySelectorAll("input");
+  where.querySelector<HTMLButtonElement>(".cancel")!.onclick = () => show("app-root");
+
+  // the screen kept on / full screen: this device's, from the start
+  const screen: ScreenMode = { awake: false, full: false, ...load<ScreenMode>(SCREEN) };
+  platform.screen?.(screen);
+  const screenRows = (): HostMenuRow[] =>
+    platform.screen
+      ? (["awake", "full"] as const).map((k) => ({
+          label: t(k === "awake" ? "app.keep_awake" : "app.full_screen"),
+          on: screen[k],
+          set(on: boolean) {
+            screen[k] = on;
+            keep(SCREEN, screen);
+            platform.screen!(screen);
+          },
+        }))
+      : [];
   let panel: Panel | undefined;
   let connected: Connected | undefined;
+  let stopWatching = () => {};
 
-  const show = (id: "app-status" | "app-connect" | "app-root") => {
+  const show = (id: "app-status" | "app-connect" | "app-addresses" | "app-root") => {
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
   const say = (text: string, again?: () => void) => {
@@ -65,6 +127,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     show("app-status");
   };
   const unmount = () => {
+    stopWatching();
     connected?.close();
     connected = undefined;
     panel?.remove();
@@ -81,6 +144,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const ask = (why = "") => {
     unmount();
     problem.textContent = why;
+    input.value ||= load<Addresses>(ADDRESSES)?.home ?? ""; // (signed out: the same HA, most likely)
     demoButton.hidden = !platform.demo;
     show("app-connect");
     input.focus();
@@ -88,6 +152,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   form.onsubmit = (e) => {
     e.preventDefault();
     const url = cleanAddress(input.value);
+    keep(ADDRESSES, { home: url }); // (a new sign-in: this HA's addresses start over)
     say(t("app.signing_in"));
     void platform
       .login(url)
@@ -96,18 +161,31 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   };
   demoButton.onclick = () => void openDemo();
 
-  /** The dashboard on the HA signed in to. */
+  /** The dashboard on the HA signed in to, at whichever address answers. */
   const open = async (auth: Auth): Promise<void> => {
     say(t("panel.connecting"));
-    const ha = auth.data.hassUrl;
+    const book: Addresses = load<Addresses>(ADDRESSES) ?? { home: auth.data.hassUrl };
+    const ha = () => auth.data.hassUrl; // (the address answering now)
     setHost({
-      staticBase: `${ha}/room_tiles_frontend`, // (the integration's pictures, as HA serves them)
-      openHaPage: (path) => platform.openExternal(new URL(path, ha).href),
-      menu: () => [{ icon: "mdi:logout", label: t("app.sign_out"), run: () => void leave(auth) }],
+      ownScreen: true,
+      get staticBase() {
+        return `${ha()}/room_tiles_frontend`; // (the integration's pictures, as HA serves them)
+      },
+      openHaPage: (path) => platform.openExternal(new URL(path, ha()).href),
+      menu: () => [
+        ...screenRows(),
+        { icon: "mdi:home-switch-outline", label: t("app.addresses"), run: () => editAddresses(book) },
+        { icon: "mdi:logout", label: t("app.sign_out"), run: () => void leave(auth) },
+      ],
     });
     const el = mount();
     try {
-      connected = await connectHass(auth, (hass) => (el.hass = hass));
+      connected = await connectHass(auth, (hass) => (el.hass = hass), socketAtAny(() => addressOrder(book)));
+      // HA's own addresses for itself (its settings may name one for away)
+      haAddresses(connected.conn).then(
+        (got) => ((book.ha = got), keep(ADDRESSES, book)),
+        () => {},
+      );
     } catch (e) {
       if (e === ERR_INVALID_AUTH) {
         platform.tokens.save(null); // (signed out in HA meanwhile)
@@ -117,12 +195,57 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     }
     root.append(el);
     show("app-root");
+    watchForHome(auth, book, connected);
+  };
+
+  /** Connected at an away address: back on the home network (every minute,
+   *  and whenever the app comes to the front), connect there instead - the
+   *  reconnect tries the home network's addresses first. */
+  const watchForHome = (auth: Auth, book: Addresses, c: Connected) => {
+    let checking = false;
+    const check = async () => {
+      if (checking || document.hidden || !c.conn.connected || isLocal(auth.data.hassUrl)) return;
+      checking = true;
+      try {
+        for (const a of addressOrder(book))
+          if (a.local && (await takesSignIn(auth, a.url))) {
+            if (c === connected) c.conn.reconnect(true);
+            return;
+          }
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 60_000);
+    const onShow = () => void check();
+    document.addEventListener("visibilitychange", onShow);
+    stopWatching = () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShow);
+    };
   };
 
   const leave = async (auth: Auth): Promise<void> => {
     unmount();
     await signOut(auth, platform.tokens);
+    input.value = load<Addresses>(ADDRESSES)?.home ?? "";
+    keep(ADDRESSES, null);
     ask();
+  };
+
+  /** HA's addresses at home and away (the dashboard stays open behind). */
+  const editAddresses = (book: Addresses) => {
+    homeInput.value = book.home;
+    awayInput.value = book.away ?? "";
+    where.onsubmit = (e) => {
+      e.preventDefault();
+      book.home = cleanAddress(homeInput.value);
+      book.away = awayInput.value.trim() ? cleanAddress(awayInput.value) : undefined;
+      keep(ADDRESSES, book);
+      show("app-root");
+      if (connected && !connected.conn.connected) connected.conn.reconnect(true);
+    };
+    show("app-addresses");
   };
 
   /** The made-up home (nothing in it is saved). */
@@ -130,8 +253,9 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     say(t("panel.connecting"));
     const base = platform.demo!;
     setHost({
+      ownScreen: true,
       staticBase: `${base}static`,
-      menu: () => [{ icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => ask() }],
+      menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => ask() }],
     });
     try {
       const data = await loadDemoHome(`${base}data/`);

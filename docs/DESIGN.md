@@ -1522,6 +1522,12 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   own pages - goes through `frontend/src/host/host.ts`. A page without HA
   around it leaves those out. A test keeps the rest of the code off HA's
   page.
+- The app (`app/`, page in `frontend/src/app/`) connects to HA itself
+  (`host/ha-direct.ts`). It tries HA's addresses in turn - the home
+  network's first, then the ones for away (the user's, HA's external and
+  cloud) - whenever it connects or reconnects; connected away, it keeps
+  checking whether HA takes the sign-in at home again. The app fills the
+  whole screen, so the HA-only screen controls go (`Host.ownScreen`).
 
 ## Sending changes to HA (dashboard and panels)
 

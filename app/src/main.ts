@@ -4,19 +4,27 @@
 // - HA's login page in a secure browser tab (Custom Tabs / Safari), which
 //   hands the sign-in back through the app's own link (APP_LINK below; HA
 //   checks it against the client page CLIENT_ID - tools/site/app/index.html),
-// - HA's own pages opening in that browser tab too.
+// - HA's own pages opening in that browser tab too,
+// - a wall or desk tablet: the screen kept on, the bars hidden (the app's own
+//   plugin: android/.../TabletModePlugin.java).
 // Home Assistant's other addresses (its API, pictures) are fetched natively
 // (capacitor.config.json CapacitorHttp): an app page isn't HA's web address.
 
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { startApp } from "../../frontend/src/app/app";
+import { registerPlugin } from "@capacitor/core";
+import { startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
 import { APP_LINK, CLIENT_ID } from "./ids";
 
 declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
 declare const APP_DEMO: string; // the demo beside the page ("": none - build-app.mjs --demo)
+
+const TabletMode = registerPlugin<{ set(mode: ScreenMode): Promise<void> }>("TabletMode");
+let screen: ScreenMode | undefined;
+// (back in front - after HA's login tab, another app: Android may have shown the bars again)
+void App.addListener("resume", () => void (screen && TabletMode.set(screen).catch(() => {})));
 
 const KEY = "ha-auth";
 const tokens: TokenStore = {
@@ -63,6 +71,10 @@ void startApp(
     login,
     openExternal: (url) => void Browser.open({ url }),
     demo: APP_DEMO || undefined,
+    screen(mode) {
+      screen = { ...mode };
+      void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)
+    },
   },
   APP_ICONS,
 );

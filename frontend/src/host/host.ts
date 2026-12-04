@@ -18,19 +18,21 @@ export interface Host {
    *  build there means this page is out of date (the Reload bar). An app
    *  brings its own code - its updates come from the store. */
   codeFromHa?: boolean;
+  /** the page is the whole screen (an app): no HA sidebar and header to
+   *  cover or to open - the top bar's full screen / HA menu button and the
+   *  "Full screen in landscape" setting go */
+  ownScreen?: boolean;
   /** where the themes' pictures are (the integration's frontend folder, as
    *  HA serves it - frontend.py STATIC_URL - or a copy beside the page) */
   staticBase?: string;
   /** rows of the page's own at the end of the settings menu's "This device"
-   *  group (an app: Sign out) - labels in the dashboard's language */
+   *  group (an app: Keep the screen on, Sign out) - labels in the dashboard's
+   *  language */
   menu?(): HostMenuRow[];
 }
 
-export interface HostMenuRow {
-  icon: string;
-  label: string;
-  run(): void;
-}
+/** A link (run: opens something) or a switch (on/set: a setting of this device). */
+export type HostMenuRow = { icon: string; label: string; run(): void } | { label: string; on: boolean; set(on: boolean): void };
 
 /** Where the themes' pictures are (Host.staticBase; inside HA: the integration's folder). */
 export function staticBase(): string {

@@ -25,6 +25,8 @@
     .screen button.secondary { border: 1px solid #555; background: transparent; color: inherit; }
     .screen .text { margin: 0; font-size: 18px; }
     .problem { color: #ff6b6b; min-height: 1.2em; }
+    .hint { max-width: 420px; color: #aaa; font-size: 15px; }
+    .buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
   </style>
 </head>
 <body>
@@ -36,11 +38,22 @@
   <form id="app-connect" class="screen" data-screen hidden>
     <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
     <label for="app-url" data-t="app.address"></label>
-    <input id="app-url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
+    <input id="app-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
       placeholder="http://homeassistant.local:8123" required>
     <button type="submit" class="primary" data-t="app.connect"></button>
     <div class="problem" role="alert"></div>
     <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
+  </form>
+  <form id="app-addresses" class="screen" data-screen hidden>
+    <label for="app-home" data-t="app.home_address"></label>
+    <input id="app-home" type="text" inputmode="url" autocapitalize="off" spellcheck="false" required>
+    <label for="app-away" data-t="app.away_address"></label>
+    <input id="app-away" type="text" inputmode="url" autocapitalize="off" spellcheck="false" aria-describedby="app-away-hint">
+    <div id="app-away-hint" class="hint" data-t="app.away_hint"></div>
+    <div class="buttons">
+      <button type="button" class="cancel secondary" data-t="common.cancel"></button>
+      <button type="submit" class="primary" data-t="common.save"></button>
+    </div>
   </form>
   <div id="app-root" data-screen hidden></div>
   <script type="module" src="app.js"></script>

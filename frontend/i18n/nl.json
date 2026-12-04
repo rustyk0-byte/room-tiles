@@ -2,7 +2,13 @@
   "_about": "Room Tiles dashboard wording, Dutch (Nederlands). Draft - corrections welcome (a pull request or an issue). Keys missing here fall back to English.",
   "strings": {
     "app.address": "Het adres van uw Home Assistant",
+    "app.addresses": "Adressen van Home Assistant",
+    "app.away_address": "Onderweg",
+    "app.away_hint": "Laat dit leeg om het externe adres uit Home Assistant te gebruiken.",
     "app.connect": "Verbinden",
+    "app.full_screen": "Volledig scherm",
+    "app.home_address": "Thuis",
+    "app.keep_awake": "Scherm aan laten",
     "app.leave_demo": "Demo verlaten",
     "app.not_connected": "Kan geen verbinding maken met Home Assistant.",
     "app.not_reached": "Home Assistant is op dat adres niet bereikbaar.",
