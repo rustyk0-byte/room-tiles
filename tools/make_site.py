@@ -91,6 +91,19 @@ def fill_gallery(out: Path) -> None:
 
 
 
+SITE = "https://rustyk0-byte.github.io/room-tiles/"
+
+
+def write_sitemap(out: Path) -> None:
+    """sitemap.xml: the site's pages, for search engines (submitted by hand
+    in their webmaster tools - a project site can't have a robots.txt)."""
+    pages = [p for p in ("", "demo/", "gallery/", "install/") if (out / p / "index.html").is_file()]
+    urls = "".join(f"  <url><loc>{SITE}{p}</loc></url>\n" for p in pages)
+    (out / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n', encoding="utf-8")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
@@ -114,6 +127,7 @@ def main() -> int:
     subprocess.run(["node", "build-demo.mjs", str(a.demo_data.resolve()), str((out / "demo").resolve())], cwd=ROOT / "frontend", check=True)
     if a.images:
         subprocess.run([sys.executable, str(ROOT / "tools" / "make_install_site.py"), str(a.images), str(out / "install")], check=True)
+    write_sitemap(out)
     print(f"site -> {out}" + ("" if a.images else " (no install page: no --images)"))
     return 0
 

@@ -1,7 +1,8 @@
 # Room Tiles
 
-Room-by-room control tiles and house maps for Home Assistant: a dashboard for
-phones, tablets and computers, and firmware for ESP32 panels (on a wall or a desk).
+Room-by-room control tiles, an interactive floorplan and tap-to-control room
+photos for Home Assistant: a dashboard for phones, tablets and computers, and
+firmware for ESP32 touch panels (on a wall or a desk).
 
 > **Early days (0.x):** it works and it's changing fast - feedback is very
 > welcome (see [Feedback and reports](#feedback-and-reports)).

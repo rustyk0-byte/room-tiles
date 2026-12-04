@@ -3,15 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Room Tiles for Home Assistant</title>
+    <title>Room Tiles - Home Assistant dashboard, floorplan, room photos and ESP32 touch panels</title>
     <meta
       name="description"
-      content="Big, friendly tiles for every room in your home - on ESP32 touch panels and on every phone, tablet and computer. Free and open source, for Home Assistant."
+      content="A free Home Assistant dashboard: big tiles for every room, an interactive floorplan, and room photos you tap to control - on ESP32 touch panels and on every phone, tablet and computer."
     />
     <meta property="og:title" content="Room Tiles for Home Assistant" />
     <meta property="og:description" content="Every room, one tap away - on touch panels and on every phone, tablet and computer." />
     <meta property="og:image" content="https://rustyk0-byte.github.io/room-tiles/img/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:url" content="https://rustyk0-byte.github.io/room-tiles/" />
+    <link rel="canonical" href="https://rustyk0-byte.github.io/room-tiles/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Room Tiles",
+        "description": "A Home Assistant dashboard with big tiles for every room, an interactive floorplan, tap-to-control room photos, and firmware for ESP32 touch panels.",
+        "url": "https://rustyk0-byte.github.io/room-tiles/",
+        "image": "https://rustyk0-byte.github.io/room-tiles/img/og.png",
+        "applicationCategory": "HomeApplication",
+        "operatingSystem": "Home Assistant",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "codeRepository": "https://github.com/rustyk0-byte/room-tiles",
+        "keywords": "Home Assistant, dashboard, floorplan, floor plan, room photos, touch panel, wall panel, ESP32, ESPHome"
+      }
+    </script>
     <link rel="icon" href="icon.png" />
     <!--
       The landing page (docs/TODO.md "Landing page + browser demo"), at the
@@ -44,8 +63,9 @@
             ></span>
           </h1>
           <p class="lead">
-            Room Tiles turns Home Assistant into big, friendly tiles - room by room - on touch panels around your home and
-            on every phone, tablet and computer.
+            Room Tiles is a Home Assistant dashboard of big, friendly tiles - room by room - with a floorplan of your home
+            and photos of your rooms you can tap. On touch panels around your home and on every phone, tablet and
+            computer.
           </p>
           <div class="buttons">
             <a class="button primary" href="demo/index.html">Try it in your browser</a>
@@ -64,7 +84,7 @@
 
       <section id="photos" class="room-photos">
         <div class="wrap">
-          <p class="kicker">New</p>
+          <p class="kicker">New: interactive room photos</p>
           <h2>Your rooms, as photos</h2>
           <p class="sub">
             Take a photo of a room and tap what you see in it - the lamp by the sofa, the fan on the ceiling, the
@@ -117,9 +137,9 @@
               <p>Lights, fans, blinds, locks, thermostats and switches - large tiles you can read from across the room.</p>
             </div>
             <div class="feature">
-              <figure><img src="img/map.png" alt="A floor plan with a marker for each device" loading="lazy" onerror="this.parentNode.classList.add('missing')" /></figure>
-              <h3><span class="dot blue"></span>Your home as a map</h3>
-              <p>Every floor, every room, and a marker for each device right where it is. Zoom in for more detail.</p>
+              <figure><img src="img/map.png" alt="A Home Assistant floorplan with a marker for each device" loading="lazy" onerror="this.parentNode.classList.add('missing')" /></figure>
+              <h3><span class="dot blue"></span>Your home as a floorplan</h3>
+              <p>Every floor, every room, and a marker for each device right where it is - tap it to switch it. Zoom in for more detail.</p>
             </div>
             <div class="feature">
               <figure><img src="img/laundry.png" alt="A laundry tile: the dryer drying with minutes left, the washer done and ready to switch over" loading="lazy" onerror="this.parentNode.classList.add('missing')" /></figure>
@@ -146,7 +166,7 @@
       <section id="panels">
         <div class="wrap split">
           <div>
-            <h2>Designed for touch panels and tablets</h2>
+            <h2>Designed for wall panels, touch screens and tablets</h2>
             <p class="sub">Put one in the rooms you use most - on the wall or on a desk.</p>
             <ul>
               <li><b>Any tablet</b> with a web browser - an old one in a wall mount works fine.</li>
@@ -169,15 +189,15 @@
 
       <section>
         <div class="wrap">
-          <h2>On the touch panels</h2>
-          <p class="sub">The same rooms on an ESP32-P4 panel (see <a href="https://github.com/rustyk0-byte/room-tiles/blob/main/docs/SUPPORTED.md#esp32-panels-room-tiles-firmware">supported hardware</a>) - tiles, room photos, the map, and a clock while nobody's using it.</p>
+          <h2>On the ESP32 touch panels</h2>
+          <p class="sub">The same rooms on an ESP32-P4 panel (see <a href="https://github.com/rustyk0-byte/room-tiles/blob/main/docs/SUPPORTED.md#esp32-panels-room-tiles-firmware">supported hardware</a>) - tiles, room photos, the floorplan, and a clock while nobody's using it.</p>
           <div class="screens">
             <figure><img src="img/panel/room.png" alt="A living room's tiles on a 7-inch panel: lamps, a fan, blinds, a thermostat, a lock, a robot vacuum and the room's photo" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>A room's tiles</figcaption></figure>
             <figure><img src="img/panel/photo.jpg" alt="A living room photo on the panel with a marker on each lamp, the fan, the blinds and the thermostat" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>A room's photo</figcaption></figure>
             <figure><img src="img/panel/photo-popup.jpg" alt="A lamp's tile and the room's lights, opened from the lamp in the photo" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>A lamp's tile, from the photo</figcaption></figure>
             <figure><img src="img/panel/photo-entry.jpg" alt="An entry hall photo with links to the outside, the dining room, upstairs and the living room" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>Doorways and stairs open the next room</figcaption></figure>
             <figure><img src="img/panel/photo-holly.jpg" alt="The living room photo in the Holly &amp; Ivy theme" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>The Holly &amp; Ivy theme</figcaption></figure>
-            <figure><img src="img/panel/map.png" alt="A floor plan on the panel with a marker for each room's lights" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>The map</figcaption></figure>
+            <figure><img src="img/panel/map.png" alt="A floorplan on the panel with a marker for each room's lights" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>The map</figcaption></figure>
             <figure><img src="img/panel/light.jpg" alt="The kitchen lights' color temperature and brightness, opened from a photo" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>A light's color and brightness</figcaption></figure>
             <figure><img src="img/panel/map-christmas.png" alt="The thermostat's tile opened from the map, in the Christmas theme" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>A tile from the map, in the Christmas theme</figcaption></figure>
             <figure><img src="img/panel/clock.png" alt="An analog clock on the panel" loading="lazy" width="1024" height="600" onerror="this.parentNode.classList.add('missing')" /><figcaption>The clock</figcaption></figure>
