@@ -10,7 +10,8 @@ import type { HomeAssistant, RobotProfile, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
-import { BLUEPRINT_NAMES, BLUEPRINTS_PATH, hasBlueprint, importPath, openInHa, type VacuumBlueprint } from "./vacuum-links";
+import { host } from "./host/host";
+import { BLUEPRINT_NAMES, BLUEPRINTS_PATH, hasBlueprint, importPath, type VacuumBlueprint } from "./vacuum-links";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -58,12 +59,12 @@ export class RtRobotEditor extends LitElement {
 
   private _setUp(bp: VacuumBlueprint): void {
     this._close();
-    openInHa(importPath(bp));
+    host().openHaPage?.(importPath(bp));
   }
 
   private _addTag(): void {
     this._close();
-    openInHa(BLUEPRINTS_PATH);
+    host().openHaPage?.(BLUEPRINTS_PATH);
   }
 
   private _tags() {

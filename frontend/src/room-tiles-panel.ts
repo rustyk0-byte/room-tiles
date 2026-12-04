@@ -5,6 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { host } from "./host/host";
 import {
   LAYOUT_COLUMNS,
   PAYLOAD_SCHEMA,
@@ -2499,7 +2500,7 @@ export class RoomTilesPanel extends LitElement {
 
   private _moreInfo(entity?: string): void {
     if (!entity) return;
-    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
+    host().moreInfo?.(this, entity);
   }
 
   private _hold(entity: string, p: Omit<Pending, "until">, ms: number): void {

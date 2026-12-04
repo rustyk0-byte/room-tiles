@@ -31,14 +31,8 @@ export async function hasBlueprint(ask: Ask, bp: VacuumBlueprint): Promise<boole
   }
 }
 
-/** HA's own blueprint import, opened inside HA (what my.home-assistant.io's
- *  blueprint_import redirects to) */
+/** HA's own blueprint import, a page inside HA (host.ts openHaPage - what
+ *  my.home-assistant.io's blueprint_import redirects to) */
 export function importPath(bp: VacuumBlueprint): string {
   return `/config/blueprint/dashboard/import?blueprint_url=${encodeURIComponent(`${BLUEPRINT_BASE}${bp}.yaml`)}`;
-}
-
-/** opens a page inside HA (its own navigation: the dashboard stays loaded) */
-export function openInHa(path: string): void {
-  history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }

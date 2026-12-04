@@ -1,0 +1,41 @@
+// Where the dashboard runs: inside Home Assistant's own web page (the Room
+// Tiles panel), or on a page of its own - the browser demo, later the apps.
+//
+// The dashboard talks to Home Assistant only through `hass` (types.ts
+// HomeAssistant: states, actions, the websocket, files) - whoever opens it
+// hands it one: HA's page, the demo's made-up home (demo-hass.ts), an app's
+// own connection. What HA's *page* does for it - its entity details dialog,
+// its own pages (blueprints) - goes through the host here. A host that has
+// no such thing leaves it out, and the dashboard does nothing there.
+// (host.test.ts: nothing outside host/ talks to HA's page directly.)
+
+export interface Host {
+  /** HA's details dialog for an entity (its "more info") */
+  moreInfo?(from: HTMLElement, entityId: string): void;
+  /** a page of HA's own UI, e.g. "/config/blueprint/dashboard" */
+  openHaPage?(path: string): void;
+}
+
+/** Inside Home Assistant: HA's page does both. */
+export const IN_HA: Host = {
+  moreInfo(from, entityId) {
+    from.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  },
+  openHaPage(path) {
+    // HA's own navigation: the dashboard stays loaded
+    history.pushState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  },
+};
+
+let current: Host = IN_HA;
+
+/** The page the dashboard runs in (Home Assistant's, unless told otherwise). */
+export function host(): Host {
+  return current;
+}
+
+/** A page of its own (the demo, an app) says so before the dashboard opens. */
+export function setHost(h: Host): void {
+  current = h;
+}

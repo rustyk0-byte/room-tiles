@@ -1512,6 +1512,17 @@ lamp, a tap switches it - like a map's marker, on the real thing.
 4. Storage 1.1 -> 1.2 broke rule 2 before the first release; the first public
    release is the baseline.
 
+## Where the dashboard runs
+
+- The dashboard runs inside Home Assistant's page, or on a page of its own
+  (the browser demo). It talks to HA only through `hass` (the small part of
+  HA's frontend object named in `frontend/src/types.ts`); whoever opens it
+  hands it one: HA's page, the demo's made-up home (`host/demo-hass.ts`).
+- What HA's page itself does for it - the entity details dialog, opening HA's
+  own pages - goes through `frontend/src/host/host.ts`. A page without HA
+  around it leaves those out. A test keeps the rest of the code off HA's
+  page.
+
 ## Sending changes to HA (dashboard and panels)
 
 - **A control sends ONLY in direct response to the user's input** (touch,

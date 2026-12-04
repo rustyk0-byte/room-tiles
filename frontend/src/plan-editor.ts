@@ -2313,7 +2313,7 @@ export class RtPlanEditor extends LitElement {
   // ---- new map dialog -------------------------------------------------------------------
 
   private _floors(): { floor_id: string; name: string }[] {
-    return Object.values((this.hass as unknown as { floors?: Record<string, { floor_id: string; name: string }> })?.floors ?? {});
+    return Object.values(this.hass?.floors ?? {});
   }
 
   private _renderNewMap(): TemplateResult {

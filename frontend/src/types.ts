@@ -235,6 +235,7 @@ export interface HomeAssistant {
   entities?: Record<string, HassEntityEntry>;
   devices?: Record<string, { area_id?: string | null; manufacturer?: string | null }>;
   areas?: Record<string, { area_id: string; name: string }>;
+  floors?: Record<string, { floor_id: string; name: string }>;
   /** HA's actions by domain (a script's `fields`: what it asks for) */
   services?: Record<string, Record<string, { fields?: Record<string, { required?: boolean }> }>>;
   callService(

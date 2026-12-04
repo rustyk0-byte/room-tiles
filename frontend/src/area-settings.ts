@@ -72,7 +72,7 @@ export class RtAreaSettings extends LitElement {
   }
 
   private get _lang(): string | undefined {
-    return (this.hass as { locale?: { language?: string } } | undefined)?.locale?.language;
+    return this.hass?.locale?.language;
   }
 
   /** Turned back on here, and no map has a room for it: what that means. */
