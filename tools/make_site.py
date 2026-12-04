@@ -97,6 +97,7 @@ SITE = "https://rustyk0-byte.github.io/room-tiles/"
 def write_sitemap(out: Path) -> None:
     """sitemap.xml: the site's pages, for search engines (submitted by hand
     in their webmaster tools - a project site can't have a robots.txt)."""
+    # (tools/site/google*.html: Google Search Console's ownership check - keep it)
     pages = [p for p in ("", "demo/", "gallery/", "install/") if (out / p / "index.html").is_file()]
     urls = "".join(f"  <url><loc>{SITE}{p}</loc></url>\n" for p in pages)
     (out / "sitemap.xml").write_text(
