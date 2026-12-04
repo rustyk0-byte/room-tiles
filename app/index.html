@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- The Room Tiles app's page (frontend/src/app.ts, built by
+     frontend/build-app.mjs): the dashboard with its own Home Assistant
+     connection. For now tried in a browser; the app shell wraps it later. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Room Tiles</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; color: #f2f2f2;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    /* (the dashboard sizes itself - a display set here would override its
+       own column layout, and its tiles would stop scrolling up and down) */
+    #app-root { height: 100%; }
+    #app-root[hidden], [hidden] { display: none !important; }
+    .screen { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px; padding: 24px 16px; text-align: center; }
+    form.screen label { font-size: 18px; }
+    form.screen input { box-sizing: border-box; width: min(420px, 100%); min-height: 48px; padding: 0 14px;
+      border-radius: 10px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 17px; }
+    form.screen button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px;
+      background: #4b9ef3; color: #fff; font-size: 17px; font-weight: 600; }
+    .problem { color: #ff6b6b; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <p id="app-status" class="screen" data-screen>Connecting…</p>
+  <form id="app-connect" class="screen" data-screen hidden>
+    <label for="app-url">Your Home Assistant's address</label>
+    <input id="app-url" type="url" inputmode="url" autocomplete="url" placeholder="http://homeassistant.local:8123" required>
+    <button type="submit">Connect</button>
+    <div class="problem"></div>
+  </form>
+  <div id="app-root" data-screen hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

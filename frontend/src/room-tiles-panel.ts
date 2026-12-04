@@ -704,6 +704,7 @@ export class RoomTilesPanel extends LitElement {
   /** Is a newer dashboard installed than this page is running? (An open page
    *  keeps its code across HA restarts and updates.) */
   private async _checkVersion(retry = false): Promise<void> {
+    if (!host().codeFromHa) return; // (the demo, an app: their own code)
     // (just reconnected - HA restarting, an update: it may not serve the
     // file yet; asked again every few seconds until it does, so the bar
     // shows within seconds of HA being back, not a minute later)

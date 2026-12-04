@@ -47,8 +47,10 @@ describe("host", () => {
 
   it("is Home Assistant's page unless told otherwise", () => {
     expect(host()).toBe(IN_HA);
+    expect(host().codeFromHa).toBe(true);
     setHost({});
     expect(host().moreInfo).toBeUndefined();
+    expect(host().codeFromHa).toBeFalsy();
   });
 
   it("inside HA: the details dialog is HA's (an event HA's page answers)", () => {

@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectIcons } from "./icons.mjs";
 import { themeData } from "./theme-data.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,25 +21,8 @@ if (!dataDir || !out) {
   process.exit(2);
 }
 
-// the icons: every "mdi:name" in the dashboard's code and the home's data
-// (@mdi/js, a build-only dependency; without it the demo has no icons)
-const mdi = await import("@mdi/js").catch(() => {
-  console.warn("@mdi/js isn't installed (npm install): the demo has no icons");
-  return {};
-});
-const text = [
-  ...readdirSync(join(here, "src"))
-    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => readFileSync(join(here, "src", f), "utf8")),
-  ...readdirSync(dataDir)
-    .filter((f) => f.endsWith(".json")) // (photos/: the pictures)
-    .map((f) => readFileSync(join(dataDir, f), "utf8")),
-].join("\n");
-const icons = {};
-for (const [, name] of text.matchAll(/mdi:([a-z0-9-]+)/g)) {
-  const key = "mdi" + name.replace(/(^|-)([a-z0-9])/g, (_m, _d, c) => c.toUpperCase());
-  if (mdi[key]) icons[`mdi:${name}`] = mdi[key];
-}
+// the icons the dashboard and the home use (icons.mjs)
+const icons = await collectIcons(join(here, "src"), dataDir);
 
 mkdirSync(out, { recursive: true });
 await build({

@@ -14,10 +14,15 @@ export interface Host {
   moreInfo?(from: HTMLElement, entityId: string): void;
   /** a page of HA's own UI, e.g. "/config/blueprint/dashboard" */
   openHaPage?(path: string): void;
+  /** the dashboard's code came from HA (the integration's build): a newer
+   *  build there means this page is out of date (the Reload bar). An app
+   *  brings its own code - its updates come from the store. */
+  codeFromHa?: boolean;
 }
 
-/** Inside Home Assistant: HA's page does both. */
+/** Inside Home Assistant: HA's page does both, and the code is HA's. */
 export const IN_HA: Host = {
+  codeFromHa: true,
   moreInfo(from, entityId) {
     from.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
   },
