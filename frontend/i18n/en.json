@@ -1,6 +1,16 @@
 {
   "_about": "Room Tiles dashboard wording, English - the full set. Keys: area.what. {name} = placeholders; key.one / key.other = plural forms (with {n}).",
   "strings": {
+    "app.address": "Your Home Assistant's address",
+    "app.connect": "Connect",
+    "app.leave_demo": "Leave the demo",
+    "app.not_connected": "Couldn't connect to Home Assistant.",
+    "app.not_reached": "Couldn't reach Home Assistant at that address.",
+    "app.sign_out": "Sign out of Home Assistant",
+    "app.signed_out": "Signed out. Please sign in again.",
+    "app.signing_in": "Signing in to Home Assistant…",
+    "app.try_again": "Try again",
+    "app.try_demo": "Try the demo",
     "appliance.no_data": "No data",
     "appliances.above": "{top} above {bottom}",
     "appliances.again": "Set up again",

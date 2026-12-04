@@ -39,7 +39,6 @@ await build({
   define: {
     BUILD_ID: JSON.stringify("demo"),
     THEME_DATA: JSON.stringify(themeData()),
-    DEMO_STATIC: JSON.stringify("static"),
     DEMO_ICONS: JSON.stringify(icons),
   },
 });

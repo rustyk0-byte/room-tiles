@@ -11,6 +11,7 @@
 // Animations pause when the panel's host has data-motion="off".
 
 import { css, html, nothing, type TemplateResult } from "lit";
+import { staticBase } from "./host/host";
 import { assetUrl, type ThemeName } from "./theme";
 import { t } from "./i18n";
 
@@ -55,10 +56,6 @@ export function parseUnits(tile: unknown): ApplianceUnit[] {
     .slice(0, 2);
 }
 
-/** Static URL base of the integration's frontend files (frontend.py STATIC_URL) -
- *  the browser demo's build sets its own (build-demo.mjs DEMO_STATIC). */
-declare const DEMO_STATIC: string | undefined;
-export const STATIC_BASE = typeof DEMO_STATIC !== "undefined" ? DEMO_STATIC : "/room_tiles_frontend";
 
 /** `onTap(i, event)`: a tap on unit i (the panel empties a finished one). */
 export function renderAppliance(
@@ -76,11 +73,11 @@ export function renderAppliance(
         return html`
           <div class="appl-unit" @click=${(e: Event) => onTap?.(i, e)}>
             <div class="appl-pic">
-              ${base ? html`<img class="appl-base" alt="" src=${assetUrl(STATIC_BASE, `appliances/${base}.webp`, theme)} />` : nothing}
+              ${base ? html`<img class="appl-base" alt="" src=${assetUrl(staticBase(), `appliances/${base}.webp`, theme)} />` : nothing}
               ${anim
                 ? html`<div class="appl-anim">
                     <div class="appl-rows">
-                      <img class="appl-sheet" alt="" src=${assetUrl(STATIC_BASE, `appliances/${anim}.webp`, theme)} />
+                      <img class="appl-sheet" alt="" src=${assetUrl(staticBase(), `appliances/${anim}.webp`, theme)} />
                     </div>
                   </div>`
                 : nothing}

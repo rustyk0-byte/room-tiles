@@ -16,10 +16,17 @@ const PAGE_ONLY = [
 // `hass` as the dashboard knows it (types.ts HomeAssistant) - never cast to reach more of HA's
 const HASS_CAST = /hass\)? as (unknown|\{)/;
 
-function sources(): { file: string; text: string }[] {
-  return readdirSync(SRC)
-    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => ({ file: f, text: readFileSync(join(SRC, f), "utf8") }));
+/** The dashboard's code (and the app page's) - every folder but host/ itself. */
+function sources(dir = SRC, prefix = ""): { file: string; text: string }[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
+    f.isDirectory()
+      ? f.name === "host" || f.name === "langs"
+        ? []
+        : sources(join(dir, f.name), `${prefix}${f.name}/`)
+      : f.name.endsWith(".ts") && !f.name.endsWith(".test.ts")
+        ? [{ file: prefix + f.name, text: readFileSync(join(dir, f.name), "utf8") }]
+        : [],
+  );
 }
 
 describe("the dashboard and the page it runs in", () => {

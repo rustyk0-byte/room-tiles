@@ -12,7 +12,7 @@ import type { HomeAssistant } from "./types";
 declare const DEMO_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
 
 defineIcons(DEMO_ICONS);
-setHost({});
+setHost({ staticBase: "static" }); // (the pictures: a copy beside the page)
 
 async function main(): Promise<void> {
   const data = await loadDemoHome();

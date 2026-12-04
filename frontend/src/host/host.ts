@@ -18,11 +18,29 @@ export interface Host {
    *  build there means this page is out of date (the Reload bar). An app
    *  brings its own code - its updates come from the store. */
   codeFromHa?: boolean;
+  /** where the themes' pictures are (the integration's frontend folder, as
+   *  HA serves it - frontend.py STATIC_URL - or a copy beside the page) */
+  staticBase?: string;
+  /** rows of the page's own at the end of the settings menu's "This device"
+   *  group (an app: Sign out) - labels in the dashboard's language */
+  menu?(): HostMenuRow[];
+}
+
+export interface HostMenuRow {
+  icon: string;
+  label: string;
+  run(): void;
+}
+
+/** Where the themes' pictures are (Host.staticBase; inside HA: the integration's folder). */
+export function staticBase(): string {
+  return current.staticBase ?? "/room_tiles_frontend";
 }
 
 /** Inside Home Assistant: HA's page does both, and the code is HA's. */
 export const IN_HA: Host = {
   codeFromHa: true,
+  staticBase: "/room_tiles_frontend",
   moreInfo(from, entityId) {
     from.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
   },

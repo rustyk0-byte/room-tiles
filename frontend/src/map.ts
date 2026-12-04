@@ -30,7 +30,8 @@ import { anchorOf } from "./arrange";
 import "./controls"; // (<rt-roller>: the viewing zoom box)
 import { ZOOM_EPS, zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
 import { LitElement, css, html, nothing, svg, unsafeCSS, type PropertyValues } from "lit";
-import { SHEET_COLS, SHEET_ROWS, STATIC_BASE, markerAnimation } from "./appliance";
+import { SHEET_COLS, SHEET_ROWS, markerAnimation } from "./appliance";
+import { staticBase } from "./host/host";
 import { assetUrl, iconArt, type ThemeName } from "./theme";
 import type { HassEntity, HomeAssistant, PhotoData, RoomTilesDoc, TileKind } from "./types";
 import { EDGE_SPEED, applySelect, boxSelectMode, edgePull, selectMode, startsBox, type SelectMode } from "./input";
@@ -1416,7 +1417,7 @@ export class RtMap extends LitElement {
   // ---- rendering -------------------------------------------------------------------
 
   private _art(name: string): string {
-    return assetUrl(STATIC_BASE, `ui/${name}.png`, this.theme);
+    return assetUrl(staticBase(), `ui/${name}.png`, this.theme);
   }
 
   render() {
@@ -1631,7 +1632,7 @@ export class RtMap extends LitElement {
     const still = this.closest("[data-motion='off']") !== null || getRootHost(this)?.getAttribute("data-motion") === "off";
     const d = r * 1.5;
     return svg`<svg class="m-anim ${still ? "still" : ""}" x=${-d / 2} y=${-d / 2} width=${d} height=${d} viewBox="0 0 1 1">
-      <g class="m-rows"><image class="m-sheet" href=${assetUrl(STATIC_BASE, `appliances/${anim}.webp`, this.theme)}
+      <g class="m-rows"><image class="m-sheet" href=${assetUrl(staticBase(), `appliances/${anim}.webp`, this.theme)}
         width=${SHEET_COLS} height=${SHEET_ROWS} preserveAspectRatio="none"></image></g>
     </svg>`;
   }

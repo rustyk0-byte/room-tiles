@@ -1,7 +1,8 @@
 <!doctype html>
-<!-- The Room Tiles app's page (frontend/src/app.ts, built by
+<!-- The Room Tiles app's page (frontend/src/app/, built by
      frontend/build-app.mjs): the dashboard with its own Home Assistant
-     connection. For now tried in a browser; the app shell wraps it later. -->
+     connection: the phone apps' page (app/src/main.ts), and in a browser
+     (frontend/src/app/browser.ts). -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,18 +20,27 @@
     form.screen label { font-size: 18px; }
     form.screen input { box-sizing: border-box; width: min(420px, 100%); min-height: 48px; padding: 0 14px;
       border-radius: 10px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 17px; }
-    form.screen button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px;
-      background: #4b9ef3; color: #fff; font-size: 17px; font-weight: 600; }
+    .screen button { min-height: 48px; padding: 0 28px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+    .screen button.primary { border: 0; background: #4b9ef3; color: #fff; }
+    .screen button.secondary { border: 1px solid #555; background: transparent; color: inherit; }
+    .screen .text { margin: 0; font-size: 18px; }
     .problem { color: #ff6b6b; min-height: 1.2em; }
   </style>
 </head>
 <body>
-  <p id="app-status" class="screen" data-screen>Connecting…</p>
+  <!-- the page's own screens (frontend/src/app/app.ts fills in the words: data-t) -->
+  <div id="app-status" class="screen" data-screen>
+    <p class="text"></p>
+    <button type="button" class="primary" data-t="app.try_again" hidden></button>
+  </div>
   <form id="app-connect" class="screen" data-screen hidden>
-    <label for="app-url">Your Home Assistant's address</label>
-    <input id="app-url" type="url" inputmode="url" autocomplete="url" placeholder="http://homeassistant.local:8123" required>
-    <button type="submit">Connect</button>
-    <div class="problem"></div>
+    <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+    <label for="app-url" data-t="app.address"></label>
+    <input id="app-url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
+      placeholder="http://homeassistant.local:8123" required>
+    <button type="submit" class="primary" data-t="app.connect"></button>
+    <div class="problem" role="alert"></div>
+    <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
   </form>
   <div id="app-root" data-screen hidden></div>
   <script type="module" src="app.js"></script>

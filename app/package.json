@@ -1,0 +1,24 @@
+{
+  "name": "room-tiles-app",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Room Tiles for iPhone, iPad and Android: the dashboard with its own Home Assistant connection (Capacitor)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node ../frontend/build-app.mjs www --entry src/main.ts",
+    "sync": "cap sync"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "8.0.1",
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2",
+    "typescript": "^5.6.3"
+  }
+}

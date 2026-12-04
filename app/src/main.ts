@@ -1,0 +1,68 @@
+// The Room Tiles app (iPhone, iPad, Android): the app's page
+// (frontend/src/app/app.ts) with the phone's platform -
+// - the sign-in kept in the phone's secure storage (iOS Keychain / Android Keystore),
+// - HA's login page in a secure browser tab (Custom Tabs / Safari), which
+//   hands the sign-in back through the app's own link (APP_LINK below; HA
+//   checks it against the client page CLIENT_ID - tools/site/app/index.html),
+// - HA's own pages opening in that browser tab too.
+// Home Assistant's other addresses (its API, pictures) are fetched natively
+// (capacitor.config.json CapacitorHttp): an app page isn't HA's web address.
+
+import { SecureStorage } from "@aparajita/capacitor-secure-storage";
+import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { startApp } from "../../frontend/src/app/app";
+import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
+import { APP_LINK, CLIENT_ID } from "./ids";
+
+declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
+declare const APP_DEMO: string; // the demo beside the page ("": none - build-app.mjs --demo)
+
+const KEY = "ha-auth";
+const tokens: TokenStore = {
+  load: async () => ((await SecureStorage.get(KEY).catch(() => null)) as never) ?? null,
+  save: (data) => void (data ? SecureStorage.set(KEY, data as never) : SecureStorage.remove(KEY)).catch(() => {}),
+};
+
+/** HA's login page in the browser tab; back through the app's link with a code. */
+function login(hassUrl: string): Promise<Awaited<ReturnType<typeof exchangeCode>> | null> {
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  return new Promise((resolve) => {
+    let done = false;
+    let back = false; // (the link came: the tab closing next isn't the user leaving)
+    const handles: { remove(): Promise<void> }[] = [];
+    const finish = (auth: Awaited<ReturnType<typeof exchangeCode>> | null) => {
+      if (done) return;
+      done = true;
+      handles.forEach((h) => void h.remove());
+      resolve(auth);
+    };
+    void (async () => {
+      handles.push(
+        await App.addListener("appUrlOpen", ({ url }) => {
+          if (!url.startsWith(APP_LINK)) return;
+          back = true;
+          void Browser.close().catch(() => {});
+          const q = new URL(url).searchParams;
+          const code = q.get("code");
+          if (q.get("state") !== state || !code) return finish(null);
+          exchangeCode(hassUrl, CLIENT_ID, code, tokens).then(finish, () => finish(null));
+        }),
+        // the tab closed by the user (a moment's wait: the link may be on its way)
+        await Browser.addListener("browserFinished", () => window.setTimeout(() => back || finish(null), 1500)),
+      );
+      const q = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: APP_LINK, state });
+      await Browser.open({ url: `${hassUrl}/auth/authorize?${q}` }).catch(() => finish(null));
+    })();
+  });
+}
+
+void startApp(
+  {
+    tokens,
+    login,
+    openExternal: (url) => void Browser.open({ url }),
+    demo: APP_DEMO || undefined,
+  },
+  APP_ICONS,
+);

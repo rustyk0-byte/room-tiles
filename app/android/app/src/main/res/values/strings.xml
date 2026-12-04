@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Room Tiles</string>
+    <string name="title_activity_main">Room Tiles</string>
+    <string name="package_name">com.roomtiles.app</string>
+    <string name="custom_url_scheme">com.roomtiles.app</string>
+</resources>

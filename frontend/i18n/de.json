@@ -1,6 +1,16 @@
 {
   "_about": "Room Tiles dashboard wording, German (Deutsch). Draft - corrections welcome (a pull request or an issue). Keys missing here fall back to English.",
   "strings": {
+    "app.address": "Adresse Ihres Home Assistant",
+    "app.connect": "Verbinden",
+    "app.leave_demo": "Demo verlassen",
+    "app.not_connected": "Keine Verbindung zu Home Assistant.",
+    "app.not_reached": "Home Assistant ist unter dieser Adresse nicht erreichbar.",
+    "app.sign_out": "Von Home Assistant abmelden",
+    "app.signed_out": "Abgemeldet. Bitte melden Sie sich erneut an.",
+    "app.signing_in": "Anmeldung bei Home Assistant…",
+    "app.try_again": "Erneut versuchen",
+    "app.try_demo": "Demo ausprobieren",
     "appliance.no_data": "Keine Daten",
     "appliances.above": "{top} über {bottom}",
     "appliances.again": "Neu einrichten",

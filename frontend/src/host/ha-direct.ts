@@ -7,14 +7,15 @@
 // change, at most once a frame.
 
 import {
+  Auth,
   callService,
   createConnection,
+  genExpires,
   getAuth,
   getUser,
   subscribeConfig,
   subscribeEntities,
   subscribeServices,
-  type Auth,
   type AuthData,
   type Connection,
   type HassConfig,
@@ -41,6 +42,27 @@ export async function signIn(tokens: TokenStore, hassUrl?: string): Promise<Auth
     loadTokens: async () => (await tokens.load()) ?? undefined,
     saveTokens: (data) => tokens.save(data),
   });
+}
+
+/** A sign-in kept from before (null: none). */
+export async function savedAuth(tokens: TokenStore): Promise<Auth | null> {
+  const data = await tokens.load();
+  return data ? new Auth(data, (d) => tokens.save(d)) : null;
+}
+
+/** The last step of HA's sign-in for an app (OAuth: HA's login page handed
+ *  the app a code): the code for the sign-in itself, kept in the store. */
+export async function exchangeCode(hassUrl: string, clientId: string, code: string, tokens: TokenStore): Promise<Auth> {
+  const res = await fetch(`${hassUrl}/auth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: clientId }).toString(),
+  });
+  if (!res.ok) throw new Error(`sign-in refused (${res.status})`);
+  const got = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+  const data: AuthData = { hassUrl, clientId, expires: genExpires(got.expires_in), ...got };
+  tokens.save(data);
+  return new Auth(data, (d) => tokens.save(d));
 }
 
 /** Signs out: HA forgets the sign-in, and so does the store. */

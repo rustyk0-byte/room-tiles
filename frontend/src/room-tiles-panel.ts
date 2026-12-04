@@ -5,7 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { host } from "./host/host";
+import { host, staticBase } from "./host/host";
 import {
   LAYOUT_COLUMNS,
   PAYLOAD_SCHEMA,
@@ -33,7 +33,7 @@ import {
 } from "./theme";
 import { LANG_NAMES, languageReady, loadAllLanguages, num, onLanguage, pct, setLanguage, t, th, tn } from "./i18n";
 import { localText, localTile } from "./words";
-import { STATIC_BASE, applianceStyles, parseUnits, renderAppliance } from "./appliance";
+import { applianceStyles, parseUnits, renderAppliance } from "./appliance";
 import { assetUrl } from "./theme";
 import "./controls";
 import { lightSwatch } from "./colorpicker";
@@ -715,7 +715,7 @@ export class RoomTilesPanel extends LitElement {
       }
     };
     try {
-      const r = await fetch(`${STATIC_BASE}/version.json`, { cache: "no-store" });
+      const r = await fetch(`${staticBase()}/version.json`, { cache: "no-store" });
       if (!r.ok) {
         again();
         return;
@@ -2960,6 +2960,7 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
+        ${(host().menu?.() ?? []).map((row) => navRow(row.icon, row.label, open(() => row.run())))}
         </div>
         ${this._doc?.version ? html`<div class="about">${brandIcon(16)}${t("menu.about", { version: this._doc.version })}</div>` : nothing}
       </div>
@@ -3020,7 +3021,7 @@ export class RoomTilesPanel extends LitElement {
   }
 
   private _art(name: string): string {
-    return assetUrl(STATIC_BASE, `ui/${name}.png`, this.theme);
+    return assetUrl(staticBase(), `ui/${name}.png`, this.theme);
   }
 
   private _renderTile(tile: Tile | null): TemplateResult {

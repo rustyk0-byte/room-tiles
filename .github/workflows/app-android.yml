@@ -1,0 +1,49 @@
+# The Android app (app/), built by hand: Actions -> App (Android) -> Run.
+# An .apk to install on a device or the emulator (drag it onto the emulator's
+# window) - a debug build, signed with Android's test key: not for the store.
+name: App (Android)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - name: The demo home (the real integration in HA's test harness)
+        run: |
+          pip install --quiet -r requirements_test.txt pillow
+          DEMO_OUT=demo-data python -m pytest -q tools/demo/make_demo.py -p no:cacheprovider
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The app's page
+        run: |
+          (cd frontend && npm install --no-audit --no-fund)
+          python assets/build_web.py custom_components/room_tiles/frontend
+          cd app
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+          node ../frontend/build-app.mjs www --entry src/main.ts --demo ../demo-data
+          npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: The app
+        working-directory: app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-tiles-android
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

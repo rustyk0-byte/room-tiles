@@ -3,7 +3,7 @@
 // (rules: docs/UI.md). Colours only from the --rt-* theme variables.
 
 import { css, html, svg, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
-import { STATIC_BASE } from "./appliance";
+import { staticBase } from "./host/host";
 import "./controls";
 import { assetUrl, DEFAULT_THEME, type ThemeName } from "./theme";
 import { t } from "./i18n";
@@ -258,7 +258,7 @@ export function toggle(
   label: string,
   theme: ThemeName = DEFAULT_THEME,
 ): TemplateResult {
-  const art = (n: string) => assetUrl(STATIC_BASE, `ui/${n}.png`, theme);
+  const art = (n: string) => assetUrl(staticBase(), `ui/${n}.png`, theme);
   return html`<rt-switch
     class="small"
     .w=${75}

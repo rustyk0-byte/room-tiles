@@ -1,0 +1,15 @@
+{
+  "appId": "com.roomtiles.app",
+  "appName": "Room Tiles",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "hostname": "localhost"
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
