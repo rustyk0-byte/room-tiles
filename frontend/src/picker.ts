@@ -5,6 +5,7 @@
 
 import { LitElement, css, html, type PropertyValues, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
+import { feature } from "./host/host";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
 import { t } from "./i18n";
@@ -126,7 +127,11 @@ export function canBeTile(
   if (ours && id.startsWith("light.") && !forMap) return false;
   const domain = id.split(".")[0];
   if (PICKABLE_DOMAINS.has(domain)) return true;
-  return domain === "sensor" && ("tile" in st.attributes || !!doc?.catalog.entries.some((e) => e.entity === id));
+  if (domain !== "sensor") return false;
+  // a pool's / an appliance's tile: only where this smart home has them (host.ts feature)
+  if (typeof st.attributes.pool === "string") return feature("pool") !== "none";
+  if ("tile" in st.attributes) return feature("appliances") !== "none";
+  return !!doc?.catalog.entries.some((e) => e.entity === id);
 }
 
 /** Entities that can go on a tile / the map: the usual domains, sensors that

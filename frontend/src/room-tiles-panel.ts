@@ -5,7 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { host, staticBase } from "./host/host";
+import { feature, featureDoc, host, staticBase } from "./host/host";
 import {
   LAYOUT_COLUMNS,
   PAYLOAD_SCHEMA,
@@ -693,7 +693,8 @@ export class RoomTilesPanel extends LitElement {
       this._versionTries = 0;
       void this._checkVersion(true); // (re)connected: maybe HA was restarted / updated
     }
-    this._doc = msg.type === "full" ? msg.data : ({ ...this._doc, ...msg.data } as RoomTilesDoc);
+    // (without what this smart home doesn't support: host.ts featureDoc)
+    this._doc = featureDoc(msg.type === "full" ? msg.data : ({ ...this._doc, ...msg.data } as RoomTilesDoc));
     if (msg.data.themes) this._installedThemes(msg.data.themes.themes);
     // back after the Restart bar's restart: onto the new dashboard
     if (msg.type === "full" && this._restarting && !this._doc?.restart_needed) location.reload();
@@ -2816,9 +2817,10 @@ export class RoomTilesPanel extends LitElement {
     const d = this._doc;
     return (
       (d?.appliance_found ?? []).length + (d?.pool_found ?? []).length + (d?.robot_found ?? []).length > 0 ||
-      Object.values(this.hass?.states ?? {}).some(
+      (feature("appliances") !== "none" &&
+        Object.values(this.hass?.states ?? {}).some(
         (st) => st.attributes.appliance !== undefined && ((st.attributes.questions as unknown[] | undefined)?.length ?? 0) > 0,
-      )
+        ))
     );
   }
 
@@ -2890,12 +2892,9 @@ export class RoomTilesPanel extends LitElement {
         ${navRow("mdi:pencil-ruler", t("menu.map_editor"), leaving(() => this._openMapEditor(), !!this._planEdit))}
         ${navRow("mdi:image-edit-outline", t("menu.photo_editor"), leaving(() => void this._openPhotoEditor(), !!this._photoArea))}
         ${navRow("mdi:floor-plan", t("areas.title"), open(() => (this._dialog = "areas")))}
-        ${navRow(
-          "mdi:washing-machine",
-          t("appliances.title"),
-          open(() => (this._dialog = "appliances")),
-          this._appliancesBadge(),
-        )}
+        ${(["appliances", "pool", "robots"] as const).some((f) => feature(f) !== "none")
+          ? navRow("mdi:washing-machine", t("appliances.title"), open(() => (this._dialog = "appliances")), this._appliancesBadge())
+          : nothing}
         ${navRow(
           "mdi:form-textbox",
           t("short.title"),

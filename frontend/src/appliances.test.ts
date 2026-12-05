@@ -1,5 +1,8 @@
 import { render } from "lit";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { canBeTile } from "./picker";
+import { feedbackDevices } from "./feedback";
+import { IN_HA, featureDoc, setHost } from "./host/host";
 import "./appliances";
 import type { ApplianceProfile, ApplianceUnitProfile, RoomTilesDoc } from "./types";
 
@@ -280,5 +283,60 @@ describe("sensorText (the emptied-by list)", () => {
     expect(sensorText(hass("garage motion sensor", "motion"), "binary_sensor.x")).toBe("garage detecting motion");
     expect(sensorText(hass("Laundry Door", "door"), "binary_sensor.x")).toBe("Laundry Door opening");
     expect(sensorText(hass("Laundry Door Contact", "door"), "binary_sensor.x")).toBe("Laundry Door opening");
+  });
+});
+
+describe("appliances by smart home (host.ts features)", () => {
+  afterEach(() => setHost(IN_HA));
+  const full = () => doc({ appliances: [LAUNDRY], appliance_found: [{ ...DRYER, notes: [] }], pools: [], robots: [] });
+  const text = (el: El) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
+
+  it("inside HA: everything, the feed untouched", async () => {
+    const d = full();
+    expect(featureDoc(d)).toBe(d);
+    const el = await mount(d);
+    expect(text(el)).toContain("Laundry");
+    expect(text(el)).toContain("Add by hand"); // (the smart plug)
+    el.remove();
+  });
+
+  it("none: appliances left out everywhere - setup, cards, tiles, reports", async () => {
+    setHost({ features: { appliances: "none", reports: "none" } });
+    const d = featureDoc(full());
+    expect([d.appliances, d.appliance_found]).toEqual([[], []]);
+    const el = await mount(d);
+    expect(text(el)).not.toContain("Laundry");
+    expect(text(el)).not.toContain("Add by hand");
+    el.remove();
+    const hass = { states: { "sensor.washer_tile": { entity_id: "sensor.washer_tile", state: "x", attributes: { tile: "Washer|idle|||" } } } } as never;
+    expect(canBeTile(hass, d, "sensor.washer_tile", new Set())).toBe(false);
+    expect(feedbackDevices(full())).toEqual([]);
+  });
+
+  it("live: what the appliance reports now - no smart plugs, nothing about Done / emptied", async () => {
+    setHost({ features: { appliances: "live" } });
+    const el = await mount(featureDoc(full()));
+    expect(text(el)).toContain("Laundry");
+    expect(text(el)).not.toContain("Add by hand");
+    el.remove();
+    const d = doc({ appliance_presets: [
+      { id: "lg_thinq_washer", name: "LG ThinQ washer", appliance: "washer", verified: true },
+      { id: "power_washer", name: "Smart plug (power)", appliance: "washer", verified: false, power: true },
+    ] as never });
+    // (the unit's settings rendered on their own: happy-dom and a <select> - see rows())
+    const unitText = async () => {
+      const { el: ed } = await editor(WASHER, d);
+      const box = document.createElement("div");
+      render((ed as unknown as { _unit(a: number, u: ApplianceUnitProfile, i: number): unknown })._unit(0, WASHER.units[0], 0) as never, box);
+      ed.remove();
+      return { text: box.textContent!.replace(/\s+/g, " "), options: [...box.querySelectorAll("option")].map((o) => o.value) };
+    };
+    const liveUnit = await unitText();
+    expect(liveUnit.text).not.toContain("When the cycle finishes");
+    expect(liveUnit.options).toEqual(["lg_thinq_washer"]);
+    setHost(IN_HA);
+    const fullUnit = await unitText();
+    expect(fullUnit.text).toContain("When the cycle finishes");
+    expect(fullUnit.options).toEqual(["lg_thinq_washer", "power_washer"]);
   });
 });

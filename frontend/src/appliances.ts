@@ -8,6 +8,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { DialogPin } from "./dialog-pin";
+import { feature } from "./host/host";
 import type {
   RobotProfile,
   PoolProfile,
@@ -172,6 +173,7 @@ export class RtAppliances extends LitElement {
    *  recording, ready to send - "did it go through?" once GitHub opened).
    *  Appliances, pools and robot vacuums alike. */
   private _problemRow(subject: ProblemSubject, id: string, name: string, units: { id: string; label: string }[] = []) {
+    if (feature("reports") === "none") return nothing;
     const rec = this.doc?.recordings?.[`${subject}:${id}`];
     const send = (action: string, extra: Record<string, unknown> = {}) =>
       void this.hass?.connection.sendMessagePromise?.({ type: "room_tiles/recording", action, subject, target: id, ...extra });
@@ -376,6 +378,22 @@ export class RtAppliances extends LitElement {
     };
   }
 
+  /** Add an appliance by hand: a smart plug's power - needs memory (power
+   *  over time), so only where the smart home has full appliances (HA). */
+  private _byHand() {
+    return html`<div class="group">
+      <div class="group-head"><ha-icon icon="mdi:power-plug-outline"></ha-icon>${t("appliances.by_hand")}</div>
+      <div class="info">${t("appliances.by_hand_info")}</div>
+      <div class="by-hand">
+        ${(["washer", "dryer", "dishwasher"] as const).map(
+          (k) => html`<button class="plain" @click=${() => (this._adding = byHand(k, this.doc))}>
+            <ha-icon icon=${UNIT_ICON[k]}></ha-icon> ${t(`appliances.kind_${k}`)}
+          </button>`,
+        )}
+      </div>
+    </div>`;
+  }
+
   render() {
     const ignored = this._ignoredCards();
     const robots = this._robotCards();
@@ -439,17 +457,7 @@ export class RtAppliances extends LitElement {
           ${!set.length && !found.length && !pools.set.length && !pools.found.length && !robots.set.length && !robots.found.length
             ? html`<div class="empty">${t("appliances.none_found")}</div>`
             : nothing}
-          <div class="group">
-          <div class="group-head"><ha-icon icon="mdi:power-plug-outline"></ha-icon>${t("appliances.by_hand")}</div>
-          <div class="info">${t("appliances.by_hand_info")}</div>
-          <div class="by-hand">
-            ${(["washer", "dryer", "dishwasher"] as const).map(
-              (k) => html`<button class="plain" @click=${() => (this._adding = byHand(k, this.doc))}>
-                <ha-icon icon=${UNIT_ICON[k]}></ha-icon> ${t(`appliances.kind_${k}`)}
-              </button>`,
-            )}
-          </div>
-          </div>
+          ${feature("appliances") === "full" ? this._byHand() : nothing}
           ${ignored.length
             ? html`<div class="group ignored-list">
                 <div class="group-head"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${t("appliances.ignored")}</div>
@@ -1102,7 +1110,10 @@ export class RtApplianceEditor extends LitElement {
   }
 
   private _unit(ap: number, u: ApplianceUnitProfile, i: number) {
-    const presets = (this.doc?.appliance_presets ?? []).filter((x) => x.appliance === u.appliance);
+    // "live" appliances (no memory - host.ts feature): no smart plugs, nothing
+    // about when a finished unit counts as emptied
+    const full = feature("appliances") === "full";
+    const presets = (this.doc?.appliance_presets ?? []).filter((x) => x.appliance === u.appliance && (full || !x.power));
     const set = (fn: (x: ApplianceUnitProfile) => void) => this._change(ap, (d) => fn(d.units[i]));
     return html`<div class="group">
       <div class="group-head"><ha-icon icon=${UNIT_ICON[u.appliance]}></ha-icon>${u.label}</div>
@@ -1128,7 +1139,15 @@ export class RtApplianceEditor extends LitElement {
               ? t("appliances.reads_two", { a: friendly(this.hass, u.status), b: friendly(this.hass, u.time) })
               : t("appliances.reads", { a: friendly(this.hass, u.status) })}
           </div>`}
-      <div class="setting">
+      ${full ? this._whenFinished(ap, u, i) : nothing}
+    </div>`;
+  }
+
+  /** What a finished unit shows (Done / Into the dryer / nothing) and what
+   *  empties it - both need memory (full appliances only). */
+  private _whenFinished(ap: number, u: ApplianceUnitProfile, i: number) {
+    const set = (fn: (x: ApplianceUnitProfile) => void) => this._change(ap, (d) => fn(d.units[i]));
+    return html`<div class="setting">
         <span class="label">${t("appliances.when_finished")}</span>
         <div class="segmented">
           ${finishOptions(u).map(
@@ -1148,8 +1167,7 @@ export class RtApplianceEditor extends LitElement {
           )}
         </div>
       </div>
-      ${u.finished === "idle" ? nothing : this._transition(ap, u, i)}
-    </div>`;
+      ${u.finished === "idle" ? nothing : this._transition(ap, u, i)}`;
   }
 
   private _isPower(u: ApplianceUnitProfile): boolean {

@@ -12,6 +12,7 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
+import { feature } from "./host/host";
 import type { HomeAssistant, RecordingView, RoomTilesDoc } from "./types";
 import { t } from "./i18n";
 import { problemText, type ProblemSubject } from "./problem";
@@ -32,6 +33,7 @@ export interface FeedbackDevice {
 
 /** The appliances, pools and vacuums set up, by name. */
 export function feedbackDevices(doc: RoomTilesDoc | undefined): FeedbackDevice[] {
+  if (feature("reports") === "none") return []; // (reports go through HA)
   const out: FeedbackDevice[] = [
     ...(doc?.appliances ?? []).map((a) => ({ subject: "appliance" as const, id: a.id, name: a.name, units: a.units.map((u) => ({ id: u.id, label: u.label })) })),
     ...(doc?.pools ?? []).map((p) => ({ subject: "pool" as const, id: p.id, name: p.name, units: [] })),

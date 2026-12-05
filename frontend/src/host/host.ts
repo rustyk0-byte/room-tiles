@@ -25,10 +25,67 @@ export interface Host {
   /** where the themes' pictures are (the integration's frontend folder, as
    *  HA serves it - frontend.py STATIC_URL - or a copy beside the page) */
   staticBase?: string;
+  /** how much of each feature this smart home supports (unset: "full", as
+   *  inside HA) - feature() below */
+  features?: Partial<Record<Feature, FeatureLevel>>;
   /** rows of the page's own at the end of the settings menu's "This device"
    *  group (an app: Keep the screen on, Sign out) - labels in the dashboard's
    *  language */
   menu?(): HostMenuRow[];
+}
+
+/** Features a smart home may support fully, more simply, or not at all
+ *  (the porting plan's "features by smart home"):
+ *  - appliances: washers, dryers, dishwashers. "live" = what the appliance
+ *    reports right now (core/appliance-states.ts) - no Done until unloaded,
+ *    Waiting for the dryer or smart plugs: those need memory, something
+ *    running all the time (the HA integration);
+ *  - pool, robots: pool / spa systems, robot vacuum profiles;
+ *  - reports: Report a problem / Report how it went (they go through HA). */
+export type Feature = "appliances" | "pool" | "robots" | "reports";
+export type FeatureLevel = "full" | "live" | "none";
+
+/** How much of a feature this smart home supports. */
+export function feature(f: Feature): FeatureLevel {
+  return current.features?.[f] ?? "full";
+}
+
+/** Room Tiles' data (the feed) without what this smart home doesn't support:
+ *  every page reads it from here, so a feature that's "none" is left out
+ *  everywhere at once (its setup, cards, counts, reports). */
+export function featureDoc<T extends FeatureDocParts>(doc: T): T {
+  if (!current.features) return doc; // (HA: everything)
+  const out: FeatureDocParts = { ...doc };
+  const ig = doc.ignored_found;
+  if (feature("appliances") === "none") {
+    out.appliances = [];
+    out.appliance_found = [];
+    out.appliance_again = {};
+  }
+  if (feature("pool") === "none") (out.pools = []), (out.pool_found = []);
+  if (feature("robots") === "none") (out.robots = []), (out.robot_found = []);
+  if (ig)
+    out.ignored_found = {
+      appliances: feature("appliances") === "none" ? [] : ig.appliances,
+      pools: feature("pool") === "none" ? [] : ig.pools,
+      robots: feature("robots") === "none" ? [] : ig.robots,
+    };
+  if (feature("reports") === "none") (out.recordings = {}), (out.beta = {});
+  return out as T;
+}
+
+/** The parts of the feed featureDoc() trims (types.ts RoomTilesDoc). */
+interface FeatureDocParts {
+  appliances?: unknown[];
+  appliance_found?: unknown[];
+  appliance_again?: Record<string, unknown>;
+  pools?: unknown[];
+  pool_found?: unknown[];
+  robots?: unknown[];
+  robot_found?: unknown[];
+  ignored_found?: { appliances: unknown[]; pools: unknown[]; robots: unknown[] };
+  recordings?: Record<string, unknown>;
+  beta?: Record<string, unknown>;
 }
 
 /** A link (run: opens something) or a switch (on/set: a setting of this device). */

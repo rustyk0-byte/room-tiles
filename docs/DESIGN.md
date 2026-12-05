@@ -1535,6 +1535,14 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   cloud) - whenever it connects or reconnects; connected away, it keeps
   checking whether HA takes the sign-in at home again. The app fills the
   whole screen, so the HA-only screen controls go (`Host.ownScreen`).
+- **Features by smart home:** a page declares how much of a feature its smart
+  home supports (`Host.features`: appliances, pool, robots, reports - "full",
+  "live" or "none"; unset = full, as inside HA). The feed is trimmed once
+  where it arrives (`featureDoc`), and a few direct checks cover the rest:
+  what can be a tile (`canBeTile`), smart-plug setup and the Done / emptied
+  settings (full only: they need memory), Report a problem. "live"
+  appliances show what the appliance reports right now
+  (`core/appliance-states.ts`).
 
 ## Sending changes to HA (dashboard and panels)
 
