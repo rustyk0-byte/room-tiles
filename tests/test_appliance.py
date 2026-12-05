@@ -4,24 +4,19 @@ the hand-written template sensors it replaces."""
 from datetime import datetime, timedelta, timezone
 
 from custom_components.room_tiles.appliance import (
-    UnitLogic,
     classify,
     format_minutes,
     minutes_left,
     status_text,
 )
-from custom_components.room_tiles.appliance_presets import (
-    FP_DISHDRAWER,
-    GE_HOME_DISHWASHER,
-    LG_THINQ_DRYER,
-    LG_THINQ_WASHER,
-)
+from custom_components.room_tiles.appliance_presets import PRESETS
+from custom_components.room_tiles.appliance_unit import UnitLogic
 
 NOW = datetime(2026, 11, 9, 12, 0, tzinfo=timezone.utc)
 
 
 def test_classify_lg_washer():
-    p = LG_THINQ_WASHER
+    p = PRESETS["lg_thinq_washer"]
     assert classify(p, "power_off") == "off"
     assert classify(p, "end") == "off"
     assert classify(p, "reserved") == "off"
@@ -34,7 +29,7 @@ def test_classify_lg_washer():
 
 
 def test_washer_waits_for_the_dryer():
-    w = UnitLogic(LG_THINQ_WASHER, finished="waiting")
+    w = UnitLogic(PRESETS["lg_thinq_washer"], finished="waiting")
     assert w.update("power_off") == "idle"
     assert w.update("initial") == "washing"
     assert w.update("spinning") == "washing"
@@ -44,35 +39,35 @@ def test_washer_waits_for_the_dryer():
 
 
 def test_a_dropout_never_finishes_a_cycle():
-    w = UnitLogic(LG_THINQ_WASHER)
+    w = UnitLogic(PRESETS["lg_thinq_washer"])
     w.update("running")
     assert w.update("unavailable") == "washing"
     assert w.update("running") == "washing"
 
 
 def test_error_then_off_is_idle_not_done():
-    d = UnitLogic(LG_THINQ_DRYER)
+    d = UnitLogic(PRESETS["lg_thinq_dryer"])
     d.update("running")
     assert d.update("error") == "error"
     assert d.update("power_off") == "idle"
 
 
 def test_paused_then_stopped_is_done():
-    d = UnitLogic(LG_THINQ_DRYER)
+    d = UnitLogic(PRESETS["lg_thinq_dryer"])
     d.update("running")
     assert d.update("pause") == "paused"
     assert d.update("end") == "done"
 
 
 def test_running_again_replaces_done():
-    d = UnitLogic(LG_THINQ_DRYER)
+    d = UnitLogic(PRESETS["lg_thinq_dryer"])
     d.update("cooling")
     d.update("end")
     assert d.update("running") == "drying"
 
 
 def test_dishwasher_drawer_door():
-    u = UnitLogic(FP_DISHDRAWER)
+    u = UnitLogic(PRESETS["fp_dishdrawer"])
     assert u.update("Main Wash") == "washing"
     assert u.update("Drying") == "drying"
     assert u.update("N/A") == "done"
@@ -85,7 +80,7 @@ def test_dishwasher_drawer_door():
 
 
 def test_door_left_open_does_not_eat_the_next_done():
-    u = UnitLogic(GE_HOME_DISHWASHER)
+    u = UnitLogic(PRESETS["ge_home_dishwasher"])
     u.set_door(True)
     u.update("Main Wash")
     u.set_door(False)
@@ -93,31 +88,31 @@ def test_door_left_open_does_not_eat_the_next_done():
 
 
 def test_status_text():
-    assert status_text(FP_DISHDRAWER, "door_open", "N/A", drawer=True) == "Drawer Open"
-    assert status_text(GE_HOME_DISHWASHER, "door_open", "N/A") == "Door Open"
-    assert status_text(FP_DISHDRAWER, "done", "N/A") == "Clean"
-    assert status_text(LG_THINQ_DRYER, "done", "end") == "Done"
-    assert status_text(LG_THINQ_WASHER, "waiting", "end") == "Switch Over"
-    assert status_text(LG_THINQ_WASHER, "paused", "pause") == "Paused"
-    assert status_text(FP_DISHDRAWER, "washing", "Main Wash") == "Main Wash"
-    assert status_text(LG_THINQ_WASHER, "washing", "rinsing") == "Rinsing"
-    assert status_text(LG_THINQ_DRYER, "drying", "wrinkle_care") == "Wrinkle care"
-    assert status_text(LG_THINQ_WASHER, "washing", "rinse_hold") == "Rinse hold"
-    assert status_text(LG_THINQ_WASHER, "idle", "power_off") == ""
+    assert status_text(PRESETS["fp_dishdrawer"], "door_open", "N/A", drawer=True) == "Drawer Open"
+    assert status_text(PRESETS["ge_home_dishwasher"], "door_open", "N/A") == "Door Open"
+    assert status_text(PRESETS["fp_dishdrawer"], "done", "N/A") == "Clean"
+    assert status_text(PRESETS["lg_thinq_dryer"], "done", "end") == "Done"
+    assert status_text(PRESETS["lg_thinq_washer"], "waiting", "end") == "Switch Over"
+    assert status_text(PRESETS["lg_thinq_washer"], "paused", "pause") == "Paused"
+    assert status_text(PRESETS["fp_dishdrawer"], "washing", "Main Wash") == "Main Wash"
+    assert status_text(PRESETS["lg_thinq_washer"], "washing", "rinsing") == "Rinsing"
+    assert status_text(PRESETS["lg_thinq_dryer"], "drying", "wrinkle_care") == "Wrinkle care"
+    assert status_text(PRESETS["lg_thinq_washer"], "washing", "rinse_hold") == "Rinse hold"
+    assert status_text(PRESETS["lg_thinq_washer"], "idle", "power_off") == ""
 
 
 def test_time_left_finish_timestamp():
     finish = (NOW + timedelta(minutes=44, seconds=10)).isoformat()
-    assert minutes_left(LG_THINQ_WASHER, "washing", "running", finish, None, NOW) == 45
+    assert minutes_left(PRESETS["lg_thinq_washer"], "washing", "running", finish, None, NOW) == 45
     # placeholder while the load is being sized, and while paused
-    assert minutes_left(LG_THINQ_WASHER, "washing", "detecting", finish, None, NOW) is None
-    assert minutes_left(LG_THINQ_WASHER, "paused", "pause", finish, None, NOW) is None
-    assert minutes_left(LG_THINQ_WASHER, "idle", "power_off", finish, None, NOW) is None
-    assert minutes_left(LG_THINQ_WASHER, "washing", "running", "unknown", None, NOW) is None
+    assert minutes_left(PRESETS["lg_thinq_washer"], "washing", "detecting", finish, None, NOW) is None
+    assert minutes_left(PRESETS["lg_thinq_washer"], "paused", "pause", finish, None, NOW) is None
+    assert minutes_left(PRESETS["lg_thinq_washer"], "idle", "power_off", finish, None, NOW) is None
+    assert minutes_left(PRESETS["lg_thinq_washer"], "washing", "running", "unknown", None, NOW) is None
 
 
 def test_time_left_drawer_countdown_must_move():
-    p = FP_DISHDRAWER
+    p = PRESETS["fp_dishdrawer"]
     moving = NOW - timedelta(minutes=1)
     stale = NOW - timedelta(minutes=10)
     # a real countdown: 1.5 h
@@ -143,7 +138,7 @@ def test_time_left_drawer_countdown_must_move():
 
 
 def test_time_left_plain_duration_uses_its_unit():
-    p = GE_HOME_DISHWASHER
+    p = PRESETS["ge_home_dishwasher"]
     assert minutes_left(p, "washing", "Main Wash", "50", "min", NOW) == 50
     assert minutes_left(p, "washing", "Main Wash", "0.5", "h", NOW) == 30
 
@@ -168,7 +163,7 @@ def test_format_minutes_in_the_language():
 
 
 def test_door_that_does_not_empty_it():
-    u = UnitLogic(FP_DISHDRAWER, door_clears=False)
+    u = UnitLogic(PRESETS["fp_dishdrawer"], door_clears=False)
     u.update("Drying")
     u.update("N/A")
     assert u.set_door(True) == "door_open"  # still shown
@@ -176,49 +171,41 @@ def test_door_that_does_not_empty_it():
 
 
 def test_finished_can_be_plain_idle():
-    d = UnitLogic(LG_THINQ_DRYER, finished="idle")
+    d = UnitLogic(PRESETS["lg_thinq_dryer"], finished="idle")
     d.update("running")
     assert d.update("end") == "idle"
 
 
 def test_beta_presets_read_their_brands_states():
-    from custom_components.room_tiles.appliance_presets import (
-        GE_HOME_WASHER,
-        HOME_CONNECT_DISHWASHER,
-        MIELE_WASHER,
-        SMARTTHINGS_WASHER,
-        WHIRLPOOL_DRYER,
-    )
-
     def cycle(preset, steps, finished="done"):
         u = UnitLogic(preset, finished=finished)
         return [u.update(s) for s in steps]
 
-    assert cycle(SMARTTHINGS_WASHER, ["none", "weight_sensing", "wash", "rinse", "spin", "finish", "none"]) == [
+    assert cycle(PRESETS["smartthings_washer"], ["none", "weight_sensing", "wash", "rinse", "spin", "finish", "none"]) == [
         "idle", "washing", "washing", "washing", "washing", "done", "done",
     ]
-    assert cycle(WHIRLPOOL_DRYER, ["standby", "running_maincycle", "pause", "running_maincycle", "complete"]) == [
+    assert cycle(PRESETS["whirlpool_dryer"], ["standby", "running_maincycle", "pause", "running_maincycle", "complete"]) == [
         "idle", "drying", "paused", "drying", "done",
     ]
-    assert cycle(HOME_CONNECT_DISHWASHER, ["ready", "run", "actionrequired", "run", "finished", "ready"]) == [
+    assert cycle(PRESETS["home_connect_dishwasher"], ["ready", "run", "actionrequired", "run", "finished", "ready"]) == [
         "idle", "washing", "paused", "washing", "done", "done",
     ]
     # Miele: not connected is "no news", never the end of a cycle
-    assert cycle(MIELE_WASHER, ["off", "in_use", "not_connected", "in_use", "program_ended"]) == [
+    assert cycle(PRESETS["miele_washer"], ["off", "in_use", "not_connected", "in_use", "program_ended"]) == [
         "idle", "washing", "washing", "washing", "done",
     ]
-    assert cycle(GE_HOME_WASHER, ["Standby", "Run", "Paused", "Run", "Finished"]) == [
+    assert cycle(PRESETS["ge_home_washer"], ["Standby", "Run", "Paused", "Run", "Finished"]) == [
         "idle", "washing", "paused", "washing", "done",
     ]
-    assert status_text(HOME_CONNECT_DISHWASHER, "paused", "actionrequired") == "Paused"
-    assert status_text(WHIRLPOOL_DRYER, "drying", "running_postcycle") == "Finishing"
-    assert status_text(SMARTTHINGS_WASHER, "washing", "ai_wash") == "AI wash"
+    assert status_text(PRESETS["home_connect_dishwasher"], "paused", "actionrequired") == "Paused"
+    assert status_text(PRESETS["whirlpool_dryer"], "drying", "running_postcycle") == "Finishing"
+    assert status_text(PRESETS["smartthings_washer"], "washing", "ai_wash") == "AI wash"
 
 
 def test_matter_operational_state():
-    from custom_components.room_tiles.appliance_presets import MATTER_WASHER
+    from custom_components.room_tiles.appliance_presets import PRESETS
 
-    u = UnitLogic(MATTER_WASHER)
+    u = UnitLogic(PRESETS["matter_washer"])
     assert [u.update(s) for s in ("stopped", "running", "paused", "running", "error", "stopped")] == [
         "idle",
         "washing",
@@ -231,7 +218,7 @@ def test_matter_operational_state():
 
 
 def test_power_raw_smart_plug():
-    from custom_components.room_tiles.appliance import power_raw
+    from custom_components.room_tiles.appliance_unit import power_raw
 
     # above the threshold: running
     assert power_raw(450, 5, None, 0, 180, False) == ("running", None)

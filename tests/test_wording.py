@@ -7,7 +7,7 @@ from pathlib import Path
 
 from custom_components.room_tiles import wording
 from custom_components.room_tiles.appliance import status_text
-from custom_components.room_tiles.appliance_presets import FP_DISHDRAWER, HOME_CONNECT_DISHWASHER, LG_THINQ_WASHER
+from custom_components.room_tiles.appliance_presets import PRESETS
 from custom_components.room_tiles.pool import BodyResult
 from custom_components.room_tiles.pool import status_text as pool_status
 from custom_components.room_tiles.robot import view
@@ -44,11 +44,11 @@ def test_tokens_in_english_and_unknown_languages_fall_back():
 def test_lines_follow_the_language():
     wording.set_language("de")
     try:
-        assert status_text(FP_DISHDRAWER, "done", "N/A") == "Sauber"
-        assert status_text(LG_THINQ_WASHER, "waiting", "end") == "In den Trockner"
-        assert status_text(LG_THINQ_WASHER, "washing", "rinsing") == "Spülen"  # a raw state that's a step
-        assert status_text(HOME_CONNECT_DISHWASHER, "paused", "actionrequired") == "Pausiert"
-        assert status_text(FP_DISHDRAWER, "washing", "Main Wash") == "Main Wash"  # the brand's own wording
+        assert status_text(PRESETS["fp_dishdrawer"], "done", "N/A") == "Sauber"
+        assert status_text(PRESETS["lg_thinq_washer"], "waiting", "end") == "In den Trockner"
+        assert status_text(PRESETS["lg_thinq_washer"], "washing", "rinsing") == "Spülen"  # a raw state that's a step
+        assert status_text(PRESETS["home_connect_dishwasher"], "paused", "actionrequired") == "Pausiert"
+        assert status_text(PRESETS["fp_dishdrawer"], "washing", "Main Wash") == "Main Wash"  # the brand's own wording
         heating = BodyResult("heating", 80, None, "heating", 85, True)
         assert pool_status("pool", heating, "~55 min") == "Heizt auf 85°, noch ~55 min"
         assert view("docked", "water_tank_empty").status == "Wassertank füllen"

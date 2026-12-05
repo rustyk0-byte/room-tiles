@@ -1,22 +1,39 @@
 """Appliance profiles: what a washer / dryer / dishwasher is doing, for the
 appliance tiles - from the brand's raw entities, through a PRESET.
 
-Pure logic, no HA (tested in tests/test_appliance.py); appliances_ha.py runs
-it on live entities. The tiles only ever see the result (the contract): per
-unit a PHASE, a status text and the time left.
+This module is the READING part: what one raw state means right now (its
+phase, its status words, the time left) - no memory, no HA. The same rules
+are read by the apps (frontend/src/core/appliance-states.ts), from the same
+brand presets (appliance_presets.json), checked against the same test cases
+(tests/vectors/appliance_states.json: tests/test_appliance_vectors.py).
+What needs memory - Done until unloaded, Waiting for the dryer, a smart plug's
+power over time - is appliance_unit.py (HA only: it needs something running
+all the time). The tiles only ever see the result (the contract): per unit a
+PHASE, a status text and the time left.
 
 Phases: idle, washing, drying, paused, error, done (finished - take it out),
 waiting (washer finished - move the load to the dryer), door_open.
 """
 
+# MIRRORED: classify() / known() / status_word() / minutes_left() are
+# frontend/src/core/appliance-states.ts too - a change here must be made there
+# too (and the test cases regenerated: UPDATE_VECTORS=1).
+
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 from .wording import Word, has, render, w
 from .wording import format_minutes as _format_minutes
+
+# the brand presets and the rules for every brand (read once at import: HA
+# imports integrations off the event loop)
+SHARED: dict[str, Any] = json.loads((Path(__file__).parent / "appliance_presets.json").read_text(encoding="utf-8"))
 
 APPLIANCE_TYPES = ("washer", "dryer", "dishwasher")
 PHASES = ("idle", "washing", "drying", "paused", "error", "done", "waiting", "door_open")
@@ -24,10 +41,10 @@ RUNNING = frozenset({"washing", "drying", "paused"})
 FINISHED = frozenset({"done", "waiting"})
 
 # raw states that always mean "not running"
-OFF_ALWAYS = frozenset({"", "n/a", "off", "power_off", "standby", "end", "none"})
+OFF_ALWAYS = frozenset(SHARED["always"]["off"])
 # raw states that mean "no news" - the integration dropped out for a moment:
 # keep what we had (never turn a running appliance "done")
-HOLD = frozenset({"unavailable", "unknown"})
+HOLD = frozenset(SHARED["always"]["hold"])
 
 
 @dataclass(frozen=True)
@@ -124,64 +141,6 @@ def known(p: Preset, raw: str | None, overrides: dict[str, str] | None = None) -
     )
 
 
-@dataclass
-class UnitLogic:
-    """One unit's phase over time (a washer, one dishwasher drawer...).
-
-    `finished`: what a finished cycle turns into - "done", "idle" (no
-    finished state at all), or "waiting" for a
-    washer whose load goes on to a dryer. It stays until CLEARED (the unit's
-    door opens, a sensor the user picked, another unit starting, a tap) or the
-    unit runs again."""
-
-    preset: Preset
-    finished: str = "done"
-    overrides: dict[str, str] = field(default_factory=dict)
-    door_clears: bool = True
-    phase: str = "idle"
-    running: bool = False
-    door: bool = False
-
-    def update(self, raw: str | None) -> str:
-        """The raw state changed (or was re-read)."""
-        rp = classify(self.preset, raw, self.overrides)
-        if rp is None:
-            return self.shown
-        now_running = rp in RUNNING
-        if now_running or rp == "error":
-            self.phase = rp
-        elif self.running:
-            self.phase = self.finished  # it just stopped
-        elif self.phase not in FINISHED:
-            self.phase = "idle"
-        self.running = now_running
-        return self.shown
-
-    def set_door(self, is_open: bool) -> str:
-        """The unit's own door: shown while open; opening it empties a
-        finished unit (unless the user turned that off)."""
-        if is_open and not self.door and self.door_clears and self.phase in FINISHED:
-            self.phase = "idle"
-        self.door = is_open
-        return self.shown
-
-    def restore(self, phase: str | None, running: bool) -> None:
-        """Back after an HA restart: a finished unit stays finished."""
-        if phase in PHASES and phase != "door_open":
-            self.phase = phase
-        self.running = running
-
-    def clear(self) -> str:
-        """Unloaded (picked sensor, other unit started, tap)."""
-        if self.phase in FINISHED:
-            self.phase = "idle"
-        return self.shown
-
-    @property
-    def shown(self) -> str:
-        return "door_open" if self.door else self.phase
-
-
 def nice(raw: str) -> str:
     """'main wash' / 'rinse_hold' -> 'Main wash' / 'Rinse hold'; already
     capitalised text ('Main Wash') stays as it is."""
@@ -265,18 +224,3 @@ def minutes_left(
 def format_minutes(m: int | None) -> str:
     """Time left in HA's language ("~45m" / "~1h 05m"; wording.format_minutes)."""
     return _format_minutes(m)
-
-
-def power_raw(watts: float | None, threshold: float, below_since: float | None, now: float, off_after_s: float, running: bool) -> tuple[str | None, float | None]:
-    """A smart plug's power as a raw state: "running" above the threshold;
-    below it, still "running" until it has stayed low for `off_after_s` (a
-    soak, a pause, a dishwasher drying cold), then "off". Returns (raw, the new
-    below-since time); raw None = no reading (no news)."""
-    if watts is None:
-        return None, below_since
-    if watts >= threshold:
-        return "running", None
-    since = below_since if below_since is not None else now
-    if running and now - since < off_after_s:
-        return "running", since
-    return "off", since

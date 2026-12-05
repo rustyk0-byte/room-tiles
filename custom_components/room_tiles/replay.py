@@ -60,7 +60,7 @@ def replay(report: dict[str, Any]) -> list[dict[str, Any]]:
             out.append({"t": t, "shown": shown})
 
     if kind in APPLIANCES:
-        from .appliance import UnitLogic
+        from .appliance_unit import UnitLogic
         from .appliance_presets import PRESETS
 
         preset = PRESETS.get(str(report.get("preset")))

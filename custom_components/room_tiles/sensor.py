@@ -29,9 +29,10 @@ from homeassistant.util import dt as dt_util
 
 from .source_device import appliance_source, link, pool_source, robot_source
 from .voice import is_new, own_defaults
-from .appliance import HOLD, RUNNING, UnitLogic, format_minutes, known, minutes_left, power_raw, status_text, status_word
+from .appliance import HOLD, RUNNING, format_minutes, known, minutes_left, status_text, status_word
 from .repairs import async_update_appliance_questions
 from .appliance_presets import PRESETS
+from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
 from .ops import SECTION_APPLIANCES, SECTION_POOLS, SECTION_ROBOTS
 from .panels import LINK_ENTITY

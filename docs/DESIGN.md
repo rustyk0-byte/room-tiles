@@ -120,6 +120,13 @@ read it live and change it through the same actions.
 - **Brand-specific devices** (appliances, pool/spa): the tile reads a generic
   contract; per-brand presets map states to it. Unknown states fall back safely
   and the user is asked once.
+- **Appliance rules in two parts:** reading one raw state (its phase, status
+  words, time left: `appliance.py`, the brand presets in
+  `appliance_presets.json`) is shared with the apps, which follow the same
+  rules (`frontend/src/core/appliance-states.ts`, checked against shared test
+  cases in `tests/vectors/`). What needs memory - Done until unloaded,
+  Waiting for the dryer, a smart plug's power over time - is
+  `appliance_unit.py`, in the integration only.
 
 ## Derived sensors are Room Tiles' job (no template YAML)
 

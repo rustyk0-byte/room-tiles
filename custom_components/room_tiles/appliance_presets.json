@@ -1,0 +1,298 @@
+{
+  "_about": [
+    "Brand presets for the appliance tiles: how each brand's washer / dryer / dishwasher reports itself.",
+    "Read by the HA integration (appliance_presets.py -> appliance.Preset: the fields are described there) and by the apps (frontend/src/core/appliance-states.ts).",
+    "State lists come from each integration's SOURCE (HA core enum options, the brand SDK), so they're complete; what a state MEANS is the uncertain part: anything unlisted counts as running, and `verified` marks presets someone with the hardware has confirmed.",
+    "`always`: raw states that mean not running (`off`) or no news - keep what was shown, never turn a running appliance done (`hold`) - for every brand. `defaults`: a preset's fields when it leaves them out (the rest: empty / false).",
+    "Raw states are lower-case. Adding a brand = a preset here + its finder in appliance_detect.py + its row in docs/SUPPORTED.md; then regenerate the shared test cases (UPDATE_VECTORS=1 pytest tests/test_appliance_vectors.py)."
+  ],
+  "always": {
+    "off": ["", "end", "n/a", "none", "off", "power_off", "standby"],
+    "hold": ["unavailable", "unknown"]
+  },
+  "defaults": {"paused": ["pause", "paused"], "error": ["error"], "time": "finish", "duration_unit": "min"},
+  "groups": [
+    {
+      "group": "lg_thinq",
+      "note": "HA core `lg_thinq`: sensor `current_state` (enum). Running states not listed are washing / drying by type. `initial` / `detecting`: load not sized yet - the finish time is a placeholder; `reserved` = waiting for a delayed start.",
+      "presets": [
+        {
+          "id": "lg_thinq_washer",
+          "name": "LG ThinQ washer",
+          "appliance": "washer",
+          "off": ["end", "power_off", "reserved"],
+          "phases": {"drying": "drying"},
+          "paused": ["frozen_prevent_pause", "pause"],
+          "no_time": ["detecting", "frozen_prevent_pause", "initial", "pause"],
+          "labels": {"detergent_amount": "detergent", "add_drain": "draining", "rinse_hold": "rinse_hold"},
+          "verified": true,
+          "confirmed_models": ["F3P2CYUBE"],
+          "running": ["add_drain", "detecting", "detergent_amount", "drying", "frozen_prevent_initial", "frozen_prevent_running", "initial", "prewash", "refreshing", "rinse_hold", "rinsing", "running", "spinning"]
+        },
+        {
+          "id": "lg_thinq_dryer",
+          "name": "LG ThinQ dryer",
+          "appliance": "dryer",
+          "off": ["end", "power_off", "reserved"],
+          "no_time": ["detecting", "frozen_prevent_pause", "initial", "pause"],
+          "labels": {"wrinkle_care": "wrinkle_care"},
+          "verified": true,
+          "confirmed_models": ["RV13D4ASJW"],
+          "running": ["cooling", "initial", "running", "wrinkle_care"]
+        }
+      ]
+    },
+    {
+      "group": "ge_home_dishwasher",
+      "note": "GE Home (SmartHQ, ha_gehome): `cycle_state` reads N/A, Pre Wash, Sensing, Main Wash, Drying, Sanitizing, Rinsing, Pause (gehomesdk ErdCycleState). `time_remaining`: a duration (its unit_of_measurement).",
+      "presets": [
+        {
+          "id": "ge_home_dishwasher",
+          "name": "GE Home dishwasher",
+          "appliance": "dishwasher",
+          "phases": {"drying": "drying"},
+          "time": "duration",
+          "running": ["drying", "main wash", "pre wash", "rinsing", "sanitizing", "sensing"]
+        }
+      ]
+    },
+    {
+      "group": "fp_dishdrawer",
+      "note": "Fisher & Paykel DishDrawers through GE Home. Measured on a DDD616 (2026-10): on non-timed programmes (Auto, Rinse) the countdown holds a 1 min placeholder for the whole cycle - only a moving countdown counts; Rinsing then takes ~66 min and Drying ~32 min from when that phase starts (Main Wash varies too much to estimate). No pause state.",
+      "presets": [
+        {
+          "id": "fp_dishdrawer",
+          "name": "Fisher & Paykel DishDrawer",
+          "appliance": "dishwasher",
+          "phases": {"drying": "drying"},
+          "time": "duration",
+          "duration_unit": "h",
+          "countdown_must_move": true,
+          "phase_estimates": {"rinsing": 66, "drying": 32},
+          "verified": true,
+          "confirmed_models": ["DDD616"],
+          "running": ["drying", "main wash", "pre wash", "rinsing", "sanitizing", "sensing"]
+        }
+      ]
+    },
+    {
+      "group": "smartthings",
+      "note": "Beta (built from the integration's source, 2026-11-09). Samsung - HA core `smartthings`: the JOB state (wash / rinse / spin / drying...) gives the phase; it doesn't show a pause (the machine state does - not read yet). `completion_time` = finish timestamp.",
+      "presets": [
+        {
+          "id": "smartthings_washer",
+          "name": "Samsung (SmartThings) washer",
+          "appliance": "washer",
+          "off": ["delay_wash", "finish", "none"],
+          "phases": {"drying": "drying"},
+          "no_time": ["weight_sensing"],
+          "labels": {"ai_wash": "ai_wash", "ai_rinse": "ai_rinse", "ai_spin": "ai_spin", "ai_drying": "ai_drying"},
+          "running": ["ai_rinse", "ai_spin", "ai_wash", "air_wash", "cooling", "drying", "freeze_protection", "pre_wash", "rinse", "spin", "wash", "weight_sensing", "wrinkle_prevent"]
+        },
+        {
+          "id": "smartthings_dryer",
+          "name": "Samsung (SmartThings) dryer",
+          "appliance": "dryer",
+          "off": ["delay_wash", "finish", "finished", "none"],
+          "no_time": ["weight_sensing"],
+          "labels": {"ai_wash": "ai_wash", "ai_rinse": "ai_rinse", "ai_spin": "ai_spin", "ai_drying": "ai_drying"},
+          "running": ["ai_drying", "cooling", "dehumidifying", "drying", "freeze_protection", "internal_care", "refreshing", "sanitizing", "weight_sensing", "wrinkle_prevent"]
+        },
+        {
+          "id": "smartthings_dishwasher",
+          "name": "Samsung (SmartThings) dishwasher",
+          "appliance": "dishwasher",
+          "off": ["delay_wash", "finish", "none"],
+          "phases": {"drying": "drying"},
+          "running": ["air_wash", "cooling", "drying", "pre_drain", "pre_wash", "rinse", "spin", "wash", "wrinkle_prevent"]
+        }
+      ]
+    },
+    {
+      "group": "ge_home_laundry",
+      "note": "Beta. GE Appliances / GE Profile laundry - `ge_home` (gehomesdk MachineState): Off, Standby, Run, Finished, Paused, Delay Run, Delay Paused, Drain Timeout, Commissioning, Bulk Flush, Clean Speak, ---.",
+      "presets": [
+        {
+          "id": "ge_home_washer",
+          "name": "GE Home washer",
+          "appliance": "washer",
+          "off": ["---", "commissioning", "delay paused", "delay run", "finished", "standby"],
+          "error": ["drain timeout"],
+          "time": "duration",
+          "labels": {"run": "running"},
+          "running": ["bulk flush", "clean speak", "run"]
+        },
+        {
+          "id": "ge_home_dryer",
+          "name": "GE Home dryer",
+          "appliance": "dryer",
+          "off": ["---", "commissioning", "delay paused", "delay run", "finished", "standby"],
+          "error": ["drain timeout"],
+          "time": "duration",
+          "labels": {"run": "running"},
+          "running": ["bulk flush", "clean speak", "run"]
+        }
+      ]
+    },
+    {
+      "group": "whirlpool",
+      "note": "Beta. Whirlpool (also Maytag, KitchenAid, Amana) - HA core `whirlpool`: washer / dryer state, including cycle steps; `end_time` = finish timestamp.",
+      "presets": [
+        {
+          "id": "whirlpool_washer",
+          "name": "Whirlpool washer",
+          "appliance": "washer",
+          "off": ["cancelled", "complete", "customer_focus_mode", "delay_countdown", "delay_paused", "demo_mode", "factory_diagnostic_mode", "life_test", "service_diagnostic_mode", "setting", "smart_delay", "standby", "system_initialize"],
+          "paused": ["pause", "smart_grid_pause"],
+          "error": ["exception", "hard_stop_or_error", "power_failure"],
+          "no_time": ["cycle_sensing"],
+          "labels": {"running_maincycle": "running", "running_postcycle": "finishing", "cycle_filling": "filling", "cycle_washing": "washing", "cycle_rinsing": "rinsing", "cycle_spinning": "spinning", "cycle_sensing": "sensing", "cycle_soaking": "soaking"},
+          "running": ["cycle_filling", "cycle_rinsing", "cycle_sensing", "cycle_soaking", "cycle_spinning", "cycle_washing", "running_maincycle", "running_postcycle"]
+        },
+        {
+          "id": "whirlpool_dryer",
+          "name": "Whirlpool dryer",
+          "appliance": "dryer",
+          "off": ["cancelled", "complete", "customer_focus_mode", "delay_countdown", "delay_paused", "demo_mode", "factory_diagnostic_mode", "life_test", "service_diagnostic_mode", "setting", "smart_delay", "standby", "system_initialize"],
+          "paused": ["pause", "smart_grid_pause"],
+          "error": ["exception", "hard_stop_or_error", "power_failure"],
+          "no_time": ["cycle_sensing"],
+          "labels": {"running_maincycle": "running", "running_postcycle": "finishing", "cycle_filling": "filling", "cycle_washing": "washing", "cycle_rinsing": "rinsing", "cycle_spinning": "spinning", "cycle_sensing": "sensing", "cycle_soaking": "soaking"},
+          "running": ["cycle_sensing", "running_maincycle", "running_postcycle"]
+        }
+      ]
+    },
+    {
+      "group": "home_connect",
+      "note": "Beta. Bosch, Siemens, Neff, Gaggenau - HA core `home_connect`: operation state (inactive / ready / delayedstart / run / pause / actionrequired / finished / error / aborting), a door sensor (closed / locked / open), finish time.",
+      "presets": [
+        {
+          "id": "home_connect_washer",
+          "name": "Home Connect (Bosch / Siemens) washer",
+          "appliance": "washer",
+          "off": ["aborting", "delayedstart", "finished", "inactive", "ready"],
+          "paused": ["actionrequired", "pause"],
+          "labels": {"run": "running", "actionrequired": "needs_you"},
+          "running": ["run"]
+        },
+        {
+          "id": "home_connect_dryer",
+          "name": "Home Connect (Bosch / Siemens) dryer",
+          "appliance": "dryer",
+          "off": ["aborting", "delayedstart", "finished", "inactive", "ready"],
+          "paused": ["actionrequired", "pause"],
+          "labels": {"run": "running", "actionrequired": "needs_you"},
+          "running": ["run"]
+        },
+        {
+          "id": "home_connect_dishwasher",
+          "name": "Home Connect (Bosch / Siemens) dishwasher",
+          "appliance": "dishwasher",
+          "off": ["aborting", "delayedstart", "finished", "inactive", "ready"],
+          "paused": ["actionrequired", "pause"],
+          "labels": {"run": "running", "actionrequired": "needs_you"},
+          "running": ["run"]
+        }
+      ]
+    },
+    {
+      "group": "miele",
+      "note": "Beta. Miele - HA core `miele`: status (off / on / programmed / waiting_to_start / in_use / pause / program_ended / failure / program_interrupted / idle / rinse_hold / service / not_connected...), a door sensor, finish time.",
+      "presets": [
+        {
+          "id": "miele_washer",
+          "name": "Miele washer",
+          "appliance": "washer",
+          "off": ["idle", "off", "on", "program_ended", "programmed", "reserved", "service", "waiting_to_start"],
+          "paused": ["pause", "program_interrupted", "rinse_hold"],
+          "error": ["failure"],
+          "labels": {"in_use": "running", "rinse_hold": "rinse_hold", "program_interrupted": "interrupted"},
+          "hold": ["not_connected"],
+          "running": ["in_use"]
+        },
+        {
+          "id": "miele_dryer",
+          "name": "Miele dryer",
+          "appliance": "dryer",
+          "off": ["idle", "off", "on", "program_ended", "programmed", "reserved", "service", "waiting_to_start"],
+          "paused": ["pause", "program_interrupted"],
+          "error": ["failure"],
+          "labels": {"in_use": "running", "rinse_hold": "rinse_hold", "program_interrupted": "interrupted"},
+          "hold": ["not_connected"],
+          "running": ["in_use"]
+        },
+        {
+          "id": "miele_dishwasher",
+          "name": "Miele dishwasher",
+          "appliance": "dishwasher",
+          "off": ["idle", "off", "on", "program_ended", "programmed", "reserved", "service", "waiting_to_start"],
+          "paused": ["pause", "program_interrupted"],
+          "error": ["failure"],
+          "labels": {"in_use": "running", "rinse_hold": "rinse_hold", "program_interrupted": "interrupted"},
+          "hold": ["not_connected"],
+          "running": ["in_use"]
+        }
+      ]
+    },
+    {
+      "group": "matter",
+      "note": "Matter (any brand) - Operational State cluster: stopped / running / paused / error, plus vendor-specific states (those count as running); estimated end time (finish timestamp). Matter 1.2 washers + dishwashers, 1.3 dryers. In HA: the `matter` integration's `operational_state` sensor + `estimated_end_time`. The same states come from Google Home's washer / dryer / dishwasher device types.",
+      "presets": [
+        {
+          "id": "matter_washer",
+          "name": "Matter washer",
+          "appliance": "washer",
+          "off": ["stopped"],
+          "paused": ["paused"],
+          "running": ["running"]
+        },
+        {
+          "id": "matter_dryer",
+          "name": "Matter dryer",
+          "appliance": "dryer",
+          "off": ["stopped"],
+          "paused": ["paused"],
+          "running": ["running"]
+        },
+        {
+          "id": "matter_dishwasher",
+          "name": "Matter dishwasher",
+          "appliance": "dishwasher",
+          "off": ["stopped"],
+          "paused": ["paused"],
+          "running": ["running"]
+        }
+      ]
+    },
+    {
+      "group": "power",
+      "note": "Any appliance on a smart plug with power monitoring (generic): the unit's status entity is the plug's POWER sensor (W); running above its threshold, finished once it has stayed below for its off-after minutes. Needs memory (HA only - appliance_unit.py power_raw).",
+      "presets": [
+        {
+          "id": "power_washer",
+          "name": "Smart plug (power)",
+          "appliance": "washer",
+          "time": "none",
+          "labels": {"running": "running"},
+          "power": true
+        },
+        {
+          "id": "power_dryer",
+          "name": "Smart plug (power)",
+          "appliance": "dryer",
+          "time": "none",
+          "labels": {"running": "running"},
+          "power": true
+        },
+        {
+          "id": "power_dishwasher",
+          "name": "Smart plug (power)",
+          "appliance": "dishwasher",
+          "time": "none",
+          "labels": {"running": "running"},
+          "power": true
+        }
+      ]
+    }
+  ]
+}
