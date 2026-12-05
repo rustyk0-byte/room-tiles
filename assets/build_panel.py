@@ -66,6 +66,11 @@ def build_theme(theme: str, round_panel: bool = False, images: list | None = Non
         raise SystemExit(str(err)) from None
 
 
+# the app's own screens (frontend/src/app/: address, sign-in, tablet mode) -
+# never on a panel
+NOT_ON_PANELS = ("app.",)
+
+
 def build_strings(lang: str) -> bytes:
     """The language's table over English (a missing key = the English text):
     the dashboard's strings and the integration's wording (the status words
@@ -80,6 +85,7 @@ def build_strings(lang: str) -> bytes:
         table.update(read(folder, "en"))
         if lang != "en":
             table.update(read(folder, lang))
+    table = {k: v for k, v in table.items() if not k.startswith(NOT_ON_PANELS)}
     for theme in THEMES:  # (each theme's name: its theme.json - the panels say "theme.<id>")
         table[f"theme.{theme}"] = theme_format.name(theme, lang)
     data = json.dumps(table, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()

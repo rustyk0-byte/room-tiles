@@ -140,6 +140,7 @@ def test_panel_string_packs_are_up_to_date():
             want.update(json.loads((folder / "en.json").read_text(encoding="utf-8"))["strings"])
             if code != "en":
                 want.update(json.loads((folder / f"{code}.json").read_text(encoding="utf-8"))["strings"])
+        want = {k: v for k, v in want.items() if not k.startswith(("app.",))}  # (build_panel.NOT_ON_PANELS)
         data = gzip.decompress((packs / f"strings-{code}.rtp.gz").read_bytes())
         count = struct.unpack_from("<H", data, 6)[0]
         assert count == 1
