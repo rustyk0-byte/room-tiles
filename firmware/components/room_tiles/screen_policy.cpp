@@ -6,6 +6,7 @@ namespace esphome::room_tiles {
 //   used lately (or never idle)           lit
 //   the board, the room's lights off      dark (room)
 //   the board, a tile animating           dimmed
+//   the board, When idle: Tiles           dimmed
 //   the board, a clock set                the clock
 //   the board                             dark (idle: screen off)
 //   HA gone, a clock set, under 10 min    dimmed ("Connecting…")
@@ -20,7 +21,7 @@ Screen ScreenPolicy::target_(const ScreenFacts &f, bool idle, DarkWhy &why) cons
       why = DarkWhy::ROOM;
       return Screen::DARK;
     }
-    if (f.animating)
+    if (f.animating || f.tiles)
       return Screen::DIMMED;
     if (f.clock)
       return Screen::CLOCK;

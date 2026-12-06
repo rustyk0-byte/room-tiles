@@ -562,9 +562,9 @@ void Board::open_settings_() {
                                     [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->open_theme_list_(); });
   }
   // MIRRORED: board_strip.cpp open_strip_settings_ (the round panel's "When idle") - a change here must be made there too.
-  static const char *const IDLE_KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme"};
+  static const char *const IDLE_KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"};  // (by its stored number)
   this->idle_row_ = dropdown_row(themes ? 294 : 24, themes ? 262 : 532, this->rt_->t("panel.idle"),
-                                 this->rt_->t(IDLE_KEYS[std::max(0, std::min(3, this->rt_->idle_mode()))]),
+                                 this->rt_->t(IDLE_KEYS[std::max(0, std::min(4, this->rt_->idle_mode()))]),
                                  [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->open_idle_list_(); });
 
   struct Row {
@@ -761,12 +761,14 @@ void Board::open_idle_list_() {
       LV_EVENT_CLICKED, nullptr);
   // (Theme clock stays in the list in every theme: a theme without one shows
   // the analog clock - the setting doesn't change with the theme)
-  static const char *const KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme"};
+  static const char *const KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"};  // (by its stored number)
+  // shown two by two: the screen off and the tiles, then the clocks
+  static const int ORDER[] = {RoomTiles::IDLE_OFF, RoomTiles::IDLE_TILES, RoomTiles::IDLE_DIGITAL, RoomTiles::IDLE_ANALOG, RoomTiles::IDLE_THEME};
   const int now = this->rt_->idle_mode();
   const int row_h = 52, gap = 6, step = row_h + gap, w = 540, head_h = 48, bright_h = 76;
   const int bw = (w - 12 - gap) / 2;                // (a choice: half the list)
   const int y_modes = 6 + head_h + 10;              // (clear of the X)
-  const int y_switches = y_modes + 2 * step;        // the second hand, the animations
+  const int y_switches = y_modes + 3 * step;        // the second hand, the animations
   const int y_bright = y_switches + 2 * step;       // the idle brightness
   const int y_lights = y_bright + bright_h + gap;   // Screen off when the following area lights are off
   const int room_h = 64;                            // (its word + the room it follows)
@@ -796,12 +798,13 @@ void Board::open_idle_list_() {
       close, [](lv_event_t *e) { lv_obj_delete_async(lv_obj_get_parent(lv_obj_get_parent(lv_event_get_current_target_obj(e)))); },
       LV_EVENT_CLICKED, nullptr);
   lv_obj_center(label(close, "\U000F0156", this->fonts_.glyph, text));  // mdi:close
-  // the four choices, two by two: a tap picks one and the list stays (drawn
+  // the five choices, two by two: a tap picks one and the list stays (drawn
   // again, the menu's row saying the new one)
-  for (int i = 0; i < 4; i++) {
+  for (int n = 0; n < 5; n++) {
+    const int i = ORDER[n];
     const bool on = i == now;
     lv_obj_t *b = button(list, bw, row_h, on ? accent : this->color_("button", 0x3A3A3A));
-    lv_obj_set_pos(b, 6 + (i % 2) * (bw + gap), y_modes + (i / 2) * step);
+    lv_obj_set_pos(b, 6 + (n % 2) * (bw + gap), y_modes + (n / 2) * step);
     lv_obj_set_user_data(b, (void *) (intptr_t) i);
     lv_obj_add_event_cb(
         b,

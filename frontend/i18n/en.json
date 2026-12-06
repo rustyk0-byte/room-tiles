@@ -823,6 +823,7 @@
     "panel.idle_room_where": "{room} (HA device area)",
     "panel.idle_seconds": "Second hand",
     "panel.idle_theme": "Theme clock",
+    "panel.idle_tiles": "Tiles",
     "panel.layers": "Layers",
     "panel.map_tip": "The map (no Map tile needed)",
     "panel.more_tiles": "More tiles",

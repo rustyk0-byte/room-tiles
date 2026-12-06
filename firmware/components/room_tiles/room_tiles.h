@@ -114,9 +114,10 @@ class RoomTiles : public Component {
   void set_idle_brightness(int percent, bool save);
   int idle_brightness() const { return std::min(this->idle_bright_, this->display_.brightness); }
   /// When idle (after the sleep time): 0 the screen off, 1 a digital clock,
-  /// 2 an analog one (idle_clock.h); `anim_keep`: a tile in view animating
-  /// keeps the clock away. Kept on the panel.
-  enum IdleMode : int { IDLE_OFF = 0, IDLE_DIGITAL = 1, IDLE_ANALOG = 2, IDLE_THEME = 3 };
+  /// 2 an analog one, 3 the theme's (idle_clock.h), 4 the tiles kept up
+  /// (dimmed); `anim_keep`: a tile in view animating keeps the clock away.
+  /// Kept on the panel (the numbers are stored: never renumber).
+  enum IdleMode : int { IDLE_OFF = 0, IDLE_DIGITAL = 1, IDLE_ANALOG = 2, IDLE_THEME = 3, IDLE_TILES = 4 };
   /// `seconds`: a second hand on the analog / theme clock. The theme clock
   /// in a theme without one: the analog one (the setting stays).
   void set_idle(int mode, bool anim_keep, bool seconds, bool save);

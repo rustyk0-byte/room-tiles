@@ -819,6 +819,7 @@
     "panel.idle_room_where": "{room} (area del dispositivo in HA)",
     "panel.idle_seconds": "Lancetta dei secondi",
     "panel.idle_theme": "Orologio del tema",
+    "panel.idle_tiles": "Riquadri",
     "panel.layers": "Livelli",
     "panel.map_tip": "La mappa (non serve un riquadro Mappa)",
     "panel.more_tiles": "Più riquadri",

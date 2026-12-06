@@ -819,6 +819,7 @@
     "panel.idle_room_where": "{room} (zona del dispositivo en HA)",
     "panel.idle_seconds": "Segundero",
     "panel.idle_theme": "Reloj del tema",
+    "panel.idle_tiles": "Mosaicos",
     "panel.layers": "Capas",
     "panel.map_tip": "El mapa (sin necesidad de mosaico Mapa)",
     "panel.more_tiles": "Más mosaicos",

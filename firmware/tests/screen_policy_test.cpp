@@ -133,6 +133,23 @@ int main() {
     expect("woken", t.step(), Screen::LIT);
     expect("idle again", t.wait(SLEEP + 2000), Screen::DARK);
   });
+  test("tiles mode: the tiles stay up dimmed when idle - dark only with the room's lights off", [] {
+    Panel t;
+    t.f.clock = false;
+    t.f.tiles = true;
+    expect("idle", t.wait(SLEEP + 2000), Screen::DIMMED);
+    expect("hours later", t.wait(120 * MIN), Screen::DIMMED);
+    expect_true("a touch isn't a wake", !t.touch());
+    expect("touched", t.step(), Screen::LIT);
+    t.wait(SLEEP + 2000);
+    t.lights(Lights::ON);
+    expect("the lights on", t.step(), Screen::DIMMED);
+    t.lights(Lights::OFF);
+    expect("the lights off: dark", t.step(), Screen::DARK);
+    expect_true("the room's", t.p.why() == DarkWhy::ROOM);
+    t.lights(Lights::ON);
+    expect("they come on: the tiles again", t.step(), Screen::DIMMED);
+  });
   test("sleep time never: always lit", [] {
     Panel t;
     t.f.sleep_ms = 0;

@@ -234,7 +234,7 @@ slot("settings: 24-hour clock switch", ["panel.clock_24h"], "line", ("name", 256
 slot("settings: On / Off", ["common.on", "common.off"], "line", ("name", 56))
 # When idle (board_edit.cpp open_idle_list_: 540 wide, its choices two by two;
 # the round panel's switches board_strip.cpp: 210 wide)
-slot("When idle: choices", ["panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme"], "line",
+slot("When idle: choices", ["panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"], "line",
      ("name", (540 - 12 - 6) // 2 - 28))
 slot("When idle: switches", ["panel.idle_seconds", "panel.idle_anim"], "fit", ("prefix", 540 - 12 - 18 - 80, 2))
 slot("When idle: switches (round)", ["panel.idle_seconds", "panel.idle_anim"], "fit", ("prefix", 210, 2))

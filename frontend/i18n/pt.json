@@ -818,6 +818,7 @@
     "panel.idle_room_where": "{room} (área do dispositivo no HA)",
     "panel.idle_seconds": "Ponteiro dos segundos",
     "panel.idle_theme": "Relógio do tema",
+    "panel.idle_tiles": "Blocos",
     "panel.layers": "Camadas",
     "panel.map_tip": "O mapa (sem precisar de bloco Mapa)",
     "panel.more_tiles": "Mais blocos",

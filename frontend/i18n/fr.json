@@ -821,6 +821,7 @@
     "panel.idle_room_where": "{room} (zone de l'appareil dans HA)",
     "panel.idle_seconds": "Trotteuse",
     "panel.idle_theme": "Horloge du thème",
+    "panel.idle_tiles": "Tuiles",
     "panel.layers": "Calques",
     "panel.map_tip": "La carte (pas besoin de tuile Carte)",
     "panel.more_tiles": "Plus de tuiles",

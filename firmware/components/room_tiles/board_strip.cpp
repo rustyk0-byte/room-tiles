@@ -345,8 +345,11 @@ void Board::open_strip_settings_() {
     lv_obj_set_style_text_color(h, lv_color_hex(text), 0);
     lv_obj_set_pos(h, 6, y);
     y += 36;
-    static const char *const KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme"};
-    for (int i = 0; i < 4; i++) {
+    static const char *const KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"};  // (by its stored number)
+    // the screen off and the tiles, then the clocks
+    static const int ORDER[] = {RoomTiles::IDLE_OFF, RoomTiles::IDLE_TILES, RoomTiles::IDLE_DIGITAL, RoomTiles::IDLE_ANALOG, RoomTiles::IDLE_THEME};
+    for (int n = 0; n < 5; n++) {
+      const int i = ORDER[n];
       const bool on = i == this->rt_->idle_mode();
       lv_obj_t *b = lv_obj_create(list);
       lv_obj_remove_style_all(b);

@@ -32,6 +32,7 @@ struct ScreenFacts {
   uint32_t away_ms{0};   // since when
   Lights room{Lights::UNKNOWN};
   bool clock{false};      // idle brings a clock (else: the screen off)
+  bool tiles{false};      // idle keeps the tiles up, dimmed (When idle: Tiles)
   bool animating{false};  // "Animations keep tiles visible" and a tile in view animates
 };
 

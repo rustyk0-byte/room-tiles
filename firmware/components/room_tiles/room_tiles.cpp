@@ -486,7 +486,7 @@ void RoomTiles::set_hours24(bool on) {
 }
 
 void RoomTiles::set_idle(int mode, bool anim_keep, bool seconds, bool save) {
-  this->idle_.mode = (uint8_t) std::max(0, std::min(3, mode));
+  this->idle_.mode = (uint8_t) std::max(0, std::min((int) IDLE_TILES, mode));
   this->idle_.anim_keep = anim_keep ? 1 : 0;
   this->idle_.seconds = seconds ? 1 : 0;
   this->clock_.hide();  // (shown again in the new way when idle)
@@ -534,7 +534,8 @@ void RoomTiles::idle_loop_() {
   f.away = this->offline_;
   f.away_ms = this->offline_since_ != 0 ? f.now - this->offline_since_ : 0;
   f.room = this->main_shown_ ? this->room_lights_() : Lights::UNKNOWN;
-  f.clock = this->idle_.mode != IDLE_OFF;
+  f.clock = this->idle_.mode != IDLE_OFF && this->idle_.mode != IDLE_TILES;
+  f.tiles = this->idle_.mode == IDLE_TILES;
   f.animating = this->idle_.anim_keep && this->main_shown_ && this->board_.visible_animating();
   this->screen_.step(f);
   this->apply_screen_();
