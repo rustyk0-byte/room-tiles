@@ -27,6 +27,10 @@
     .problem { color: #ff6b6b; min-height: 1.2em; }
     .hint { max-width: 420px; color: #aaa; font-size: 15px; }
     .buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .homes { display: flex; flex-direction: column; gap: 12px; width: min(420px, 100%); }
+    .screen button.home { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 0 20px;
+      border-radius: 14px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 19px;
+      text-align: left; --mdc-icon-size: 36px; }
   </style>
 </head>
 <body>
@@ -35,14 +39,22 @@
     <p class="text"></p>
     <button type="button" class="primary" data-t="app.try_again" hidden></button>
   </div>
+  <div id="app-choose" class="screen" data-screen hidden>
+    <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+    <p class="text" data-t="app.choose_home"></p>
+    <div class="homes"></div>
+    <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
+  </div>
   <form id="app-connect" class="screen" data-screen hidden>
     <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
     <label for="app-url" data-t="app.address"></label>
     <input id="app-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
       placeholder="http://homeassistant.local:8123" required>
-    <button type="submit" class="primary" data-t="app.connect"></button>
+    <div class="buttons">
+      <button type="button" class="back secondary" data-t="common.back"></button>
+      <button type="submit" class="primary" data-t="app.connect"></button>
+    </div>
     <div class="problem" role="alert"></div>
-    <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
   </form>
   <form id="app-addresses" class="screen" data-screen hidden>
     <label for="app-home" data-t="app.home_address"></label>

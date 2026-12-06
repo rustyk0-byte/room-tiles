@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanAddress } from "./app";
+import { cleanAddress, homesOffered, type HomeSource } from "./app";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -11,6 +11,13 @@ describe("the app's page", () => {
     expect(cleanAddress(" homeassistant.local:8123/ ")).toBe("http://homeassistant.local:8123");
     expect(cleanAddress("https://my.example.com//")).toBe("https://my.example.com");
     expect(cleanAddress("HTTP://192.168.1.5:8123")).toBe("HTTP://192.168.1.5:8123");
+  });
+
+  it("offers Home Assistant first, then each smart home the platform brings", () => {
+    const source = {} as HomeSource;
+    expect(homesOffered({})).toEqual(["ha"]);
+    expect(homesOffered({ homes: { google: source } })).toEqual(["ha", "google"]);
+    expect(homesOffered({ homes: { apple: source, google: source } })).toEqual(["ha", "google", "apple"]);
   });
 
   it("the app's id and sign-in link are the same everywhere (else HA won't hand it a sign-in)", () => {

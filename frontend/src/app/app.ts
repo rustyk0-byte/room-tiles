@@ -3,8 +3,12 @@
 // for the browser (browser.ts) and the phone apps (app/src/main.ts); each
 // brings its platform: where the sign-in is kept, how HA's login page is
 // shown, how a page of HA opens beside the app, the screen kept on / full
-// screen. The page's own screens (HA's address, signing in, the demo) are in
-// the device's language - the dashboard then follows HA's, as everywhere.
+// screen. The page's own screens (which smart home, HA's address, signing
+// in, the demo) are in the device's language - the dashboard then follows
+// HA's, as everywhere.
+// The first question: which smart home. HA is always a choice; another
+// (Google Home on Android and iPhone, Apple Home on iPhone) is one once the
+// platform brings its source (AppPlatform.homes).
 // HA is found at whichever of its addresses answers - the home network's
 // first (ha-direct.ts socketAtAny); away, the app keeps checking for the way
 // back home.
@@ -45,6 +49,38 @@ export interface AppPlatform {
   /** a wall or desk tablet: the screen kept on, the phone's bars hidden (an
    *  app; a browser can't keep either) */
   screen?(mode: ScreenMode): void;
+  /** the smart homes besides HA this platform has a source for */
+  homes?: Partial<Record<OtherHome, HomeSource>>;
+}
+
+/** The smart homes the app can work with (the first screen's choices, in this order). */
+export const HOMES = {
+  ha: { name: "Home Assistant", icon: "mdi:home-assistant" },
+  google: { name: "Google Home", icon: "mdi:google" },
+  apple: { name: "Apple Home", icon: "mdi:apple" },
+} as const;
+export type HomeKind = keyof typeof HOMES;
+type OtherHome = Exclude<HomeKind, "ha">;
+
+/** A smart home other than HA: the platform's plugin (Google Home APIs,
+ *  HomeKit), handing the dashboard the same HA-shaped object HA does
+ *  (types.ts HomeAssistant). */
+export interface HomeSource {
+  /** set up on this device already (the app starts straight in) */
+  ready(): Promise<boolean>;
+  /** its own sign-in / permission steps; false: the user left them */
+  setUp(): Promise<boolean>;
+  /** the home, kept current through change */
+  connect(change: (hass: HomeAssistant) => void): Promise<{ close(): void }>;
+  /** the setup forgotten on this device */
+  leave(): Promise<void>;
+  /** the dashboard's pictures (in the app: no HA serves them) */
+  staticBase: string;
+}
+
+/** The first screen's choices on this platform: HA, then the ones it brings. */
+export function homesOffered(platform: Pick<AppPlatform, "homes">): HomeKind[] {
+  return (Object.keys(HOMES) as HomeKind[]).filter((k) => k === "ha" || platform.homes?.[k]);
 }
 
 export interface ScreenMode {
@@ -54,6 +90,7 @@ export interface ScreenMode {
 
 const ADDRESSES = "room-tiles:ha-addresses";
 const SCREEN = "room-tiles:app-screen";
+const HOME = "room-tiles:app-home"; // (the smart home chosen - another than HA: its source)
 
 function load<T>(key: string): T | null {
   try {
@@ -92,7 +129,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const form = document.getElementById("app-connect") as HTMLFormElement;
   const input = form.querySelector("input")!;
   const problem = form.querySelector<HTMLElement>(".problem")!;
-  const demoButton = form.querySelector<HTMLButtonElement>(".demo")!;
+  const choose = document.getElementById("app-choose")!;
+  const demoButton = choose.querySelector<HTMLButtonElement>(".demo")!;
   const root = document.getElementById("app-root")!;
   const where = document.getElementById("app-addresses") as HTMLFormElement;
   const [homeInput, awayInput] = where.querySelectorAll("input");
@@ -115,9 +153,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       : [];
   let panel: Panel | undefined;
   let connected: Connected | undefined;
+  let other: { close(): void } | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
-  const show = (id: "app-status" | "app-connect" | "app-addresses" | "app-root") => {
+  const show = (id: "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root") => {
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
   const say = (text: string, again?: () => void) => {
@@ -130,6 +169,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     stopWatching();
     connected?.close();
     connected = undefined;
+    other?.close();
+    other = undefined;
     panel?.remove();
     panel = undefined;
   };
@@ -140,15 +181,37 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     return panel;
   };
 
-  /** HA's address (the first time, or after signing out). */
+  /** Which smart home (the first time, after signing out, leaving the demo). */
+  const chooseHome = () => {
+    unmount();
+    keep(HOME, null);
+    choose.querySelector(".homes")!.replaceChildren(
+      ...homesOffered(platform).map((kind) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "home";
+        const icon = document.createElement("ha-icon");
+        icon.setAttribute("icon", HOMES[kind].icon);
+        const name = document.createElement("span");
+        name.textContent = HOMES[kind].name; // (a name: the same in every language)
+        b.append(icon, name);
+        b.onclick = () => (kind === "ha" ? ask() : void setUpHome(kind));
+        return b;
+      }),
+    );
+    demoButton.hidden = !platform.demo;
+    show("app-choose");
+  };
+
+  /** HA's address (Home Assistant chosen, or its sign-in lost). */
   const ask = (why = "") => {
     unmount();
     problem.textContent = why;
     input.value ||= load<Addresses>(ADDRESSES)?.home ?? ""; // (signed out: the same HA, most likely)
-    demoButton.hidden = !platform.demo;
     show("app-connect");
     input.focus();
   };
+  form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome();
   form.onsubmit = (e) => {
     e.preventDefault();
     const url = cleanAddress(input.value);
@@ -175,7 +238,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       menu: () => [
         ...screenRows(),
         { icon: "mdi:home-switch-outline", label: t("app.addresses"), run: () => editAddresses(book) },
-        { icon: "mdi:logout", label: t("app.sign_out"), run: () => void leave(auth) },
+        { icon: "mdi:logout", label: t("app.sign_out", { home: HOMES.ha.name }), run: () => void leave(auth) },
       ],
     });
     const el = mount();
@@ -191,7 +254,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         platform.tokens.save(null); // (signed out in HA meanwhile)
         return ask(t("app.signed_out"));
       }
-      return say(t("app.not_connected"), () => void open(auth));
+      return say(t("app.not_connected", { home: HOMES.ha.name }), () => void open(auth));
     }
     root.append(el);
     show("app-root");
@@ -230,7 +293,39 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     await signOut(auth, platform.tokens);
     input.value = load<Addresses>(ADDRESSES)?.home ?? "";
     keep(ADDRESSES, null);
-    ask();
+    chooseHome();
+  };
+
+  /** Another smart home: its own setup steps, then the dashboard on it. */
+  const setUpHome = async (kind: OtherHome): Promise<void> => {
+    if (!(await platform.homes![kind]!.setUp().catch(() => false))) return chooseHome();
+    keep(HOME, kind);
+    await openHome(kind);
+  };
+  const openHome = async (kind: OtherHome): Promise<void> => {
+    const source = platform.homes![kind]!;
+    const home = HOMES[kind].name;
+    say(t("panel.connecting"));
+    setHost({
+      ownScreen: true,
+      staticBase: source.staticBase,
+      menu: () => [
+        ...screenRows(),
+        {
+          icon: "mdi:logout",
+          label: t("app.sign_out", { home }),
+          run: () => void (unmount(), source.leave().catch(() => {}).then(chooseHome)),
+        },
+      ],
+    });
+    const el = mount();
+    try {
+      other = await source.connect((hass) => (el.hass = hass));
+    } catch {
+      return say(t("app.not_connected", { home }), () => void openHome(kind));
+    }
+    root.append(el);
+    show("app-root");
   };
 
   /** HA's addresses at home and away (the dashboard stays open behind). */
@@ -255,7 +350,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     setHost({
       ownScreen: true,
       staticBase: `${base}static`,
-      menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => ask() }],
+      menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => chooseHome() }],
     });
     try {
       const data = await loadDemoHome(`${base}data/`);
@@ -270,12 +365,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       root.append(el);
       show("app-root");
     } catch {
-      ask();
+      chooseHome();
     }
   };
 
   say(t("panel.connecting"));
+  const chosen = load<HomeKind>(HOME);
+  if (chosen && chosen !== "ha" && (await platform.homes?.[chosen]?.ready().catch(() => false))) return openHome(chosen);
   const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
   if (auth) await open(auth);
-  else ask();
+  else chooseHome();
 }
