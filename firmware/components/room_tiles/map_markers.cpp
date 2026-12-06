@@ -22,8 +22,14 @@ static const char *const TAG = "room_tiles.map";
 
 // MIRRORED: frontend/src/map.ts MARKER_PX - a change here must be made there too.
 static const int MARKER_PX = 40;  // the face, on screen (map.ts MARKER_PX)
-// its picture (a sprite): the face and room for the ring around it (a pop-up open)
-static const int FACE_PX = 52;
+// MIRRORED: frontend/src/map.ts MARKER_RIM / MARKER_SHADOW - a change here must be made there too.
+// Every marker stands out on any background (a white wall in a photo, the
+// dark floor plan): a dark rim outside its ring, a soft shadow under it, and
+// a solid base under the see-through "on" colour.
+static const int MARKER_RIM = 3;     // px outside the face
+static const int MARKER_SHADOW = 8;  // the shadow's blur (it reaches ~half of it past the rim)
+// its picture (a sprite): the face, its rim and shadow, and the ring (a pop-up open)
+static const int FACE_PX = 56;
 static const float ZOOM_EPS = 0.005f;
 
 // MIRRORED: frontend/src/map.ts kindFor / markerActive / markerToken - a change here must be made there too.
@@ -372,6 +378,8 @@ void MapView::paint_marker_(MarkerView &mv) {
   // its pop-up is open: every marker of the entity ringed (placed several times)
   const bool ring = !this->popup_entity_.empty() && mv.entity == this->popup_entity_;
   const lv_opa_t opa = st.get(mv.entity).empty() ? LV_OPA_40 : LV_OPA_COVER;  // (no state: faded)
+  if (this->under_sp_ == nullptr)
+    this->under_sp_ = this->under_sprite_();
   const Sprite *sp = this->face_sprite_(on ? icon_on : icon_off, fill, fill_opa, border, ring);
   if (sp != mv.face_sp || opa != mv.opa) {
     mv.face_sp = sp;
@@ -706,7 +714,10 @@ Sprite *MapView::face_sprite_(int icon, uint32_t fill, lv_opa_t fill_opa, uint32
   SpriteCanvas cv(FACE_PX, FACE_PX);
   if (!cv.ok())
     return nullptr;
-  // (as the old face: a 40 px circle, a 2 px border, the ring 2 px outside it)
+  const int m = (FACE_PX - MARKER_PX) / 2;
+  const lv_area_t a{m, m, m + MARKER_PX - 1, m + MARKER_PX - 1};
+  // (as the old face: a 40 px circle, a 2 px border, the ring 2 px outside it;
+  // under_sprite_ goes under it)
   lv_draw_rect_dsc_t r;
   lv_draw_rect_dsc_init(&r);
   r.radius = LV_RADIUS_CIRCLE;
@@ -721,8 +732,6 @@ Sprite *MapView::face_sprite_(int icon, uint32_t fill, lv_opa_t fill_opa, uint32
     r.outline_color = lv_color_hex(this->rt_->color("accent", 0x4B9EF3));
     r.outline_opa = LV_OPA_COVER;
   }
-  const int m = (FACE_PX - MARKER_PX) / 2;
-  const lv_area_t a{m, m, m + MARKER_PX - 1, m + MARKER_PX - 1};
   lv_draw_rect(cv.layer(), &r, &a);
   if (const lv_image_dsc_t *img = this->rt_->image((AssetId) icon)) {
     lv_draw_image_dsc_t d;
@@ -732,6 +741,45 @@ Sprite *MapView::face_sprite_(int icon, uint32_t fill, lv_opa_t fill_opa, uint32
     const lv_area_t ia{(FACE_PX - iw) / 2, (FACE_PX - ih) / 2, (FACE_PX - iw) / 2 + iw - 1, (FACE_PX - ih) / 2 + ih - 1};
     lv_draw_image(cv.layer(), &d, &ia);
   }
+  Sprite *sp = cv.to_sprite(true);
+  if (sp != nullptr)
+    this->sprites_[key] = sp;
+  return sp;
+}
+
+// What goes under every marker's face (the same for all - one sprite, its own
+// 16 colours: a shadow's soft edge would take a face sprite's colours from its
+// icon): the soft shadow, the dark rim outside the ring, and the solid base -
+// a see-through "on" face shows its colour over the theme's face, never over
+// the picture behind (a white wall in a photo).
+Sprite *MapView::under_sprite_() {
+  const char *key = "under";
+  auto it = this->sprites_.find(key);
+  if (it != this->sprites_.end())
+    return it->second;
+  SpriteCanvas cv(FACE_PX, FACE_PX);
+  if (!cv.ok())
+    return nullptr;
+  const int m = (FACE_PX - MARKER_PX) / 2;
+  const lv_area_t a{m, m, m + MARKER_PX - 1, m + MARKER_PX - 1};
+  // the rim (60 % black) and its soft shadow, 1 px down
+  lv_draw_rect_dsc_t rim;
+  lv_draw_rect_dsc_init(&rim);
+  rim.radius = LV_RADIUS_CIRCLE;
+  rim.bg_color = lv_color_black();
+  rim.bg_opa = LV_OPA_60;
+  rim.shadow_width = MARKER_SHADOW;
+  rim.shadow_ofs_y = 1;
+  rim.shadow_color = lv_color_black();
+  rim.shadow_opa = LV_OPA_50;
+  const lv_area_t ra{a.x1 - MARKER_RIM, a.y1 - MARKER_RIM, a.x2 + MARKER_RIM, a.y2 + MARKER_RIM};
+  lv_draw_rect(cv.layer(), &rim, &ra);
+  lv_draw_rect_dsc_t base;
+  lv_draw_rect_dsc_init(&base);
+  base.radius = LV_RADIUS_CIRCLE;
+  base.bg_color = lv_color_hex(this->rt_->color("mapMarker", 0x1E1E1E));
+  base.bg_opa = LV_OPA_COVER;
+  lv_draw_rect(cv.layer(), &base, &a);
   Sprite *sp = cv.to_sprite(true);
   if (sp != nullptr)
     this->sprites_[key] = sp;
@@ -805,6 +853,7 @@ void MapView::sprites_clear_() {
   for (auto &kv : this->sprites_)
     sprite_free(kv.second);
   this->sprites_.clear();
+  this->under_sp_ = nullptr;
   this->zoom_box_as_picture_(false);
   sprite_free(this->zoom_sprite_);
   this->zoom_sprite_ = nullptr;
