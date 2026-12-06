@@ -148,6 +148,14 @@ export interface Camera {
 
 // MIRRORED: firmware/components/room_tiles/map_markers.cpp MARKER_PX - a change here must be made there too.
 const MARKER_PX = 40; // on-screen marker size, CSS px
+// MIRRORED: firmware/components/room_tiles/map_markers.cpp face_sprite_ (the rim, the shadow) - a change here must be made there too.
+// Every marker stands out on any background - a white wall in a photo as
+// much as the dark floor plan: a dark rim outside its ring (CSS px), a soft
+// shadow reaching this far past the face, and a solid base under the face's
+// see-through "on" colour (.m-base: the on colour over the theme's face, not
+// over the photo).
+const MARKER_RIM = 2.75;
+const MARKER_SHADOW = 7;
 
 // the integration's defaults (model.py default_layers)
 const defaultLayers = (): MapLayer[] => [{ id: "house", name: t("editor.layer_main"), min_zoom: 1 }];
@@ -1442,6 +1450,14 @@ export class RtMap extends LitElement {
         @lostpointercapture=${(e: PointerEvent) => this._pointers.delete(e.pointerId)}
       >
         ${svg`
+          <defs>
+            <!-- a marker's shadow (.m-shadow): a soft dark disc - no blur filter per marker -->
+            <radialGradient id="rt-mshadow">
+              <stop offset="0" stop-color="#000" stop-opacity="0.5"></stop>
+              <stop offset="0.72" stop-color="#000" stop-opacity="0.45"></stop>
+              <stop offset="1" stop-color="#000" stop-opacity="0"></stop>
+            </radialGradient>
+          </defs>
           ${this.photo
             ? this._photoSrc
               ? svg`<image class="photo" href=${this._photoSrc} x="0" y="0" width=${this.photo.size[0]} height=${this.photo.size[1]} preserveAspectRatio="none"></image>${this._photoBars()}`
@@ -1734,6 +1750,9 @@ export class RtMap extends LitElement {
         }}
       >
         <title>${fullName(this.hass, mk.entity)}</title>
+        <circle class="m-shadow" r=${r + MARKER_SHADOW * s} cy=${s}></circle>
+        <circle class="m-rim" r=${r + MARKER_RIM * s}></circle>
+        <circle class="m-base" r=${r}></circle>
         <circle class="face" r=${r} stroke-width=${s * 1.5}></circle>
         ${this.editing && anchorOf(this.selectedIds) === mk.id
           ? svg`<circle class="anchor" r=${r + 6 * s}></circle>`
@@ -1855,6 +1874,17 @@ export class RtMap extends LitElement {
     .marker .face {
       fill: var(--rt-map-marker);
       stroke: var(--on);
+    }
+    .marker .m-shadow {
+      fill: url(#rt-mshadow);
+      pointer-events: none; /* (taps: the face and its rim, as before) */
+    }
+    .marker .m-rim {
+      fill: #000;
+      fill-opacity: 0.6;
+    }
+    .marker .m-base {
+      fill: var(--rt-map-marker);
     }
     .marker.on .face {
       fill: var(--on);
