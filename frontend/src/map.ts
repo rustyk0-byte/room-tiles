@@ -1453,9 +1453,9 @@ export class RtMap extends LitElement {
           <defs>
             <!-- a marker's shadow (.m-shadow): a soft dark disc - no blur filter per marker -->
             <radialGradient id="rt-mshadow">
-              <stop offset="0" stop-color="#000" stop-opacity="0.5"></stop>
-              <stop offset="0.72" stop-color="#000" stop-opacity="0.45"></stop>
-              <stop offset="1" stop-color="#000" stop-opacity="0"></stop>
+              <stop offset="0" style="stop-color: var(--rt-marker-shade)" stop-opacity="0.5"></stop>
+              <stop offset="0.72" style="stop-color: var(--rt-marker-shade)" stop-opacity="0.45"></stop>
+              <stop offset="1" style="stop-color: var(--rt-marker-shade)" stop-opacity="0"></stop>
             </radialGradient>
           </defs>
           ${this.photo
@@ -1880,7 +1880,7 @@ export class RtMap extends LitElement {
       pointer-events: none; /* (taps: the face and its rim, as before) */
     }
     .marker .m-rim {
-      fill: #000;
+      fill: var(--rt-marker-shade);
       fill-opacity: 0.6;
     }
     .marker .m-base {

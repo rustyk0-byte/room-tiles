@@ -145,6 +145,11 @@ export const THEMES: Record<ThemeName, ThemeTokens> = Object.fromEntries(
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
+// MIRRORED: firmware/components/room_tiles/map_markers.cpp under_sprite_ - a change here must be made there too.
+/** Colors no theme changes: the map markers' rim and shadow - black on any
+ *  floor plan or photo, as the panels draw them. */
+const SHARED_CSS = ["--rt-marker-shade:#000000"];
+
 /** The theme as CSS custom properties (--rt-page, --rt-tile-border, ...). */
 export function themeCss(name: ThemeName = DEFAULT_THEME): string {
   const t = THEMES[name] ?? THEMES[DEFAULT_THEME];
@@ -152,6 +157,7 @@ export function themeCss(name: ThemeName = DEFAULT_THEME): string {
   return Object.entries(t)
     .filter(([k, v]) => /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k) && /^#[0-9a-fA-F]{6}$/.test(String(v)))
     .map(([k, v]) => `--rt-${kebab(k)}:${v}`)
+    .concat(SHARED_CSS)
     .join(";");
 }
 
