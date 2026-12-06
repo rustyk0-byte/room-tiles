@@ -769,7 +769,7 @@ Sprite *MapView::under_sprite_() {
   rim.bg_color = lv_color_black();
   rim.bg_opa = LV_OPA_60;
   rim.shadow_width = MARKER_SHADOW;
-  rim.shadow_ofs_y = 1;
+  rim.shadow_offset_y = 1;
   rim.shadow_color = lv_color_black();
   rim.shadow_opa = LV_OPA_50;
   const lv_area_t ra{a.x1 - MARKER_RIM, a.y1 - MARKER_RIM, a.x2 + MARKER_RIM, a.y2 + MARKER_RIM};
