@@ -15,6 +15,8 @@ describe("browserFacts", () => {
     expect(browserFacts(firefox, 1440, 900)).toMatchObject({ name: "firefox", version: "132", os: "macos" });
     const app = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Home Assistant/2024.11.1";
     expect(browserFacts(app, 390, 844)).toMatchObject({ name: "ha_app", version: "2024", os: "ios" });
+    const webview = "Mozilla/5.0 (Linux; Android 16; Tab10 Build/BP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/141.0.7390.0 Mobile Safari/537.36";
+    expect(browserFacts(webview, 1280, 800)).toMatchObject({ name: "android_webview", version: "141", os: "android" });
     expect(browserFacts("Something/1", 10, 10)).toEqual({ name: "other", os: "other", window: "10x10" });
   });
 });

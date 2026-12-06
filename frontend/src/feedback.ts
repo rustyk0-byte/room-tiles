@@ -55,7 +55,7 @@ export function browserFacts(ua: string, width: number, height: number): Record<
   } else if ((version = pick(/Edg[A-Za-z]*\/(\d+)/))) name = "edge";
   else if ((version = pick(/(?:OPR|Opera)\/(\d+)/))) name = "opera";
   else if ((version = pick(/(?:Firefox|FxiOS)\/(\d+)/))) name = "firefox";
-  else if ((version = pick(/(?:CriOS|Chrome)\/(\d+)/))) name = "chrome";
+  else if ((version = pick(/(?:CriOS|Chrome)\/(\d+)/))) name = /; wv\)/.test(ua) ? "android_webview" : "chrome"; // (wv: an app's WebView - the Room Tiles app)
   else if ((version = pick(/Version\/(\d+)[\d.]* .*Safari/))) name = "safari";
   const os = /Android/.test(ua)
     ? "android"

@@ -4,4 +4,9 @@
     <string name="title_activity_main">Room Tiles</string>
     <string name="package_name">com.roomtiles.app</string>
     <string name="custom_url_scheme">com.roomtiles.app</string>
+    <!-- WebViewCheck.java: the app's WebView too old or missing (%1$s: its name, as the device shows it) -->
+    <string name="webview_old">Room Tiles needs a newer version of %1$s.</string>
+    <string name="webview_missing">Room Tiles needs %1$s, which is missing or turned off on this device.</string>
+    <string name="webview_update">Update</string>
+    <string name="webview_install">Install</string>
 </resources>

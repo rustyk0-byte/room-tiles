@@ -40,7 +40,7 @@ await build({
   entryPoints: { app: entry },
   bundle: true,
   format: "esm",
-  target: "es2022",
+  target: ["chrome88"], // (the app: Android WebView 88 and up - app/android MainActivity MIN_WEBVIEW)
   minify: true,
   splitting: true,
   outdir: out,

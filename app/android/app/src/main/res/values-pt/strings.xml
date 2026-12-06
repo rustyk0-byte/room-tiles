@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- WebViewCheck.java: the app's WebView too old or missing (%1$s: its name, as the device shows it) -->
+    <string name="webview_old">O Room Tiles precisa de uma versão mais recente de %1$s.</string>
+    <string name="webview_missing">O Room Tiles precisa de %1$s, que está em falta ou desativado neste dispositivo.</string>
+    <string name="webview_update">Atualizar</string>
+    <string name="webview_install">Instalar</string>
+</resources>

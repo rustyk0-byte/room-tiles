@@ -29,9 +29,11 @@ export const dialogStyles = css`
     /* centred on the Room Tiles page (--rt-left / --rt-width, measured by
        the panel), not the window: HA's sidebar never covers part of it */
     left: calc(var(--rt-left, 0px) + var(--rt-width, 100vw) / 2);
+    top: calc(var(--top) + (100vh - var(--top) - var(--bottom)) / 2); /* (a WebView before 108) */
     top: calc(var(--top) + (100dvh - var(--top) - var(--bottom)) / 2);
     transform: translate(-50%, -50%);
     width: min(var(--dialog-w, 520px), calc(var(--rt-width, 100vw) - 24px));
+    max-height: calc(100vh - var(--top) - var(--bottom) - 24px); /* (a WebView before 108) */
     max-height: calc(100dvh - var(--top) - var(--bottom) - 24px);
     display: flex;
     flex-direction: column;

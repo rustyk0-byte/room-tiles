@@ -3343,6 +3343,7 @@ export class RoomTilesPanel extends LitElement {
       /* the screen below where this page starts (a phone's status bar in the
          HA app - --rt-top, measured): never taller than what shows, or its
          bottom - the last row, the position indicator - is off screen */
+      height: calc(100vh - var(--rt-top, 0px)); /* (a WebView before 108) */
       height: calc(100dvh - var(--rt-top, 0px));
       overflow: hidden;
       background: var(--rt-page);
@@ -4019,6 +4020,7 @@ export class RoomTilesPanel extends LitElement {
       padding: 0;
       border-radius: 50%;
       border: 1px solid var(--rt-tile-border);
+      background: var(--rt-dialog); /* (a WebView before 111: solid) */
       background: color-mix(in srgb, var(--rt-dialog) 80%, transparent);
       color: var(--rt-text);
       display: flex;

@@ -1535,6 +1535,13 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   cloud) - whenever it connects or reconnects; connected away, it keeps
   checking whether HA takes the sign-in at home again. The app fills the
   whole screen, so the HA-only screen controls go (`Host.ownScreen`).
+- **Android WebView:** version 88 is the minimum; 111 or newer is
+  recommended for the best experience. Before the page loads, the app checks
+  the WebView in use (`WebViewCheck.java`, `MIN_WEBVIEW`); missing, turned
+  off or older than 88, it says so and opens its Play Store page instead.
+  The app's code is built for 88 (`frontend/build-app.mjs`). Below 111, a
+  few newer looks fall back: see-through backgrounds solid, dialog heights by
+  `vh`, no smaller text on very narrow tiles.
 - **Features by smart home:** a page declares how much of a feature its smart
   home supports (`Host.features`: appliances, pool, robots, reports - "full",
   "live" or "none"; unset = full, as inside HA). The feed is trimmed once

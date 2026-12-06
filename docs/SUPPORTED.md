@@ -83,6 +83,14 @@ with the Wi-Fi chip's link at half speed until one is confirmed.
 CONTRIBUTING.md. Trying a beta board above and telling us how it went
 helps too.
 
+## Android phones and tablets (Room Tiles app)
+
+The Android app (not released yet) needs **Android 7** or newer and
+**Android System WebView 88** or newer; **111 or newer** is recommended for
+the best experience. WebView updates come from the Play Store. If the
+device's WebView is too old, the app says so and opens the Play Store for
+it.
+
 ## Everyday devices: any brand
 
 Lights, switches, fans, covers (blinds, shades, garage doors), locks,

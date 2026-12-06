@@ -321,6 +321,7 @@ export class RtReport extends LitElement {
       pre {
         margin: 0;
         padding: 10px;
+        max-height: 40vh; /* (a WebView before 108) */
         max-height: 40dvh;
         overflow: auto;
         border-radius: 10px;
