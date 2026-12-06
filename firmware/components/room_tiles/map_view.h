@@ -172,6 +172,8 @@ class MapView {
   // (its icon, colours, ring), a name, a room's name - every combination met
   std::map<std::string, Sprite *> sprites_;
   Sprite *face_sprite_(int icon, uint32_t fill, lv_opa_t fill_opa, uint32_t border, bool ring);
+  Sprite *under_sprite_();
+  const Sprite *under_sp_{nullptr};  // (under every marker's face: under_sprite_)
   Sprite *name_sprite_(const std::string &text);
   Sprite *label_sprite_(const std::string &text, uint32_t color, bool vertical);
   void sprites_clear_();

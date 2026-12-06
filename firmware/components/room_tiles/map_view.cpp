@@ -1514,8 +1514,8 @@ void MapView::on_draw_tiles_(lv_event_t *e) {
   sprite_draw_tiles(layer, items, n);
 }
 
-// each marker's face (a later one over an earlier); their names: the labels
-// layer, over them all
+// each marker's face over its shadow, rim and base (under_sprite_; a later
+// marker over an earlier); their names: the labels layer, over them all
 void MapView::on_draw_markers_(lv_event_t *e) {
   auto *self = static_cast<MapView *>(lv_event_get_user_data(e));
   lv_layer_t *layer = lv_event_get_layer(e);
@@ -1523,6 +1523,8 @@ void MapView::on_draw_markers_(lv_event_t *e) {
     if (mv.face_sp != nullptr) {
       lv_area_t f;
       lv_obj_get_coords(mv.face, &f);
+      if (self->under_sp_ != nullptr)
+        sprite_draw(layer, self->under_sp_, f.x1, f.y1, mv.opa);
       sprite_draw(layer, mv.face_sp, f.x1, f.y1, mv.opa);
     }
   }
