@@ -13,6 +13,7 @@
     "app.leave_demo": "Demo verlassen",
     "app.looking": "Home Assistant wird gesucht…",
     "app.not_connected": "Keine Verbindung zu {home}.",
+    "app.connecting": "Verbindung zu {home} wird hergestellt…",
     "app.not_reached": "Home Assistant ist unter dieser Adresse nicht erreichbar.",
     "app.sign_out": "Von {home} abmelden",
     "app.signed_out": "Abgemeldet. Bitte melden Sie sich erneut an.",

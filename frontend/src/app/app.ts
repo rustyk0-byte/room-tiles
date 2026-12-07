@@ -358,7 +358,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const openHome = async (kind: OtherHome): Promise<void> => {
     const source = platform.homes![kind]!;
     const home = HOMES[kind].name;
-    say(t("panel.connecting"));
+    say(t("app.connecting", { home }));
     setHost({
       ownScreen: true,
       staticBase: source.staticBase,
@@ -436,8 +436,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     platform.leave?.();
   });
 
-  say(t("panel.connecting"));
   const chosen = load<HomeKind>(HOME);
+  say(t("app.connecting", { home: (HOMES[chosen as HomeKind] ?? HOMES.ha).name }));
   if (chosen && chosen !== "ha" && (await platform.homes?.[chosen]?.ready().catch(() => false))) return openHome(chosen);
   const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
   if (auth) await open(auth);

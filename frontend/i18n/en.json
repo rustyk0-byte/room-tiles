@@ -13,6 +13,7 @@
     "app.leave_demo": "Leave the demo",
     "app.looking": "Looking for Home Assistant…",
     "app.not_connected": "Couldn't connect to {home}.",
+    "app.connecting": "Connecting to {home}…",
     "app.not_reached": "Couldn't reach Home Assistant at that address.",
     "app.sign_out": "Sign out of {home}",
     "app.signed_out": "Signed out. Please sign in again.",

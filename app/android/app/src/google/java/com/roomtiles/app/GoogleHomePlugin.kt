@@ -49,6 +49,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A Google home (the Google Home APIs) for the app's page: the home as plain
@@ -135,10 +136,12 @@ class GoogleHomePlugin : Plugin() {
             try {
                 val structure = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }.first()
                 val rooms = JSArray()
-                for (r in structure.rooms().first()) rooms.put(JSObject().put("id", r.id.id).put("name", r.name))
+                // (the lists' first updates can come before Google has sent the home: wait a little for
+                // non-empty ones - a home really without rooms or devices only waits longer)
+                for (r in withTimeoutOrNull(10_000) { structure.rooms().first { it.isNotEmpty() } }.orEmpty()) rooms.put(JSObject().put("id", r.id.id).put("name", r.name))
                 val list = JSArray()
                 devices.clear()
-                for (d in home().devices().first()) {
+                for (d in withTimeoutOrNull(10_000) { home().devices().first { it.isNotEmpty() } }.orEmpty()) {
                     devices[d.id.id] = d
                     list.put(deviceJson(d, d.types().first()))
                 }

@@ -13,6 +13,7 @@
     "app.leave_demo": "Sair da demonstração",
     "app.looking": "Procurando o Home Assistant…",
     "app.not_connected": "Não foi possível conectar ao {home}.",
+    "app.connecting": "A ligar ao {home}…",
     "app.not_reached": "Não foi possível acessar o Home Assistant nesse endereço.",
     "app.sign_out": "Sair do {home}",
     "app.signed_out": "Sessão encerrada. Entre novamente.",
