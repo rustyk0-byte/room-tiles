@@ -3482,6 +3482,12 @@ export class RoomTilesPanel extends LitElement {
       border-radius: 16px;
       padding: 16px;
     }
+    .menu .setting > select {
+      flex: 0 1 auto; /* (a long choice shortens itself - never its row's name) */
+      min-width: 0;
+      max-width: 60%;
+      text-overflow: ellipsis;
+    }
     .menu select {
       font: inherit;
       color: var(--rt-text);
