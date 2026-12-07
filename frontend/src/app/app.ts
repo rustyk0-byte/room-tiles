@@ -19,6 +19,7 @@ import { demoHass, loadDemoHome, moveTimes } from "../host/demo-hass";
 import {
   addressOrder,
   connectHass,
+  findHa,
   haAddresses,
   isLocal,
   savedAuth,
@@ -110,8 +111,10 @@ function keep(key: string, value: unknown): void {
 
 type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean };
 
-/** The address a new HA has on its home network. */
-export const HA_DEFAULT = "http://homeassistant.local:8123";
+/** The addresses a new HA has on its home network: HA's own port first,
+ *  then the web's usual one (HA set up there) - the first that answers fills
+ *  in HA's address. */
+export const HA_DEFAULTS = ["http://homeassistant.local:8123", "http://homeassistant.local"];
 
 /** HA's address as typed: a scheme added when there's none, no trailing slash. */
 export function cleanAddress(typed: string): string {
@@ -210,11 +213,18 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const ask = (why = "") => {
     unmount();
     problem.textContent = why;
-    // (signed out: the same HA, most likely; the first time: HA's own address on a home network)
-    input.value ||= load<Addresses>(ADDRESSES)?.home ?? HA_DEFAULT;
+    // (signed out: the same HA, most likely; the first time: a new HA's address on a home network)
+    input.value ||= load<Addresses>(ADDRESSES)?.home ?? HA_DEFAULTS[0];
     show("app-connect");
     input.focus();
     input.select(); // (one tap on Connect takes it; typing replaces it)
+    if (input.value === HA_DEFAULTS[0])
+      void findHa(HA_DEFAULTS).then((url) => {
+        if (url && input.value === HA_DEFAULTS[0] && !form.hidden) {
+          input.value = url; // (untouched meanwhile: the address that answered)
+          if (document.activeElement === input) input.select();
+        }
+      });
   };
   form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome();
   form.onsubmit = (e) => {

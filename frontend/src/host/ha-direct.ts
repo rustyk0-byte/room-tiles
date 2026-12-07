@@ -211,6 +211,41 @@ export async function takesSignIn(auth: Auth, url: string, ms = WAIT.local): Pro
   });
 }
 
+/** Whether a Home Assistant answers at `url` (no sign-in needed: HA greets
+ *  every new socket with "auth_required"), a few seconds at the most. */
+export function isHa(url: string, ms = WAIT.local): Promise<boolean> {
+  return new Promise((resolve) => {
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(`ws${url.slice(4)}/api/websocket`);
+    } catch {
+      return resolve(false);
+    }
+    const done = (yes: boolean) => {
+      window.clearTimeout(timer);
+      socket.close();
+      resolve(yes);
+    };
+    const timer = window.setTimeout(() => done(false), ms);
+    socket.addEventListener("message", (e) => {
+      try {
+        done((JSON.parse(String(e.data)) as { type?: string }).type === "auth_required");
+      } catch {
+        done(false);
+      }
+    });
+    socket.addEventListener("close", () => done(false));
+    socket.addEventListener("error", () => done(false));
+  });
+}
+
+/** The first of these addresses (in this order) a Home Assistant answers at,
+ *  all tried at once; none: null. */
+export async function findHa(urls: string[], answers: (url: string) => Promise<boolean> = isHa): Promise<string | null> {
+  const found = await Promise.all(urls.map((u) => answers(u).catch(() => false)));
+  return urls[found.indexOf(true)] ?? null;
+}
+
 // HA's entity registry, as HA's frontend gets it (config/entity_registry/list_for_display):
 // short keys; entity_category as an index into entity_categories
 interface DisplayEntry {

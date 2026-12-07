@@ -1,6 +1,6 @@
 import { Auth, ERR_CANNOT_CONNECT, ERR_INVALID_AUTH } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addressOrder, browserTokens, displayEntities, isLocal, socketAtAny, takesSignIn } from "./ha-direct";
+import { addressOrder, browserTokens, displayEntities, findHa, isLocal, socketAtAny, takesSignIn } from "./ha-direct";
 
 /** A stand-in for the browser's WebSocket: HA answers at the addresses in
  *  `answering` (auth_ok, or auth_invalid for "refused"), nothing elsewhere. */
@@ -35,6 +35,15 @@ const signedIn = () =>
   new Auth({ hassUrl: "http://192.168.1.5:8123", clientId: "c", expires: Date.now() + 3_600_000, refresh_token: "r", access_token: "a", expires_in: 1800 });
 
 describe("HA without HA's page", () => {
+  it("finds HA at the first of its usual addresses that answers", async () => {
+    const urls = ["http://homeassistant.local:8123", "http://homeassistant.local"];
+    const at = (...up: string[]) => (u: string) => Promise.resolve(up.includes(u));
+    expect(await findHa(urls, at(urls[1]))).toBe(urls[1]);
+    expect(await findHa(urls, at(urls[0], urls[1]))).toBe(urls[0]);
+    expect(await findHa(urls, at())).toBeNull();
+    expect(await findHa(urls, (u) => (u === urls[0] ? Promise.reject(new Error()) : Promise.resolve(true)))).toBe(urls[1]);
+  });
+
   it("HA's display registry becomes hass.entities as HA's frontend gives it", () => {
     const got = displayEntities({
       entity_categories: { 0: "config", 1: "diagnostic" },
