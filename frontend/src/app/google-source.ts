@@ -46,6 +46,7 @@ function fahrenheit(): boolean {
 export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSource {
   return {
     staticBase,
+    holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
     ready: () => plugin.state().then((s) => s.granted, () => false),
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
     async connect(change) {

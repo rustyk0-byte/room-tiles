@@ -83,8 +83,13 @@ watchErrors(); // (Send feedback: the dashboard's recent errors)
 interface Pending {
   row?: number;
   on?: boolean;
+  /** when it was sent (the stopwatch after WAIT_SHOW_MS) */
+  since: number;
   until: number;
 }
+// MIRRORED (to come): the panels show the same stopwatch - porting plan / TODO.md
+/** a tap not answered this long: the tile's stopwatch (a usual one never shows it) */
+const WAIT_SHOW_MS = 1000;
 
 /** Roller placement on a 5x2 panel tile (tile.yaml): x offset from the
  *  centre and width, design px; selected-value font size. */
@@ -2523,10 +2528,14 @@ export class RoomTilesPanel extends LitElement {
     host().moreInfo?.(this, entity);
   }
 
-  private _hold(entity: string, p: Omit<Pending, "until">, ms: number): void {
-    this._pending = { ...this._pending, [entity]: { ...this._pending[entity], ...p, until: Date.now() + ms } };
+  private _hold(entity: string, p: Omit<Pending, "until" | "since">, ms: number): void {
+    const now = Date.now();
+    ms = Math.max(ms, host().holdMs ?? 0);
+    this._pending = { ...this._pending, [entity]: { ...this._pending[entity], ...p, since: now, until: now + ms } };
     window.clearTimeout(this._pendingTimer);
-    this._pendingTimer = window.setTimeout(() => this._expirePending(), ms + 50);
+    this._pendingTimer = window.setTimeout(() => this._expirePending(), Math.min(ms, ...Object.values(this._pending).map((x) => x.until - now)) + 50);
+    // (the stopwatch, when it's still waiting then)
+    window.setTimeout(() => this.requestUpdate(), WAIT_SHOW_MS + 20);
   }
 
   private _expirePending(): void {
@@ -2538,14 +2547,16 @@ export class RoomTilesPanel extends LitElement {
   }
 
   /** The row / switch value to show: the user's pending change until HA
-   *  confirms it (or its settle window runs out), else HA's. */
-  private _shown(tile: Tile, stateObj?: HassEntity): { row: number; on: boolean } {
+   *  confirms it (or its settle window runs out), else HA's. `waiting`: still
+   *  not confirmed after WAIT_SHOW_MS (the tile's stopwatch). */
+  private _shown(tile: Tile, stateObj?: HassEntity): { row: number; on: boolean; waiting?: boolean } {
     const ha = { row: rollerRow(tile.kind, stateObj), on: switchOn(tile.kind, stateObj) };
     const p = tile.entity ? this._pending[tile.entity] : undefined;
-    if (!p || p.until <= Date.now()) return ha;
+    const now = Date.now();
+    if (!p || p.until <= now) return ha;
     const confirmed = (p.row === undefined || p.row === ha.row) && (p.on === undefined || p.on === ha.on);
     if (confirmed) return ha;
-    return { row: p.row ?? ha.row, on: p.on ?? ha.on };
+    return { row: p.row ?? ha.row, on: p.on ?? ha.on, waiting: now - p.since >= WAIT_SHOW_MS };
   }
 
   private _onSwitch(tile: Tile, on: boolean): void {
@@ -3192,6 +3203,7 @@ export class RoomTilesPanel extends LitElement {
               iconArt(icon, iconOn(tile.kind, stateObj, shown.on, run && (this._runFlash[tile.entity ?? ""] ?? 0) > Date.now()), this.theme),
             )} />`
           : nothing}
+        ${shown.waiting ? html`<ha-icon class="tile-wait" icon="mdi:timer-outline" aria-label=${t("common.waiting")}></ha-icon>` : nothing}
       </div>
     `;
   }
@@ -4521,6 +4533,17 @@ export class RoomTilesPanel extends LitElement {
     .heater.cool {
       color: var(--rt-cool-strong);
       border-color: var(--rt-cool-strong);
+    }
+    /* a tap still on its way: the small stopwatch over the tile's middle (as
+       the panels' "a change on its way"); never takes the tile's taps */
+    .tile-wait {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      --mdc-icon-size: calc(40 * var(--u));
+      color: var(--rt-accent);
+      pointer-events: none;
     }
     /* asked for, not there yet: a stopwatch (the panels' look), ring in the asked colour */
     .heater.waiting {

@@ -147,6 +147,7 @@
     "color.tab_white": "White",
     "color.warm": "Warm",
     "common.add": "Add",
+    "common.waiting": "Waiting for the device…",
     "common.add_name": "Add {name}",
     "common.area": "Area",
     "common.back": "Back",

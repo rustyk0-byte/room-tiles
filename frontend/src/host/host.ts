@@ -36,6 +36,10 @@ export interface Host {
    *  group (an app: Keep the screen on, Sign out) - labels in the dashboard's
    *  language */
   menu?(): HostMenuRow[];
+  /** the shortest time a tap's new value is shown before the home reports
+   *  it (a home whose devices take longer to answer: Google's cloud can take
+   *  ~10 s for a device's first command) - rules.ts settleMs */
+  holdMs?: number;
 }
 
 /** Features a smart home may support fully, more simply, or not at all

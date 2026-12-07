@@ -81,6 +81,8 @@ export interface HomeSource {
   leave(): Promise<void>;
   /** the dashboard's pictures (in the app: no HA serves them) */
   staticBase: string;
+  /** its devices can take this long to answer a tap (Host.holdMs) */
+  holdMs?: number;
 }
 
 /** The first screen's choices on this platform: HA, then the ones it brings. */
@@ -408,6 +410,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     setHost({
       ownScreen: true,
       staticBase: source.staticBase,
+      holdMs: source.holdMs,
       menu: () => [
         ...screenRows(),
         {
