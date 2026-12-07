@@ -45,10 +45,17 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-          if [ -n "$KEYSTORE" ]; then mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore; fi
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "RT_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          fi
       - name: The app
         working-directory: app/android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Signed by
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$signer" verify --print-certs app/android/app/build/outputs/apk/debug/app-debug.apk | grep -E "DN|SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: room-tiles-android

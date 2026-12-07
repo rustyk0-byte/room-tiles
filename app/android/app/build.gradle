@@ -16,6 +16,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // test builds: one fixed test key when RT_DEBUG_KEYSTORE names it
+        // (CI: the repo secret ANDROID_DEBUG_KEYSTORE - CONTRIBUTING.md), so
+        // a new build installs over the last; else Android's own test key
+        debug {
+            def testKey = System.getenv("RT_DEBUG_KEYSTORE")
+            if (testKey) {
+                storeFile file(testKey)
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
