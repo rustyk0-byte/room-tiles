@@ -29,6 +29,22 @@ before you put the work in.
 - **Panel firmware:** `tools/sync-firmware.sh build`, then in `build/`:
   `esphome compile room-tiles-<board>.yaml` (ESPHome version: see
   `.github/workflows/firmware.yml`).
+- **Android app (`app/`, not released yet):** in your fork's Actions tab,
+  run **App (Android)**. It makes `app-debug.apk`, a test build (not for
+  the store). Unless your fork has a test key of its own, every run signs
+  with a new one, and Android only installs the next build after the last
+  one is uninstalled (sign-in lost). To update in place, make a key once
+  and save it as the repository secret `ANDROID_DEBUG_KEYSTORE`:
+
+  ```sh
+  keytool -genkeypair -keystore debug.keystore -alias androiddebugkey \
+    -storepass android -keypass android -keyalg RSA -validity 10950 \
+    -dname "CN=Android Debug,O=Android,C=US"
+  base64 < debug.keystore | tr -d '\n' | gh secret set ANDROID_DEBUG_KEYSTORE --repo <you>/room-tiles
+  ```
+
+  The key only signs test builds. A build in Android Studio uses your
+  computer's own test key, which stays the same.
 
 ## Another touch panel
 
