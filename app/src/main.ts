@@ -68,7 +68,13 @@ function login(hassUrl: string): Promise<Awaited<ReturnType<typeof exchangeCode>
   });
 }
 
-void startApp(
+// Google Home only where it works: a build made with Google's SDK (it has
+// the plugin - app/android/app/build.gradle), on a device whose Google Play
+// services has the Home APIs (not Android Go edition)
+const google = async () =>
+  Capacitor.isPluginAvailable("GoogleHome") && (await GoogleHome.available().catch(() => ({ available: false }))).available;
+
+void google().then((hasGoogle) => startApp(
   {
     tokens,
     login,
@@ -76,12 +82,11 @@ void startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
-    // (only a build made with Google's SDK has the plugin - app/android/app/build.gradle)
-    homes: Capacitor.isPluginAvailable("GoogleHome") ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)
     },
   },
   APP_ICONS,
-);
+));

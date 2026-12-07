@@ -1,5 +1,6 @@
 package com.roomtiles.app
 
+import android.app.ActivityManager
 import android.content.Context
 import androidx.activity.ComponentActivity
 import com.getcapacitor.JSArray
@@ -95,6 +96,15 @@ class GoogleHomePlugin : Plugin() {
     private fun home() = client(context)
 
     private fun fail(call: PluginCall, e: Throwable) = call.reject(e.message ?: e.javaClass.simpleName)
+
+    /** {available}: Google Home can work here. Android Go edition's Play
+     *  services has no Home APIs ("Home.Permissions.API is not available on
+     *  this device") - Go devices are the low-RAM ones. */
+    @PluginMethod
+    fun available(call: PluginCall) {
+        val am = context.getSystemService(ActivityManager::class.java)
+        call.resolve(JSObject().put("available", am?.isLowRamDevice != true))
+    }
 
     /** {granted}: the user let the app see a home already. */
     @PluginMethod

@@ -10,6 +10,8 @@ import type { FeedMessage } from "../types";
 
 /** The native plugin, as the page sees it (GoogleHomePlugin.kt). */
 export interface GooglePlugin {
+  /** this device can have a Google home (not Android Go edition: its Play services has no Home APIs) */
+  available(): Promise<{ available: boolean }>;
   state(): Promise<{ granted: boolean }>;
   setUp(): Promise<{ granted: boolean; problem?: string }>;
   read(): Promise<GoogleHome>;
@@ -45,7 +47,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSour
   return {
     staticBase,
     ready: () => plugin.state().then((s) => s.granted, () => false),
-    setUp: () => plugin.setUp().then((s) => s.granted, () => false),
+    setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
     async connect(change) {
       let feed: FeedMessage | undefined;
       const { hass, stop } = await googleHass(bridgeOf(plugin), {

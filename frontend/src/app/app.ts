@@ -73,7 +73,7 @@ type OtherHome = Exclude<HomeKind, "ha">;
 export interface HomeSource {
   /** set up on this device already (the app starts straight in) */
   ready(): Promise<boolean>;
-  /** its own sign-in / permission steps; false: the user left them */
+  /** its own sign-in / permission steps; false: the user left them; thrown: they failed */
   setUp(): Promise<boolean>;
   /** the home, kept current through change */
   connect(change: (hass: HomeAssistant) => void): Promise<{ close(): void }>;
@@ -344,7 +344,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
 
   /** Another smart home: its own setup steps, then the dashboard on it. */
   const setUpHome = async (kind: OtherHome): Promise<void> => {
-    if (!(await platform.homes![kind]!.setUp().catch(() => false))) return chooseHome();
+    let done: boolean;
+    try {
+      done = await platform.homes![kind]!.setUp();
+    } catch {
+      // (it failed - not the user leaving it: say so, with a way back)
+      return say(t("app.not_connected", { home: HOMES[kind].name }), () => void setUpHome(kind), () => chooseHome());
+    }
+    if (!done) return chooseHome(); // (the user left the setup)
     keep(HOME, kind);
     await openHome(kind);
   };
