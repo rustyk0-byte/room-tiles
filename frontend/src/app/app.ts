@@ -228,12 +228,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
   /** A word while waiting; a problem: Try again, and Back (away from it). */
-  const say = (text: string, again?: () => void, back?: () => void) => {
+  const say = (text: string, again?: () => void, back?: () => void, labels: { again?: string; back?: string } = {}) => {
     statusText.textContent = text;
     retry.hidden = !again;
     retry.onclick = again ?? null;
+    retry.textContent = labels.again ?? t("app.try_again");
     giveUp.hidden = !back;
     giveUp.onclick = back ?? null;
+    giveUp.textContent = labels.back ?? t("common.back");
     show("app-status");
   };
   const unmount = () => {
@@ -390,8 +392,9 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     chooseHome();
   };
 
-  /** Another smart home: its own setup steps, then the dashboard on it. */
-  const setUpHome = async (kind: OtherHome): Promise<void> => {
+  /** Another smart home: its own setup steps, then the dashboard on it.
+   *  `left`: where the user goes when they leave those steps. */
+  const setUpHome = async (kind: OtherHome, left: () => void = () => chooseHome()): Promise<void> => {
     let done: boolean;
     try {
       done = await platform.homes![kind]!.setUp();
@@ -399,10 +402,19 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       // (it failed - not the user leaving it: say so, with a way back)
       return say(t("app.not_connected", { home: HOMES[kind].name }), () => void setUpHome(kind), () => chooseHome());
     }
-    if (!done) return chooseHome(); // (the user left the setup)
+    if (!done) return left(); // (the user left the setup)
     keep(HOME, kind);
     await openHome(kind);
   };
+  /** Set up here before, but its access is gone (signed out on the device, a
+   *  new password): sign in again - or choose another smart home. */
+  const signInAgain = (kind: OtherHome): void =>
+    say(
+      t("app.sign_in_again", { home: HOMES[kind].name }),
+      () => void setUpHome(kind, () => signInAgain(kind)),
+      () => chooseHome(),
+      { again: t("app.sign_in"), back: t("app.choose_another") },
+    );
   const openHome = async (kind: OtherHome): Promise<void> => {
     const source = platform.homes![kind]!;
     const home = HOMES[kind].name;
@@ -487,7 +499,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
 
   const chosen = load<HomeKind>(HOME);
   say(t("app.connecting", { home: (HOMES[chosen as HomeKind] ?? HOMES.ha).name }));
-  if (chosen && chosen !== "ha" && (await platform.homes?.[chosen]?.ready().catch(() => false))) return openHome(chosen);
+  const source = chosen && chosen !== "ha" ? platform.homes?.[chosen] : undefined;
+  if (source) return (await source.ready().catch(() => false)) ? openHome(chosen as OtherHome) : signInAgain(chosen as OtherHome);
   const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
   if (auth) await open(auth);
   else chooseHome();
