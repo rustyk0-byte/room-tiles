@@ -113,7 +113,7 @@ type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean };
 
 /** The addresses a new HA has on its home network: HA's own port first,
  *  then the web's usual one (HA set up there) - the first that answers fills
- *  in HA's address. */
+ *  in HA's address (none: left for typing). */
 export const HA_DEFAULTS = ["http://homeassistant.local:8123", "http://homeassistant.local"];
 
 /** HA's address as typed: a scheme added when there's none, no trailing slash. */
@@ -135,6 +135,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const form = document.getElementById("app-connect") as HTMLFormElement;
   const input = form.querySelector("input")!;
   const problem = form.querySelector<HTMLElement>(".problem")!;
+  const looking = form.querySelector<HTMLElement>(".looking")!;
+  const connectButton = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
   const choose = document.getElementById("app-choose")!;
   const demoButton = choose.querySelector<HTMLButtonElement>(".demo")!;
   const root = document.getElementById("app-root")!;
@@ -210,21 +212,30 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   };
 
   /** HA's address (Home Assistant chosen, or its sign-in lost). */
+  let searches = 0;
   const ask = (why = "") => {
     unmount();
     problem.textContent = why;
     // (signed out: the same HA, most likely; the first time: a new HA's address on a home network)
-    input.value ||= load<Addresses>(ADDRESSES)?.home ?? HA_DEFAULTS[0];
+    input.value ||= load<Addresses>(ADDRESSES)?.home ?? "";
     show("app-connect");
-    input.focus();
-    input.select(); // (one tap on Connect takes it; typing replaces it)
-    if (input.value === HA_DEFAULTS[0])
-      void findHa(HA_DEFAULTS).then((url) => {
-        if (url && input.value === HA_DEFAULTS[0] && !form.hidden) {
-          input.value = url; // (untouched meanwhile: the address that answered)
-          if (document.activeElement === input) input.select();
-        }
-      });
+    const ready = () => {
+      input.focus();
+      input.select(); // (one tap on Connect takes it; typing replaces it)
+    };
+    if (input.value) return ready();
+    // the first time: nothing to take or type over until the search is done
+    const fields = [input, connectButton];
+    fields.forEach((f) => (f.disabled = true));
+    looking.hidden = false;
+    const mine = ++searches; // (Back and here again meanwhile: the newer search decides)
+    void findHa(HA_DEFAULTS).then((url) => {
+      if (mine !== searches) return;
+      fields.forEach((f) => (f.disabled = false));
+      looking.hidden = true;
+      input.value ||= url ?? "";
+      if (!form.hidden) ready();
+    });
   };
   form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome();
   form.onsubmit = (e) => {

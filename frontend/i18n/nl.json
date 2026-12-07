@@ -11,6 +11,7 @@
     "app.home_address": "Thuis",
     "app.keep_awake": "Scherm aan laten",
     "app.leave_demo": "Demo verlaten",
+    "app.looking": "Home Assistant zoeken…",
     "app.not_connected": "Kan geen verbinding maken met {home}.",
     "app.not_reached": "Home Assistant is op dat adres niet bereikbaar.",
     "app.sign_out": "Afmelden bij {home}",

@@ -26,6 +26,7 @@
     .screen .text { margin: 0; font-size: 18px; }
     .problem { color: #ff6b6b; min-height: 1.2em; }
     .hint { max-width: 420px; color: #aaa; font-size: 15px; }
+    .screen :disabled { opacity: 0.45; }
     .buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
     .homes { display: flex; flex-direction: column; gap: 12px; width: min(420px, 100%); }
     .screen button.home { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 0 20px;
@@ -54,6 +55,7 @@
       <button type="button" class="back secondary" data-t="common.back"></button>
       <button type="submit" class="primary" data-t="app.connect"></button>
     </div>
+    <div class="hint looking" data-t="app.looking" hidden></div>
     <div class="problem" role="alert"></div>
   </form>
   <form id="app-addresses" class="screen" data-screen hidden>

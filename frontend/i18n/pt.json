@@ -11,6 +11,7 @@
     "app.home_address": "Em casa",
     "app.keep_awake": "Manter a tela ligada",
     "app.leave_demo": "Sair da demonstração",
+    "app.looking": "Procurando o Home Assistant…",
     "app.not_connected": "Não foi possível conectar ao {home}.",
     "app.not_reached": "Não foi possível acessar o Home Assistant nesse endereço.",
     "app.sign_out": "Sair do {home}",
