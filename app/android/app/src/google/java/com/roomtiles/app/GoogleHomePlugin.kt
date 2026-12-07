@@ -39,10 +39,6 @@ import com.google.home.matter.standard.OnOffPluginUnitDevice
 import com.google.home.matter.standard.Thermostat
 import com.google.home.matter.standard.ThermostatDevice
 import com.google.home.matter.standard.ThermostatTrait
-import com.google.home.google.GoogleSceneDevice
-import com.google.home.google.OpenClose
-import com.google.home.google.OpenCloseTrait
-import com.google.home.google.Scene
 import com.google.home.matter.standard.WindowCovering
 import com.google.home.matter.standard.WindowCoveringDevice
 import kotlinx.coroutines.CoroutineScope
@@ -68,12 +64,11 @@ class GoogleHomePlugin : Plugin() {
     companion object {
         /** The device types and traits Room Tiles reads (others aren't handed over at all). */
         private val registry = FactoryRegistry(
-            // (OpenClose, Scene: Google's own - covers and scenes that come from other clouds, e.g. HA)
-            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OpenClose, Scene),
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat),
             types = listOf(
                 OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
                 OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
-                FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice, GoogleSceneDevice,
+                FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
             ),
         )
 
@@ -221,16 +216,6 @@ class GoogleHomePlugin : Plugin() {
                     }
                     "fan" -> traits.filterIsInstance<FanControl>().first().update { setPercentSetting(cmd.getInt("percent").coerceIn(0, 100).toUByte()) }
                     "covering" -> traits.filterIsInstance<WindowCovering>().first().goToLiftPercentage(cmd.getInt("lift100ths").coerceIn(0, 10000).toUShort())
-                    "openClose" -> traits.filterIsInstance<OpenClose>().first().let { o ->
-                        val p = cmd.getInt("percent").coerceIn(0, 100)
-                        val any = OpenCloseTrait.Direction.Unspecified
-                        when {
-                            p >= 100 -> o.open(any)
-                            p <= 0 -> o.close()
-                            else -> o.goToOpenPercentage(p.toDouble(), any)
-                        }
-                    }
-                    "scene" -> traits.filterIsInstance<Scene>().first().activateScene {}
                     "lock" -> traits.filterIsInstance<DoorLock>().first().let { if (cmd.getBoolean("locked")) it.lockDoor() else it.unlockDoor() }
                     "thermostat" -> traits.filterIsInstance<Thermostat>().first().update {
                         cmd.getString("mode")?.let { m -> systemModes[m]?.let { setSystemMode(it) } }
@@ -257,7 +242,6 @@ class GoogleHomePlugin : Plugin() {
         WindowCoveringDevice to "WindowCovering",
         DoorLockDevice to "DoorLock",
         ThermostatDevice to "Thermostat",
-        GoogleSceneDevice to "Scene",
     )
 
     private val systemModes = mapOf(
@@ -292,14 +276,11 @@ class GoogleHomePlugin : Plugin() {
             t.put("fan", o)
         }
         traits.filterIsInstance<WindowCovering>().firstOrNull()?.let { w ->
+            // (a cover from another cloud - e.g. an HA cover group through HA Cloud - may come
+            // without its position, but still takes open / close / go to a position)
             val lift = w.currentPositionLiftPercent100ths?.toInt() ?: w.currentPositionLiftPercentage?.let { it.toInt() * 100 }
-            if (lift != null) t.put("covering", JSObject().put("lift100ths", lift))
+            t.put("covering", JSObject().apply { if (lift != null) put("lift100ths", lift) })
         }
-        traits.filterIsInstance<OpenClose>().firstOrNull()?.let { o ->
-            val pct = o.openPercent ?: o.openState?.firstOrNull()?.openPercent
-            if (pct != null) t.put("openClose", JSObject().put("percent", pct).put("discrete", o.featureMap?.supportsDiscreteOnlyOpenClose == true))
-        }
-        traits.filterIsInstance<Scene>().firstOrNull()?.let { sc -> t.put("scene", JSObject().put("reversible", sc.sceneReversible == true)) }
         traits.filterIsInstance<DoorLock>().firstOrNull()?.let { l ->
             val s = when (l.lockState) {
                 DoorLockTrait.DlLockState.Locked -> "locked"
