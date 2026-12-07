@@ -29,34 +29,9 @@ before you put the work in.
 - **Panel firmware:** `tools/sync-firmware.sh build`, then in `build/`:
   `esphome compile room-tiles-<board>.yaml` (ESPHome version: see
   `.github/workflows/firmware.yml`).
-- **Android app (`app/`, not released yet):** in your fork's Actions tab,
-  run **App (Android)**. It makes `app-debug.apk`, a test build (not for
-  the store). Unless your fork has a test key of its own, every run signs
-  with a new one, and Android only installs the next build after the last
-  one is uninstalled (sign-in lost). To update in place, make a key once
-  and save it as the repository secret `ANDROID_DEBUG_KEYSTORE`:
-
-  ```sh
-  keytool -genkeypair -keystore debug.keystore -alias androiddebugkey \
-    -storepass android -keypass android -keyalg RSA -validity 10950 \
-    -dname "CN=Android Debug,O=Android,C=US"
-  base64 < debug.keystore | tr -d '\n' | gh secret set ANDROID_DEBUG_KEYSTORE --repo <you>/room-tiles
-  ```
-
-  The key only signs test builds. A build in Android Studio uses your
-  computer's own test key, which stays the same.
-
-  Google Home in the app needs Google's Home APIs SDK, which Google
-  doesn't publish: download it from
-  [Google Home Developers](https://developers.home.google.com/apis/android/sdk)
-  and unpack it into `app/home-apis-sdk/` (it starts with `com/`). Without
-  it the app is built without Google Home. For your fork's Actions: keep it
-  in a private repository `<you>/room-tiles-home-apis-sdk` as
-  `home-apis-sdk-<version>-build.tar.gz` (the `com/` folder, packed), and
-  save a read-only token for that repository as the secret
-  `HOME_APIS_SDK_TOKEN`. Signing in to a Google home also needs a Google
-  Cloud project of your own with an Android OAuth client for the app's
-  package and your test key's SHA-1.
+- **Android app (`app/`, not released yet):** building it on GitHub or
+  on your computer, the test key, and Google Home (Google's SDK, a Google
+  Cloud project): [app/README.md](app/README.md).
 
 ## Another touch panel
 
