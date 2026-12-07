@@ -56,6 +56,18 @@ describe("A Google home as HA", () => {
     expect(commandsFor(l, "cover", "open_cover", {}, false)).toEqual([]); // (not its kind)
   });
 
+  it("Google's own covers and scenes (other clouds' devices, e.g. HA through HA Cloud)", () => {
+    const blinds = dev({ name: "Front Blinds", type: "WindowCovering", traits: { openClose: { percent: 30 } } });
+    expect(stateOf(blinds, "cover.front_blinds", false)).toMatchObject({ state: "open", attributes: { current_position: 30, supported_features: 7 } });
+    expect(commandsFor(blinds, "cover", "set_cover_position", { position: 80 }, false)).toEqual([{ trait: "openClose", percent: 80 }]);
+    expect(commandsFor(blinds, "cover", "close_cover", {}, false)).toEqual([{ trait: "openClose", percent: 0 }]);
+    const garage = dev({ name: "Garage", type: "WindowCovering", traits: { openClose: { percent: 0, discrete: true } } });
+    expect(stateOf(garage, "cover.garage", false)).toMatchObject({ state: "closed", attributes: { supported_features: 3 } }); // (no roller)
+    const scene = dev({ name: "Movie Time", type: "Scene", traits: { scene: {} } });
+    expect(entityIds([scene]).get("d1")).toBe("scene.movie_time");
+    expect(commandsFor(scene, "scene", "turn_on", {}, false)).toEqual([{ trait: "scene" }]);
+  });
+
   it("a tap goes to the device, and its change comes back as new states", async () => {
     const google = fakeGoogle(HOME);
     let last: HomeAssistant | undefined;

@@ -22,6 +22,11 @@ export interface GoogleTraits {
   fan?: { percent: number; speeds?: number };
   /** WindowCovering: 0 = open .. 10000 = closed (Matter's lift, in 100ths of a percent) */
   covering?: { lift100ths: number };
+  /** Google's own OpenClose (covers from other clouds, e.g. HA through HA Cloud):
+   *  0 = closed .. 100 = open; discrete: only opens / closes */
+  openClose?: { percent: number; discrete?: boolean };
+  /** Google's own Scene (scenes and scripts from other clouds): activate it */
+  scene?: { reversible?: boolean };
   /** DoorLock */
   lock?: { state: "locked" | "unlocked" | "jammed" | "unknown" };
   /** Thermostat: temperatures in 100ths of a degree C */
@@ -54,6 +59,8 @@ export type GoogleCommand =
   | { trait: "color"; hue: number; saturation: number }
   | { trait: "fan"; percent: number }
   | { trait: "covering"; lift100ths: number }
+  | { trait: "openClose"; percent: number }
+  | { trait: "scene" }
   | { trait: "lock"; locked: boolean }
   | { trait: "thermostat"; mode?: string; heat?: number; cool?: number };
 
@@ -79,6 +86,7 @@ const DOMAIN: Record<string, string> = {
   WindowCovering: "cover",
   DoorLock: "lock",
   Thermostat: "climate",
+  Scene: "scene", // (Google's own: scenes and scripts from other clouds)
 };
 
 /** The HA domain a device shows as - undefined: not one Room Tiles shows. */
@@ -133,11 +141,16 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean):
       break;
     }
     case "cover": {
-      const open = 100 - Math.round((t.covering?.lift100ths ?? 0) / 100);
+      const open = t.openClose ? Math.round(t.openClose.percent) : 100 - Math.round((t.covering?.lift100ths ?? 0) / 100);
       a.current_position = open;
+      // HA's features: open 1, close 2, set position 4 (the roller: rules.ts COVER_SET_POSITION)
+      a.supported_features = t.openClose?.discrete ? 3 : 7;
       state = open > 0 ? "open" : "closed";
       break;
     }
+    case "scene":
+      state = "scening"; // (a scene has no on / off: its tile lights for a moment after a tap)
+      break;
     case "lock":
       state = t.lock?.state === "locked" ? "locked" : t.lock?.state === "unlocked" ? "unlocked" : t.lock?.state === "jammed" ? "jammed" : "unknown";
       break;
@@ -212,11 +225,14 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
         : service === "close_cover" ? 0
         : service === "toggle" ? (on ? 0 : 100)
         : undefined;
-      return open === undefined ? [] : [{ trait: "covering", lift100ths: (100 - open) * 100 }];
+      if (open === undefined) return [];
+      return t.openClose ? [{ trait: "openClose", percent: open }] : [{ trait: "covering", lift100ths: (100 - open) * 100 }];
     }
     case "lock":
       if (service === "lock" || service === "unlock") return [{ trait: "lock", locked: service === "lock" }];
       return service === "toggle" ? [{ trait: "lock", locked: isOn !== "locked" }] : [];
+    case "scene":
+      return service === "turn_on" ? [{ trait: "scene" }] : [];
     case "climate": {
       if (service === "set_hvac_mode") return [{ trait: "thermostat", mode: data.hvac_mode }];
       if (service !== "set_temperature") return [];
@@ -349,6 +365,8 @@ export function fakeGoogle(home: GoogleHome): GoogleBridge & { devices: Map<stri
           break;
         case "fan": t.fan = { ...t.fan, percent: cmd.percent }; break;
         case "covering": t.covering = { lift100ths: cmd.lift100ths }; break;
+        case "openClose": t.openClose = { ...t.openClose, percent: cmd.percent }; break;
+        case "scene": break; // (nothing to keep: it ran)
         case "lock": t.lock = { state: cmd.locked ? "locked" : "unlocked" }; break;
         case "thermostat":
           t.thermostat = { ...t.thermostat!, ...(cmd.mode ? { mode: cmd.mode as any } : {}), ...(cmd.heat !== undefined ? { heat: cmd.heat } : {}), ...(cmd.cool !== undefined ? { cool: cmd.cool } : {}) };
