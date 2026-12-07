@@ -131,7 +131,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
 
   const status = document.getElementById("app-status")!;
   const statusText = status.querySelector<HTMLElement>(".text")!;
-  const retry = status.querySelector<HTMLButtonElement>("button")!;
+  const retry = status.querySelector<HTMLButtonElement>(".again")!;
+  const giveUp = status.querySelector<HTMLButtonElement>(".back")!;
   const form = document.getElementById("app-connect") as HTMLFormElement;
   const input = form.querySelector("input")!;
   const problem = form.querySelector<HTMLElement>(".problem")!;
@@ -167,10 +168,13 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const show = (id: "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root") => {
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
-  const say = (text: string, again?: () => void) => {
+  /** A word while waiting; a problem: Try again, and Back (away from it). */
+  const say = (text: string, again?: () => void, back?: () => void) => {
     statusText.textContent = text;
     retry.hidden = !again;
     retry.onclick = again ?? null;
+    giveUp.hidden = !back;
+    giveUp.onclick = back ?? null;
     show("app-status");
   };
   const unmount = () => {
@@ -280,7 +284,11 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         platform.tokens.save(null); // (signed out in HA meanwhile)
         return ask(t("app.signed_out"));
       }
-      return say(t("app.not_connected", { home: HOMES.ha.name }), () => void open(auth));
+      return say(
+        t("app.not_connected", { home: HOMES.ha.name }),
+        () => void open(auth),
+        () => void leave(auth),
+      );
     }
     root.append(el);
     show("app-root");
@@ -348,7 +356,11 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     try {
       other = await source.connect((hass) => (el.hass = hass));
     } catch {
-      return say(t("app.not_connected", { home }), () => void openHome(kind));
+      return say(
+        t("app.not_connected", { home }),
+        () => void openHome(kind),
+        () => void (unmount(), source.leave().catch(() => {}).then(chooseHome)),
+      );
     }
     root.append(el);
     show("app-root");

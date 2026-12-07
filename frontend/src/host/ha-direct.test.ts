@@ -42,6 +42,8 @@ describe("HA without HA's page", () => {
     expect(await findHa(urls, at(urls[0], urls[1]))).toBe(urls[0]);
     expect(await findHa(urls, at())).toBeNull();
     expect(await findHa(urls, (u) => (u === urls[0] ? Promise.reject(new Error()) : Promise.resolve(true)))).toBe(urls[1]);
+    // HA's own port answering first: no waiting on the other
+    expect(await findHa(urls, (u) => (u === urls[0] ? Promise.resolve(true) : new Promise<boolean>(() => {})))).toBe(urls[0]);
   });
 
   it("HA's display registry becomes hass.entities as HA's frontend gives it", () => {

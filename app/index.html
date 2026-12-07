@@ -6,7 +6,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Room Tiles</title>
   <style>
     html, body { margin: 0; height: 100%; background: #111; color: #f2f2f2;
@@ -35,10 +35,14 @@
   </style>
 </head>
 <body>
+  <!-- (no viewport-fit=cover: the app keeps the page between the phone's bars) -->
   <!-- the page's own screens (frontend/src/app/app.ts fills in the words: data-t) -->
   <div id="app-status" class="screen" data-screen>
     <p class="text"></p>
-    <button type="button" class="primary" data-t="app.try_again" hidden></button>
+    <div class="buttons">
+      <button type="button" class="back secondary" data-t="common.back" hidden></button>
+      <button type="button" class="again primary" data-t="app.try_again" hidden></button>
+    </div>
   </div>
   <div id="app-choose" class="screen" data-screen hidden>
     <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">

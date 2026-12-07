@@ -155,6 +155,16 @@ export async function haAddresses(conn: Connection): Promise<NonNullable<Address
  *  once when it's there. */
 export const WAIT = { local: 2000, away: 5000 };
 
+/** A name the home network answers for itself (homeassistant.local): a phone
+ *  may take seconds to find it the first time - it gets the away wait. */
+function slowName(url: string): boolean {
+  try {
+    return new URL(url).hostname.toLowerCase().endsWith(".local");
+  } catch {
+    return false;
+  }
+}
+
 /** HA's library's socket, tried at each address in turn until one takes the
  *  sign-in: connecting, and again whenever the connection drops (left home,
  *  came back). The address that took it becomes the sign-in's
@@ -166,7 +176,7 @@ export function socketAtAny(addresses: () => Address[], wait = WAIT): Connection
   return async (options) => {
     let failed: unknown = ERR_CANNOT_CONNECT;
     for (const { url, local } of addresses()) {
-      const ms = local ? wait.local : wait.away;
+      const ms = local && !slowName(url) ? wait.local : wait.away;
       options.auth!.data.hassUrl = url;
       const trying = createSocket({ ...options, setupRetry: 0, connectTimeout: ms });
       try {
@@ -186,7 +196,7 @@ export function socketAtAny(addresses: () => Address[], wait = WAIT): Connection
 
 /** Whether the HA at `url` takes this sign-in, a few seconds at the most (a
  *  socket of its own, closed again): the way back home from an away address. */
-export async function takesSignIn(auth: Auth, url: string, ms = WAIT.local): Promise<boolean> {
+export async function takesSignIn(auth: Auth, url: string, ms = slowName(url) ? WAIT.away : WAIT.local): Promise<boolean> {
   if (auth.expired) await auth.refreshAccessToken().catch(() => {});
   return new Promise((resolve) => {
     let socket: WebSocket;
@@ -213,7 +223,7 @@ export async function takesSignIn(auth: Auth, url: string, ms = WAIT.local): Pro
 
 /** Whether a Home Assistant answers at `url` (no sign-in needed: HA greets
  *  every new socket with "auth_required"), a few seconds at the most. */
-export function isHa(url: string, ms = WAIT.local): Promise<boolean> {
+export function isHa(url: string, ms = slowName(url) ? WAIT.away : WAIT.local): Promise<boolean> {
   return new Promise((resolve) => {
     let socket: WebSocket;
     try {
@@ -240,10 +250,24 @@ export function isHa(url: string, ms = WAIT.local): Promise<boolean> {
 }
 
 /** The first of these addresses (in this order) a Home Assistant answers at,
- *  all tried at once; none: null. */
-export async function findHa(urls: string[], answers: (url: string) => Promise<boolean> = isHa): Promise<string | null> {
-  const found = await Promise.all(urls.map((u) => answers(u).catch(() => false)));
-  return urls[found.indexOf(true)] ?? null;
+ *  all tried at once - known as soon as the ones before it are; none: null. */
+export function findHa(urls: string[], answers: (url: string) => Promise<boolean> = isHa): Promise<string | null> {
+  return new Promise((resolve) => {
+    const found: (boolean | undefined)[] = urls.map(() => undefined);
+    const decide = () => {
+      for (let i = 0; i < urls.length; i++) {
+        if (found[i] === undefined) return; // (an earlier choice still unknown)
+        if (found[i]) return resolve(urls[i]);
+      }
+      resolve(null);
+    };
+    urls.forEach((u, i) =>
+      answers(u)
+        .catch(() => false)
+        .then((yes) => ((found[i] = yes), decide())),
+    );
+    if (!urls.length) resolve(null);
+  });
 }
 
 // HA's entity registry, as HA's frontend gets it (config/entity_registry/list_for_display):
