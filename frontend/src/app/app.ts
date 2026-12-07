@@ -110,6 +110,9 @@ function keep(key: string, value: unknown): void {
 
 type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean };
 
+/** The address a new HA has on its home network. */
+export const HA_DEFAULT = "http://homeassistant.local:8123";
+
 /** HA's address as typed: a scheme added when there's none, no trailing slash. */
 export function cleanAddress(typed: string): string {
   const s = typed.trim().replace(/\/+$/, "");
@@ -207,9 +210,11 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const ask = (why = "") => {
     unmount();
     problem.textContent = why;
-    input.value ||= load<Addresses>(ADDRESSES)?.home ?? ""; // (signed out: the same HA, most likely)
+    // (signed out: the same HA, most likely; the first time: HA's own address on a home network)
+    input.value ||= load<Addresses>(ADDRESSES)?.home ?? HA_DEFAULT;
     show("app-connect");
     input.focus();
+    input.select(); // (one tap on Connect takes it; typing replaces it)
   };
   form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome();
   form.onsubmit = (e) => {
