@@ -232,6 +232,84 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
   return [];
 }
 
+// ---- shown at once, held until the device reports -------------------------------
+
+/** How long a command's values are shown before the device's own report
+ *  (Google's cloud can take ~10 s for a cloud-linked device's first command). */
+export const HOLD_MS = 20_000;
+
+type Fields = Record<string, unknown>;
+/** The trait fields a command sets (the values the device should report after it). */
+export function expectedOf(cmd: GoogleCommand): Partial<Record<keyof GoogleTraits, Fields>> {
+  switch (cmd.trait) {
+    case "onOff": return { onOff: { on: cmd.on } };
+    case "level": return { level: { level: cmd.level } };
+    case "color": return { color: "mireds" in cmd ? { mode: "ct", mireds: cmd.mireds } : { mode: "hs", hue: cmd.hue, saturation: cmd.saturation } };
+    case "fan": return { fan: { percent: cmd.percent } };
+    case "covering": return { covering: { lift100ths: cmd.lift100ths } };
+    case "lock": return { lock: { state: cmd.locked ? "locked" : "unlocked" } };
+    case "thermostat": {
+      const f: Fields = {};
+      for (const k of ["mode", "heat", "cool"] as const) if (cmd[k] !== undefined) f[k] = cmd[k];
+      return { thermostat: f };
+    }
+  }
+}
+
+const pick = (o: Fields | undefined, keys: string[]) => JSON.stringify(keys.map((k) => o?.[k]));
+
+/** A command's values shown before the device reports them: each trait's are
+ *  dropped when the device reports a change to those fields (rounded values
+ *  count), or after HOLD_MS. */
+export function holds(onExpire: () => void) {
+  const held = new Map<string, Map<keyof GoogleTraits, { fields: Fields; before: string; timer: ReturnType<typeof setTimeout> }>>();
+  const drop = (id: string, key: keyof GoogleTraits) => {
+    const h = held.get(id);
+    clearTimeout(h?.get(key)?.timer);
+    h?.delete(key);
+    if (h && !h.size) held.delete(id);
+  };
+  return {
+    /** hold `cmd`'s values for `d` (its traits now: the "before") */
+    hold(d: GoogleDevice, cmd: GoogleCommand): void {
+      for (const [key, fields] of Object.entries(expectedOf(cmd)) as [keyof GoogleTraits, Fields][]) {
+        const h = held.get(d.id) ?? new Map();
+        const was = h.get(key);
+        clearTimeout(was?.timer);
+        const all = { ...was?.fields, ...fields };
+        h.set(key, {
+          fields: all,
+          before: was?.before ?? pick(d.traits[key] as Fields, Object.keys(all)),
+          timer: setTimeout(() => (drop(d.id, key), onExpire()), HOLD_MS),
+        });
+        held.set(d.id, h);
+      }
+    },
+    /** the command failed: its values go */
+    release(id: string, cmd: GoogleCommand): void {
+      for (const key of Object.keys(expectedOf(cmd)) as (keyof GoogleTraits)[]) drop(id, key);
+    },
+    /** the device reported: the fields it changed stop being held */
+    reported(d: GoogleDevice): void {
+      for (const [key, h] of [...(held.get(d.id) ?? [])]) {
+        if (pick(d.traits[key] as Fields, Object.keys(h.fields)) !== h.before) drop(d.id, key);
+      }
+    },
+    /** the device as shown: its traits with the held values */
+    view(d: GoogleDevice): GoogleDevice {
+      const h = held.get(d.id);
+      if (!h) return d;
+      const traits: GoogleTraits = { ...d.traits };
+      for (const [key, { fields }] of h) (traits as Record<string, Fields>)[key] = { ...(d.traits[key] as Fields), ...fields };
+      return { ...d, traits };
+    },
+    clear(): void {
+      for (const h of held.values()) for (const { timer } of h.values()) clearTimeout(timer);
+      held.clear();
+    },
+  };
+}
+
 // ---- the hass -------------------------------------------------------------------
 
 export interface GoogleHassOptions {
@@ -270,6 +348,15 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     hass = { ...hass, states: { ...states } };
     opt.change(hass);
   };
+  const show = (d: GoogleDevice) => {
+    const ent = ids.get(d.id);
+    if (ent) states[ent] = stateOf(pending.view(d), ent, f);
+  };
+  // (a command shows at once; the device's report can take seconds)
+  const pending = holds(() => {
+    for (const d of byId.values()) show(d);
+    publish();
+  });
 
   const targets = (data?: Record<string, any>, target?: Record<string, any>): string[] => {
     const v = target?.entity_id ?? data?.entity_id;
@@ -293,7 +380,18 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
         targets(data, target).map(async (ent) => {
           const d = byId.get(device.get(ent) ?? "");
           if (!d) return;
-          for (const cmd of commandsFor(d, domain, service, rest, f)) await bridge.command(d.id, cmd);
+          const cmds = commandsFor(pending.view(d), domain, service, rest, f);
+          for (const cmd of cmds) pending.hold(byId.get(d.id)!, cmd);
+          show(d);
+          publish();
+          try {
+            for (const cmd of cmds) await bridge.command(d.id, cmd);
+          } catch (e) {
+            for (const cmd of cmds) pending.release(d.id, cmd);
+            show(byId.get(d.id)!);
+            publish();
+            throw e;
+          }
         }),
       );
       return {};
@@ -315,10 +413,17 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     const ent = ids.get(d.id);
     if (!ent) return;
     byId.set(d.id, d);
-    states[ent] = stateOf(d, ent, f);
+    pending.reported(d);
+    show(d);
     publish();
   });
-  return { hass, stop };
+  return {
+    hass,
+    stop: () => {
+      stop();
+      pending.clear();
+    },
+  };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------
