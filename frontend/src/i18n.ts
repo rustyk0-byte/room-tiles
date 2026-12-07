@@ -69,10 +69,19 @@ const listeners = new Set<() => void>();
 
 /** "de-AT" -> "de"; "pt-BR" stays "pt-BR" if there's a file for it. */
 export function baseLanguage(code?: string | null): string {
-  const c = (code || "en").replace("_", "-");
-  if (c in LANG_NAMES) return c;
-  const base = c.split("-")[0].toLowerCase();
-  return base in LANG_NAMES ? base : "en";
+  return deviceLanguage([code || "en"]) ?? "en";
+}
+
+/** The first of the device's languages (in its order) that Room Tiles has;
+ *  undefined: none of them. */
+export function deviceLanguage(codes: readonly string[]): string | undefined {
+  for (const code of codes) {
+    const c = code.replace("_", "-");
+    if (c in LANG_NAMES) return c;
+    const base = c.split("-")[0].toLowerCase();
+    if (base in LANG_NAMES) return base;
+  }
+  return undefined;
 }
 
 /** Loads a language's file (once). A file that can't be had - a page left

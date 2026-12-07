@@ -31,6 +31,7 @@
     .hint { max-width: 420px; color: #aaa; font-size: 15px; }
     .screen :disabled { opacity: 0.45; }
     .buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .languages { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); }
     .homes { display: flex; flex-direction: column; gap: 12px; width: min(420px, 100%); }
     .screen button.home { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 0 20px;
       border-radius: 14px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 19px;
@@ -40,6 +41,14 @@
 <body>
   <!-- (no viewport-fit=cover: the app keeps the page between the phone's bars) -->
   <!-- the page's own screens (frontend/src/app/app.ts fills in the words: data-t) -->
+  <!-- (the device's languages: none that Room Tiles has - each name in its own language) -->
+  <div id="app-language" class="screen" data-screen hidden>
+    <div class="brand">
+      <img src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+      <h1>Room Tiles</h1>
+    </div>
+    <div class="languages"></div>
+  </div>
   <div id="app-status" class="screen" data-screen>
     <p class="text"></p>
     <div class="buttons">

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { html, render } from "lit";
-import { LANGS, LANG_NAMES, baseLanguage, loadLanguage, num, pct, setLanguage, t, th, thn, tn } from "./i18n";
+import { LANGS, LANG_NAMES, baseLanguage, deviceLanguage, loadLanguage, num, pct, setLanguage, t, th, thn, tn } from "./i18n";
 
 const DIR = join(__dirname, "..", "i18n");
 const files = readdirSync(DIR).filter((f) => f.endsWith(".json"));
@@ -61,6 +61,9 @@ describe("t / tn", () => {
     expect(baseLanguage("en-GB")).toBe("en");
     expect(baseLanguage(undefined)).toBe("en");
     expect(baseLanguage("xx")).toBe("en");
+    expect(deviceLanguage(["pl-PL", "de-AT", "en-US"])).toBe("de");
+    expect(deviceLanguage(["pl-PL", "cs"])).toBeUndefined();
+    expect(deviceLanguage([])).toBeUndefined();
   });
 });
 

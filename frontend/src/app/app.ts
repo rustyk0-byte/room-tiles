@@ -32,7 +32,7 @@ import {
 } from "../host/ha-direct";
 import { setHost, type HostMenuRow } from "../host/host";
 import { defineIcons } from "../host/icons";
-import { baseLanguage, loadLanguage, setLanguage, t } from "../i18n";
+import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
 
 export interface AppPlatform {
@@ -100,6 +100,50 @@ const SCREEN = "room-tiles:app-screen";
  *  new. 0.1.14: photos at the sizes the screen needs (?fit=, size=tile). */
 const NEEDS_ROOM_TILES = "0.1.14";
 const HOME = "room-tiles:app-home"; // (the smart home chosen - another than HA: its source)
+// the language: the dashboard's setting (room-tiles-panel.ts STORE_LANGUAGE, "" =
+// the home's), else the one picked on the app's first screen, else the device's
+const DASHBOARD_LANGUAGE = "room-tiles:language";
+const PICKED_LANGUAGE = "room-tiles:app-language";
+function loadText(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** The page's language: set, the device's, or - when Room Tiles has none of the
+ *  device's languages - asked (once). */
+async function chooseLanguage(languageScreen: HTMLElement, show: () => void): Promise<string> {
+  const known = (code: string) => (code in LANG_NAMES ? code : "");
+  const set = known(loadText(DASHBOARD_LANGUAGE)) || known(loadText(PICKED_LANGUAGE));
+  if (set) return set;
+  const device = deviceLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  if (device) return device;
+  const list = languageScreen.querySelector<HTMLElement>(".languages")!;
+  const codes = ["en", ...Object.keys(LANG_NAMES).filter((c) => c !== "en")];
+  const picked = await new Promise<string>((done) => {
+    list.replaceChildren(
+      ...codes.map((code) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondary";
+        b.lang = code;
+        b.textContent = LANG_NAMES[code];
+        b.onclick = () => done(code);
+        return b;
+      }),
+    );
+    show();
+  });
+  try {
+    localStorage.setItem(PICKED_LANGUAGE, picked);
+    localStorage.setItem(DASHBOARD_LANGUAGE, picked); // (the dashboard in it too)
+  } catch {
+    /* private mode: for this visit only */
+  }
+  return picked;
+}
 
 function load<T>(key: string): T | null {
   try {
@@ -132,9 +176,11 @@ export function cleanAddress(typed: string): string {
 
 export async function startApp(platform: AppPlatform, icons: Record<string, string>): Promise<void> {
   defineIcons(icons);
-  // (the device's language for the page's own screens)
-  await loadLanguage(baseLanguage(navigator.language));
-  setLanguage(navigator.language);
+  const language = await chooseLanguage(document.getElementById("app-language")!, () => {
+    for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== "app-language";
+  });
+  await loadLanguage(language);
+  setLanguage(language);
   for (const el of document.querySelectorAll<HTMLElement>("[data-t]")) el.textContent = t(el.dataset.t!);
 
   const status = document.getElementById("app-status")!;
