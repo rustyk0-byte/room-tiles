@@ -76,7 +76,8 @@ void startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
-    homes: Capacitor.getPlatform() === "android" ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
+    // (only a build made with Google's SDK has the plugin - app/android/app/build.gradle)
+    homes: Capacitor.isPluginAvailable("GoogleHome") ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

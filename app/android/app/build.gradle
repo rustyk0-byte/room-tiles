@@ -1,6 +1,11 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+// the Google Home APIs SDK (a local Maven folder), if this machine has it
+def homeApisDir = file(System.getenv("HOME_APIS_SDK") ?: "${rootDir}/../home-apis-sdk")
+ext.homeApis = new File(homeApisDir, "com/google/android/gms/play-services-home").isDirectory()
+if (homeApis) repositories { maven { url = homeApisDir.toURI() } }
+
 android {
     namespace = "com.roomtiles.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -34,6 +39,11 @@ android {
     kotlin {
         jvmToolchain(21)
     }
+    // A Google home (src/google: GoogleHomePlugin.kt) only when the Google Home
+    // APIs SDK is here - Google doesn't publish it: each developer downloads
+    // it (CONTRIBUTING.md) into a local Maven folder, HOME_APIS_SDK (default
+    // ../home-apis-sdk). Without it the app is built without Google Home.
+    if (homeApis) sourceSets.main.java.srcDirs += 'src/google/java'
     buildTypes {
         release {
             minifyEnabled false
@@ -55,10 +65,11 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation "androidx.webkit:webkit:$androidxWebkitVersion" // (WebViewCheck)
-    // a Google home (GoogleHomePlugin.kt)
-    implementation "com.google.android.gms:play-services-home:$playServicesHomeVersion"
-    implementation "com.google.android.gms:play-services-home-types:$playServicesHomeVersion"
-    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
+    if (homeApis) { // a Google home (src/google)
+        implementation "com.google.android.gms:play-services-home:$playServicesHomeVersion"
+        implementation "com.google.android.gms:play-services-home-types:$playServicesHomeVersion"
+        implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
+    }
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

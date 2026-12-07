@@ -2,6 +2,7 @@ package com.roomtiles.app;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -11,15 +12,31 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TabletModePlugin.class); // (the app's own: before the bridge starts)
-        registerPlugin(GoogleHomePlugin.class);
+        Class<? extends Plugin> google = googleHome();
+        if (google != null) registerPlugin(google);
         super.onCreate(savedInstanceState);
         // (Google's permission screen: registered before the activity starts)
-        GoogleHomePlugin.register(this);
+        if (google != null) {
+            try {
+                google.getMethod("register", androidx.activity.ComponentActivity.class).invoke(null, this);
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
         // (no WebView at all: Capacitor stops before load() - its own English
         // screen; ours instead)
         if (getBridge() == null && webViewProblem == WebViewCheck.Problem.NONE) {
             webViewProblem = WebViewCheck.Problem.MISSING;
             WebViewCheck.show(this, webViewProblem);
+        }
+    }
+
+    /** The Google Home plugin - only in a build made with Google's SDK (app/build.gradle homeApis). */
+    @SuppressWarnings("unchecked")
+    private static Class<? extends Plugin> googleHome() {
+        try {
+            return (Class<? extends Plugin>) Class.forName("com.roomtiles.app.GoogleHomePlugin");
+        } catch (ClassNotFoundException e) {
+            return null;
         }
     }
 
