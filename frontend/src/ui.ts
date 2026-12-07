@@ -564,3 +564,39 @@ function behind(el: Element): string {
   return "var(--rt-page)";
 }
 
+
+// MIRRORED: firmware/components/room_tiles/busy.cpp BusyIcons - a change here must be made there too.
+/** The "working on it" stopwatch: a ring with its crown, a dark face, and a
+ *  white hand sweeping once in 3 s (the panels' look). Ring + crown in the
+ *  current color; size it with CSS (width). stopwatchStyles animates it. */
+export function stopwatch(label: string): TemplateResult {
+  // (40 x 45: the ring 40 across, the crown 5 above it; stroke 2 as the panels' small one)
+  return html`<svg class="rt-stopwatch" viewBox="0 0 40 45" role="img" aria-label=${label}>
+    ${svg`<rect x="15" y="0" width="10" height="5" rx="2.5" fill="currentColor" />
+      <circle cx="20" cy="25" r="19" fill="rgba(0,0,0,0.8)" stroke="currentColor" stroke-width="2" />
+      <line class="hand" x1="20" y1="25" x2="20" y2="10.6" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+      <circle cx="20" cy="25" r="3" fill="currentColor" />`}
+  </svg>`;
+}
+
+export const stopwatchStyles = css`
+  .rt-stopwatch {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .rt-stopwatch .hand {
+    transform-origin: 20px 25px;
+    animation: rt-sweep 3s linear infinite;
+  }
+  @keyframes rt-sweep {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rt-stopwatch .hand {
+      animation: none;
+    }
+  }
+`;

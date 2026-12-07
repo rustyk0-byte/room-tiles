@@ -51,7 +51,7 @@ import "./report";
 import "./feedback";
 import { watchErrors } from "./errors";
 import "./appliances";
-import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades } from "./ui";
+import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles } from "./ui";
 import type { Camera, MapData, MapLayer, MapZone, RtMap } from "./map";
 import "./map-help";
 import "./unsaved";
@@ -3203,7 +3203,7 @@ export class RoomTilesPanel extends LitElement {
               iconArt(icon, iconOn(tile.kind, stateObj, shown.on, run && (this._runFlash[tile.entity ?? ""] ?? 0) > Date.now()), this.theme),
             )} />`
           : nothing}
-        ${shown.waiting ? html`<ha-icon class="tile-wait" icon="mdi:timer-outline" aria-label=${t("common.waiting")}></ha-icon>` : nothing}
+        ${shown.waiting ? html`<span class="tile-wait">${stopwatch(t("common.waiting"))}</span>` : nothing}
       </div>
     `;
   }
@@ -3270,7 +3270,7 @@ export class RoomTilesPanel extends LitElement {
         this.hass?.callService("room_tiles", "pool_set_heater", { entity, heater: !on });
       }}
     >
-      <ha-icon icon=${waiting ? "mdi:timer-outline" : cool ? "mdi:snowflake" : "mdi:fire"}></ha-icon>
+      ${waiting ? html`<span class="heater-wait">${stopwatch(t("common.waiting"))}</span>` : html`<ha-icon icon=${cool ? "mdi:snowflake" : "mdi:fire"}></ha-icon>`}
     </button>`;
   }
 
@@ -3363,7 +3363,7 @@ export class RoomTilesPanel extends LitElement {
     }
   }
 
-  static styles = [noSelectStyles, groupStyles, applianceStyles, rowStyles, touchNoteStyles, css`
+  static styles = [noSelectStyles, groupStyles, applianceStyles, rowStyles, touchNoteStyles, stopwatchStyles, css`
     /* colours only from the --rt-* theme variables (theme.ts) */
     :host {
       position: relative;
@@ -4541,9 +4541,12 @@ export class RoomTilesPanel extends LitElement {
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      --mdc-icon-size: calc(40 * var(--u));
+      width: calc(40 * var(--u));
       color: var(--rt-accent);
       pointer-events: none;
+    }
+    .heater-wait {
+      width: calc(26 * var(--u));
     }
     /* asked for, not there yet: a stopwatch (the panels' look), ring in the asked colour */
     .heater.waiting {
