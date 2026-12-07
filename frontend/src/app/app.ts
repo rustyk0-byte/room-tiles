@@ -75,8 +75,9 @@ export interface HomeSource {
   ready(): Promise<boolean>;
   /** its own sign-in / permission steps; false: the user left them; thrown: they failed */
   setUp(): Promise<boolean>;
-  /** the home, kept current through change */
-  connect(change: (hass: HomeAssistant) => void): Promise<{ close(): void }>;
+  /** the home, kept current through change; reopen: the home changed shape
+   *  (rooms or devices added, removed or moved) - open it again */
+  connect(change: (hass: HomeAssistant) => void, reopen?: () => void): Promise<{ close(): void }>;
   /** the setup forgotten on this device */
   leave(): Promise<void>;
   /** the dashboard's pictures (in the app: no HA serves them) */
@@ -434,7 +435,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     });
     const el = mount();
     try {
-      other = await source.connect((hass) => (el.hass = hass));
+      other = await source.connect(
+        (hass) => (el.hass = hass),
+        () => void (unmount(), openHome(kind)),
+      );
     } catch {
       return say(
         t("app.not_connected", { home }),

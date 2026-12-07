@@ -19,6 +19,8 @@ export interface GooglePlugin {
   stop(): Promise<void>;
   command(o: { device: string; cmd: GoogleCommand }): Promise<void>;
   addListener(event: "change", cb: (d: GoogleDevice) => void): Promise<{ remove(): Promise<void> }>;
+  /** the home's rooms or devices were added, removed, renamed or moved */
+  addListener(event: "home", cb: () => void): Promise<{ remove(): Promise<void> }>;
 }
 
 /** The plugin as the bridge google-home.ts takes. */
@@ -37,6 +39,9 @@ function bridgeOf(plugin: GooglePlugin): GoogleBridge {
   };
 }
 
+/** Google's list updates come in bursts: wait this long after the last one. */
+const RESHAPE_MS = 2000;
+
 /** Fahrenheit where the phone's region uses it. */
 function fahrenheit(): boolean {
   const region = new Intl.Locale(navigator.language).maximize().region ?? "";
@@ -49,7 +54,13 @@ export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSour
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
     ready: () => plugin.state().then((s) => s.granted, () => false),
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
-    async connect(change) {
+    async connect(change, reopen) {
+      // the home's shape changed: open it again once Google's updates settle (they come in bursts)
+      let settle: ReturnType<typeof setTimeout> | undefined;
+      const shape = plugin.addListener("home", () => {
+        clearTimeout(settle);
+        settle = setTimeout(() => reopen?.(), RESHAPE_MS);
+      });
       let feed: FeedMessage | undefined;
       const { hass, stop } = await googleHass(bridgeOf(plugin), {
         feed: () => feed!,
@@ -61,6 +72,8 @@ export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSour
       change(hass);
       return {
         close() {
+          clearTimeout(settle);
+          void shape.then((h) => h.remove()).catch(() => {});
           stop();
           void plugin.stop().catch(() => {});
         },

@@ -18,6 +18,7 @@ import com.google.home.HomeConfig
 import com.google.home.HomeDevice
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
+import com.google.home.Room
 import com.google.home.Trait
 import com.google.home.matter.standard.ColorControl
 import com.google.home.matter.standard.ColorControlTrait
@@ -93,6 +94,10 @@ class GoogleHomePlugin : Plugin() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var watching: List<Job> = emptyList()
     private val devices = mutableMapOf<String, HomeDevice>()
+    private var structureId: String? = null
+    /** what read() handed over: the rooms, and each device with its room and name ("home" when they change) */
+    private var roomsSeen: Set<String> = emptySet()
+    private var devicesSeen: Set<String> = emptySet()
 
     private fun home() = client(context)
 
@@ -143,16 +148,21 @@ class GoogleHomePlugin : Plugin() {
         scope.launch {
             try {
                 val structure = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }.first()
+                structureId = structure.id.id
                 val rooms = JSArray()
                 // (the lists' first updates can come before Google has sent the home: wait a little for
                 // non-empty ones - a home really without rooms or devices only waits longer)
-                for (r in withTimeoutOrNull(10_000) { structure.rooms().first { it.isNotEmpty() } }.orEmpty()) rooms.put(JSObject().put("id", r.id.id).put("name", r.name))
+                val roomSet = withTimeoutOrNull(10_000) { structure.rooms().first { it.isNotEmpty() } }.orEmpty()
+                for (r in roomSet) rooms.put(JSObject().put("id", r.id.id).put("name", r.name))
+                roomsSeen = roomsOf(roomSet)
                 val list = JSArray()
                 devices.clear()
-                for (d in withTimeoutOrNull(10_000) { home().devices().first { it.isNotEmpty() } }.orEmpty()) {
+                val deviceSet = withTimeoutOrNull(10_000) { home().devices().first { it.isNotEmpty() } }.orEmpty()
+                for (d in deviceSet) {
                     devices[d.id.id] = d
                     list.put(deviceJson(d, d.types().first()))
                 }
+                devicesSeen = devicesOf(deviceSet)
                 call.resolve(
                     JSObject()
                         .put("structure", JSObject().put("id", structure.id.id).put("name", structure.name))
@@ -173,9 +183,30 @@ class GoogleHomePlugin : Plugin() {
                     d.types().collect { types -> notifyListeners("change", deviceJson(d, types)) }
                 } catch (_: Throwable) {}
             }
-        }
+        } + listOf(
+            // the home's shape: rooms or devices added, removed, renamed or moved -> "home" (the page
+            // reads it again). The first lists can be Google's cached ones, so this also catches up.
+            scope.launch {
+                try {
+                    home().devices().collect { set ->
+                        if (devicesOf(set) != devicesSeen) notifyListeners("home", JSObject())
+                    }
+                } catch (_: Throwable) {}
+            },
+            scope.launch {
+                try {
+                    val structure = home().structures().first { it.isNotEmpty() }.firstOrNull { it.id.id == structureId } ?: return@launch
+                    structure.rooms().collect { set ->
+                        if (roomsOf(set) != roomsSeen) notifyListeners("home", JSObject())
+                    }
+                } catch (_: Throwable) {}
+            },
+        )
         call.resolve()
     }
+
+    private fun roomsOf(rooms: Set<Room>): Set<String> = rooms.map { "${it.id.id}|${it.name}" }.toSet()
+    private fun devicesOf(devices: Set<HomeDevice>): Set<String> = devices.map { "${it.id.id}|${it.name}|${it.roomId?.id}" }.toSet()
 
     @PluginMethod
     fun stop(call: PluginCall) {
