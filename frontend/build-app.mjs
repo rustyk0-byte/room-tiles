@@ -7,9 +7,11 @@
 //   e.g. served by HA itself from <config>/www/<name>/ ->
 //   http://<ha>:8123/local/<name>/index.html), or the phone apps'
 //   (../app/src/main.ts).
-// --demo: the demo home (what tools/demo/make_demo.py wrote) and the themes'
-//   pictures beside it (demo/data/, demo/static/: assets/build_web.py must
-//   have built them) - the app's "Try the demo".
+// --demo: the demo home (what tools/demo/make_demo.py wrote, into demo/data/) -
+//   the app's "Try the demo".
+// The themes' pictures always go in static/ (assets/build_web.py must have
+// built them): every home without an HA to serve them needs them - the demo,
+// a Google home.
 // Connected to HA, the pictures come from the integration (/room_tiles_frontend).
 // <out dir> gets index.html, app.js, lang/, icon.png and the icons the page uses.
 import { build } from "esbuild";
@@ -60,11 +62,9 @@ const page = readFileSync(join(here, "..", "app", "index.html"), "utf8");
 if (!page.includes('"app.js"')) throw new Error('index.html: no "app.js"');
 writeFileSync(join(out, "index.html"), page.replace('"app.js"', `"app.js?v=${v}"`));
 cpSync(join(integration, "brand", "icon.png"), join(out, "icon.png"));
-if (values.demo) {
-  cpSync(values.demo, join(out, "demo", "data"), { recursive: true });
-  const pictures = join(integration, "frontend");
-  if (!existsSync(pictures)) throw new Error(`no ${pictures}: run assets/build_web.py first`);
-  for (const f of readdirSync(pictures, { withFileTypes: true }))
-    if (f.isDirectory() && f.name !== "lang") cpSync(join(pictures, f.name), join(out, "demo", "static", f.name), { recursive: true });
-}
+const pictures = join(integration, "frontend");
+const themes = existsSync(pictures) ? readdirSync(pictures, { withFileTypes: true }).filter((f) => f.isDirectory() && f.name !== "lang") : [];
+if (!themes.length) throw new Error(`no pictures in ${pictures}: run assets/build_web.py first`);
+for (const f of themes) cpSync(join(pictures, f.name), join(out, "static", f.name), { recursive: true });
+if (values.demo) cpSync(values.demo, join(out, "demo", "data"), { recursive: true });
 console.log(`app built in ${out}: ${Object.keys(icons).length} icons${values.demo ? ", with the demo" : ""}`);

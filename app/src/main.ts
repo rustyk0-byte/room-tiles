@@ -82,7 +82,7 @@ void google().then((hasGoogle) => startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
-    homes: hasGoogle ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, "static") } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

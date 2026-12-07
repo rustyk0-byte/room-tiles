@@ -455,7 +455,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const base = platform.demo!;
     setHost({
       ownScreen: true,
-      staticBase: `${base}static`,
+      staticBase: "static", // (the themes' pictures beside the page: build-app.mjs)
       menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => chooseHome() }],
     });
     try {
