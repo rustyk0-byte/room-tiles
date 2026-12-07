@@ -46,6 +46,18 @@ before you put the work in.
   The key only signs test builds. A build in Android Studio uses your
   computer's own test key, which stays the same.
 
+  Google Home in the app needs Google's Home APIs SDK, which Google
+  doesn't publish: download it from
+  [Google Home Developers](https://developers.home.google.com/apis/android/sdk)
+  and unpack it into `app/home-apis-sdk/` (it starts with `com/`). Without
+  it the app is built without Google Home. For your fork's Actions: keep it
+  in a private repository `<you>/room-tiles-home-apis-sdk` as
+  `home-apis-sdk-<version>-build.tar.gz` (the `com/` folder, packed), and
+  save a read-only token for that repository as the secret
+  `HOME_APIS_SDK_TOKEN`. Signing in to a Google home also needs a Google
+  Cloud project of your own with an Android OAuth client for the app's
+  package and your test key's SHA-1.
+
 ## Another touch panel
 
 Room Tiles' firmware is one ESPHome configuration for every panel; a new

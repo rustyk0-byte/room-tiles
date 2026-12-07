@@ -49,6 +49,21 @@ jobs:
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/debug.keystore"
             echo "RT_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
           fi
+      # (Google Home in the app: Google's Home APIs SDK isn't published - a
+      # private repo holds it, read with the repo secret HOME_APIS_SDK_TOKEN;
+      # without the secret the app is built without Google Home)
+      - name: Google's Home APIs SDK
+        env:
+          TOKEN: ${{ secrets.HOME_APIS_SDK_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            git clone --quiet --depth 1 "https://x-access-token:$TOKEN@github.com/${{ github.repository_owner }}/room-tiles-home-apis-sdk" "$RUNNER_TEMP/sdk"
+            mkdir -p app/home-apis-sdk
+            tar -xzf "$RUNNER_TEMP"/sdk/home-apis-sdk-*-build.tar.gz -C app/home-apis-sdk
+            echo "with Google Home: $(ls app/home-apis-sdk/com/google/android/gms/play-services-home)"
+          else
+            echo "without Google Home (no HOME_APIS_SDK_TOKEN)"
+          fi
       - name: The app
         working-directory: app/android
         run: ./gradlew --no-daemon assembleDebug
