@@ -85,11 +85,34 @@ helps too.
 
 ## Android phones and tablets (Room Tiles app)
 
-The Android app (not released yet) needs **Android 7** or newer and
-**Android System WebView 88** or newer; **111 or newer** is recommended for
-the best experience. WebView updates come from the Play Store. If the
-device's WebView is too old, the app says so and opens the Play Store for
-it.
+The Android app is not released yet. What a phone or tablet needs depends on
+the smart home you use it with. **Check this before buying a tablet for
+Google Home.**
+
+| | Home Assistant | Google Home |
+|---|---|---|
+| Android 10 or newer | needed | needed |
+| Android (Go edition) | ✓ | ✗ |
+| Devices without Google Play (Amazon Fire tablets, for example) | ? | ✗ |
+| Also needed | The Room Tiles integration in Home Assistant | A home in the Google Home app; Google Play services up to date |
+
+**Android (Go edition)** is a lighter Android, common on low-cost phones and
+tablets with 3 GB of memory or less (store listings may count extra
+"virtual" memory, so check the edition, not the memory). Its Google Play
+services leave out what Google Home needs, even though the Google Home app
+itself works there. On a Go edition device, the app offers Home Assistant
+only. To check a device: **Settings › About** shows the Android version, with
+"(Go edition)" after it on those. In a store listing, look for "Go edition"
+in the specifications.
+
+**Older devices** (Android 9 and earlier, such as Amazon Fire tablets from
+2019-2020): the app doesn't install. Open Room Tiles in the device's web
+browser instead, on Home Assistant's own web page.
+
+**The app's web view:** Android System WebView 88 or newer; **111 or
+newer** is recommended for the best experience. WebView updates come from
+the Play Store. If the device's WebView is too old, the app says so and
+opens the Play Store for it.
 
 ## Everyday devices: any brand
 

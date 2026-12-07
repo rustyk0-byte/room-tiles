@@ -7,6 +7,8 @@
         <package android:name="com.android.webview" />
         <package android:name="com.android.chrome" />
         <package android:name="com.amazon.webview.chromium" />
+        <!-- GoogleHomePlugin.available: Google Play services on the device -->
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <application

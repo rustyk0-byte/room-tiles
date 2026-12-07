@@ -98,13 +98,21 @@ class GoogleHomePlugin : Plugin() {
 
     private fun fail(call: PluginCall, e: Throwable) = call.reject(e.message ?: e.javaClass.simpleName)
 
-    /** {available}: Google Home can work here. Android Go edition's Play
-     *  services has no Home APIs ("Home.Permissions.API is not available on
-     *  this device") - Go devices are the low-RAM ones. */
+    /** {available}: Google Home can work here: Google Play services is on
+     *  the device (not on Amazon Fire tablets, for example), and it isn't
+     *  Android Go edition - its Play services has no Home APIs
+     *  ("Home.Permissions.API is not available on this device"); Go devices
+     *  are the low-RAM ones. (docs/SUPPORTED.md says this for users.) */
     @PluginMethod
     fun available(call: PluginCall) {
         val am = context.getSystemService(ActivityManager::class.java)
-        call.resolve(JSObject().put("available", am?.isLowRamDevice != true))
+        val play = try {
+            context.packageManager.getPackageInfo("com.google.android.gms", 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        call.resolve(JSObject().put("available", play && am?.isLowRamDevice != true))
     }
 
     /** {granted}: the user let the app see a home already. */

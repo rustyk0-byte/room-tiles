@@ -3,7 +3,9 @@
 The Room Tiles dashboard as an app of its own, built with
 [Capacitor](https://capacitorjs.com/). It works with Home Assistant (with
 the Room Tiles integration installed) and, on Android, with Google Home.
-Not released yet: these are test builds.
+Not released yet: these are test builds. It needs Android 10 or newer;
+Google Home also needs full Android (not Go edition) with Google Play - see
+[Supported devices](../docs/SUPPORTED.md#android-phones-and-tablets-room-tiles-app).
 
 The app's page is the dashboard from `frontend/` plus `src/main.ts` (the
 phone's side: sign-in storage, the browser tab for Home Assistant's login,

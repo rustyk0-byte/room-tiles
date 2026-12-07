@@ -1554,6 +1554,12 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   cloud) - whenever it connects or reconnects; connected away, it keeps
   checking whether HA takes the sign-in at home again. The app fills the
   whole screen, so the HA-only screen controls go (`Host.ownScreen`).
+- **Android version:** 10 or newer (minSdk 29 - Google's Home APIs need it;
+  one minimum for every smart home, so the app is one build). Google Home
+  also needs full Android with Google Play: Android (Go edition) has Play
+  services without the Home APIs, so the app doesn't offer Google Home there
+  (`GoogleHomePlugin.available`: a low-RAM device). Older devices use the
+  dashboard in a browser. (docs/SUPPORTED.md says this for users.)
 - **Android WebView:** version 88 is the minimum; 111 or newer is
   recommended for the best experience. Before the page loads, the app checks
   the WebView in use (`WebViewCheck.java`, `MIN_WEBVIEW`); missing, turned
