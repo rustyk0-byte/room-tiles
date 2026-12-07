@@ -24,6 +24,9 @@
     .screen button.primary { border: 0; background: #4b9ef3; color: #fff; }
     .screen button.secondary { border: 1px solid #555; background: transparent; color: inherit; }
     .screen .text { margin: 0; font-size: 18px; }
+    /* the icon with the app's name under it (never translated) */
+    .brand { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .brand h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: 0.01em; }
     .problem { color: #ff6b6b; min-height: 1.2em; }
     .hint { max-width: 420px; color: #aaa; font-size: 15px; }
     .screen :disabled { opacity: 0.45; }
@@ -45,13 +48,19 @@
     </div>
   </div>
   <div id="app-choose" class="screen" data-screen hidden>
-    <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+    <div class="brand">
+      <img src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+      <h1>Room Tiles</h1>
+    </div>
     <p class="text" data-t="app.choose_home"></p>
     <div class="homes"></div>
     <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
   </div>
   <form id="app-connect" class="screen" data-screen hidden>
-    <img class="brand" src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+    <div class="brand">
+      <img src="icon.png" alt="" width="72" height="72" onerror="this.remove()">
+      <h1>Room Tiles</h1>
+    </div>
     <label for="app-url" data-t="app.address"></label>
     <input id="app-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
       placeholder="http://homeassistant.local:8123" required>
