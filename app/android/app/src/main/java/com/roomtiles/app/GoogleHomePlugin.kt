@@ -1,0 +1,291 @@
+package com.roomtiles.app
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import com.getcapacitor.JSArray
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.google.home.ConnectivityState
+import com.google.home.DeviceType
+import com.google.home.FactoryRegistry
+import com.google.home.Home
+import com.google.home.HomeClient
+import com.google.home.HomeConfig
+import com.google.home.HomeDevice
+import com.google.home.PermissionsResultStatus
+import com.google.home.PermissionsState
+import com.google.home.Trait
+import com.google.home.matter.standard.ColorControl
+import com.google.home.matter.standard.ColorControlTrait
+import com.google.home.matter.standard.ColorTemperatureLightDevice
+import com.google.home.matter.standard.DimmableLightDevice
+import com.google.home.matter.standard.DimmablePlugInUnitDevice
+import com.google.home.matter.standard.DoorLock
+import com.google.home.matter.standard.DoorLockDevice
+import com.google.home.matter.standard.DoorLockTrait
+import com.google.home.matter.standard.ExtendedColorLightDevice
+import com.google.home.matter.standard.FanControl
+import com.google.home.matter.standard.FanDevice
+import com.google.home.matter.standard.LevelControl
+import com.google.home.matter.standard.LevelControlTrait
+import com.google.home.matter.standard.OnOff
+import com.google.home.matter.standard.OnOffLightDevice
+import com.google.home.matter.standard.OnOffLightSwitchDevice
+import com.google.home.matter.standard.OnOffPluginUnitDevice
+import com.google.home.matter.standard.Thermostat
+import com.google.home.matter.standard.ThermostatDevice
+import com.google.home.matter.standard.ThermostatTrait
+import com.google.home.matter.standard.WindowCovering
+import com.google.home.matter.standard.WindowCoveringDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+
+/**
+ * A Google home (the Google Home APIs) for the app's page: the home as plain
+ * data - its rooms, and each device's Matter traits in Matter's own units -
+ * then every change to a device, and commands back. The page turns it into
+ * the dashboard's HA-shaped home (frontend/src/host/google-home.ts: the JSON
+ * here is its GoogleHome / GoogleDevice / GoogleCommand - keep them alike).
+ */
+@CapacitorPlugin(name = "GoogleHome")
+class GoogleHomePlugin : Plugin() {
+
+    companion object {
+        /** The device types and traits Room Tiles reads (others aren't handed over at all). */
+        private val registry = FactoryRegistry(
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat),
+            types = listOf(
+                OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
+                OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
+                FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
+            ),
+        )
+
+        @Volatile private var client: HomeClient? = null
+
+        /** One Home client for the app (the Home APIs allow one at a time). */
+        fun client(context: Context): HomeClient =
+            client ?: synchronized(this) {
+                client ?: Home.getClient(
+                    context.applicationContext,
+                    HomeConfig(coroutineContext = Dispatchers.IO, factoryRegistry = registry),
+                ).also { client = it }
+            }
+
+        /** Google's permission screen needs the activity, before it starts (MainActivity.onCreate). */
+        @JvmStatic
+        fun register(activity: ComponentActivity) {
+            client(activity).registerActivityResultCallerForPermissions(activity)
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watching: List<Job> = emptyList()
+    private val devices = mutableMapOf<String, HomeDevice>()
+
+    private fun home() = client(context)
+
+    private fun fail(call: PluginCall, e: Throwable) = call.reject(e.message ?: e.javaClass.simpleName)
+
+    /** {granted}: the user let the app see a home already. */
+    @PluginMethod
+    fun state(call: PluginCall) {
+        scope.launch {
+            try {
+                val s = withTimeout(10_000) { home().hasPermissions().first { it != PermissionsState.PERMISSIONS_STATE_UNINITIALIZED } }
+                call.resolve(JSObject().put("granted", s == PermissionsState.GRANTED))
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** Google's own screens: the account, then the home to share. {granted} */
+    @PluginMethod
+    fun setUp(call: PluginCall) {
+        scope.launch {
+            try {
+                val r = home().requestPermissions()
+                call.resolve(JSObject().put("granted", r.status == PermissionsResultStatus.SUCCESS).put("problem", r.errorMessage ?: ""))
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** The home: {structure, rooms, devices} (GoogleHome). */
+    @PluginMethod
+    fun read(call: PluginCall) {
+        scope.launch {
+            try {
+                val structure = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }.first()
+                val rooms = JSArray()
+                for (r in structure.rooms().first()) rooms.put(JSObject().put("id", r.id.id).put("name", r.name))
+                val list = JSArray()
+                devices.clear()
+                for (d in home().devices().first()) {
+                    devices[d.id.id] = d
+                    list.put(deviceJson(d, d.types().first()))
+                }
+                call.resolve(
+                    JSObject()
+                        .put("structure", JSObject().put("id", structure.id.id).put("name", structure.name))
+                        .put("rooms", rooms)
+                        .put("devices", list),
+                )
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** Each device's changes, as "change" events with the whole device (after read). */
+    @PluginMethod
+    fun watch(call: PluginCall) {
+        watching.forEach { it.cancel() }
+        watching = devices.values.map { d ->
+            scope.launch {
+                try {
+                    d.types().collect { types -> notifyListeners("change", deviceJson(d, types)) }
+                } catch (_: Throwable) {}
+            }
+        }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun stop(call: PluginCall) {
+        watching.forEach { it.cancel() }
+        watching = emptyList()
+        call.resolve()
+    }
+
+    /** {device, cmd: GoogleCommand} */
+    @PluginMethod
+    fun command(call: PluginCall) {
+        val d = devices[call.getString("device") ?: ""] ?: return call.reject("no such device")
+        val cmd = call.getObject("cmd") ?: return call.reject("no command")
+        scope.launch {
+            try {
+                val traits = d.types().first().flatMap { it.traits() }
+                when (cmd.getString("trait")) {
+                    "onOff" -> traits.filterIsInstance<OnOff>().first().let { if (cmd.getBoolean("on")) it.on() else it.off() }
+                    "level" -> traits.filterIsInstance<LevelControl>().first().moveToLevelWithOnOff(
+                        level = cmd.getInt("level").coerceIn(1, 254).toUByte(),
+                        transitionTime = null,
+                        optionsMask = LevelControlTrait.OptionsBitmap(),
+                        optionsOverride = LevelControlTrait.OptionsBitmap(),
+                    )
+                    "color" -> traits.filterIsInstance<ColorControl>().first().let { c ->
+                        if (cmd.has("mireds")) c.moveToColorTemperature(
+                            colorTemperatureMireds = cmd.getInt("mireds").toUShort(),
+                            transitionTime = 0u,
+                            optionsMask = ColorControlTrait.OptionsBitmap(),
+                            optionsOverride = ColorControlTrait.OptionsBitmap(),
+                        ) else c.moveToHueAndSaturation(
+                            hue = cmd.getInt("hue").coerceIn(0, 254).toUByte(),
+                            saturation = cmd.getInt("saturation").coerceIn(0, 254).toUByte(),
+                            transitionTime = 0u,
+                            optionsMask = ColorControlTrait.OptionsBitmap(),
+                            optionsOverride = ColorControlTrait.OptionsBitmap(),
+                        )
+                    }
+                    "fan" -> traits.filterIsInstance<FanControl>().first().update { setPercentSetting(cmd.getInt("percent").coerceIn(0, 100).toUByte()) }
+                    "covering" -> traits.filterIsInstance<WindowCovering>().first().goToLiftPercentage(cmd.getInt("lift100ths").coerceIn(0, 10000).toUShort())
+                    "lock" -> traits.filterIsInstance<DoorLock>().first().let { if (cmd.getBoolean("locked")) it.lockDoor() else it.unlockDoor() }
+                    "thermostat" -> traits.filterIsInstance<Thermostat>().first().update {
+                        cmd.getString("mode")?.let { m -> systemModes[m]?.let { setSystemMode(it) } }
+                        if (cmd.has("heat")) setOccupiedHeatingSetpoint(cmd.getInt("heat").toShort())
+                        if (cmd.has("cool")) setOccupiedCoolingSetpoint(cmd.getInt("cool").toShort())
+                    }
+                    else -> return@launch call.reject("unknown command")
+                }
+                call.resolve()
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** The names the page knows (google-home.ts DOMAIN); another type: its own name, for diagnosis. */
+    private val typeNames: Map<Any, String> = mapOf(
+        OnOffLightDevice to "OnOffLight",
+        DimmableLightDevice to "DimmableLight",
+        ColorTemperatureLightDevice to "ColorTemperatureLight",
+        ExtendedColorLightDevice to "ExtendedColorLight",
+        OnOffPluginUnitDevice to "OnOffPlugInUnit",
+        DimmablePlugInUnitDevice to "DimmablePlugInUnit",
+        OnOffLightSwitchDevice to "OnOffLightSwitch",
+        FanDevice to "Fan",
+        WindowCoveringDevice to "WindowCovering",
+        DoorLockDevice to "DoorLock",
+        ThermostatDevice to "Thermostat",
+    )
+
+    private val systemModes = mapOf(
+        "off" to ThermostatTrait.SystemModeEnum.Off,
+        "heat" to ThermostatTrait.SystemModeEnum.Heat,
+        "cool" to ThermostatTrait.SystemModeEnum.Cool,
+        "auto" to ThermostatTrait.SystemModeEnum.Auto,
+    )
+
+    /** A device as GoogleDevice JSON: its primary type's name and the traits Room Tiles reads. */
+    private fun deviceJson(d: HomeDevice, types: Set<DeviceType>): JSObject {
+        val primary = types.firstOrNull { it.metadata.isPrimaryType } ?: types.firstOrNull()
+        val traits: List<Trait> = types.flatMap { it.traits() }
+        val t = JSObject()
+        traits.filterIsInstance<OnOff>().firstOrNull()?.onOff?.let { t.put("onOff", JSObject().put("on", it)) }
+        traits.filterIsInstance<LevelControl>().firstOrNull()?.currentLevel?.let { t.put("level", JSObject().put("level", it.toInt())) }
+        traits.filterIsInstance<ColorControl>().firstOrNull()?.let { c ->
+            val o = JSObject()
+            // (the mode's name: hue/saturation, x/y or temperature - by its words, whatever the enum calls it)
+            val mode = c.colorMode?.toString()?.lowercase() ?: ""
+            o.put("mode", if (mode.contains("temperature")) "ct" else "hs")
+            c.colorTemperatureMireds?.let { o.put("mireds", it.toInt()) }
+            c.colorTempPhysicalMinMireds?.let { o.put("minMireds", it.toInt()) }
+            c.colorTempPhysicalMaxMireds?.let { o.put("maxMireds", it.toInt()) }
+            c.currentHue?.let { o.put("hue", it.toInt()) }
+            c.currentSaturation?.let { o.put("saturation", it.toInt()) }
+            t.put("color", o)
+        }
+        traits.filterIsInstance<FanControl>().firstOrNull()?.let { f ->
+            val o = JSObject().put("percent", (f.percentSetting ?: f.percentCurrent)?.toInt() ?: 0)
+            f.speedMax?.let { o.put("speeds", it.toInt()) }
+            t.put("fan", o)
+        }
+        traits.filterIsInstance<WindowCovering>().firstOrNull()?.let { w ->
+            val lift = w.currentPositionLiftPercent100ths?.toInt() ?: w.currentPositionLiftPercentage?.let { it.toInt() * 100 }
+            if (lift != null) t.put("covering", JSObject().put("lift100ths", lift))
+        }
+        traits.filterIsInstance<DoorLock>().firstOrNull()?.let { l ->
+            val s = when (l.lockState) {
+                DoorLockTrait.DlLockState.Locked -> "locked"
+                DoorLockTrait.DlLockState.Unlocked, DoorLockTrait.DlLockState.Unlatched -> "unlocked"
+                null -> "unknown"
+                else -> "jammed"
+            }
+            t.put("lock", JSObject().put("state", s))
+        }
+        traits.filterIsInstance<Thermostat>().firstOrNull()?.let { th ->
+            val o = JSObject().put("mode", th.systemMode?.toString()?.lowercase()?.let { m -> systemModes.keys.firstOrNull { m.contains(it) } } ?: "off")
+            th.localTemperature?.let { o.put("current", it.toInt()) }
+            th.occupiedHeatingSetpoint?.let { o.put("heat", it.toInt()) }
+            th.occupiedCoolingSetpoint?.let { o.put("cool", it.toInt()) }
+            t.put("thermostat", o)
+        }
+        val online = d.sourceConnectivity.connectivityState != ConnectivityState.OFFLINE
+        return JSObject()
+            .put("id", d.id.id)
+            .put("name", d.name)
+            .put("roomId", d.roomId?.id)
+            .put("type", primary?.let { p -> typeNames[p.factory] ?: p.factory.toString() } ?: "")
+            .put("online", online)
+            .put("traits", t)
+    }
+
+    override fun handleOnDestroy() {
+        scope.cancel()
+        super.handleOnDestroy()
+    }
+}

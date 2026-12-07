@@ -13,8 +13,9 @@
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { startApp, type ScreenMode } from "../../frontend/src/app/app";
+import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
 import { APP_LINK, CLIENT_ID } from "./ids";
 
@@ -22,6 +23,8 @@ declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
 declare const APP_DEMO: string; // the demo beside the page ("": none - build-app.mjs --demo)
 
 const TabletMode = registerPlugin<{ set(mode: ScreenMode): Promise<void> }>("TabletMode");
+// a Google home (Android: the Google Home APIs - android/.../GoogleHomePlugin.kt)
+const GoogleHome = registerPlugin<GooglePlugin>("GoogleHome");
 let screen: ScreenMode | undefined;
 // (back in front - after HA's login tab, another app: Android may have shown the bars again)
 void App.addListener("resume", () => void (screen && TabletMode.set(screen).catch(() => {})));
@@ -73,6 +76,7 @@ void startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
+    homes: Capacitor.getPlatform() === "android" ? { google: googleSource(GoogleHome, `${APP_DEMO}static`) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

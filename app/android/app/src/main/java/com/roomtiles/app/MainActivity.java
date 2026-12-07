@@ -11,7 +11,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TabletModePlugin.class); // (the app's own: before the bridge starts)
+        registerPlugin(GoogleHomePlugin.class);
         super.onCreate(savedInstanceState);
+        // (Google's permission screen: registered before the activity starts)
+        GoogleHomePlugin.register(this);
         // (no WebView at all: Capacitor stops before load() - its own English
         // screen; ours instead)
         if (getBridge() == null && webViewProblem == WebViewCheck.Problem.NONE) {
