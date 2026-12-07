@@ -26,14 +26,17 @@ def ha_areas_and_floors(hass: HomeAssistant) -> tuple[list[AreaInfo], list[Floor
         FloorInfo(id=f.floor_id, name=f.name, level=f.level)
         for f in fr.async_get(hass).async_list_floors()
     ]
-    areas = sorted(
-        (
-            AreaInfo(id=a.id, name=a.name, floor=a.floor_id)
-            for a in ar.async_get(hass).async_list_areas()
-        ),
-        key=lambda a: (a.floor or "￿", a.name.lower()),
-    )
+    areas = area_order([AreaInfo(id=a.id, name=a.name, floor=a.floor_id) for a in ar.async_get(hass).async_list_areas()])
     return areas, floors
+
+
+# MIRRORED: frontend/src/core/boards.ts areaOrder - a change here must be made
+# there too (tests/vectors/boards.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - boards.ts. (Apple
+# Home: boards.ts too, once it comes.)
+def area_order(areas: list[AreaInfo]) -> list[AreaInfo]:
+    """Areas in Room Tiles' order: by floor (none last), then by name."""
+    return sorted(areas, key=lambda a: (a.floor or "\uffff", a.name.lower()))
 
 
 def sync_areas(

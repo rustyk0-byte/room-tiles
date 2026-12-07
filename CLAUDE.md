@@ -12,7 +12,9 @@ The ones most easily missed:
   it with `# (not a file)` on real file access.
 - **Only Room Tiles' own secrets**; services that touch files admin-only and
   inside `room_tiles_backups/`.
-- **MIRRORED** logic changes on both sides (panel firmware and dashboard).
+- **MIRRORED** logic changes on both sides (integration, dashboard / apps, panel
+  firmware). Shared cases in `tests/vectors/`: regenerate with
+  `UPDATE_VECTORS=1 pytest tests/test_*_vectors.py`, then run both test suites.
 - User-facing text from the wording files, US English, short and friendly. English
   names the thing instead of an unclear "it"; other languages use their usual style
   for instructions and formal address (CONTRIBUTING.md "Say what you mean").

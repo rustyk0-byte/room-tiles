@@ -19,6 +19,11 @@ from .const import (
     KIND_VACUUM,
 )
 
+# MIRRORED: frontend/src/core/kinds.ts inferKind - a change here must be made
+# there too, and the other way round. Both are checked against the same
+# cases: tests/vectors/boards.json (tests/test_board_vectors.py, read by
+# boards.test.ts). Who uses each side: Home Assistant - this integration; the
+# app's Google Home - kinds.ts. (Apple Home: kinds.ts too, once it comes.)
 COLOR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww", "color_temp"}
 
 

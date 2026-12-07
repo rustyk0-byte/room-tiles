@@ -127,6 +127,14 @@ read it live and change it through the same actions.
   cases in `tests/vectors/`). What needs memory - Done until unloaded,
   Waiting for the dryer, a smart plug's power over time - is
   `appliance_unit.py`, in the integration only.
+- **A new home's starting data, the same everywhere:** the automatic boards
+  (`defaults.py`), tile kinds (`kinds.py`), short names (`shortnames.py`)
+  and room order (`sync.py`) are the integration's for Home Assistant; the
+  apps make a Google Home's (and, later, an Apple Home's) data with twins of
+  them (`frontend/src/core/boards.ts`, `kinds.ts`, `short-name.ts`). Both
+  sides pass the same cases (`tests/vectors/boards.json`, written by
+  `tests/test_board_vectors.py`), so a home gets the same boards and names
+  whichever smart home it is.
 
 ## Derived sensors are Room Tiles' job (no template YAML)
 
@@ -336,9 +344,11 @@ and tile. Room Tiles must do all of this itself, behind the scenes:
   (firmware words.cpp, filled in by the state hub) render them from the same
   wording files; the panels' string packs carry the wording too. The text
   stays for older panels and other cards.
-- **Logic mirrored between the dashboard and the panels is marked** on both
-  sides with a `MIRRORED:` comment naming the other side - a change to one
-  must be made to the other (and `grep -rn MIRRORED` lists them all).
+- **Logic mirrored between the integration, the dashboard / apps and the
+  panels is marked** on both sides with a `MIRRORED:` comment naming the
+  other side - a change to one must be made to the other (and
+  `grep -rn MIRRORED` lists them all). Where shared cases exist
+  (`tests/vectors/`), regenerate them from the Python and run both test suites.
 - Existing hand-made sensors keep working: a tile can still point at any sensor
   whose `tile` attribute follows the documented contract (the escape hatch).
 

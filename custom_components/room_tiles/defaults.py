@@ -55,6 +55,8 @@ from .const import (
     KIND_SWITCH,
     KIND_VACUUM,
     KIND_WATER,
+    LAYOUT_5X2,
+    LAYOUT_6X3,
     LAYOUTS,
 )
 from .kinds import infer_kind
@@ -63,6 +65,14 @@ from .model import Area, Photo, PhotoTile, RoomTilesData, Tile
 from .pool import switch_body, switch_keys, switch_name, switch_uid, tile_name
 from .source_device import appliance_source, pool_source, robot_source
 
+# MIRRORED: frontend/src/core/boards.ts (ORDER, TILE_DOMAINS, SHARES, PLACES,
+# share, pick, board_order, board_items, default_board, start_layout, and
+# tile_item's rule for what can be on a board) - a change here must be made
+# there too, and the other way round. Both are checked against the same
+# cases: tests/vectors/boards.json (written by tests/test_board_vectors.py,
+# read by boards.test.ts).
+# Who uses each side: Home Assistant - this integration; the app's Google
+# Home - boards.ts. (Apple Home: boards.ts too, once it comes.)
 ORDER = [
     KIND_WATER,
     KIND_APPLIANCE,
@@ -230,6 +240,7 @@ def _full_name(hass: HomeAssistant, e: er.RegistryEntry) -> str:
     return (st and st.attributes.get("friendly_name")) or e.name or e.original_name or e.entity_id
 
 
+# MIRRORED (what every smart home has of it): frontend/src/core/boards.ts tileItem
 def tile_item(
     hass: HomeAssistant,
     data: RoomTilesData,
@@ -333,6 +344,11 @@ def board_items(first: Item | None, items: list[Item], count: int, photo: bool =
     area's name; a Map tile is placed by hand.)"""
     slots = count - (1 if first else 0) - (1 if photo else 0)
     return ([first] if first else []) + pick(items, slots)
+
+
+def start_layout(first: Item | None, items: list[Item], photo: bool = False) -> str:
+    """The layout an area starts on: 6x3 when 5x2 can't hold all of it."""
+    return LAYOUT_5X2 if (1 if first else 0) + len(items) + (1 if photo else 0) <= LAYOUTS[LAYOUT_5X2] else LAYOUT_6X3
 
 
 def default_board(first: Item | None, items: list[Item], count: int, photo: bool = False) -> list[Tile]:
@@ -448,7 +464,7 @@ def place_new(hass: HomeAssistant, data: RoomTilesData, new: list[tuple[Item, st
         first, items = _area_items(hass, data, area, _ctx(hass, data, found), extra)
         if not area.edited:
             # still all automatic: it starts on 6x3 when 5x2 can't hold it now
-            area.layout = "5x2" if (1 if first else 0) + len(items) <= LAYOUTS["5x2"] else "6x3"
+            area.layout = start_layout(first, items)
         for layout in LAYOUTS:
             if layout not in area.edited:
                 sections |= _fill(hass, data, area, layout, first, items)
@@ -480,7 +496,7 @@ def auto_board(
         if not area.edited:
             # every board automatic: it starts on 6x3 when 5x2 can't hold all of it
             photo = 1 if first_photo(data, area) else 0
-            area.layout = "5x2" if (1 if first else 0) + len(items) + photo <= LAYOUTS["5x2"] else "6x3"
+            area.layout = start_layout(first, items, bool(photo))
     return sections
 
 
@@ -513,8 +529,7 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
                 sections |= place_photo(data, area, layout, first, items)
         if placed and area.layout is None:
             # it starts on 6x3 when 5x2 can't hold all of it
-            fits = (1 if first else 0) + len(items) + (1 if photo else 0) <= LAYOUTS["5x2"]
-            area.layout = "5x2" if fits else "6x3"
+            area.layout = start_layout(first, items, photo)
         for eid, kind, name, _ in placed.values():
             sections.update(ops.catalog_add(data, eid, kind, name)[0])
         sections.update(place_marker(hass, data, area))

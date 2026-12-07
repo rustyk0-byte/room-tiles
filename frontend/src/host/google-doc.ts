@@ -1,68 +1,66 @@
 // Room Tiles' data for a Google home, made in the app (there is no HA
-// integration to keep it). FIRST STEP ONLY: one board per room with its
-// devices in Google's order, every device in the catalog, no maps or photos,
-// nothing saved - enough to try a Google home. Next (porting plan G2/G4): the
-// integration's own rules (defaults.py: board order, area lights, short
-// names) ported with test vectors from the Python, and the document kept and
-// edited in the app.
+// integration to keep it). A new home's starting data by the integration's
+// own rules (core/boards.ts, core/kinds.ts, core/short-name.ts - each a
+// MIRRORED twin of the Python, checked against the same cases): rooms in
+// Room Tiles' order, automatic boards, short names, the catalog. Not yet
+// (porting plan G4): the document kept and edited in the app, maps, photos.
 
-import { PAYLOAD_SCHEMA, type Area, type CatalogEntry, type FeedMessage, type HomeAssistant, type RoomTilesDoc, type TileKind } from "../types";
+import { areaOrder, boardItems, boardOrder, defaultBoard, LAYOUTS, startLayout, tileItem, type Item } from "../core/boards";
+import { suggest } from "../core/short-name";
+import { language } from "../i18n";
+import { PAYLOAD_SCHEMA, type Area, type CatalogEntry, type FeedMessage, type HomeAssistant, type Layout, type RoomTilesDoc } from "../types";
 
-const LAYOUT_SIZE = { "5x2": 10, "6x3": 18 } as const;
-const MAX_SHORT_NAME = 15; // (const.py)
 
-// MIRRORED: custom_components/room_tiles/kinds.py infer_kind - a change here must be made there too.
-const COLOR_MODES = new Set(["hs", "xy", "rgb", "rgbw", "rgbww", "color_temp"]);
-/** The tile kind for an entity (undefined: Room Tiles has no tile for it). */
-export function inferKind(entityId: string, attrs: Record<string, any> = {}): TileKind | undefined {
-  const domain = entityId.split(".", 1)[0];
-  if (domain === "light") {
-    const modes: string[] = attrs.supported_color_modes ?? [];
-    if (modes.some((m) => COLOR_MODES.has(m))) return "color_light";
-    return modes.includes("brightness") ? "dimmable_light" : "onoff_light";
-  }
-  return ({ switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script" } as Record<string, TileKind>)[domain];
-}
-
-/** The starting data for a Google home (already shaped as HA: google-home.ts). */
-export function starterDoc(hass: HomeAssistant): RoomTilesDoc {
-  const entries: CatalogEntry[] = [];
-  const inRoom = new Map<string, string[]>();
+/** The starting data for a Google home (already shaped as HA: google-home.ts).
+ *  `lang`: the language short names are suggested in (Home Assistant: its
+ *  own language; here: the app's). */
+export function starterDoc(hass: HomeAssistant, lang = language()): RoomTilesDoc {
+  // each room's tiles (defaults.py area_tiles: the entity's own room, else its device's)
+  const inRoom = new Map<string, Item[]>();
   for (const [id, e] of Object.entries(hass.entities ?? {})) {
-    const kind = inferKind(id, hass.states[id]?.attributes);
-    if (!kind) continue;
-    const name = hass.states[id]?.attributes?.friendly_name ?? id;
-    entries.push({ entity: id, kind, short_name: name.slice(0, MAX_SHORT_NAME).trim(), review: name.length > MAX_SHORT_NAME, auto: true });
-    const room = (e.device_id && hass.devices?.[e.device_id]?.area_id) || e.area_id;
-    if (room) inRoom.set(room, [...(inRoom.get(room) ?? []), id]);
+    const attrs = hass.states[id]?.attributes;
+    const it = tileItem(id, attrs, attrs?.friendly_name || id);
+    const room = e.area_id || (e.device_id && hass.devices?.[e.device_id]?.area_id);
+    if (it && room) inRoom.set(room, [...(inRoom.get(room) ?? []), it]);
   }
-  const kindOf = new Map(entries.map((e) => [e.entity, e.kind]));
-  const areas: Area[] = Object.values(hass.areas ?? {})
-    .filter((a) => inRoom.has(a.area_id))
-    .map((a) => {
-      const ids = inRoom.get(a.area_id)!;
-      const board = (n: number) => Array.from({ length: n }, (_, i) => (ids[i] ? { entity: ids[i], kind: kindOf.get(ids[i])! } : null));
-      return {
-        id: a.area_id,
-        name: a.name,
-        floor: null,
-        short_name: a.name.slice(0, MAX_SHORT_NAME).trim(),
-        review: false,
-        hidden: false,
-        lights: null,
-        lights_exclude: [],
-        light_entity: false,
-        layout: null,
-        edited: [],
-        tiles: { "5x2": board(LAYOUT_SIZE["5x2"]), "6x3": board(LAYOUT_SIZE["6x3"]) },
-      } as Area;
-    });
+  // (defaults.py fill_defaults: what's on a board joins the catalog)
+  const catalog = new Map<string, CatalogEntry>();
+  const rooms = areaOrder(Object.values(hass.areas ?? {}).map((a) => ({ id: a.area_id, name: a.name, floor: (a as { floor_id?: string | null }).floor_id ?? null })));
+  const areas: Area[] = rooms.map((a) => {
+    const items = boardOrder(inRoom.get(a.id) ?? []);
+    const tiles = {} as Record<Layout, ReturnType<typeof defaultBoard>>;
+    for (const [layout, count] of Object.entries(LAYOUTS) as [Layout, number][]) {
+      tiles[layout] = defaultBoard(null, items, count);
+      for (const [entity, kind, full] of boardItems(null, items, count)) {
+        if (catalog.has(entity)) continue;
+        const [short_name, review] = suggest(full, lang);
+        catalog.set(entity, { entity, kind, short_name, review, auto: false });
+      }
+    }
+    const [short_name, review] = suggest(a.name, lang);
+    return {
+      id: a.id,
+      name: a.name,
+      floor: a.floor,
+      short_name,
+      review,
+      // Home Assistant: the areas the user ticks at setup. Here, until the
+      // app asks: the rooms with something Room Tiles can show.
+      hidden: !items.length,
+      lights: null,
+      lights_exclude: [],
+      light_entity: false, // (no "<Area> Lights" light outside Home Assistant)
+      layout: items.length ? startLayout(null, items) : null,
+      edited: [],
+      tiles,
+    };
+  });
   return {
     areas,
     maps: [],
     markers: [],
     photos: [],
-    catalog: { entries, hidden: [] },
+    catalog: { entries: [...catalog.values()], hidden: [] },
     settings: { auto_add_areas: false },
     area_lights: {},
   };

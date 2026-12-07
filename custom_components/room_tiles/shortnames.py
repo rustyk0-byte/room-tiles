@@ -13,6 +13,14 @@ import unicodedata
 from pathlib import Path
 from dataclasses import dataclass
 
+# MIRRORED: frontend/src/core/short-name.ts (suggest, fits, width_px,
+# capitalise, rules_for, abbreviations; fontwidths.py as its ROBOTO_400) - a
+# change here must be made there too, and the other way round. Both are
+# checked against the same cases: tests/vectors/boards.json (written by
+# tests/test_board_vectors.py, read by boards.test.ts). The language files
+# (shortening/<lang>.json) are read by both as they are.
+# Who uses each side: Home Assistant - this integration; the app's Google
+# Home - short-name.ts. (Apple Home: short-name.ts too, once it comes.)
 from .const import MAX_SHORT_NAME
 from .fontwidths import DEFAULT_WIDTH, ROBOTO_400
 
