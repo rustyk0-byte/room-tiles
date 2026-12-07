@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app's page background (app/index.html): also behind Android's
+         status bar and bottom bar, whose icons are white (SystemBars DARK) -->
+    <color name="page">#111111</color>
+</resources>
