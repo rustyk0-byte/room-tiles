@@ -1163,6 +1163,7 @@
     "screen.restart_bar": "Restart Home Assistant to finish updating Room Tiles.",
     "screen.restart_title": "Restart Home Assistant?",
     "screen.restarting": "Restarting Home Assistant…",
+    "screen.update_ha": "Update Room Tiles in Home Assistant",
     "screen.updated": "Room Tiles was updated",
     "screen.updated_bar": "Room Tiles was updated.",
     "short.accept_all": "Accept all",

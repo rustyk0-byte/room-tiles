@@ -50,6 +50,10 @@ export interface AppPlatform {
   /** a wall or desk tablet: the screen kept on, the phone's bars hidden (an
    *  app; a browser can't keep either) */
   screen?(mode: ScreenMode): void;
+  /** a phone's Back (Android): `handler` decides; `leave` - nothing left to
+   *  go back to: the app goes to the background, as any app's would */
+  onBack?(handler: () => void): void;
+  leave?(): void;
   /** the smart homes besides HA this platform has a source for */
   homes?: Partial<Record<OtherHome, HomeSource>>;
 }
@@ -91,6 +95,10 @@ export interface ScreenMode {
 
 const ADDRESSES = "room-tiles:ha-addresses";
 const SCREEN = "room-tiles:app-screen";
+/** The oldest Room Tiles in HA the app works with (older: "Update Room Tiles
+ *  in Home Assistant"). Raise it when the app starts asking HA for something
+ *  new. 0.1.14: photos at the sizes the screen needs (?fit=, size=tile). */
+const NEEDS_ROOM_TILES = "0.1.14";
 const HOME = "room-tiles:app-home"; // (the smart home chosen - another than HA: its source)
 
 function load<T>(key: string): T | null {
@@ -109,7 +117,7 @@ function keep(key: string, value: unknown): void {
   }
 }
 
-type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean };
+type Panel = HTMLElement & { hass?: HomeAssistant; narrow?: boolean; back?(): boolean };
 
 /** The addresses a new HA has on its home network: HA's own port first,
  *  then the web's usual one (HA set up there) - the first that answers fills
@@ -165,7 +173,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   let other: { close(): void } | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
-  const show = (id: "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root") => {
+  type ScreenId = "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root";
+  let current: ScreenId = "app-status";
+  const show = (id: ScreenId) => {
+    current = id;
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
   /** A word while waiting; a problem: Try again, and Back (away from it). */
@@ -261,6 +272,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const ha = () => auth.data.hassUrl; // (the address answering now)
     setHost({
       ownScreen: true,
+      needsRoomTiles: NEEDS_ROOM_TILES,
       get staticBase() {
         return `${ha()}/room_tiles_frontend`; // (the integration's pictures, as HA serves them)
       },
@@ -406,6 +418,16 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       chooseHome();
     }
   };
+
+  // Back: the dashboard closes what's open; the page's own screens go back a
+  // step; nothing left: the app leaves
+  platform.onBack?.(() => {
+    if (current === "app-root" && panel?.back?.()) return;
+    if (current === "app-addresses") return show("app-root");
+    if (current === "app-connect") return chooseHome();
+    if (current === "app-status" && !giveUp.hidden) return giveUp.click();
+    platform.leave?.();
+  });
 
   say(t("panel.connecting"));
   const chosen = load<HomeKind>(HOME);

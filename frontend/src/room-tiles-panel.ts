@@ -5,7 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { feature, featureDoc, host, staticBase } from "./host/host";
+import { feature, featureDoc, haTooOld, host, staticBase } from "./host/host";
 import {
   LAYOUT_COLUMNS,
   PAYLOAD_SCHEMA,
@@ -43,6 +43,7 @@ import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
 import "./area-settings";
+import { closeTopmost, closeView } from "./back";
 import { areaPhotos, freePhotoName, photoMap, photosFull } from "./photos";
 import "./panels-page";
 import "./short-names";
@@ -115,6 +116,7 @@ declare const BUILD_ID: string;
 const STORE_AREA = "room-tiles:area";
 const POPUP_MAX = 6; // a marker's pop-up row shows at most this many groups, and as many scenes
 const UPDATED = "updated"; // _error: the integration sends newer data than this page reads
+const HA_TOO_OLD = "ha-too-old"; // _error: HA's Room Tiles is older than this page's code (an app) - host.ts haTooOld
 const RUN_FLASH_MS = 1500; // a scene / script button lights this long after a tap
 // a newer dashboard: how often to look
 const VERSION_CHECK_MS = 60_000;
@@ -683,6 +685,10 @@ export class RoomTilesPanel extends LitElement {
       this._error = UPDATED;
       return;
     }
+    if (msg.type === "full" ? haTooOld(msg.data) : this._error === HA_TOO_OLD) {
+      this._error = HA_TOO_OLD; // (HA updated + restarted: a new full feed clears it)
+      return;
+    }
     this._error = undefined;
     this._subscribeWait = 0;
     if (msg.type === "full") {
@@ -1036,6 +1042,20 @@ export class RoomTilesPanel extends LitElement {
             </div>
           </div>`
       : nothing}`;
+  }
+
+  /** A phone's Back (the app - back.ts): the topmost thing open closes;
+   *  else the map, photo or vacuum screen; else tile editing ends. False:
+   *  nothing was open (the app then leaves). */
+  back(): boolean {
+    const root = this.shadowRoot;
+    if (!root) return false;
+    if (closeTopmost(root) || closeView(root)) return true;
+    if (this._editing) {
+      this._toggleEditing();
+      return true;
+    }
+    return false;
   }
 
   private _toggleEditing(): void {
@@ -2596,6 +2616,7 @@ export class RoomTilesPanel extends LitElement {
     if (!languageReady()) return html``; // (its first language loading: a blink, never English)
     if (this._error === UPDATED)
       return this._screen(t("screen.updated"), undefined, html`<button class="screen-btn primary" @click=${() => void reloadFresh()}>${t("screen.reload")}</button>`);
+    if (this._error === HA_TOO_OLD) return this._screen(t("screen.update_ha"));
     if (this._error) return this._screen(t("screen.not_running"), t("screen.not_running_sub"));
     if (!this._doc) return this._screen(t("screen.loading"), undefined, undefined, true);
     const area = this._current;

@@ -1157,6 +1157,7 @@
     "screen.restart_bar": "Reinicie o Home Assistant para concluir a atualização do Room Tiles.",
     "screen.restart_title": "Reiniciar o Home Assistant?",
     "screen.restarting": "Reiniciando o Home Assistant…",
+    "screen.update_ha": "Atualize o Room Tiles no Home Assistant",
     "screen.updated": "O Room Tiles foi atualizado",
     "screen.updated_bar": "O Room Tiles foi atualizado.",
     "short.accept_all": "Aceitar todos",

@@ -917,6 +917,14 @@ show and use what the integration holds; nothing about a house is compiled in.
   waiting); each panel's row says up to date or Install. Named "ESP32
   Panels": a tablet showing the dashboard is a panel too. Live from the
   feed's `panel_firmware`.
+- **The apps and the integration:** an app brings its own dashboard
+  code, so HA's Room Tiles may be older than it. The app names the oldest
+  Room Tiles it works with (app.ts `NEEDS_ROOM_TILES`, raised whenever the
+  app starts asking HA for something new); the feed's `version` older
+  than that shows "Update Room Tiles in Home Assistant" instead of the
+  dashboard, until a new feed says otherwise (HA updated and restarted). A
+  source checkout (`dev_build`) always passes. Inside HA there's no such
+  check: the integration serves its own code.
 - **Firmware and integration must match:** one format number
   (`PANEL_SCHEMA`, panels.py and the firmware's signing.h) covers
   everything between them - payload, packs, taps, screenshots - and is

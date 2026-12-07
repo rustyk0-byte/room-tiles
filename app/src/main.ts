@@ -70,6 +70,8 @@ void startApp(
     tokens,
     login,
     openExternal: (url) => void Browser.open({ url }),
+    onBack: (handler) => void App.addListener("backButton", handler),
+    leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
     screen(mode) {
       screen = { ...mode };

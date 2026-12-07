@@ -1157,6 +1157,7 @@
     "screen.restart_bar": "Herstart Home Assistant om de update van Room Tiles af te ronden.",
     "screen.restart_title": "Home Assistant herstarten?",
     "screen.restarting": "Home Assistant herstart…",
+    "screen.update_ha": "Werk Room Tiles in Home Assistant bij",
     "screen.updated": "Room Tiles is bijgewerkt",
     "screen.updated_bar": "Room Tiles is bijgewerkt.",
     "short.accept_all": "Alles accepteren",

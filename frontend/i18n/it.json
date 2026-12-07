@@ -1158,6 +1158,7 @@
     "screen.restart_bar": "Riavviare Home Assistant per completare l'aggiornamento di Room Tiles.",
     "screen.restart_title": "Riavviare Home Assistant?",
     "screen.restarting": "Riavvio di Home Assistant…",
+    "screen.update_ha": "Aggiornare Room Tiles in Home Assistant",
     "screen.updated": "Room Tiles è stato aggiornato",
     "screen.updated_bar": "Room Tiles è stato aggiornato.",
     "short.accept_all": "Accetta tutti",

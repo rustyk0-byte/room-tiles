@@ -18,6 +18,10 @@ export interface Host {
    *  build there means this page is out of date (the Reload bar). An app
    *  brings its own code - its updates come from the store. */
   codeFromHa?: boolean;
+  /** the oldest Room Tiles in HA this page's code works with (an app: it
+   *  brings its own code, and HA's may be older). Unset: any (inside HA the
+   *  code comes from the integration itself) - haTooOld() below */
+  needsRoomTiles?: string;
   /** the page is the whole screen (an app): no HA sidebar and header to
    *  cover or to open - the top bar's full screen / HA menu button and the
    *  "Full screen in landscape" setting go */
@@ -44,6 +48,21 @@ export interface Host {
  *  - reports: Report a problem / Report how it went (they go through HA). */
 export type Feature = "appliances" | "pool" | "robots" | "reports";
 export type FeatureLevel = "full" | "live" | "none";
+
+/** HA's Room Tiles is older than this page's code works with (the "Update
+ *  Room Tiles in Home Assistant" screen). A source checkout always passes:
+ *  it is the code being worked on. */
+export function haTooOld(doc: { version?: string; dev_build?: boolean }): boolean {
+  const needs = current.needsRoomTiles;
+  if (!needs || doc.dev_build) return false;
+  const parts = (v: string) => v.split(".").map((n) => parseInt(n, 10) || 0);
+  const have = parts(doc.version ?? "0"), want = parts(needs);
+  for (let i = 0; i < Math.max(have.length, want.length); i++) {
+    const d = (have[i] ?? 0) - (want[i] ?? 0);
+    if (d) return d < 0;
+  }
+  return false;
+}
 
 /** How much of a feature this smart home supports. */
 export function feature(f: Feature): FeatureLevel {

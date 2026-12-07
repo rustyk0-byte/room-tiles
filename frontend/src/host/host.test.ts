@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { IN_HA, host, setHost } from "./host";
+import { IN_HA, haTooOld, host, setHost } from "./host";
 import { demoHass, type DemoData } from "./demo-hass";
 import type { HassEntity } from "../types";
 
@@ -112,5 +112,24 @@ describe("the demo's HA", () => {
     const hass = demoHass(data, { change: vi.fn(), unsaved: vi.fn() });
     const got = await new Promise((resolve) => void hass.connection.subscribeMessage(resolve, { type: "room_tiles/subscribe" }));
     expect(got).toBe(data.feed);
+  });
+});
+
+describe("Room Tiles in HA too old for an app", () => {
+  afterEach(() => setHost(IN_HA));
+
+  it("inside HA: never (the integration serves its own code)", () => {
+    expect(haTooOld({ version: "0.0.1" })).toBe(false);
+  });
+
+  it("an app: compares numbers, not text; a source checkout passes", () => {
+    setHost({ needsRoomTiles: "0.1.14" });
+    expect(haTooOld({ version: "0.1.13" })).toBe(true);
+    expect(haTooOld({ version: "0.1.9" })).toBe(true); // (as text "0.1.9" > "0.1.14")
+    expect(haTooOld({ version: "0.1.14" })).toBe(false);
+    expect(haTooOld({ version: "0.2" })).toBe(false);
+    expect(haTooOld({ version: "1.0.0" })).toBe(false);
+    expect(haTooOld({})).toBe(true); // (older than versions in the feed)
+    expect(haTooOld({ version: "0.1.13", dev_build: true })).toBe(false);
   });
 });
