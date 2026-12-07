@@ -773,8 +773,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   shown states that aren't HA's).
 - **When idle** (every panel; idle_clock.cpp): after the sleep time
   untouched (a new or reset panel: 1 minute - the round one 30 s - then the
-  digital clock at 40 %; one set up keeps its own), the screen goes dark, the board stays up dimmed (Tiles:
-  on until the room's lights go off, below) or a clock comes up (digital - the time,
+  digital clock at 40 %; one set up keeps its own), the screen goes dark, stays up dimmed as it is (Tiles:
+  the board, the map, a photo or the vacuum's screen - left up on purpose,
+  never closed for it; on until the room's lights go off, below) or a clock comes up (digital - the time,
   the weekday and date in the panel's language, 12-hour with AM / PM in
   English - or analog: a dial drawn in the theme's colours - or the theme's
   own face: Theme clock, the analog one in a theme without a clock; the
@@ -821,7 +822,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   | used within the sleep time (or sleep never) | lit |
   | the board, the room's lights off | dark (room) |
   | the board, a tile animating | dimmed |
-  | the board, When idle: Tiles | dimmed |
+  | the board (or the map, a photo over it), When idle: Tiles | dimmed |
   | the board, a clock set | the clock |
   | the board, screen off set | dark (idle) |
   | HA gone, a clock set, under 10 min | dimmed ("Connecting…") |

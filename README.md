@@ -325,8 +325,9 @@ Tap the gear on the panel:
   it goes idle (1 minute on a new panel; **Never** keeps it bright - an
   automatic update then waits for 10 minutes untouched, see Updates).
 - **When idle** - the screen goes off, shows a clock (digital, analog or
-  the theme's), or keeps the **Tiles** up, at its own **Brightness** (a new
-  panel: the digital clock, dimmed). **Animations keep tiles visible**
+  the theme's), or stays up as it is (**Tiles**: the tiles, the map or a
+  photo), at its own **Brightness** (a new panel: the digital clock,
+  dimmed). **Animations keep tiles visible**
   keeps the tiles up, dimmed, while something on them is moving - a running
   washer, say. **Screen off when the following area lights are off**
   turns the screen off instead while the room the panel is in is dark -
