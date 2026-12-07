@@ -536,7 +536,9 @@ void RoomTiles::idle_loop_() {
   f.room = this->main_shown_ ? this->room_lights_() : Lights::UNKNOWN;
   f.clock = this->idle_.mode != IDLE_OFF && this->idle_.mode != IDLE_TILES;
   f.tiles = this->idle_.mode == IDLE_TILES;
-  f.animating = this->idle_.anim_keep && this->main_shown_ && this->board_.visible_animating();
+  // (the tiles' animations count only while the board is in view - not
+  // under the map or a photo)
+  f.animating = this->idle_.anim_keep && this->main_shown_ && !this->map_view_.is_open() && this->board_.visible_animating();
   this->screen_.step(f);
   this->apply_screen_();
 }

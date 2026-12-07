@@ -782,8 +782,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   in the list; analog / theme); the analog and theme faces show a short date ("Sat 14"). With "Animations
   keep tiles visible" (off by default) a tile in view that animates keeps the
   clock away: the round panel's centered tile or both halves of a split, a
-  panel's whole board - the board stays up dimmed instead (with Screen
-  off too: the screen stays on while it animates). Idle has its own
+  panel's whole board (not while the map or a photo covers it) - the board
+  stays up dimmed instead (with Screen off too: the screen stays on while
+  it animates). Idle has its own
   brightness (in the list, under the switches; 10 % up to the screen's
   brightness - at it, it follows it; shown live while the slider moves): a
   dim clock at night. **Screen off when the following area lights are off** (off by
