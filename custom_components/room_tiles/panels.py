@@ -1194,9 +1194,10 @@ class PanelPackView(_PanelRequest):
 
 
 class PanelPhotoView(_PanelRequest):
-    """GET a photo's picture for a panel: `?photo=<id>` (`&size=<w>x<h>`, else
-    its photo view's: photos.PANEL) - the view of the photo's frame in that
-    shape, a baseline JPEG (the P4 decodes it in hardware)."""
+    """GET a photo's picture for a panel: `?photo=<id>` (`&size=` one of
+    photos.PANEL_SIZES, else its photo view's: photos.PANEL) - the view of
+    the photo's frame in that shape, a baseline JPEG (the P4 decodes it in
+    hardware)."""
 
     url = PHOTO_URL
     name = "api:room_tiles:panel:photo"
@@ -1206,7 +1207,7 @@ class PanelPhotoView(_PanelRequest):
         if isinstance(found, web.Response):
             return found
         store, _panel, dev = found
-        from .photos import folder_of, read, shape_of
+        from .photos import PANEL_SIZES, folder_of, read
 
         hass: HomeAssistant = request.app["hass"]
         pid = request.query.get("photo", "")
@@ -1222,7 +1223,7 @@ class PanelPhotoView(_PanelRequest):
             photo = store.data.photo(pid)
             found_pic = (photo.file, photo.frame) if photo else None
             folder = folder_of(hass)
-        if found_pic is None or (size != "panel" and shape_of(size) is None):
+        if found_pic is None or size not in PANEL_SIZES:
             return self._signed(request, dev, web.Response(status=404 if found_pic is None else 400))
         jpeg = await hass.async_add_executor_job(read, folder, found_pic[0], size, found_pic[1])
         if jpeg is None:

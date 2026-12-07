@@ -1,7 +1,7 @@
 // Room photos on the dashboard: an area's photos (order = swipe order),
 // and the crop - always the panels' shape, inside the picture.
 import { describe, expect, it } from "vitest";
-import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, freePhotoName, photoMap, photoNameProblem, photoPath, photosFull, refusal, reorder, viewBox } from "./photos";
+import { PHOTO_ASPECT, RtPhotoCrop, areaPhotos, fitFor, freePhotoName, photoMap, photoNameProblem, photoPath, photosFull, refusal, reorder, viewBox } from "./photos";
 import type { PhotoData, RoomTilesDoc } from "./types";
 
 const photo = (id: string, area: string): PhotoData => ({
@@ -98,6 +98,17 @@ describe("what a screen shows", () => {
   it("a sized picture's address has the frame; the whole picture's doesn't", () => {
     expect(photoPath("p-0123abcd.jpg", "thumb", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=thumb&frame=1_2_3_4");
     expect(photoPath("p-0123abcd.jpg", "full", [1, 2, 3, 4])).toBe("/api/room_tiles/photo/p-0123abcd.jpg?size=full");
+  });
+  it("asks for the picture its screen needs: what the frame fills, on the screen's long side", () => {
+    const wide = { size: [2560, 1920], crop: [0, 270, 2560, 1380] };
+    expect(fitFor(wide, 1280)).toEqual({ fit: 1280 }); // (a 1280 x 800 tablet: half the picture)
+    expect(fitFor(wide, 2532)).toEqual({ fit: 2532 }); // (a phone's 2532 px)
+    // a frame of half the picture's width: the screen shows it twice as big
+    expect(fitFor({ size: [2560, 1920], crop: [0, 0, 1280, 690] }, 1280)).toEqual({ fit: 2560 });
+    // a tall picture's frame is as wide as the picture: its long side scales with it
+    expect(fitFor({ size: [1920, 2560], crop: [0, 600, 1920, 1035] }, 1280)).toEqual({ fit: 1707 });
+    expect(fitFor({ size: [2560, 1920], crop: [] }, 1280)).toEqual({ fit: 1280 }); // (the whole picture)
+    expect(photoPath("p-0123abcd.jpg", { fit: 1706.2 })).toBe("/api/room_tiles/photo/p-0123abcd.jpg?fit=1707");
   });
 });
 

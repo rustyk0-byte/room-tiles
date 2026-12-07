@@ -189,10 +189,6 @@ function onOverlay(e: Event): boolean {
   );
 }
 
-/** A Photo tile's picture: the shape of its box (182 x 202 of the tile's
- *  198 x 254), twice the size for sharp screens. */
-const PHOTO_TILE_SIZE = "364x404";
-
 export class RoomTilesPanel extends LitElement {
   /** fades where a scrolling area has more (ui.ts ScrollFades) */
   protected readonly _scrollFades = new ScrollFades(this, ".menu[role=\"dialog\"], .picker, .navlist");
@@ -3083,7 +3079,7 @@ export class RoomTilesPanel extends LitElement {
       const p = this._doc?.photos?.find((x) => x.id === tile.photo);
       return html`<div class="tile kind-photo" title=${p?.name ?? ""} @click=${() => tile.photo && this._openLinkedPhoto(tile.photo)}>
         <div class="name">${name}</div>
-        ${p ? html`<rt-photo-img class="tile-photo-box" .hass=${this.hass} .file=${p.file} .crop=${p.crop} size=${PHOTO_TILE_SIZE}></rt-photo-img>` : nothing}
+        ${p ? html`<rt-photo-img class="tile-photo-box" .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="tile"></rt-photo-img>` : nothing}
       </div>`;
     }
     if (tile.kind === "map") {

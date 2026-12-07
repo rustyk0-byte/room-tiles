@@ -1466,12 +1466,19 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   sRGB, at most 2560 px a side (~0.5-1 MB), saved whole as a baseline JPEG
   with no metadata at all (no EXIF / GPS / camera: a picture of the inside
   of a home) in `<config>/room_tiles_photos/`, named `<photo id>-<hash>.jpg`
-  (a new picture is a new name: cached for good). Sizes: `full` (the whole
-  picture), `thumb` (a list's or tile's picture), `panel` (exactly 1024 x
-  552) or any screen's `<w>x<h>` - each the screen's view of the frame,
-  exactly its size (a panel never scales), made on first ask and kept in
-  `.cache/` (the frame in the file name; the dashboard puts it in the
-  address too, so a new frame is never an old cached picture). In HA's
+  (a new picture is a new name: cached for good). Sizes are a fixed set
+  (photos.py), so no request makes HA keep another copy. The dashboard:
+  `thumb` (a list's) and `tile` (a Photo tile's) - the view of the frame -
+  and, for the photo view and the frame editor, `?fit=<px>`: the long side
+  its screen needs (`fitFor`: the frame filling the screen's long side, so
+  turning the device never asks again); HA answers with the smallest of
+  its fits (1280, 1920 px) that is enough, else `full` (the stored
+  picture). The panels: `panel` (exactly 1024 x 552) and the Photo tiles'
+  exact sizes (PANEL_SIZES, MIRRORED with the firmware and checked by a
+  test) - a panel never scales; any other size is refused. Each made on
+  first ask and kept in `.cache/` (the frame in the file name; the
+  dashboard puts it in the address too, so a new frame is never an old
+  cached picture). In HA's
   backups; never in exports, reports or diagnostics (those count photos
   and their markers' kinds only). A removed photo's files go with it. At
   most 200 photos (MAX_PHOTOS; ~0.8 MB each with its smaller copies:

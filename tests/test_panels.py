@@ -590,6 +590,11 @@ async def test_panel_fetches_its_payload(hass: HomeAssistant, hass_client_no_aut
     assert Image.open(io.BytesIO(pic)).size == photos_mod.PANEL
     assert r.headers["X-RT-Sig"] == answer_signature(KEY, qph["sig"], 200, pic)
     assert (await client.get(panels_mod.PHOTO_URL, params=signed("GET", panels_mod.PHOTO_URL, ts, photo="photo_nope"))).status == 404
+    # a Photo tile's size; a size of the panel's own is refused (nothing new kept)
+    r = await client.get(panels_mod.PHOTO_URL, params=signed("GET", panels_mod.PHOTO_URL, ts, photo="photo_a1b2c3d4", size="176x208"))
+    assert r.status == 200 and Image.open(io.BytesIO(await r.read())).size == (176, 208)
+    odd = signed("GET", panels_mod.PHOTO_URL, ts, photo="photo_a1b2c3d4", size="800x480")
+    assert (await client.get(panels_mod.PHOTO_URL, params=odd)).status == 400
 
     # firmware that doesn't match: refused with HA's number, and a repair
     # naming the panel and which side needs the update; gone once it matches

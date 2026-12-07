@@ -7,6 +7,8 @@ links and pins live in it; an area's photos are swiped through in order."""
 from __future__ import annotations
 
 import io
+import re
+from pathlib import Path
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -81,8 +83,32 @@ def test_each_screen_shows_the_frame_widened(tmp_path) -> None:
     thumb = Image.open(io.BytesIO(photos.read(tmp_path, "p.jpg", "thumb", (200, 96, 200, 108))))
     r, g, b = thumb.getpixel((240, 129))
     assert b > 200 and r < 60  # (the frame is on the blue half)
-    assert photos.shape_of("panel") == (1024, 552) and photos.shape_of("800x480") == (800, 480)
-    assert photos.shape_of("full") is None and photos.shape_of("9999x480") is None and photos.shape_of("8x8") is None
+    assert photos.shape_of("panel") == (1024, 552) and photos.shape_of("tile") == (364, 404)
+    # a fixed set: no size of a request's own
+    assert photos.shape_of("full") is None and photos.shape_of("800x480") is None and photos.shape_of("fit1280") is None
+
+
+def test_the_dashboard_gets_the_smallest_fit_at_least_what_it_needs() -> None:
+    big = (2560, 1920)
+    assert photos.fit_size("1170", big) == "fit1280"
+    assert photos.fit_size("1280", big) == "fit1280"
+    assert photos.fit_size("1281", big) == "fit1920"
+    assert photos.fit_size("2532", big) == "full"  # (more than any fit: the picture itself)
+    assert photos.fit_size("900", (1280, 960)) == "full"  # (a fit as big as the picture: the picture itself)
+    assert photos.fit_size("-5", big) is None and photos.fit_size("1e3", big) is None
+
+
+def test_panel_sizes_match_the_firmware() -> None:
+    """Every size a panel asks for is one HA makes (else a Photo tile stays blank)."""
+    root = Path(__file__).parent.parent / "firmware" / "components" / "room_tiles"
+    kinds = (root / "board_kinds.cpp").read_text()
+    w = re.search(r"photo_w = tv\.big \? (\d+) : (\d+);", kinds)
+    h = re.search(r"photo_h = tv\.big \? (\d+) : (\d+);", kinds)
+    assert w and h
+    for i in (1, 2):
+        assert f"{w[i]}x{h[i]}" in photos.PANEL_SIZES
+    view = re.search(r"static constexpr int W = (\d+), H = (\d+);", (root / "photo_store.h").read_text())
+    assert view and photos.SIZES["panel"] == (int(view[1]), int(view[2]))
 
 
 def test_a_small_png_with_transparency() -> None:
@@ -107,10 +133,13 @@ def test_sizes_are_made_once(tmp_path) -> None:
     panel = Image.open(io.BytesIO(photos.read(tmp_path, name, "panel", frame)))
     assert panel.size == (1024, 552)  # exactly the panel's view
     assert Image.open(io.BytesIO(photos.read(tmp_path, name, "thumb", frame))).size == (480, 259)
-    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "800x480", frame))).size == (800, 480)  # another screen
-    assert len(list((tmp_path / photos.CACHE).iterdir())) == 3
+    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "176x208", frame))).size == (176, 208)  # a panel's tile
+    assert Image.open(io.BytesIO(photos.read(tmp_path, name, "fit1280"))).size == (1280, 854)  # the whole picture
+    assert len(list((tmp_path / photos.CACHE).iterdir())) == 4
+    photos.read(tmp_path, name, "fit1280")  # (kept: not made again)
+    assert len(list((tmp_path / photos.CACHE).iterdir())) == 4
     photos.read(tmp_path, name, "panel", (0, 0, 1024, 552))  # a new frame: the old frame's panel picture goes
-    assert len(list((tmp_path / photos.CACHE).iterdir())) == 3
+    assert len(list((tmp_path / photos.CACHE).iterdir())) == 4
     photos.delete(tmp_path, name)
     assert not list(tmp_path.glob("*.jpg")) and not list((tmp_path / photos.CACHE).iterdir())
 
@@ -257,11 +286,17 @@ async def test_upload_view_and_remove(hass: HomeAssistant, entry, tmp_path, hass
     assert photo.crop == (0, 270, 2560, 1380)  # the largest centered frame
     assert entry.runtime_data.payload()["photos"][0]["id"] == photo.id
 
-    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=panel")
-    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (1024, 552)
-    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=800x480")
-    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (800, 480)
-    assert (await client.get(f"/api/room_tiles/photo/{photo.file}?size=99999x1")).status == 400
+    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=thumb")
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (480, 259)
+    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?size=tile")
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (364, 404)
+    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?fit=1100")
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (1280, 960)
+    resp = await client.get(f"/api/room_tiles/photo/{photo.file}?fit=3000")
+    assert resp.status == 200 and Image.open(io.BytesIO(await resp.read())).size == (2560, 1920)
+    # sizes of a request's own: refused (nothing new kept)
+    for bad in ("size=800x480", "size=99999x1", "size=panel", "size=176x208", "fit=big"):
+        assert (await client.get(f"/api/room_tiles/photo/{photo.file}?{bad}")).status == 400
     # a new frame (set_photo)
     await hass.services.async_call(DOMAIN, "set_photo", {"photo": photo.id, "crop": [0, 0, 1280, 690]}, blocking=True)
     assert entry.runtime_data.data.photo(photo.id).bounds == (0, 0, 1280, 690)

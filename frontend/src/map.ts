@@ -41,7 +41,7 @@ import { LABEL_PX, planBase, planLabels, planStyles } from "./plan-draw";
 import { queueBadges, queueRooms, queueStyles, type QueueView } from "./vacqueue";
 import { noSelectStyles } from "./ui";
 import { mdiImageOutline } from "@mdi/js";
-import { photoUrl, viewBox } from "./photos";
+import { fitFor, photoUrl, viewBox } from "./photos";
 import { t, th } from "./i18n";
 
 /** The Layer Editor's view choices (Names, State): as on the map, all on, all off. */
@@ -709,7 +709,7 @@ export class RtMap extends LitElement {
     const file = p.file;
     this._photoFile = file;
     this._photoSrc = "";
-    photoUrl(this.hass, file, "full").then(
+    photoUrl(this.hass, file, fitFor(p)).then(
       (src) => this._photoFile === file && (this._photoSrc = src),
       () => undefined,
     );

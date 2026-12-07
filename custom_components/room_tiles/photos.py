@@ -15,11 +15,17 @@ the document; its picture is a file in <config>/room_tiles_photos/:
   (in the stored picture's pixels) stay on what they mark.
 - **Named** `<photo id>-<first 8 hex of its SHA-256>.jpg`: a new picture is
   a new name, so a cached old one is never shown.
-- **Sizes** (PhotoFileView, `?size=`): `full` (the stored picture, whole),
-  `thumb` (a list's or tile's picture), `panel` (1024 x 552, today's panels'
-  photo view) or any `<w>x<h>` (another screen's) - a screen never scales.
-  Made on first ask and kept in `.cache/` (the frame in the name: a new
-  frame, new files).
+- **Sizes** - a fixed set, so no request makes HA keep another copy:
+  - for the dashboard (PhotoFileView): `full` (the stored picture, whole),
+    `thumb` (a list's picture), `tile` (a Photo tile's), or `?fit=<px>`: the
+    whole picture with its long side at least that - HA picks the smallest
+    of FITS that is (else `full`), so the dashboard says what its screen
+    needs and never makes a size of its own;
+  - for panels (panels.PanelPhotoView): PANEL_SIZES only - the photo view's
+    and the Photo tiles' exact sizes (a panel never scales).
+  The framed ones show the photo's frame (model.Photo.frame - never the
+  request's). Made on first ask and kept in `.cache/` (the frame in the
+  name: a new frame, new files).
 - **Kept** in HA's config folder, so HA's backups have them; never in
   Room Tiles' exports, reports or diagnostics. A removed photo's files go
   with it; nothing else deletes them (a removal copy imported later still
@@ -52,8 +58,21 @@ QUALITY = 85  # (the stored picture: ~0.5-1 MB)
 PANEL_QUALITY = 80  # (panel and thumb sizes: ~85 KB a panel picture - no visible difference at 1024 x 552)
 MAX_UPLOAD = 16 * 1024 * 1024  # (HA's own request limit)
 MAX_PIXELS = 60_000_000  # bigger than any phone's photo; refuses a "decompression bomb"
-SIZES: dict[str, tuple[int, int]] = {"thumb": (480, 259), "panel": PANEL}
-MIN_SIDE = 64  # (a `<w>x<h>` size: each side MIN_SIDE..ORIGINAL_MAX)
+# The framed sizes: (width, height) - each kept once per photo.
+SIZES: dict[str, tuple[int, int]] = {
+    "thumb": (480, 259),  # the dashboard's photo lists
+    "tile": (364, 404),  # the dashboard's Photo tile (182 x 202, twice for sharp screens)
+    "panel": PANEL,
+    # MIRRORED: firmware/components/room_tiles/board_kinds.cpp photo_w/photo_h
+    # (a big tile's, a small tile's) - tests/test_photos.py reads them there
+    "176x208": (176, 208),
+    "144x128": (144, 128),
+}
+DASHBOARD_SIZES = ("thumb", "tile")
+PANEL_SIZES = ("panel", "176x208", "144x128")
+# The dashboard's photo view: the whole picture with its long side this many
+# px - the smallest one at least what the screen needs (?fit=), else `full`.
+FITS = (1280, 1920)
 
 UPLOAD_URL = "/api/room_tiles/photo"
 FILE_URL = "/api/room_tiles/photo/{file}"
@@ -194,15 +213,21 @@ def view_box(
 
 
 def shape_of(size: str) -> tuple[int, int] | None:
-    """A `?size=` name or "<w>x<h>" -> (width, height); None: not a size
-    (`full` included)."""
-    if size in SIZES:
-        return SIZES[size]
-    w, _, h = size.partition("x")
-    if not (w.isdigit() and h.isdigit()):
+    """A framed size's name -> (width, height); None: not one (`full` and
+    the fits included)."""
+    return SIZES.get(size)
+
+
+def fit_size(need: str, size: tuple[int, int]) -> str | None:
+    """`?fit=<px>` for a picture of `size` -> the size to send: "fit<n>",
+    the smallest of FITS at least `need` px (and smaller than the picture),
+    else "full"; None: not a number."""
+    if not need.isdigit():
         return None
-    shape = (int(w), int(h))
-    return shape if all(MIN_SIDE <= v <= ORIGINAL_MAX for v in shape) else None
+    for fit in FITS:
+        if fit >= int(need) and fit < max(size):
+            return f"fit{fit}"
+    return "full"
 
 
 def read(folder: Path, name: str, size: str, frame: tuple[int, int, int, int] | None = None) -> bytes | None:
@@ -211,10 +236,13 @@ def read(folder: Path, name: str, size: str, frame: tuple[int, int, int, int] | 
     src = folder / name
     if not src.is_file():
         return None
+    fit = int(size[3:]) if size.startswith("fit") and size[3:].isdigit() else 0
     shape = shape_of(size)
-    if shape is None:
+    if shape is None and not fit:
         return src.read_bytes()
     stem = name.removesuffix(".jpg")
+    if fit:
+        return _fitted(folder, src, stem, fit)
     tag = f"{shape[0]}x{shape[1]}"
     kept_name = f"{stem}-{tag}-{'_'.join(map(str, frame)) if frame else 'all'}.jpg"
     kept = folder / CACHE / kept_name
@@ -232,6 +260,27 @@ def read(folder: Path, name: str, size: str, frame: tuple[int, int, int, int] | 
     for old in (folder / CACHE).glob(f"{stem}-{tag}-*.jpg"):  # (an older frame's)
         if old.name != kept_name:
             old.unlink(missing_ok=True)
+    return jpeg
+
+
+def _fitted(folder: Path, src: Path, stem: str, fit: int) -> bytes:
+    """The whole picture with its long side `fit` px (made once, then kept)."""
+    kept_name = f"{stem}-fit{fit}.jpg"
+    kept = folder / CACHE / kept_name
+    if kept.is_file():
+        return kept.read_bytes()
+    from PIL import Image
+
+    with Image.open(src) as im:
+        k = fit / max(im.size)
+        if k >= 1:
+            return src.read_bytes()  # (no bigger than it is)
+        shape = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+        im = im.convert("RGB").resize(shape, Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=PANEL_QUALITY, optimize=True)
+    jpeg = out.getvalue()
+    save(folder / CACHE, kept_name, jpeg)
     return jpeg
 
 
@@ -323,7 +372,7 @@ class PhotoUploadView(HomeAssistantView):
 
 
 class PhotoFileView(HomeAssistantView):
-    """GET a photo's picture: `?size=full|thumb|panel|<w>x<h>`. Any signed-in user
+    """GET a photo's picture: `?size=full|thumb|tile` or `?fit=<px>`. Any signed-in user
     (the dashboard asks for a signed link for an <img>); only the pictures
     of photos Room Tiles has."""
 
@@ -339,9 +388,14 @@ class PhotoFileView(HomeAssistantView):
         photo = next((p for p in store.data.photos if p.file == file), None) if store and PHOTO_FILE.match(file) else None
         if photo is None:
             return web.Response(status=404)
-        size = request.query.get("size", "full")
-        if size != "full" and shape_of(size) is None:
-            return web.Response(status=400)
+        if "fit" in request.query:
+            size = fit_size(request.query["fit"], photo.size)
+            if size is None:
+                return web.Response(status=400)
+        else:
+            size = request.query.get("size", "full")
+            if size != "full" and size not in DASHBOARD_SIZES:
+                return web.Response(status=400)
         hass: HomeAssistant = request.app["hass"]
         jpeg = await hass.async_add_executor_job(read, folder_of(hass), file, size, photo.frame)
         if jpeg is None:

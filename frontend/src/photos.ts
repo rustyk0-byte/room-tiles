@@ -77,8 +77,11 @@ export function photosFull(doc: RoomTilesDoc | undefined): boolean {
   return !!doc?.max_photos && (doc.photos?.length ?? 0) >= doc.max_photos;
 }
 
-/** `full` (the whole picture), `thumb`, `panel` or a screen's "<w>x<h>" */
-export type PhotoSize = string;
+/** `full` (the whole picture as stored), `thumb` (a list's), `tile` (a
+ *  Photo tile's) - both of the frame - or `{ fit }`: the whole picture, at
+ *  least `fit` px on its long side (HA sends the smallest of its own fixed
+ *  sizes that is: photos.py FITS). */
+export type PhotoSize = "full" | "thumb" | "tile" | { fit: number };
 
 const loaded = new Map<string, Promise<string>>();
 
@@ -86,8 +89,22 @@ const loaded = new Map<string, Promise<string>>();
  *  frame, so the frame is in its address: a new frame, a new address (the
  *  file view's answers are cached for good). */
 export function photoPath(file: string, size: PhotoSize, crop?: readonly number[]): string {
+  if (typeof size === "object") return `${PHOTO_UPLOAD_URL}/${file}?fit=${Math.ceil(size.fit)}`;
   const frame = size !== "full" && crop ? `&frame=${crop.join("_")}` : "";
   return `${PHOTO_UPLOAD_URL}/${file}?size=${size}${frame}`;
+}
+
+/** How big (long side, px) a photo's picture needs to be for this screen
+ *  to show its frame sharp: the frame fills at most the screen's long side
+ *  (real pixels). The long side in any way the device is held - turning it
+ *  never asks again. */
+export function fitFor(
+  photo: { size: readonly number[]; crop: readonly number[] },
+  screenPx = Math.max(screen.width, screen.height) * (devicePixelRatio || 1),
+): PhotoSize {
+  const [w, h] = photo.size;
+  const frameLong = Math.max(photo.crop[2] || w, photo.crop[3] || h);
+  return { fit: Math.ceil((Math.max(w, h) * screenPx) / frameLong) };
 }
 
 /** A photo's picture as a URL an <img> can show (an object URL: the file
@@ -502,7 +519,7 @@ export class RtPhotoCrop extends LitElement {
       this._src = URL.createObjectURL(this.file);
       this._ownSrc = true;
     } else if (this.photo && this.hass) {
-      photoUrl(this.hass, this.photo.file, "full").then(
+      photoUrl(this.hass, this.photo.file, fitFor({ size: this.photo.size, crop: [] })).then(
         (src) => (this._src = src),
         () => (this._error = t("photos.err")),
       );
