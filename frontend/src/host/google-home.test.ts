@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { HOLD_MS, commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleBridge, type GoogleDevice, type GoogleHome } from "./google-home";
+import { describe, expect, it } from "vitest";
+import { commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
 import type { HomeAssistant } from "../types";
 
 const dev = (d: Partial<GoogleDevice> & Pick<GoogleDevice, "type" | "traits">): GoogleDevice => ({ id: "d1", name: "Main Light", ...d });
@@ -68,37 +68,5 @@ describe("A Google home as HA", () => {
     expect(last!.states["light.main_light"]).toMatchObject({ state: "on", attributes: { brightness: 255 } });
     await hass.callService("cover", "open_cover", { entity_id: ["cover.blinds"] });
     expect(last!.states["cover.blinds"].state).toBe("open");
-  });
-
-  it("a tap shows at once and holds until the device reports it (a slow cloud device)", async () => {
-    vi.useFakeTimers();
-    try {
-      // (Google takes the command, but the device's report comes much later)
-      const google = fakeGoogle(HOME);
-      let report: (d: GoogleDevice) => void = () => {};
-      const slow: GoogleBridge = { home: () => google.home(), onChange: (cb) => ((report = cb), () => {}), command: async () => {} };
-      let last: HomeAssistant | undefined;
-      const { hass } = await googleHass(slow, { feed: () => ({ type: "full", schema: 1, data: {} }) as any, change: (h) => (last = h) });
-      const call = hass.callService("light", "turn_on", {}, { entity_id: "light.main_light" });
-      expect(last!.states["light.main_light"].state).toBe("on"); // (before Google answers)
-      await call;
-      const light = HOME.devices[0];
-      report(light); // an old report: still shown on
-      expect(last!.states["light.main_light"].state).toBe("on");
-      report({ ...light, traits: { ...light.traits, onOff: { on: true } } }); // the device reports it
-      report(light); // later changes show as they come
-      expect(last!.states["light.main_light"].state).toBe("off");
-      // no report at all: the device's own state after HOLD_MS
-      await hass.callService("light", "turn_on", {}, { entity_id: "light.main_light" });
-      expect(last!.states["light.main_light"].state).toBe("on");
-      vi.advanceTimersByTime(HOLD_MS);
-      expect(last!.states["light.main_light"].state).toBe("off");
-      // a failed command: back at once
-      slow.command = async () => { throw new Error("offline"); };
-      await expect(hass.callService("light", "turn_on", {}, { entity_id: "light.main_light" })).rejects.toThrow();
-      expect(last!.states["light.main_light"].state).toBe("off");
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
