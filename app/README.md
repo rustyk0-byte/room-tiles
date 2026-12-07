@@ -38,8 +38,9 @@ Actions):
 
 ## Build it on your computer
 
-You need Node.js 22, Python 3, JDK 21 and the Android SDK (Android Studio
-brings both).
+You need Node.js 22, Python 3 with Pillow (`pip install pillow`), JDK 21
+and the Android SDK. Android Studio brings the SDK; its own Java may be a
+newer version, so install JDK 21 too and point `JAVA_HOME` at it.
 
 ```sh
 # the dashboard and its pictures
