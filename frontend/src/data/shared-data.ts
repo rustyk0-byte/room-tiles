@@ -158,7 +158,7 @@ export interface SharedStatus {
 /** An edit (or import) refused - code for the screen's words, message for logs. */
 export class SharedDataError extends Error {
   constructor(
-    readonly code: "view_only" | "not_allowed" | "unknown_edit" | "unsupported" | "invalid" | "offline" | "failed",
+    readonly code: "view_only" | "not_allowed" | "unknown_edit" | "unsupported" | "invalid" | "offline" | "full" | "failed",
     message?: string,
   ) {
     super(message ?? code);
@@ -193,7 +193,7 @@ export interface SharedData {
    *  Throws SharedDataError: view_only, not_allowed (not this user's - e.g.
    *  HA's admin-only actions), unknown_edit (not in EDITS), unsupported (this
    *  home lacks the edit's feature), invalid (the rules refused the data),
-   *  offline, failed. */
+   *  offline, full (the house's storage is full - Google Drive), failed. */
   edit(name: EditName, data: Record<string, unknown>): Promise<Record<string, unknown> | undefined>;
 
   /** Several edits saved together (one Save): `run` makes them with the

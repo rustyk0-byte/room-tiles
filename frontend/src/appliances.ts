@@ -19,7 +19,7 @@ import type {
   RoomTilesDoc,
   SetupNote,
 } from "./types";
-import { askTiles, dialogStyles, noSelectStyles, rowStyles, groupStyles, ScrollFades } from "./ui";
+import { askTiles, dialogStyles, noSelectStyles, rowStyles, groupStyles, ScrollFades, saveError, saveQuietly } from "./ui";
 import "./unsaved";
 import "./pools";
 import "./robots";
@@ -128,7 +128,7 @@ export class RtAppliances extends LitElement {
         const p = JSON.parse(JSON.stringify(a)) as ApplianceProfile;
         const u = p.units.find((x) => x.id === q.unit)!;
         u.overrides = { ...u.overrides, [q.state.toLowerCase()]: phase };
-        void shared().edit("set_appliance", { appliance: p });
+        saveQuietly(shared().edit("set_appliance", { appliance: p }));
         // then: also tell Room Tiles? (its presets learn from it)
         this._told = { appliance: a.id, unit: q.unit, state: q.state, answer: phase, name: a.name };
       };
@@ -153,7 +153,7 @@ export class RtAppliances extends LitElement {
     return qs.map((q) => {
       const answer = (said: string) => {
         const robot = { ...r, overrides: { ...(r.overrides ?? {}), [q.code]: said } };
-        void shared().edit("set_robot", { robot });
+        saveQuietly(shared().edit("set_robot", { robot }));
         this._told = { robot: r.id, state: q.code, answer: said, name: r.name };
       };
       return html`<div class="question">
@@ -251,7 +251,7 @@ export class RtAppliances extends LitElement {
   /** Ignore a found device: it moves to Ignored (bottom of the page) and the
    *  dot stops counting it; Add there brings it back. */
   private _ignore(kind: "appliance" | "pool" | "robot", device: unknown): void {
-    void shared().edit("ignore_device", { kind, device });
+    saveQuietly(shared().edit("ignore_device", { kind, device }));
   }
 
   private _ignoredCards() {
@@ -950,7 +950,7 @@ export class RtApplianceEditor extends LitElement {
       await fn();
       this._close();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }

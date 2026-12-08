@@ -26,13 +26,15 @@ function fakeDrive() {
     files.set(id, f);
     return f;
   };
-  const hooks: { beforeSave?: () => Promise<void> } = {};
+  /** beforeSave: another device saves first; refuse: Drive refuses saves (403 with this reason) */
+  const hooks: { beforeSave?: () => Promise<void>; refuse?: string } = {};
   const fetchFn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     if (down) throw new TypeError("network");
     const url = new URL(String(input));
     const method = init.method ?? "GET";
     calls.push(`${method} ${url.pathname}`);
     if ((init.headers as Record<string, string>)?.Authorization !== `Bearer ${token}`) return json({}, 401);
+    if (hooks.refuse && method === "POST" && !url.pathname.endsWith("/generateIds")) return json({ error: { code: 403, errors: [{ reason: hooks.refuse }] } }, 403);
     if (url.pathname.endsWith("/generateIds")) {
       const ids = Array.from({ length: Number(url.searchParams.get("count")) }, () => `g${++n}`);
       ids.forEach((i) => handedOut.add(i));
@@ -315,6 +317,25 @@ describe("a house shared through a remote", () => {
     await one.h.sync();
     expect(one.h.status()).toMatchObject({ mode: "edit", sync: "ok" });
     expect(seen.map((s) => s.mode)).toEqual(["edit", "view", "edit"]);
+  });
+
+  it("Drive full: that save refused and said so, still synced; too busy: not told as signed out", async () => {
+    const d = fakeDrive();
+    const one = await device(d, ["kitchen"]);
+    await one.h.attach(d.house(), "pull");
+    d.hooks.refuse = "storageQuotaExceeded";
+    await expect(one.sd.edit("set_area", { area: "kitchen", hidden: true })).rejects.toMatchObject({ code: "full" });
+    expect(one.h.data.areas[0].hidden).toBe(false);
+    expect(one.h.status()).toMatchObject({ mode: "edit", sync: "ok" });
+    d.hooks.refuse = "userRateLimitExceeded";
+    await expect(one.sd.edit("set_area", { area: "kitchen", hidden: true })).rejects.toMatchObject({ code: "failed" });
+    d.hooks.refuse = "insufficientFilePermissions";
+    await expect(one.sd.edit("set_area", { area: "kitchen", hidden: true })).rejects.toMatchObject({ code: "not_allowed" });
+    expect(one.h.status()).toMatchObject({ mode: "view", why: "signed_out" });
+    d.hooks.refuse = undefined;
+    await one.h.sync();
+    await one.sd.edit("set_area", { area: "kitchen", hidden: true });
+    expect(one.h.data.areas[0].hidden).toBe(true);
   });
 
   it("signed out of Google: view only, says so", async () => {

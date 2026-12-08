@@ -149,9 +149,9 @@ describe("haSharedData", () => {
   it("passes edits on, asking for an answer only where the action gives one", async () => {
     const { hass, sd } = await ready();
     await sd.edit("set_tile", { area: "a" });
-    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "set_tile", { area: "a" }, undefined, true, false);
+    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "set_tile", { area: "a" }, undefined, false, false);
     expect(await sd.edit("add_map", {})).toEqual({ id: "m1" });
-    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "add_map", {}, undefined, true, true);
+    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "add_map", {}, undefined, false, true);
   });
 
   it("a batch: Home Assistant gets each edit in turn, each answer handed on", async () => {

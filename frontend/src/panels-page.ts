@@ -8,7 +8,7 @@
 // "panel_firmware" (update.py firmware_rows), live.
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { dialogStyles, groupStyles, noSelectStyles, rowStyles, toggle, ScrollFades } from "./ui";
+import { dialogStyles, groupStyles, noSelectStyles, rowStyles, toggle, ScrollFades, saveQuietly } from "./ui";
 import { DEFAULT_THEME, type ThemeName } from "./theme";
 import type { HomeAssistant, PanelFirmwareRow, RoomTilesDoc } from "./types";
 import { t } from "./i18n";
@@ -60,7 +60,7 @@ export class RtPanels extends LitElement {
   }
 
   private _setAuto(on: boolean): void {
-    void shared().edit("set_settings", { auto_update_panels: on });
+    saveQuietly(shared().edit("set_settings", { auto_update_panels: on }));
   }
 
   private _install(p: PanelFirmwareRow): void {

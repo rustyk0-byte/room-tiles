@@ -63,10 +63,25 @@ const LIST_MS = 10 * 60_000;
 /** A chain begun at the same time as the house's: deleted when this old. */
 const STRAY_MS = 60 * 60_000;
 
-/** Drive's answer as a refusal the dashboard knows (offline / not_allowed / failed). */
-function failure(status: number, what: string): SharedDataError {
-  if (status === 401 || status === 403) return new SharedDataError("not_allowed", `Drive ${what}: ${status}`);
-  return new SharedDataError("failed", `Drive ${what}: ${status}`);
+/** Drive's 403 reasons that aren't about access: the Drive is full, or too many requests. */
+const FULL = new Set(["storageQuotaExceeded"]);
+const BUSY = new Set(["userRateLimitExceeded", "rateLimitExceeded", "dailyLimitExceeded", "quotaExceeded"]);
+
+/** Drive's answer as a refusal the dashboard knows (not_allowed / full / failed). */
+async function failure(res: Response, what: string): Promise<SharedDataError> {
+  let reason = "";
+  if (res.status === 403) {
+    try {
+      const body = (await res.json()) as { error?: { errors?: { reason?: string }[] } };
+      reason = body.error?.errors?.[0]?.reason ?? "";
+    } catch {
+      /* no reason given: about access */
+    }
+  }
+  const why = `Drive ${what}: ${res.status}${reason ? ` ${reason}` : ""}`;
+  if (FULL.has(reason)) return new SharedDataError("full", why);
+  if (res.status === 401 || (res.status === 403 && !BUSY.has(reason))) return new SharedDataError("not_allowed", why);
+  return new SharedDataError("failed", why);
 }
 
 /** The house's files in Drive. */
@@ -117,7 +132,7 @@ export class DriveHouse implements HouseRemote {
 
   private async json<T>(url: string, init: RequestInit = {}, what = "request"): Promise<T> {
     const res = await this.call(url, init, what);
-    if (!res.ok) throw failure(res.status, what);
+    if (!res.ok) throw await failure(res, what);
     return (await res.json()) as T;
   }
 
@@ -204,7 +219,7 @@ export class DriveHouse implements HouseRemote {
   private async version(id: string): Promise<Version | null> {
     const res = await this.call(`${API}/${encodeURIComponent(id)}?fields=id,appProperties`, {}, "check");
     if (res.status === 404) return null;
-    if (!res.ok) throw failure(res.status, "check");
+    if (!res.ok) throw await failure(res, "check");
     return versionOf((await res.json()) as Meta);
   }
 
@@ -226,7 +241,7 @@ export class DriveHouse implements HouseRemote {
     }
     if (!moved || !at) return null;
     const got = await this.call(`${API}/${encodeURIComponent(at.id)}?alt=media`, {}, "read");
-    if (!got.ok) throw failure(got.status, "read");
+    if (!got.ok) throw await failure(got, "read");
     const text = await got.text();
     this.head = at;
     return text;
@@ -262,11 +277,11 @@ export class DriveHouse implements HouseRemote {
       }
       const other = await this.newId();
       const again = await this.put(other, seq, next, root, text);
-      if (!again.ok) throw failure(again.status, "save");
+      if (!again.ok) throw await failure(again, "save");
       this.head = { id: other, seq, next, root };
       return true;
     }
-    if (!res.ok) throw failure(res.status, "save");
+    if (!res.ok) throw await failure(res, "save");
     this.head = { id, seq, next, root };
     if (seq === 1) this.listed = 0; // (a chain begun here: listed again soon - another device may have begun one too)
     if (seq % KEEP === 0) await this.tidy().catch(() => {});
@@ -300,7 +315,7 @@ export class DriveHouse implements HouseRemote {
       const old = v.root === head.root && v.seq !== 1 && v.seq <= head.seq - KEEP;
       if (!stray && !old) continue;
       const res = await this.call(`${API}/${encodeURIComponent(v.id)}`, { method: "DELETE" }, "delete");
-      if (!res.ok && res.status !== 404) throw failure(res.status, "delete");
+      if (!res.ok && res.status !== 404) throw await failure(res, "delete");
     }
   }
 
@@ -328,7 +343,7 @@ export class DriveHouse implements HouseRemote {
     if (!f) return null;
     const res = await this.call(`${API}/${encodeURIComponent(f.id)}?alt=media`, {}, "picture");
     if (res.status === 404) return null;
-    if (!res.ok) throw failure(res.status, "picture");
+    if (!res.ok) throw await failure(res, "picture");
     return res.blob();
   }
 
@@ -336,7 +351,7 @@ export class DriveHouse implements HouseRemote {
     const f = this.pics?.get(name);
     if (!f) return;
     const res = await this.call(`${API}/${encodeURIComponent(f.id)}`, { method: "DELETE" }, "delete");
-    if (!res.ok && res.status !== 404) throw failure(res.status, "delete");
+    if (!res.ok && res.status !== 404) throw await failure(res, "delete");
     this.pics!.delete(name);
   }
 }

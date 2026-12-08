@@ -30,6 +30,7 @@ export function backupError(e: unknown): string {
   if (!(e instanceof SharedDataError)) return t("backup.err_failed");
   if (e.code === "not_allowed") return t("backup.err_admin");
   if (e.code === "offline") return t("backup.err_offline");
+  if (e.code === "full") return t("save.err_full");
   if (e.code !== "invalid") return t("backup.err_failed");
   if (e.message === "newer") return t("backup.err_newer");
   if (e.message === "too_big") return t("backup.err_too_big");

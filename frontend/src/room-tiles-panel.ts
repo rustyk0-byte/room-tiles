@@ -53,7 +53,7 @@ import "./feedback";
 import "./backup";
 import { watchErrors } from "./errors";
 import "./appliances";
-import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles } from "./ui";
+import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles, saveQuietly, SAVE_FAILED } from "./ui";
 import type { Camera, MapData, MapLayer, MapZone, RtMap } from "./map";
 import "./map-help";
 import "./unsaved";
@@ -217,6 +217,7 @@ export class RoomTilesPanel extends LitElement {
     _menu: { state: true },
     _notice: { state: true },
     _paused: { state: true },
+    _saveFailed: { state: true },
     _tilesAsk: { state: true },
     _autoAsk: { state: true },
     _autoStart: { state: true },
@@ -304,6 +305,9 @@ export class RoomTilesPanel extends LitElement {
   private _notice = false; // the one-time reduced-motion notice
   /** the house can't be synced (an app's, kept in Google Drive): why - the bar says changes wait */
   private _paused?: "offline" | "signed_out";
+  /** a change saved without waiting (a tap) was refused: why - the bar says so for a moment */
+  private _saveFailed?: string;
+  private _saveFailedTimer?: number;
   // a device just set up whose tile wasn't added: its area's board is the user's
   private _tilesAsk?: { area: string; name: string };
   private _autoAsk?: "pick" | "all"; // "Auto configure" pressed: which boards, then (all) confirm
@@ -525,6 +529,7 @@ export class RoomTilesPanel extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener(SAVE_FAILED, this._onSaveFailed);
     // a language that was loading is in: redraw in it (i18n.ts)
     this._langOff = onLanguage(() => this.requestUpdate());
     // the top bar's time: redrawn when the minute changes
@@ -592,6 +597,8 @@ export class RoomTilesPanel extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener(SAVE_FAILED, this._onSaveFailed);
+    window.clearTimeout(this._saveFailedTimer);
     this._langOff?.();
     window.clearInterval(this._clockTimer);
     this._clockFit?.disconnect();
@@ -682,6 +689,12 @@ export class RoomTilesPanel extends LitElement {
     if (shared() === sd) setShared(undefined);
   }
 
+  private _onSaveFailed = (e: Event): void => {
+    this._saveFailed = (e as CustomEvent<string>).detail;
+    window.clearTimeout(this._saveFailedTimer);
+    this._saveFailedTimer = window.setTimeout(() => (this._saveFailed = undefined), 6000);
+  };
+
   /** The screen for what the shared data's status says (newer / older:
    *  update; can't reach it: not running - while there's data it stays). */
   private _onStatus(st: SharedStatus): void {
@@ -770,6 +783,7 @@ export class RoomTilesPanel extends LitElement {
         ${t("screen.updated_bar")}
         <button @click=${() => this._reload()}>${t("screen.reload")}</button>
       </div>`;
+    if (this._saveFailed) return html`<div class="outdated" role="alert">${t("save.failed", { error: this._saveFailed })}</div>`;
     return this._paused
       ? html`<div class="outdated" role="status">${t(this._paused === "signed_out" ? "app.sync_bar_signed_out" : "app.sync_bar_offline")}</div>`
       : nothing;
@@ -986,7 +1000,7 @@ export class RoomTilesPanel extends LitElement {
     if (from !== undefined) {
       this._moveFrom = undefined;
       if (from !== slot) {
-        void shared().edit("move_tile", { area: this._current!.id, layout: this._layout, from_slot: from, to_slot: slot });
+        saveQuietly(shared().edit("move_tile", { area: this._current!.id, layout: this._layout, from_slot: from, to_slot: slot }));
       }
       return;
     }
@@ -1013,7 +1027,7 @@ export class RoomTilesPanel extends LitElement {
     this._autoAsk = undefined;
     if (scope !== "all" && !area) return;
     const data = scope === "board" ? { area: area!.id, layout: this._layout } : scope === "area" ? { area: area!.id } : {};
-    void shared().edit("auto_board", data);
+    saveQuietly(shared().edit("auto_board", data));
   }
 
   private _renderAsks(): TemplateResult {
@@ -2529,7 +2543,7 @@ export class RoomTilesPanel extends LitElement {
     const unit = (st?.attributes.units as { id: string; phase: string }[] | undefined)?.[index];
     if (!id || !unit || !["done", "waiting"].includes(unit.phase)) return;
     e.stopPropagation();
-    void shared().edit("clear_appliance", { appliance: id, unit: unit.id });
+    saveQuietly(shared().edit("clear_appliance", { appliance: id, unit: unit.id }));
   }
 
   private _moreInfo(entity?: string): void {

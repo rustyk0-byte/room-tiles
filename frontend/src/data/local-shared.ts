@@ -41,7 +41,7 @@ export interface RemotePicture {
 
 /** Where the house is shared from, beside the file on this device (drive.ts:
  *  Google Drive). The device's file is the copy shown offline; the remote's
- *  is the house. Refusals: SharedDataError offline / not_allowed / failed. */
+ *  is the house. Refusals: SharedDataError offline / not_allowed / full / failed. */
 export interface HouseRemote {
   /** the newest house's text when it changed since last read or saved here (null: unchanged, or none yet) */
   pull(): Promise<string | null>;
@@ -464,7 +464,8 @@ export class LocalHouse {
     try {
       saved = await this.remote!.commit(houseText(data, home));
     } catch (e) {
-      this.failedSync(e);
+      // (full: it still reads fine - only this change is refused)
+      if (!(e instanceof SharedDataError && e.code === "full")) this.failedSync(e);
       throw e;
     }
     if (saved) this.synced();

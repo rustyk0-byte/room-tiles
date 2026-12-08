@@ -1264,6 +1264,13 @@
     "app.sync_pull": "Celle de Google Drive",
     "app.sync_push": "Celle de cet appareil",
     "app.sync_bar_offline": "Google Drive est injoignable. Les modifications sont en pause.",
-    "app.sync_bar_signed_out": "Reconnectez-vous à Google Drive (Synchronisation) pour faire des modifications."
+    "app.sync_bar_signed_out": "Reconnectez-vous à Google Drive (Synchronisation) pour faire des modifications.",
+    "save.failed": "Impossible d'enregistrer la modification : {error}",
+    "save.err_offline": "Connexion impossible pour le moment. Réessayez dans un instant.",
+    "save.err_full": "Google Drive est plein. Libérez de l'espace, puis réessayez.",
+    "save.err_signed_out": "Reconnectez-vous à Google Drive (Synchronisation), puis réessayez.",
+    "save.err_admin": "Seul un administrateur peut modifier cela.",
+    "save.err_paused": "Les modifications sont impossibles pour le moment.",
+    "save.err_failed": "Un problème est survenu. Réessayez."
   }
 }

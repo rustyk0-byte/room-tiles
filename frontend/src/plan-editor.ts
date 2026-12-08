@@ -50,7 +50,7 @@ import {
 import { MAX_LAYERS, MAX_MAPS, layersAt, layersLabel, layersOf, viewZoom, zoomStep, type MapData, type MapMarker, type MapShape } from "./map";
 import { zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
-import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, touchNote, touchNoteShown, touchNoteStyles, ScrollFades } from "./ui";
+import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, touchNote, touchNoteShown, touchNoteStyles, ScrollFades, saveError } from "./ui";
 import { deleteTrace, loadTrace, saveTrace, type TracePicture } from "./trace-store";
 import { picBox, picHandleAt, resizePic, tiltFrom, traceBlend, turn90, type PicBox, type PicHandle } from "./trace-geom";
 import type { ThemeName } from "./theme";
@@ -1337,7 +1337,7 @@ export class RtPlanEditor extends LitElement {
       }
       return true;
     } catch (err) {
-      this._error = tr("editor.err_save", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_save", { error: saveError(err) });
       return false;
     } finally {
       this._busy = false;
@@ -1384,7 +1384,7 @@ export class RtPlanEditor extends LitElement {
       this._dialog = undefined;
       this._emit("open-map", { map: id });
     } catch (err) {
-      this._error = tr("editor.err_duplicate", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_duplicate", { error: saveError(err) });
     } finally {
       this._busy = false;
     }
@@ -1438,7 +1438,7 @@ export class RtPlanEditor extends LitElement {
       this._dialog = undefined;
       if (id) this._emit("open-map", { map: id });
     } catch (err) {
-      this._error = tr("editor.err_add", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_add", { error: saveError(err) });
     } finally {
       this._busy = false;
     }
@@ -1457,7 +1457,7 @@ export class RtPlanEditor extends LitElement {
       this._dialog = undefined;
       this._emit("map-removed");
     } catch (err) {
-      this._error = tr("editor.err_delete", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_delete", { error: saveError(err) });
     }
   }
 
@@ -1488,7 +1488,7 @@ export class RtPlanEditor extends LitElement {
       await shared().edit("backup_map", { map: this._draft.id });
       await this._loadBackups();
     } catch (err) {
-      this._error = tr("editor.err_backup", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_backup", { error: saveError(err) });
     } finally {
       this._busy = false;
     }
@@ -1526,7 +1526,7 @@ export class RtPlanEditor extends LitElement {
       await this._loadBackups();
     } catch (err) {
       this._restoring = false;
-      this._error = tr("editor.err_restore", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_restore", { error: saveError(err) });
     } finally {
       this._busy = false;
     }
@@ -1574,7 +1574,7 @@ export class RtPlanEditor extends LitElement {
       await shared().edit("delete_map_backup", { backup: id });
       await this._loadBackups();
     } catch (err) {
-      this._error = tr("editor.err_backup", { error: String((err as { message?: string })?.message ?? err) });
+      this._error = tr("editor.err_backup", { error: saveError(err) });
     }
   }
 

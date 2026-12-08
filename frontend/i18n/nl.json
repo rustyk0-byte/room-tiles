@@ -1261,6 +1261,13 @@
     "app.sync_pull": "Die in Google Drive",
     "app.sync_push": "Die van dit apparaat",
     "app.sync_bar_offline": "Google Drive is niet bereikbaar. Wijzigingen zijn gepauzeerd.",
-    "app.sync_bar_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) om wijzigingen te maken."
+    "app.sync_bar_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) om wijzigingen te maken.",
+    "save.failed": "Wijziging niet opgeslagen: {error}",
+    "save.err_offline": "Nu geen verbinding. Probeer het zo opnieuw.",
+    "save.err_full": "Google Drive is vol. Maak ruimte vrij en probeer het opnieuw.",
+    "save.err_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) en probeer het opnieuw.",
+    "save.err_admin": "Alleen een beheerder kan dit wijzigen.",
+    "save.err_paused": "Wijzigingen zijn nu niet mogelijk.",
+    "save.err_failed": "Er ging iets mis. Probeer het opnieuw."
   }
 }

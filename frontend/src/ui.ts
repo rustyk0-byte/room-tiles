@@ -8,6 +8,7 @@ import "./controls";
 import { assetUrl, DEFAULT_THEME, type ThemeName } from "./theme";
 import { t } from "./i18n";
 import { shared } from "./data/current";
+import { SharedDataError } from "./data/shared-data";
 
 /** Dialog layers: a dialog 20/21; a dialog opened from a dialog 30/31. */
 export const dialogStyles = css`
@@ -286,6 +287,37 @@ export async function setUpDevice(
 ): Promise<void> {
   const res = (await shared().edit(service, data)) as { ask?: string[] } | undefined;
   askTiles(el, res?.ask ?? [], name);
+}
+
+/** What a refused change says on the screen: the dashboard's own words in
+ *  its language (the rules' refusals as they are). */
+export function saveError(e: unknown): string {
+  console.warn("Room Tiles: the change wasn't saved", e);
+  if (!(e instanceof SharedDataError)) return t("save.err_failed");
+  switch (e.code) {
+    case "invalid":
+    case "unsupported":
+    case "unknown_edit":
+      return e.message;
+    case "offline":
+      return t("save.err_offline");
+    case "full":
+      return t("save.err_full");
+    case "not_allowed":
+      return t(shared().status().why === "signed_out" ? "save.err_signed_out" : "save.err_admin");
+    case "view_only":
+      return t("save.err_paused");
+    default:
+      return t("save.err_failed");
+  }
+}
+
+/** The event a change saved without waiting (a tap) sends when it's refused: the dashboard's bar says so. */
+export const SAVE_FAILED = "room-tiles-save-failed";
+
+/** A change saved without waiting for it (a tap): refused - the bar says why for a moment. */
+export function saveQuietly(p: Promise<unknown>): void {
+  p.catch((e: unknown) => window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail: saveError(e) })));
 }
 
 /** A device set up: the areas whose boards the user changed are asked about (setUpDevice's answer `ask`). */

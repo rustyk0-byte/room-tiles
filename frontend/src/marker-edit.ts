@@ -26,7 +26,7 @@ import { fitBounds } from "./plan-model";
 import { SheetDrag } from "./sheet-drag";
 import type { ThemeName } from "./theme";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
-import { toggle, touchNote, touchNoteShown } from "./ui";
+import { toggle, touchNote, touchNoteShown, saveError } from "./ui";
 import { shared } from "./data/current";
 
 /** What markers are placed on: a map, or a room photo. */
@@ -450,7 +450,7 @@ export class MarkerEditor implements ReactiveController {
       this.end();
       return true;
     } catch (err) {
-      alert(t("panel.err_save_map", { error: String((err as { message?: string })?.message ?? err) }));
+      alert(t("panel.err_save_map", { error: saveError(err) }));
       return false;
     } finally {
       this._saving = false;

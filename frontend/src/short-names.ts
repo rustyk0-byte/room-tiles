@@ -5,7 +5,7 @@
 // tile editor's "Change short name" (`focusEntity`, open to edit).
 
 import { fullName, offWord } from "./picker";
-import { dialogStyles, noSelectStyles, groupStyles, rowStyles, toggle, ScrollFades } from "./ui";
+import { dialogStyles, noSelectStyles, groupStyles, rowStyles, toggle, ScrollFades, saveError } from "./ui";
 import { DEFAULT_THEME, type ThemeName } from "./theme";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
@@ -166,7 +166,7 @@ export class RtShortNames extends LitElement {
     } catch (err) {
       // e.g. too wide for a tile - the integration's own message (only
       // under its own row)
-      if (this._editing === row) this._error = (err as { message?: string })?.message ?? String(err);
+      if (this._editing === row) this._error = saveError(err);
     } finally {
       this._busy = false;
     }

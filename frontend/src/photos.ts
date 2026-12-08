@@ -15,7 +15,7 @@ import { DialogPin } from "./dialog-pin";
 import { t } from "./i18n";
 import type { MapData } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
-import { dialogStyles, groupStyles, noSelectStyles } from "./ui";
+import { dialogStyles, groupStyles, noSelectStyles, saveError } from "./ui";
 import { shared } from "./data/current";
 import type { EditName } from "./data/shared-data";
 import { SharedDataError } from "./data/shared-data";
@@ -255,7 +255,7 @@ export class RtPhotoSettings extends LitElement {
       await shared().edit(service, data);
       return true;
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
       return false;
     } finally {
       this._busy = false;
@@ -587,7 +587,7 @@ export class RtPhotoCrop extends LitElement {
       await shared().edit("set_photo", { photo: p.id, crop });
       this._close();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? t("photos.err");
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }
@@ -605,7 +605,12 @@ export class RtPhotoCrop extends LitElement {
       // (the rules refused it: their word - format / too_big / full / area...)
       const e = err as SharedDataError;
       console.warn("Room Tiles: the photo wasn't added", e?.code, e?.message ?? err);
-      this._error = e instanceof SharedDataError && e.code === "invalid" ? refusal(e.message, this.doc) : t("photos.err");
+      this._error =
+        e instanceof SharedDataError && e.code === "invalid"
+          ? refusal(e.message, this.doc)
+          : e instanceof SharedDataError && ["offline", "full", "not_allowed", "view_only"].includes(e.code)
+            ? saveError(e)
+            : t("photos.err");
     } finally {
       this._busy = false;
     }

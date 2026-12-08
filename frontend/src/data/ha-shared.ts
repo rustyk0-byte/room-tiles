@@ -153,8 +153,8 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     if (!h) throw new SharedDataError("offline");
     try {
       const answers = ANSWERS.has(name);
-      // (HA's own error note too, as for any action - notifyOnError)
-      const res = (await h.callService("room_tiles", name, data, undefined, true, answers)) as
+      // (no HA error note - notifyOnError off: the dashboard says it in its own language, ui.ts saveError)
+      const res = (await h.callService("room_tiles", name, data, undefined, false, answers)) as
         | { response?: Record<string, unknown> }
         | undefined;
       return answers ? res?.response : undefined;

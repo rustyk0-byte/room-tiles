@@ -8,7 +8,7 @@ import { fullName } from "./picker";
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
 import type { Area, HomeAssistant, RoomTilesDoc } from "./types";
-import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, ScrollFades } from "./ui";
+import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, ScrollFades, saveError } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
 import { lightsByArea } from "./core/area-lights";
@@ -146,7 +146,7 @@ export class RtAreaSettings extends LitElement {
       });
       this._close();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }
@@ -407,7 +407,7 @@ export class RtAreaLights extends LitElement {
       });
       this._close();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }

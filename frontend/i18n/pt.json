@@ -1261,6 +1261,13 @@
     "app.sync_pull": "A do Google Drive",
     "app.sync_push": "A deste dispositivo",
     "app.sync_bar_offline": "Não foi possível conectar ao Google Drive. As alterações estão pausadas.",
-    "app.sync_bar_signed_out": "Entre novamente no Google Drive (Sincronização) para fazer alterações."
+    "app.sync_bar_signed_out": "Entre novamente no Google Drive (Sincronização) para fazer alterações.",
+    "save.failed": "Não foi possível salvar a alteração: {error}",
+    "save.err_offline": "Não foi possível conectar agora. Tente novamente em instantes.",
+    "save.err_full": "O Google Drive está cheio. Libere espaço e tente novamente.",
+    "save.err_signed_out": "Entre novamente no Google Drive (Sincronização) e tente novamente.",
+    "save.err_admin": "Somente um administrador pode alterar isso.",
+    "save.err_paused": "Não é possível fazer alterações agora.",
+    "save.err_failed": "Algo deu errado. Tente novamente."
   }
 }

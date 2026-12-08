@@ -12,7 +12,7 @@
 // room_tiles actions); Cancel discards it; the X / backdrop ask first if it changed.
 
 import "./unsaved";
-import { dialogStyles, noSelectStyles, groupStyles, ScrollFades } from "./ui";
+import { dialogStyles, noSelectStyles, groupStyles, ScrollFades, saveError } from "./ui";
 import { ALL_AREAS, areaFilter, areaName, areaOf, candidatesIn, fullName, sameNamed, telling, type Candidate } from "./picker";
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
@@ -92,7 +92,7 @@ export class RtTileEditor extends LitElement {
     try {
       await fn();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }

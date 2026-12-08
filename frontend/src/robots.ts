@@ -7,7 +7,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
 import type { HomeAssistant, RobotProfile, RoomTilesDoc } from "./types";
-import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
+import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades, saveError } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
 import { host } from "./host/host";
@@ -107,7 +107,7 @@ export class RtRobotEditor extends LitElement {
       await fn();
       this._close();
     } catch (err) {
-      this._error = (err as { message?: string })?.message ?? String(err);
+      this._error = saveError(err);
     } finally {
       this._busy = false;
     }
