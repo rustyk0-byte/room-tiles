@@ -6,6 +6,10 @@ like a floor plan - shared walls, an outer wall, doorways between
 neighbours (every room in a row opens into the next; each row into the one
 below, in the middle) and a front door - nothing like the real home, but it
 reads as a floor plan at once. Pure Python, no HA imports.
+
+MIRRORED: frontend/src/core/mapgen.ts (all of it) - a change here must be made
+there too (tests/vectors/house_maps.json checks both). Who uses each side: Home
+Assistant - this integration; the app's Google Home - mapgen.ts.
 """
 
 from __future__ import annotations

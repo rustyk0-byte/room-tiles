@@ -10,6 +10,7 @@
 // written from the Python, check both).
 import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
+import { placeMarker } from "./mapgen";
 import { HouseError, MAX_LAYERS, MAX_MAPS, PHOTO_LAYERS, mapFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
@@ -180,6 +181,8 @@ export interface HouseHome {
   lang: string;
   /** the house's wording in its language (e.g. "names.layer_main": a new map's layer) */
   word(key: string): string;
+  /** the light an area's map marker switches (defaults.py _marker_entity), if any */
+  marker?(area: Area): string | null;
   /** a new marker's id (none: a random one - uuid4().hex) */
   newId?(): string;
 }
@@ -347,6 +350,9 @@ export function fillShown(house: House, home: HouseHome): Set<string> {
   for (const area of todo) {
     const [first, items] = home.items(area);
     for (const s of fillArea(house, area, first, items, home.lang)) sections.add(s);
+    // its lights marker in its square on a generated map (defaults.py place_marker)
+    const lights = home.marker?.(area);
+    if (lights) for (const s of placeMarker(house, area, lights, () => newId(home))) sections.add(s);
   }
   return sections;
 }

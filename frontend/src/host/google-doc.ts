@@ -6,7 +6,8 @@
 // once, new devices into the tile list. Not yet (porting plan G4): maps,
 // photos, the other edits.
 
-import { lightsByArea, resolveAll } from "../core/area-lights";
+import { lightsByArea, resolve, resolveAll } from "../core/area-lights";
+import { syncMaps } from "../core/mapgen";
 import { areaOrder, boardOrder, tileItem, type Item } from "../core/boards";
 import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type HouseHome } from "../core/house";
 import type { SharedDoc } from "../data/shared-data";
@@ -62,7 +63,10 @@ export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[]
   const rooms = homeRooms(hass);
   const withItems = new Set(items.filter(([, it, room]) => it && room).map(([, , room]) => room));
   const first = house.areas.length ? null : { areas: rooms.filter(([id]) => withItems.has(id)).map(([id]) => id), auto_add_areas: false };
-  let { changed } = syncAreaList(house, rooms, first, lang);
+  const sync = syncAreaList(house, rooms, first, lang);
+  let changed = sync.changed;
+  // a starter map (Google Home has no floors: one "Home" map), a new room's square on it
+  if (syncMaps(house, sync.added, [], (key) => token(key, lang))) changed = true;
   if (pruneLights(house, lightsByArea(hass), (e) => Boolean(hass.entities?.[e] || hass.states[e])).length) changed = true;
   const home = houseHome(hass, lang);
   if (fillShown(house, home).size) changed = true;
@@ -95,6 +99,11 @@ export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
     },
     lang,
     word: (key) => token(key, lang),
+    // (defaults.py _marker_entity: no "<Area> Lights" light of Room Tiles' own here - the room's one light)
+    marker(area) {
+      const lights = resolve(hass, area, lightsByArea(hass));
+      return lights.length === 1 ? lights[0] : null;
+    },
   };
 }
 

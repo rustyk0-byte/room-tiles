@@ -96,6 +96,16 @@ describe("a Google home's house as the home changes", () => {
     expect(syncHouse(doc, h2, [], "en", bag)).toBe(false);
   });
 
+  it("a starter map: one Home map, a square per shown room, a room's one light as its marker", async () => {
+    const { doc } = await newHouse(HOME);
+    expect(doc.maps.map((m: any) => [m.id, m.name, m.generated, m.layers[0].name])).toEqual([["home", "Home", true, "Main"]]);
+    expect(doc.maps[0].zones.map((z: any) => z.area)).toEqual(["office"]); // (a hidden room: no square)
+    expect(doc.markers).toMatchObject([{ map: "home", entity: "light.main_light", layer: "house" }]);
+    // two lights in the room: no marker (which would it switch?)
+    const two = await newHouse({ ...HOME, devices: [...HOME.devices, { id: "l2", name: "Desk Lamp", roomId: "office", type: "OnOffLight", traits: { onOff: { on: false } } }] });
+    expect(two.doc.markers).toEqual([]);
+  });
+
   it("a room added later: hidden (auto add is off) and not filled until it's shown; a removed room goes", async () => {
     const { doc } = await newHouse(HOME);
     const later: GoogleHome = { ...HOME, rooms: [{ id: "office", name: "Office" }, { id: "den", name: "Den" }] };

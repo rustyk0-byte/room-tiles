@@ -4,8 +4,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Area } from "../types";
 import type { Item } from "./boards";
-import { HouseError, applyEdit, catalogAdd, catalogNew, fillArea, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
+import { addAreaZone, generateMaps, gridShape, placeMarker, syncMaps, type AreaInfo, type FloorInfo } from "./mapgen";
+import { HouseError, applyEdit, catalogAdd, catalogNew, fillArea, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house.json"), "utf8"));
@@ -69,6 +71,47 @@ describe("house rules match the integration", () => {
     expect([...got.sections].sort()).toEqual(c.sections);
     for (const k of ["maps", "markers", "photos"] as const) expect(h[k]).toEqual(c[k] ?? c.doc[k]);
     expect(got.answer).toEqual(c.answer);
+  });
+
+  const infos = (rows: [string, string, string | null][]): AreaInfo[] => rows.map(([id, name, floor]) => ({ id, name, floor }));
+  const floors = (rows: [string, string, number | null][]): FloorInfo[] => rows.map(([id, name, level]) => ({ id, name, level }));
+
+  it.each(MAP_CASES.generate.map((c, i) => [i, c]))("starter maps %i", (_, c) => {
+    expect(generateMaps(infos(c.areas), floors(c.floors), word(c.lang))).toEqual(c.maps);
+  });
+
+  it("grid shapes", () => {
+    for (const [n, cols, rows] of MAP_CASES.grid.slice(0, 41)) expect(gridShape(n)).toEqual([cols, rows]);
+    for (const [n, cols, rows] of MAP_CASES.grid.slice(41)) expect(gridShape(n, 1)).toEqual([cols, rows]);
+  });
+
+  it("a room filled the first time gets its lights marker in its square (a den: under its bay window)", () => {
+    const h = house({ areas: [], maps: generateMaps([{ id: "den", name: "Den", floor: null }], [], word("en")), markers: [] });
+    h.areas = [{ id: "den", name: "Den", floor: null, hidden: false, filled: false, short_name: "Den", review: false, tiles: { "5x2": Array(10).fill(null), "6x3": Array(18).fill(null) } } as unknown as Area];
+    const sections = fillShown(h, { ...home(h, {}, "en"), marker: (a) => (a.id === "den" ? "light.den" : null), newId: () => "m1" });
+    expect([...sections].sort()).toEqual(["areas", "markers"]);
+    expect(h.markers).toEqual([{ id: "m1", map: "home", entity: "light.den", x: 74, y: 86.2, layer: "house", show_name: false }]);
+  });
+
+  it.each(MAP_CASES.add_zone.map((c, i) => [i, c]))("a new area's square %i", (_, c) => {
+    const m = structuredClone(c.map);
+    for (const a of infos(c.add)) addAreaZone(m, a);
+    expect(m).toEqual(c.after);
+  });
+
+  it.each(MAP_CASES.sync_maps.map((c, i) => [i, c]))("maps after the areas changed %i", (_, c) => {
+    const h = house({ areas: c.areas, maps: c.maps });
+    const added = h.areas.filter((a) => c.added.includes(a.id));
+    expect(syncMaps(h, added, floors(c.floors), word(c.lang))).toBe(c.made);
+    expect(h.maps).toEqual(c.after);
+  });
+
+  it.each(MAP_CASES.place_marker.map((c, i) => [i, c]))("a room's lights marker %i", (_, c) => {
+    const h = house({ maps: c.maps, markers: c.markers });
+    let n = 0;
+    const sections = placeMarker(h, { id: c.area } as Area, c.entity, () => (++n).toString(16).padStart(32, "0"), c.only ? new Set(c.only) : undefined);
+    expect(sections).toEqual(c.sections);
+    expect(h.markers).toEqual(c.after);
   });
 
   it.each(CASES.sync.map((c, i) => [i, c]))("sync %i", (_, c) => {

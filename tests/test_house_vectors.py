@@ -52,6 +52,10 @@ from custom_components.room_tiles.services import (
     ORDER_MAPS_SCHEMA,
 )
 from custom_components.room_tiles import wording
+from custom_components.room_tiles.defaults import place_area_marker
+from custom_components.room_tiles.mapgen import FloorInfo, add_area_zone, generate_maps, grid_shape
+from custom_components.room_tiles.model import Map, Zone
+from custom_components.room_tiles.sync import sync_maps
 import voluptuous as vol
 from custom_components.room_tiles.mapgen import AreaInfo
 from custom_components.room_tiles.model import Area, ModelError, RoomTilesData, Tile
@@ -770,10 +774,159 @@ def map_sweep_cases(rng: random.Random) -> list[dict]:
     return cases
 
 
+# ---- generated maps (mapgen.py): starter maps, a new area's square, the
+# maps after the areas changed (sync.py sync_maps), a room's lights marker
+
+GEN_NAMES = [
+    "Kitchen", "Living Room", "Den", "Bedroom", "Bath", "Office", "Wohnzimmer", "Hall", "Laundry", "Guest Room", "Spa Room",
+    "Pool", "Back Patio", "Front Yard", "Driveway", "Garten", "Pool Deck", "Hot Tub", "Deck", "Courtyard", "Yardley Study", "Balcón",
+]
+GEN_FLOORS = [("ground", "Ground Floor", 0), ("upstairs", "Upstairs", 1), ("basement", "basement", -1), ("attic", "Attic", None), ("annex", "Annex", None), ("b", "Basement", -1)]
+
+
+def _gen_areas(rng: random.Random, n: int, floors: list) -> list[AreaInfo]:
+    names = rng.sample(GEN_NAMES, n)
+    return [AreaInfo(f"a{i}_{rng.randint(0, 9)}", nm, rng.choice([*(f.id for f in floors), None, "nofloor"])) for i, nm in enumerate(names)]
+
+
+def _gen_floors(rng: random.Random) -> list[FloorInfo]:
+    return [FloorInfo(*f) for f in rng.sample(GEN_FLOORS, rng.randint(0, len(GEN_FLOORS)))]
+
+
+def _info(a: AreaInfo) -> list:
+    return [a.id, a.name, a.floor]
+
+
+def generate_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for k in range(70):
+        lang = rng.choice(LANGS)
+        floors = _gen_floors(rng)
+        areas = _gen_areas(rng, rng.choice([0, 1, 2, 3, 5, 7, 9, 12, 16]) if k else 0, floors)
+        if k == 1:  # more floors with areas than there can be maps
+            floors = [FloorInfo(f"f{i}", f"Floor {i}", i % 3 if i % 4 else None) for i in range(10)]
+            areas = [AreaInfo(f"r{i}", f"Room {i}", f"f{i % 10}") for i in range(12)]
+        wording.set_language(lang)
+        try:
+            maps = [m.as_dict() for m in generate_maps(areas, floors)]
+        finally:
+            wording.set_language("en")
+        cases.append({"areas": [_info(a) for a in areas], "floors": [[f.id, f.name, f.level] for f in floors], "lang": lang, "maps": maps})
+    return cases
+
+
+LEGACY_WIDTHS = [434.0, 316.0, 540.0, 400.0, 600.0, 700.0]  # (the column count rounded up, down, a half to even)
+
+
+def _legacy_map(rng: random.Random, areas: list[AreaInfo], width: float | None = None) -> Map:
+    """A map generated before walls: squares with a 12 unit gap."""
+    m = Map(id="home", name="Home", bounds=(0.0, 0.0, width or rng.choice(LEGACY_WIDTHS), 240.0), generated=True)
+    for a in areas:
+        add_area_zone(m, a)  # (no walls, no outdoor areas: the old way)
+    return m
+
+
+def add_zone_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for k in range(60):
+        start = _gen_areas(rng, 3 if k < len(LEGACY_WIDTHS) else rng.choice([0, 1, 2, 3, 4, 6, 8]), [])
+        kind = "legacy" if k < len(LEGACY_WIDTHS) else rng.choice(["new", "new", "new", "legacy", "outdoor", "drawn"])
+        if kind == "legacy":
+            m = _legacy_map(rng, start, LEGACY_WIDTHS[k] if k < len(LEGACY_WIDTHS) else None)
+        elif kind == "outdoor":
+            from custom_components.room_tiles.mapgen import outdoor_kind, square_map
+
+            m = square_map("yard", "Yard", [a for a in start if outdoor_kind(a.name)] or [AreaInfo("p", "Pool", None)], None)
+        else:
+            m = generate_maps(start, [])[0]
+            if kind == "drawn":
+                m.generated = False
+        if rng.random() < 0.15 and m.zones:
+            m.zones[0].points = [(-250.0, 10.0), (-150.0, 10.0), (-150.0, 110.0)]  # (a square moved by hand)
+        if rng.random() < 0.15 and m.zones:
+            m.zones[-1].points = [(74.0, 24.0), (174.0, 24.0), (174.0, 124.0), (74.0, 124.0)]  # (half a square over: rounds to even)
+        if rng.random() < 0.2:
+            m.zones.append(Zone("v", "Bar", [(924.0, 24.0), (1024.0, 24.0), (1024.0, 124.0)], area=None, vacuum="vacuum.robo"))
+        add = _gen_areas(rng, rng.randint(1, 4), [])
+        if rng.random() < 0.2:
+            m.zones.append(Zone(add[0].id, "Drawn", [(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)]))  # (a zone with the new area's id)
+        before = m.as_dict()
+        known = [z.area for z in m.zones if z.area]
+        if known and rng.random() < 0.3:
+            add.insert(0, AreaInfo(known[0], "Again", None))  # (already has a square)
+        for a in add:
+            add_area_zone(m, a)
+        cases.append({"map": before, "add": [_info(a) for a in add], "after": m.as_dict()})
+    return cases
+
+
+def sync_maps_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for k in range(40):
+        lang = rng.choice(LANGS)
+        floors = _gen_floors(rng)
+        areas = _gen_areas(rng, rng.randint(0, 6), floors)
+        data = RoomTilesData(areas=[Area(id=a.id, name=a.name, floor=a.floor, hidden=rng.random() < 0.25) for a in areas])
+        if rng.random() < 0.6:
+            data.maps = generate_maps([a for a in areas[:3]], floors) + ([Map(id="drawn", name="Drawn", bounds=(0.0, 0.0, 9.0, 9.0), ha_floor=rng.choice([None, *(f.id for f in floors)]))] if rng.random() < 0.4 else [])
+        added = [a for a in data.areas if rng.random() < 0.5]
+        before = data.as_dict()
+        wording.set_language(lang)
+        try:
+            made = sync_maps(data, added, floors)
+        finally:
+            wording.set_language("en")
+        cases.append({
+            "areas": before["areas"], "maps": before["maps"], "added": [a.id for a in added], "floors": [[f.id, f.name, f.level] for f in floors],
+            "lang": lang, "made": made, "after": data.as_dict()["maps"],
+        })
+    return cases
+
+
+def place_marker_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for k in range(40):
+        areas = _gen_areas(rng, rng.randint(1, 5), [])
+        maps = generate_maps(areas, [])
+        if rng.random() < 0.3:
+            maps.append(Map(id="drawn", name="Drawn", bounds=(0.0, 0.0, 9.0, 9.0), zones=[Zone("z", "Z", [(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)], area=areas[0].id)]))
+            maps.reverse()
+        if rng.random() < 0.3:
+            m = maps[-1]
+            m.zones.insert(0, Zone("v", "Bar", [(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)], area=areas[0].id, vacuum="vacuum.robo"))
+        if rng.random() < 0.2:
+            m = next(m for m in maps if m.generated)
+            m.zones[0].points = [(10.0, 10.0), (50.5, 10.0), (50.5, 33.3), (10.0, 33.3)]
+        data = RoomTilesData(areas=[Area(id=a.id, name=a.name) for a in areas], maps=maps)
+        eid = rng.choice(["light.a", "light.b"])
+        if rng.random() < 0.4:
+            on = rng.choice([m.id for m in maps])
+            ops.add_marker(data, on, rng.choice(["light.a", "light.b"]), 1, 1, marker_id="old")
+        area = rng.choice(data.areas + [Area(id="nowhere", name="Nowhere")])
+        only = rng.choice([None, None, {"home"}, {"drawn"}, set()])
+        before = data.as_dict()
+        real = ops.uuid
+        ops.uuid = _Ids()
+        try:
+            sections = place_area_marker(data, area, eid, None, only)
+        finally:
+            ops.uuid = real
+        cases.append({
+            "maps": before["maps"], "markers": before["markers"], "area": area.id, "entity": eid, "only": None if only is None else sorted(only),
+            "sections": sorted(sections), "after": data.as_dict()["markers"],
+        })
+    return cases
+
+
 def build_maps() -> dict:
     return {
         "_about": "Generated by tests/test_house_vectors.py from ops.py, model.py, services.py - do not edit; regenerate (UPDATE_VECTORS=1).",
         "edits": map_edit_cases(random.Random(20261209)) + map_sweep_cases(random.Random(20261210)),
+        "generate": generate_cases(random.Random(20261211)),
+        "add_zone": add_zone_cases(random.Random(20261212)),
+        "sync_maps": sync_maps_cases(random.Random(20261213)),
+        "place_marker": place_marker_cases(random.Random(20261214)),
+        "grid": [[n, *grid_shape(n)] for n in range(0, 41)] + [[n, *grid_shape(n, 1.0)] for n in range(1, 21)],
     }
 
 

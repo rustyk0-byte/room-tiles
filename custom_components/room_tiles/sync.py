@@ -49,22 +49,29 @@ def sync_areas(
     document has no areas yet. Returns True if anything changed."""
     ha_areas, floors = ha_areas_and_floors(hass)
     changed, added = sync_area_list(data, ha_areas, first_setup)
+    return sync_maps(data, added, floors) or changed
 
+
+# MIRRORED: frontend/src/core/mapgen.ts syncMaps - a change here must be made
+# there too (tests/vectors/house_maps.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - mapgen.ts.
+def sync_maps(data: RoomTilesData, added: list[Area], floors: list[FloorInfo]) -> bool:
+    """The maps after the areas changed (`added`: the new ones): starter maps
+    when there are none, else a new shown area gets a square on its floor's
+    generated map. Returns True when there were none (maps made)."""
     if not data.maps:
         visible = [AreaInfo(a.id, a.name, a.floor) for a in data.areas if not a.hidden]
         data.maps = generate_maps(visible, floors)
-        changed = True
-    else:
-        # a new visible area gets a square on its floor's generated map
-        for area in added:
-            if area.hidden:
-                continue
-            target = next(
-                (m for m in data.maps if m.generated and m.ha_floor == area.floor), None
-            )
-            if target is not None:
-                add_area_zone(target, AreaInfo(area.id, area.name, area.floor))
-    return changed
+        return True
+    for area in added:
+        if area.hidden:
+            continue
+        target = next(
+            (m for m in data.maps if m.generated and m.ha_floor == area.floor), None
+        )
+        if target is not None:
+            add_area_zone(target, AreaInfo(area.id, area.name, area.floor))
+    return False
 
 
 # MIRRORED: frontend/src/core/house.ts syncAreaList - a change here must be made

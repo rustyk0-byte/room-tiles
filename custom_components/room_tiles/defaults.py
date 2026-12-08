@@ -653,6 +653,18 @@ def place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area, maps: set
     eid = _marker_entity(hass, data, area)
     if not eid:
         return set()
+    return place_area_marker(data, area, eid, area_lights_entity(hass, data, area), maps)
+
+
+# MIRRORED: frontend/src/core/mapgen.ts placeMarker (the "<Area> Lights" light
+# of Room Tiles' own: Home Assistant only) - a change here must be made there too
+# (tests/vectors/house_maps.json checks both).
+def place_area_marker(
+    data: RoomTilesData, area: Area, eid: str, lights: tuple | None = None, maps: set[str] | None = None
+) -> set[str]:
+    """A marker for `eid` in the area's square on a generated map (the first
+    that has one, `maps`: only these) - unless that map has one for it.
+    `lights`: Room Tiles' "<Area> Lights" light (entity, kind, name)."""
     for m in data.maps:
         if not m.generated or (maps is not None and m.id not in maps):
             continue
@@ -664,7 +676,6 @@ def place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area, maps: set
         # below the middle: the room's name sits in the middle
         x, y = (min(xs) + max(xs)) / 2, min(ys) + (max(ys) - min(ys)) * 0.68
         sections = set(ops.add_marker(data, m.id, eid, round(x, 1), round(y, 1))[0])
-        lights = area_lights_entity(hass, data, area)
         if lights and lights[0] == eid:
             # its short name: "<Area> Lights" (not "...(Room Tiles)")
             sections.update(ops.catalog_add(data, eid, lights[1], lights[2], short_name=short_lights(area))[0])
