@@ -1013,6 +1013,9 @@ async def _ignore_device(call: ServiceCall) -> None:
 
 
 def async_register_services(hass: HomeAssistant) -> None:
+    # MIRRORED: frontend/src/data/shared-data.ts EDITS / QUERIES / HOME_ACTIONS (every
+    # action sorted there) + data/ha-shared.ts ANSWERS (the ones that answer) - a
+    # change here must be made there too (data/shared-data.test.ts checks it).
     if hass.services.has_service(DOMAIN, SERVICE_EXPORT):
         return
     optional = SupportsResponse.OPTIONAL

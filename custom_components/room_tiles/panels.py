@@ -442,6 +442,8 @@ ROOM_TILES_SERVICES: dict[str, set[str]] = {
 }
 ENTRY_COVERS = ("garage", "gate", "door")  # (rules.ts isEntryCover)
 # tile editing on the panel (its boards only): Room Tiles' own board actions
+# MIRRORED: frontend/src/data/shared-data.ts EDITS - each one an edit there by
+# the same name (shared-data.test.ts checks it).
 EDIT_SERVICES: dict[str, set[str]] = {
     "set_tile": {"area", "layout", "slot", "entity", "kind", "photo"},
     "clear_tile": {"area", "layout", "slot"},

@@ -1070,6 +1070,8 @@ class Settings:
 
 @dataclass
 class RoomTilesData:
+    # MIRRORED: frontend/src/data/shared-data.ts SHARED_SECTIONS (all but `panels`:
+    # HA only) - a change here must be made there too (shared-data.test.ts checks it).
     areas: list[Area] = field(default_factory=list)
     maps: list[Map] = field(default_factory=list)
     markers: list[Marker] = field(default_factory=list)

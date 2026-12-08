@@ -117,6 +117,9 @@ export interface RoomTilesDoc {
   };
   /** the brand presets setup can pick from */
   appliance_presets?: AppliancePreset[];
+  /** found devices the user ignored: their key entities (as kept - the
+   *  Appliances page shows them worked out, ignored_found) */
+  ignored?: string[];
 }
 
 export type ApplianceType = "washer" | "dryer" | "dishwasher";
