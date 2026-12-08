@@ -322,6 +322,7 @@ describe("appliances by smart home (host.ts features)", () => {
     const el = await mount(featureDoc(full()));
     expect(text(el)).toContain("Laundry");
     expect(text(el)).not.toContain("Add by hand");
+    expect(el.shadowRoot!.querySelector(".card.found .sub")!.textContent).toBe("Dryer"); // (no brand)
     el.remove();
     const d = doc({ appliance_presets: [
       { id: "lg_thinq_washer", name: "LG ThinQ washer", appliance: "washer", verified: true },

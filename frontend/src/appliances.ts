@@ -423,7 +423,7 @@ export class RtAppliances extends LitElement {
                   (f) => html`<div class="card found">
                     <div class="grow">
                       <div class="name">${f.name}</div>
-                      <div class="sub">${f.units.map((u) => `${u.label} (${this._presetName(u.preset)})`).join(" · ")}</div>
+                      <div class="sub">${f.units.map((u) => (feature("appliances") === "full" ? `${u.label} (${this._presetName(u.preset)})` : u.label)).join(" · ")}</div>
                       ${f.notes.map((n) => html`<div class="note">${wordText(n)}</div>`)}
                     </div>
                     <div class="btns">

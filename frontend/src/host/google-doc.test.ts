@@ -166,6 +166,7 @@ describe("A Google home's appliances (the Appliances page)", () => {
       ["dryer", "Laundry", [["dryer", "done", []], ["washer", "waiting", ["unit:dryer"]]]],
     ]);
     expect(garage().tiles["5x2"].filter(Boolean).map((t: any) => t.entity)).toEqual(["sensor.room_tiles_dryer"]);
+    expect(doc.catalog.entries.find((e: any) => e.entity === "sensor.room_tiles_dryer").short_name).toBe("Laundry"); // (the tile is renamed too)
     // apart again
     const r: any = applyEdit(doc, "split_appliance", { appliance: "dryer", unit: "washer" }, home());
     expect(r.answer.entity).toBe("sensor.room_tiles_washer");

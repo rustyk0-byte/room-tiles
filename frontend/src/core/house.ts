@@ -762,10 +762,13 @@ function combineAppliances(house: House, first: string, second: string, name: st
   const kinds = new Set<string>(a.units.map((u) => u.appliance));
   const laundry = kinds.size === 2 && kinds.has("washer") && kinds.has("dryer");
   const dishes = kinds.size === 1 && kinds.has("dishwasher");
+  const before = a.name;
   a.name = (name ?? "").trim() || (laundry ? home.word("names.laundry") : dishes ? home.word("names.dishwashers") : `${a.name} + ${b.name}`);
   house.appliances = list.filter((x) => x.id !== second);
   dropApplianceRules(house, second);
-  return sorted(new Set(["appliances", ...replaceEntity(house, applianceEntity(second), applianceEntity(first))]));
+  const moved = replaceEntity(house, applianceEntity(second), applianceEntity(first));
+  // its tile takes the new name, as a rename does
+  return sorted(new Set(["appliances", ...moved, ...followApplianceName(house, applianceEntity(first), before, a.name, home.lang)]));
 }
 
 // MIRRORED: ops.py split_appliance - one unit of a two-unit appliance gets its

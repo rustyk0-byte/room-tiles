@@ -1139,7 +1139,7 @@ def combine_appliances(
 ) -> tuple[str, ...]:
     """Put two one-unit appliances on one tile: `second`'s unit joins `first`
     (first on top - except a dryer always goes above a washer), `second` goes; its tiles / markers move to `first`'s
-    sensor. `entities`: appliance id -> its sensor entity id."""
+    sensor, which takes the new name. `entities`: appliance id -> its sensor entity id."""
     a = next((x for x in data.appliances if x.id == first), None)
     b = next((x for x in data.appliances if x.id == second), None)
     if a is None or b is None or a is b:
@@ -1155,6 +1155,7 @@ def combine_appliances(
     a.units.sort(key=lambda u: 0 if u.appliance == "dryer" else 1)
     _pair_rules(a.units)
     kinds = {u.appliance for u in a.units}
+    before = a.name
     a.name = (name or "").strip() or (
         wording.t("names.laundry") if kinds == {"washer", "dryer"} else wording.t("names.dishwashers") if kinds == {"dishwasher"} else f"{a.name} + {b.name}"
     )
@@ -1163,6 +1164,8 @@ def combine_appliances(
     sections = {SECTION_APPLIANCES}
     if second in entities and first in entities:
         sections |= _replace_entity(data, entities[second], entities[first])
+        # its tile takes the new name, as a rename does
+        sections |= set(follow_appliance_name(data, entities[first], before, a.name))
     return tuple(sorted(sections))
 
 
