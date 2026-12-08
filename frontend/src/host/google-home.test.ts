@@ -77,7 +77,7 @@ describe("A Google home as HA", () => {
     expect(commandsFor(lock, "lock", "unlock", {}, false)).toEqual([{ trait: "lock", locked: false }]);
     // a lock that wants its PIN: HA's code_format, and the code goes with the unlock only
     const pinLock: GoogleDevice = { ...lock, traits: { lock: { state: "locked", pin: true } } };
-    expect(stateOf(pinLock, "lock.front", false).attributes.code_format).toBe("^\\d+$");
+    expect(stateOf(pinLock, "lock.front", false).attributes.code_format).toBe(".+");
     expect(stateOf(lock, "lock.front", false).attributes.code_format).toBeUndefined();
     expect(commandsFor(pinLock, "lock", "unlock", { code: "2468" }, false)).toEqual([{ trait: "lock", locked: false, pin: "2468" }]);
     expect(commandsFor(pinLock, "lock", "lock", { code: "2468" }, false)).toEqual([{ trait: "lock", locked: true }]);
