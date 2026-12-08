@@ -48,6 +48,10 @@ def main() -> None:
     (RES / "values" / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111111</color>\n</resources>\n'
     )
+    # Android 12+'s launch screen: the mark alone (drawable/splash_icon.xml
+    # puts "Room Tiles" under it), sharp at any density
+    (RES / "drawable-nodpi").mkdir(exist_ok=True)
+    tiles(88 * 4).save(RES / "drawable-nodpi" / "splash_mark.png")
     # splash screens: the template's sizes, the mark in the middle
     for splash in RES.glob("drawable*/splash.png"):
         w, h = Image.open(splash).size

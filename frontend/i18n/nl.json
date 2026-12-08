@@ -1272,7 +1272,7 @@
     "app.sync_signed_out": "Tik op Google Drive om opnieuw in te loggen.",
     "app.sync_not_allowed": "Room Tiles heeft toestemming nodig om Google Drive te gebruiken. Probeer het opnieuw.",
     "app.sync_failed": "Dat is niet gelukt. Probeer het opnieuw.",
-    "app.sync_ask": "Google Drive heeft al de configuratie van dit huis. Weet u zeker dat u naar Google Drive wilt overstappen?",
+    "app.sync_leave": "Stoppen met het synchroniseren van de configuratie van dit huis met Google Drive?",
     "app.sync_bar_offline": "Google Drive is niet bereikbaar. Wijzigingen zijn gepauzeerd.",
     "app.sync_bar_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) om wijzigingen te maken.",
     "save.failed": "Wijziging niet opgeslagen: {error}",

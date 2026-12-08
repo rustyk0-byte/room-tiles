@@ -106,8 +106,8 @@ export interface HouseSync {
   target(): SyncTarget;
   status(): SharedStatus;
   /** keep the house in Drive: "ask" - Drive has this home's house already,
-   *  ask which one stays ("pull": Drive's - the Sync screen asks whether to
-   *  switch to it; "push": this device's) and call again with the answer. Refused: SharedDataError (nothing changes). */
+   *  ask which one stays ("pull": Drive's - the Sync screen always takes it;
+   *  "push": this device's) and call again with the answer. Refused: SharedDataError (nothing changes). */
   useDrive(choice?: "pull" | "push"): Promise<"done" | "ask">;
   /** keep it on this device only (Drive's copy stays where it is) */
   useDevice(): void;
@@ -515,15 +515,21 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
                 ? t("app.sync_ok", { time: new Date(st.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })
                 : "";
     };
-    const drive = async (choice?: "pull" | "push") => {
+    /** A Yes / No question over the screen; Yes runs `yes`. */
+    const ask = (key: string, yes: () => void) => {
+      syncAsk.querySelector(".text")!.textContent = t(key);
+      syncAsk.querySelector<HTMLButtonElement>(".yes")!.onclick = () => ((syncAsk.hidden = true), yes());
+      syncAsk.hidden = false;
+      syncAsk.querySelector<HTMLButtonElement>(".no")!.focus();
+    };
+    // (Google Drive has this home's setup already: that one is loaded - never this device's over it)
+    const drive = async (choice: "pull" | "push" = "pull") => {
       syncProblem.textContent = "";
       busy(true);
       try {
-        const got = await house.useDrive(choice);
-        syncAsk.hidden = got !== "ask";
+        await house.useDrive(choice);
       } catch (e) {
         console.warn("Room Tiles: Google Drive wasn't turned on", (e as SharedDataError)?.code, (e as Error)?.message ?? e);
-        syncAsk.hidden = true;
         const code = (e as SharedDataError)?.code;
         syncProblem.textContent = code === "offline" ? t("app.sync_offline") : code === "not_allowed" ? t("app.sync_not_allowed") : t("app.sync_failed");
       } finally {
@@ -534,13 +540,13 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     // (on already: only to sign in again)
     syncDrive.onclick = () => (house.target() !== "drive" || house.status().why === "signed_out") && void drive();
     syncDevice.onclick = () => {
-      house.useDevice();
-      syncAsk.hidden = true;
-      syncProblem.textContent = "";
-      draw();
+      if (house.target() !== "drive") return;
+      ask("app.sync_leave", () => {
+        house.useDevice();
+        syncProblem.textContent = "";
+        draw();
+      });
     };
-    // (Google Drive already has this home's setup: switch to it, or stay)
-    syncAsk.querySelector<HTMLButtonElement>(".yes")!.onclick = () => void drive("pull");
     syncAsk.querySelector<HTMLButtonElement>(".no")!.onclick = () => void (syncAsk.hidden = true);
     syncAsk.hidden = true;
     syncProblem.textContent = "";

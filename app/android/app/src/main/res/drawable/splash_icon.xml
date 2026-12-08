@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+'s launch screen icon (values-v31/styles.xml): the four tiles
+     with "Room Tiles" right under them, as the app's first screens show them.
+     (The system's branding image would sit at the bottom of the screen.)
+     288 dp square, everything inside the middle 192 dp circle the system
+     shows; the mark from tools/make_icons.py, the name drawable/splash_name. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp">
+        <shape android:shape="rectangle"><solid android:color="@android:color/transparent" /></shape>
+    </item>
+    <item android:width="88dp" android:height="88dp" android:top="86dp" android:gravity="top|center_horizontal"
+        android:drawable="@drawable/splash_mark" />
+    <item android:width="168dp" android:height="67dp" android:top="160dp" android:gravity="top|center_horizontal"
+        android:drawable="@drawable/splash_name" />
+</layer-list>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's name under the icon on Android's launch screen (Android 12+:
-     windowSplashScreenBrandingImage, values-v31/styles.xml) - "Room Tiles" in
-     Roboto Bold as outlines. -->
+<!-- The app's name on Android's launch screen (Android 12+: under the tiles
+     in drawable/splash_icon.xml) - "Room Tiles" in Roboto Bold as outlines. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="200dp" android:height="80dp"
     android:viewportWidth="200" android:viewportHeight="80">

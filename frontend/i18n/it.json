@@ -1273,7 +1273,7 @@
     "app.sync_signed_out": "Toccare Google Drive per accedere di nuovo.",
     "app.sync_not_allowed": "Room Tiles ha bisogno dell'autorizzazione per usare Google Drive. Riprovare.",
     "app.sync_failed": "Non ha funzionato. Riprovare.",
-    "app.sync_ask": "Google Drive contiene già la configurazione di questa casa. Passare davvero a Google Drive?",
+    "app.sync_leave": "Interrompere la sincronizzazione della configurazione di questa casa con Google Drive?",
     "app.sync_bar_offline": "Google Drive non è raggiungibile. Le modifiche sono in pausa.",
     "app.sync_bar_signed_out": "Accedere di nuovo a Google Drive (Sincronizzazione) per apportare modifiche.",
     "save.failed": "Impossibile salvare la modifica: {error}",
