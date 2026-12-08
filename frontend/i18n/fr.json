@@ -1231,6 +1231,22 @@
     "zoom.current_jump": "Zoom actuel - cliquez pour aller au début du calque {layer} ({zoom})",
     "zoom.in": "Zoom avant",
     "zoom.out": "Zoom arrière",
-    "zoom.zoom": "Zoom"
+    "zoom.zoom": "Zoom",
+    "backup.title": "Sauvegarder et restaurer",
+    "backup.intro": "Enregistrez une copie de votre configuration Room Tiles avec ses photos. Chargez une copie pour remplacer votre configuration par celle-ci.",
+    "backup.save": "Enregistrer une copie",
+    "backup.saving": "Enregistrement…",
+    "backup.load": "Charger une copie",
+    "backup.confirm_title": "Remplacer votre configuration ?",
+    "backup.confirm": "Toute votre configuration Room Tiles sera remplacée par la copie dans « {file} ».",
+    "backup.replace": "Remplacer",
+    "backup.loading": "Chargement de la copie…",
+    "backup.done": "Votre configuration a été remplacée par la copie.",
+    "backup.err_newer": "Cette copie vient d'une version plus récente de Room Tiles. Mettez d'abord Room Tiles à jour.",
+    "backup.err_too_big": "Ce fichier est trop volumineux.",
+    "backup.err_format": "Ce fichier n'est pas une copie Room Tiles.",
+    "backup.err_admin": "Seul un administrateur peut faire cela.",
+    "backup.err_offline": "Room Tiles est injoignable. Réessayez.",
+    "backup.err_failed": "Cela n'a pas fonctionné. Réessayez."
   }
 }

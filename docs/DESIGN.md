@@ -1548,6 +1548,15 @@ lamp, a tap switches it - like a map's marker, on the real thing.
 4. Storage 1.1 -> 1.2 broke rule 2 before the first release; the first public
    release is the baseline.
 
+The dashboard's **Back up and restore** (settings menu, admins) is the same
+setup as one file: `transfer.py` serves a zip - `room_tiles.json` (the data
+with its storage version) and `photos/<file>` for each photo's picture - and
+takes one back (or a plain JSON copy) to replace the setup through the same
+steps as `import_data`. An upload is measured before it's read: its size, its
+entries, only the pictures its photos name. The apps' own homes make and read
+the same file (`frontend/src/data/local-shared.ts`), so a setup moves between
+Home Assistant and an app; `tests/vectors/transfer.json` checks the two agree.
+
 ## Where the dashboard runs
 
 - The dashboard runs inside Home Assistant's page, or on a page of its own

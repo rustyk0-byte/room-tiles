@@ -104,15 +104,27 @@ async def _import(call: ServiceCall) -> dict[str, Any]:
     except json.JSONDecodeError as err:
         raise ServiceValidationError(f"'{call.data['file']}' is not valid JSON: {err}") from err
     try:
-        # (a removal / upgrade copy: HA's storage file, maybe an older
-        # version - unwrapped and migrated; an export as it is)
-        doc = unwrap(raw)
-        if not isinstance(doc, dict):  # (an empty list would read as an empty setup)
-            raise ValueError("not a Room Tiles setup")
-        data = RoomTilesData.from_dict(doc)
+        data = parse_setup(raw)
     except (ModelError, TypeError, ValueError, KeyError, AttributeError) as err:
         raise ServiceValidationError(f"'{call.data['file']}' is not valid Room Tiles data: {err}") from err
+    return await replace_setup(hass, store, data)
 
+
+def parse_setup(raw: Any) -> RoomTilesData:
+    """A file's contents as a setup to import: an export as it is; a removal /
+    upgrade copy (HA's storage file, maybe an older version) unwrapped and
+    migrated. ModelError / ValueError...: not one."""
+    doc = unwrap(raw)
+    if not isinstance(doc, dict):  # (an empty list would read as an empty setup)
+        raise ValueError("not a Room Tiles setup")
+    data = RoomTilesData.from_dict(doc)
+    data.validate()
+    return data
+
+
+async def replace_setup(hass: HomeAssistant, store: Any, data: RoomTilesData) -> dict[str, Any]:
+    """The whole setup replaced by `data` (import_data, the dashboard's
+    upload - transfer.py). The current one is saved to room_tiles_backups/ first."""
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup = _config_file(hass, f"{BACKUP_DIR}/before-import-{stamp}.json")
     await hass.async_add_executor_job(_write_json, backup, store.data.as_dict())

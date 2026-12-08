@@ -52,6 +52,9 @@ export interface Host {
    *  home's view of it (resolved area lights...), as the integration's feed
    *  brings it beside the data. Unset: Home Assistant (data/ha-shared.ts). */
   sharedData?(view: (data: Partial<RoomTilesDoc>, full: boolean) => void): SharedData;
+  /** hands a file the dashboard made to the user (an app: the phone's Share
+   *  sheet - save it to Files or Drive, send it). Unset: the browser's download. */
+  saveFile?(name: string, file: Blob): Promise<void>;
 }
 
 /** Features a smart home may support fully, more simply, or not at all

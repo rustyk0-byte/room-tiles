@@ -15,6 +15,7 @@ import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import { startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
@@ -92,6 +93,29 @@ const FILES: MiniFs = {
 const houseFile = (kind: string, id: string) =>
   `houses/${kind}-${[...id].map((c) => (/[A-Za-z0-9_-]/.test(c) ? c : `.${c.codePointAt(0)!.toString(16)}.`)).join("")}.json`;
 
+/** A file's bytes as Filesystem.writeFile takes them. */
+const base64 = (data: Blob) =>
+  new Promise<string>((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(data);
+  });
+
+/** A file for the user to keep (Back up and restore's copy): the phone's
+ *  Share sheet - Save to Files / Drive, or send it. Made in the app's cache;
+ *  the one before goes then (the app it went to may still be reading it). */
+async function saveFile(name: string, file: Blob): Promise<void> {
+  const dir = { path: "share", directory: Directory.Cache };
+  await Filesystem.rmdir({ ...dir, recursive: true }).catch(() => {});
+  const { uri } = await Filesystem.writeFile({ path: `share/${name}`, directory: Directory.Cache, data: await base64(file), recursive: true });
+  try {
+    await Share.share({ title: name, files: [uri] });
+  } catch (e) {
+    if (!/cancel/i.test(String((e as Error)?.message ?? e))) throw e; // (the user closed the sheet)
+  }
+}
+
 /** A house's photos' pictures: a folder beside its file. Shown (and read
  *  back) from the file itself - the WebView serves the app's files. */
 function photoFolder(dir: string): PhotoFiles {
@@ -108,13 +132,7 @@ function photoFolder(dir: string): PhotoFiles {
       }
     },
     async write(name, data) {
-      const b64 = await new Promise<string>((ok, fail) => {
-        const r = new FileReader();
-        r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
-        r.onerror = () => fail(r.error);
-        r.readAsDataURL(data);
-      });
-      await Filesystem.writeFile({ ...at(name), data: b64, recursive: true });
+      await Filesystem.writeFile({ ...at(name), data: await base64(data), recursive: true });
     },
     remove: (name) => Filesystem.deleteFile(at(name)).catch(() => {}),
     list: () => Filesystem.readdir({ path: dir, directory: Directory.Data }).then((r) => r.files.filter((f) => f.type === "file").map((f) => f.name), () => []),
@@ -139,6 +157,7 @@ void google().then((hasGoogle) => startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
+    saveFile,
     homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id)) } : undefined,
     screen(mode) {
       screen = { ...mode };

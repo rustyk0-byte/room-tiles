@@ -1228,6 +1228,22 @@
     "zoom.current_jump": "Aktueller Zoom - klicken, um zum Beginn der Ebene {layer} ({zoom}) zu springen",
     "zoom.in": "Hineinzoomen",
     "zoom.out": "Herauszoomen",
-    "zoom.zoom": "Zoom"
+    "zoom.zoom": "Zoom",
+    "backup.title": "Sichern und wiederherstellen",
+    "backup.intro": "Eine Kopie Ihrer Room-Tiles-Einrichtung mit den Fotos speichern. Eine Kopie laden, um Ihre Einrichtung damit zu ersetzen.",
+    "backup.save": "Kopie speichern",
+    "backup.saving": "Wird gespeichert…",
+    "backup.load": "Kopie laden",
+    "backup.confirm_title": "Einrichtung ersetzen?",
+    "backup.confirm": "Ihre gesamte Room-Tiles-Einrichtung wird durch die Kopie in „{file}“ ersetzt.",
+    "backup.replace": "Ersetzen",
+    "backup.loading": "Kopie wird geladen…",
+    "backup.done": "Ihre Einrichtung wurde durch die Kopie ersetzt.",
+    "backup.err_newer": "Diese Kopie stammt aus einem neueren Room Tiles. Zuerst Room Tiles aktualisieren.",
+    "backup.err_too_big": "Diese Datei ist zu groß.",
+    "backup.err_format": "Diese Datei ist keine Room-Tiles-Kopie.",
+    "backup.err_admin": "Nur ein Administrator kann dies tun.",
+    "backup.err_offline": "Room Tiles ist nicht erreichbar. Erneut versuchen.",
+    "backup.err_failed": "Das hat nicht funktioniert. Erneut versuchen."
   }
 }

@@ -100,6 +100,8 @@ Everything is in the settings menu (the gear):
 - **Panels** - your ESP32 panels and their updates (see below).
 - **Send feedback** - report a bug, suggest an idea or ask a question (see
   below).
+- **Back up and restore** - save a copy of your setup with its photos, or
+  load a copy to replace your setup (administrators).
 - **Theme** - pick one, or add your own: put a theme's folder in
   `/config/room_tiles_themes/` ([how themes work](docs/THEMES.md)).
 
@@ -199,6 +201,7 @@ map and room photos. Some things live in only one place:
 - A vacuum's **NFC tags** (in its settings)
 - ESP32 Panels - your panels' updates, and **Update panels automatically**
 - Send feedback
+- Back up and restore (administrators)
 - **Add a theme from a link** (under Theme; administrators)
 - Animations, full screen, and **Turn the tiles in portrait** - on a phone
   held upright, a room's tiles in two or three columns, scrolling down (on

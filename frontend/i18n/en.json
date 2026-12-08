@@ -1234,6 +1234,22 @@
     "zoom.current_jump": "Current zoom - click to go to the start of layer {layer} ({zoom})",
     "zoom.in": "Zoom in",
     "zoom.out": "Zoom out",
-    "zoom.zoom": "Zoom"
+    "zoom.zoom": "Zoom",
+    "backup.title": "Back up and restore",
+    "backup.intro": "Save a copy of your Room Tiles setup with its photos. Load a copy to replace your setup with it.",
+    "backup.save": "Save a copy",
+    "backup.saving": "Saving…",
+    "backup.load": "Load a copy",
+    "backup.confirm_title": "Replace your setup?",
+    "backup.confirm": "Your whole Room Tiles setup will be replaced with the copy in \"{file}\".",
+    "backup.replace": "Replace",
+    "backup.loading": "Loading the copy…",
+    "backup.done": "Your setup was replaced with the copy.",
+    "backup.err_newer": "This copy is from a newer Room Tiles. Update Room Tiles first.",
+    "backup.err_too_big": "This file is too big.",
+    "backup.err_format": "This file isn't a Room Tiles copy.",
+    "backup.err_admin": "Only an administrator can do this.",
+    "backup.err_offline": "Room Tiles can't be reached. Try again.",
+    "backup.err_failed": "That didn't work. Try again."
   }
 }

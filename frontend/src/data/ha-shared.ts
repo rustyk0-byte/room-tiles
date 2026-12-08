@@ -5,6 +5,10 @@
 
 import { feature, featureDoc, haTooOld } from "../host/host";
 import { PHOTO_UPLOAD_URL, photoUrl as loadPhoto } from "../photos";
+
+// transfer.py's download / upload (Back up and restore)
+const EXPORT_URL = "/api/room_tiles/export";
+const IMPORT_URL = "/api/room_tiles/import";
 import { PAYLOAD_SCHEMA, type FeedMessage, type HomeAssistant, type RoomTilesDoc } from "../types";
 import {
   EDITS,
@@ -105,9 +109,9 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     // (without what this smart home doesn't support: host.ts featureDoc)
     // (featureDoc empties the home's view sections too - only the shared ones stay)
     doc = sharedPart(featureDoc((msg.type === "full" ? part : { ...doc, ...part }) as RoomTilesDoc)) as SharedDoc;
-    // (export / import: HA's are files on the server, admins only - a
-    // download / upload for the page is still to come)
-    setStatus({ mode: "edit", sync: "ok", lastSync: Date.now() });
+    // (export / import: admins only - transfer.py)
+    const admin = !!hass()?.user?.is_admin;
+    setStatus({ mode: "edit", sync: "ok", lastSync: Date.now(), canExport: admin, canImport: admin });
     for (const l of listeners) l.data(doc);
   };
 
@@ -159,6 +163,17 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     }
   };
 
+  /** A request to the integration as the signed-in user. */
+  const send = async (url: string, init?: RequestInit): Promise<Response> => {
+    const h = hass();
+    if (!h?.fetchWithAuth) throw new SharedDataError("offline");
+    try {
+      return await h.fetchWithAuth(url, init);
+    } catch (err) {
+      throw new SharedDataError("offline", String(err));
+    }
+  };
+
   const mayEdit = () => {
     if (status.mode !== "edit") throw new SharedDataError("view_only", status.why);
   };
@@ -192,19 +207,12 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
 
     async addPhoto(jpeg, data) {
       mayEdit();
-      const h = hass();
-      if (!h?.fetchWithAuth) throw new SharedDataError("offline");
       const q = new URLSearchParams({
         name: data.name,
         area: data.area,
         crop: data.crop.map((v) => v.toFixed(5)).join(","),
       });
-      let res: Response;
-      try {
-        res = await h.fetchWithAuth(`${PHOTO_UPLOAD_URL}?${q}`, { method: "POST", body: jpeg });
-      } catch (err) {
-        throw new SharedDataError("offline", String(err));
-      }
+      const res = await send(`${PHOTO_UPLOAD_URL}?${q}`, { method: "POST", body: jpeg });
       const answer = (await res.json().catch(() => ({}))) as { ok?: boolean; photo?: string; error?: string };
       if (answer.ok && answer.photo) return answer.photo;
       // photos.py's refusal words (format / too_big / full / area / name...)
@@ -221,11 +229,20 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     },
 
     async exportFile() {
-      throw new SharedDataError("unsupported", "export: not yet in Home Assistant's dashboard");
+      const res = await send(EXPORT_URL);
+      if (!res.ok) throw new SharedDataError(res.status === 401 || res.status === 403 ? "not_allowed" : "failed", String(res.status));
+      return res.blob();
     },
 
-    async importFile() {
-      throw new SharedDataError("unsupported", "import: not yet in Home Assistant's dashboard");
+    async importFile(file) {
+      const res = await send(IMPORT_URL, { method: "POST", body: file });
+      const answer = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
+      if (answer.ok) return;
+      // transfer.py's words: too_big / format / newer / invalid (+ what's wrong)
+      // - 403 "admin": not this user's to do; else HA didn't get to look at it
+      if (res.status === 401 || res.status === 403) throw new SharedDataError("not_allowed", answer.error ?? String(res.status));
+      if (!answer.error || res.status >= 500) throw new SharedDataError("failed", answer.error ?? String(res.status));
+      throw new SharedDataError("invalid", answer.error === "invalid" ? (answer.message ?? "invalid") : answer.error);
     },
 
     close() {

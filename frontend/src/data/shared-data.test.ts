@@ -228,6 +228,42 @@ describe("haSharedData", () => {
     await expect(add()).rejects.toMatchObject({ code: "failed", message: "502" });
   });
 
+  it("back up and restore: admins only; the download and the upload; refusals by what HA answered", async () => {
+    const { hass, sd } = await ready();
+    expect(sd.status()).toMatchObject({ canExport: false, canImport: false });
+    const admin = fakeHass();
+    (admin.hass as { user?: object }).user = { is_admin: true };
+    const sa = haSharedData(() => admin.hass);
+    sa.subscribe({ data: vi.fn() });
+    await tick();
+    admin.send(full({ areas: [] }));
+    expect(sa.status()).toMatchObject({ canExport: true, canImport: true });
+
+    const fw = hass.fetchWithAuth as ReturnType<typeof vi.fn>;
+    fw.mockResolvedValueOnce(new Response(new Blob(["PK"]), { status: 200 }));
+    expect(await (await sd.exportFile()).text()).toBe("PK");
+    expect(fw.mock.calls.at(-1)![0]).toBe("/api/room_tiles/export");
+    fw.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(sd.exportFile()).rejects.toMatchObject({ code: "not_allowed" });
+
+    const file = new Blob(["{}"]);
+    fw.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })));
+    await sd.importFile(file);
+    expect(fw.mock.calls.at(-1)).toEqual(["/api/room_tiles/import", { method: "POST", body: file }]);
+    for (const [answer, status, want] of [
+      [{ ok: false, error: "newer" }, 200, { code: "invalid", message: "newer" }],
+      [{ ok: false, error: "too_big" }, 200, { code: "invalid", message: "too_big" }],
+      [{ ok: false, error: "invalid", message: "area: no id" }, 200, { code: "invalid", message: "area: no id" }],
+      [{ ok: false, error: "admin" }, 403, { code: "not_allowed" }],
+      [{ ok: false, error: "not_set_up" }, 503, { code: "failed" }],
+    ] as const) {
+      fw.mockResolvedValueOnce(new Response(JSON.stringify(answer), { status }));
+      await expect(sd.importFile(file)).rejects.toMatchObject(want);
+    }
+    fw.mockRejectedValueOnce(new TypeError("network"));
+    await expect(sd.importFile(file)).rejects.toMatchObject({ code: "offline" });
+  });
+
   it("a reset subscribes again after a moment; the feed stops with the last listener", async () => {
     vi.useFakeTimers();
     const { hass, send, unsub, sd } = await ready();

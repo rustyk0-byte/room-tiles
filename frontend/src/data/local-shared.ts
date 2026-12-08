@@ -25,11 +25,13 @@ export const STORE_KEY = "room_tiles";
 export const STORE_VERSION = 1;
 export const STORE_MINOR = 12;
 
-/** The export file's document (beside it: photos/<file>, each photo's picture). */
+/** The export file's document (beside it: photos/<file>, each photo's picture).
+ *  MIRRORED: custom_components/room_tiles/transfer.py EXPORT_DOC / MAX_* - Home
+ *  Assistant's download is the same file (tests/vectors/transfer.json). */
 export const EXPORT_DOC = "room_tiles.json";
 const EXPORT_PHOTO = /^photos\/([a-z0-9_]+-[0-9a-f]{8}\.jpg)$/;
 /** an import's most: the file, its entries, all of them unpacked, the document */
-const IMPORT_LIMITS = { file: 256 * 1024 * 1024, files: 1000, bytes: 256 * 1024 * 1024, doc: 16 * 1024 * 1024 };
+export const IMPORT_LIMITS = { file: 256 * 1024 * 1024, files: 1000, bytes: 256 * 1024 * 1024, doc: 16 * 1024 * 1024 };
 
 /** Where the house's file is kept. */
 export interface HouseStore {
@@ -428,13 +430,13 @@ export class LocalHouse {
   /** A file from exportFile (or the integration's own JSON backup). */
   private importFile(file: Blob): Promise<void> {
     return this.run(async () => {
-      if (file.size > IMPORT_LIMITS.file) throw new SharedDataError("invalid", "too big");
+      if (file.size > IMPORT_LIMITS.file) throw new SharedDataError("invalid", "too_big");
       let text: string;
       let pictures = new Map<string, Uint8Array>();
       try {
         // (only what's read is unpacked: the document, then the pictures its photos have)
         const doc = (await readZip(file, { files: IMPORT_LIMITS.files, bytes: IMPORT_LIMITS.doc }, (name) => name === EXPORT_DOC)).get(EXPORT_DOC);
-        if (!doc) throw new SharedDataError("invalid", `no ${EXPORT_DOC} in the file`);
+        if (!doc) throw new SharedDataError("invalid", "format"); // (not a copy)
         text = new TextDecoder().decode(doc);
         const got = parseHouse(text);
         const want = new Set(got === "newer" ? [] : (got.data.photos ?? []).map((p) => p.file));
@@ -443,8 +445,8 @@ export class LocalHouse {
           pictures = new Map([...named].map(([name, bytes]) => [EXPORT_PHOTO.exec(name)![1], bytes]));
         }
       } catch (e) {
-        if (!(e instanceof ZipError) || e.message !== "not a zip") throw e instanceof ZipError ? new SharedDataError("invalid", e.message) : e;
-        if (file.size > IMPORT_LIMITS.doc) throw new SharedDataError("invalid", "too big");
+        if (!(e instanceof ZipError) || e.message !== "not a zip") throw e instanceof ZipError ? new SharedDataError("invalid", ["too big", "too many files"].includes(e.message) ? "too_big" : "format") : e;
+        if (file.size > IMPORT_LIMITS.doc) throw new SharedDataError("invalid", "too_big");
         text = await file.text(); // (a plain JSON file)
       }
       const got = parseHouse(text);

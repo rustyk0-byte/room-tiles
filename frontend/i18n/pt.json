@@ -1228,6 +1228,22 @@
     "zoom.current_jump": "Zoom atual - clique para ir ao começo da camada {layer} ({zoom})",
     "zoom.in": "Aproximar",
     "zoom.out": "Afastar",
-    "zoom.zoom": "Zoom"
+    "zoom.zoom": "Zoom",
+    "backup.title": "Backup e restauração",
+    "backup.intro": "Salve uma cópia da sua configuração do Room Tiles com as fotos. Carregue uma cópia para substituir sua configuração por ela.",
+    "backup.save": "Salvar uma cópia",
+    "backup.saving": "Salvando…",
+    "backup.load": "Carregar uma cópia",
+    "backup.confirm_title": "Substituir sua configuração?",
+    "backup.confirm": "Toda a sua configuração do Room Tiles será substituída pela cópia em \"{file}\".",
+    "backup.replace": "Substituir",
+    "backup.loading": "Carregando a cópia…",
+    "backup.done": "Sua configuração foi substituída pela cópia.",
+    "backup.err_newer": "Esta cópia é de um Room Tiles mais recente. Atualize o Room Tiles primeiro.",
+    "backup.err_too_big": "Este arquivo é grande demais.",
+    "backup.err_format": "Este arquivo não é uma cópia do Room Tiles.",
+    "backup.err_admin": "Somente um administrador pode fazer isso.",
+    "backup.err_offline": "Não foi possível conectar ao Room Tiles. Tente novamente.",
+    "backup.err_failed": "Não funcionou. Tente novamente."
   }
 }

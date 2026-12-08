@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { EXPORT_DOC, LocalHouse, STORE_KEY, STORE_MINOR, STORE_VERSION, emptyHouse, fileStore, houseText, memoryStore, parseHouse, type MiniFs } from "./local-shared";
-import { SharedDataError, type SharedDoc, type SharedStatus } from "./shared-data";
+import { EXPORT_DOC, IMPORT_LIMITS, LocalHouse, STORE_KEY, STORE_MINOR, STORE_VERSION, emptyHouse, fileStore, houseText, memoryStore, parseHouse, type MiniFs } from "./local-shared";
+import { SharedDataError, sharedPart, type SharedDoc, type SharedStatus } from "./shared-data";
 import { ZipError, crc32, makeZip, readZip } from "./zip";
 
 const py = (f: string) => readFileSync(join(__dirname, "../../../custom_components/room_tiles", f), "utf8");
@@ -275,6 +275,20 @@ describe("a house kept on this device", () => {
     expect(h.data).toEqual(house());
   });
 
+  it("the file and its limits are Home Assistant's (transfer.py)", () => {
+    const src = py("transfer.py");
+    const num = (name: string) => src.match(new RegExp(`^${name} = ([0-9 *]+)`, "m"))![1].split("*").reduce((a, b) => a * Number(b), 1);
+    expect(src).toContain(`EXPORT_DOC = "${EXPORT_DOC}"`);
+    expect(IMPORT_LIMITS).toEqual({ file: num("MAX_FILE"), files: num("MAX_ENTRIES"), bytes: num("MAX_UNPACKED"), doc: num("MAX_DOC") });
+  });
+
+  it("import: Home Assistant's download opens here (tests/vectors/transfer.json)", async () => {
+    const ha = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/transfer.json"), "utf8")).export;
+    const h = await LocalHouse.open(memoryStore());
+    await h.shared().importFile(makeZip([[EXPORT_DOC, enc(JSON.stringify(ha))]]));
+    expect(h.data).toEqual(sharedPart(ha.data));
+  });
+
   it("import: only the document is unpacked (a big extra entry isn't), and the document has its own limit", async () => {
     const h = await LocalHouse.open(memoryStore());
     const big = await zipOf([["photos/x.jpg", new Uint8Array(1), 8]], 200 * 1024 * 1024);
@@ -284,7 +298,7 @@ describe("a house kept on this device", () => {
     // (an entry claiming 200 MB beside the document: skipped, not unpacked)
     const files = await readZip(ok, { files: 10, bytes: 100 }, (n) => n === EXPORT_DOC);
     expect(files.size).toBe(0);
-    await expect(h.shared().importFile(new Blob([" ".repeat(17 * 1024 * 1024)]))).rejects.toThrow("too big");
+    await expect(h.shared().importFile(new Blob([" ".repeat(17 * 1024 * 1024)]))).rejects.toThrow("too_big");
   });
 
   it("a newer house file: view only, not delivered, kept; an import is the way out", async () => {

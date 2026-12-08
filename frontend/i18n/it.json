@@ -1229,6 +1229,22 @@
     "zoom.current_jump": "Zoom attuale - fare clic per andare all'inizio del livello {layer} ({zoom})",
     "zoom.in": "Ingrandisci",
     "zoom.out": "Rimpicciolisci",
-    "zoom.zoom": "Zoom"
+    "zoom.zoom": "Zoom",
+    "backup.title": "Backup e ripristino",
+    "backup.intro": "Salvare una copia della configurazione di Room Tiles con le foto. Caricare una copia per sostituire la configurazione con essa.",
+    "backup.save": "Salva una copia",
+    "backup.saving": "Salvataggio…",
+    "backup.load": "Carica una copia",
+    "backup.confirm_title": "Sostituire la configurazione?",
+    "backup.confirm": "L'intera configurazione di Room Tiles verrà sostituita con la copia in «{file}».",
+    "backup.replace": "Sostituisci",
+    "backup.loading": "Caricamento della copia…",
+    "backup.done": "La configurazione è stata sostituita con la copia.",
+    "backup.err_newer": "Questa copia proviene da un Room Tiles più recente. Aggiornare prima Room Tiles.",
+    "backup.err_too_big": "Questo file è troppo grande.",
+    "backup.err_format": "Questo file non è una copia di Room Tiles.",
+    "backup.err_admin": "Solo un amministratore può farlo.",
+    "backup.err_offline": "Room Tiles non è raggiungibile. Riprovare.",
+    "backup.err_failed": "Non ha funzionato. Riprovare."
   }
 }

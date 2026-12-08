@@ -68,7 +68,7 @@ def build_theme(theme: str, round_panel: bool = False, images: list | None = Non
 
 # the app's own screens (frontend/src/app/: address, sign-in, tablet mode) -
 # never on a panel
-NOT_ON_PANELS = ("app.",)
+NOT_ON_PANELS = ("app.", "backup.")  # (dashboard-only screens: no panel shows them)
 
 
 def build_strings(lang: str) -> bytes:

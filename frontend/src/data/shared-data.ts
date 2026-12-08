@@ -216,8 +216,9 @@ export interface SharedData {
 
   /** Replaces the whole shared data with a file from exportFile (the caller
    *  asked the user first). A file that isn't valid Room Tiles data, or is
-   *  from a newer Room Tiles, changes nothing (SharedDataError invalid /
-   *  newer as message). Needs status().canImport. */
+   *  from a newer Room Tiles, changes nothing: SharedDataError invalid with
+   *  message "newer" / "too_big" / "format" (not a copy) / what's wrong with
+   *  the data. Needs status().canImport. */
   importFile(file: Blob): Promise<void>;
 
   /** Stops everything (the home closed). */

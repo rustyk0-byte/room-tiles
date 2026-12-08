@@ -50,6 +50,7 @@ import "./panels-page";
 import "./short-names";
 import "./report";
 import "./feedback";
+import "./backup";
 import { watchErrors } from "./errors";
 import "./appliances";
 import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles } from "./ui";
@@ -450,7 +451,7 @@ export class RoomTilesPanel extends LitElement {
     if (t?.closest?.("input, textarea, select, a[href], [contenteditable]")) return;
     e.preventDefault();
   };
-  private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback"; // Room Tiles settings dialogs
+  private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
    *  picker), placing the markers of one of them (none: the area has none
@@ -2753,6 +2754,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._dialog === "appliances"
         ? html`<rt-appliances .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-appliances>`
         : nothing}
+      ${this._dialog === "backup" ? html`<rt-backup @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
       ${this._dialog === "feedback"
         ? html`<rt-feedback .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-feedback>`
         : nothing}
@@ -2940,6 +2942,9 @@ export class RoomTilesPanel extends LitElement {
               open(() => (this._dialog = "panels")),
               this._panelsBadge(),
             )
+          : nothing}
+        ${shared().status().canExport || shared().status().canImport
+          ? navRow("mdi:backup-restore", t("backup.title"), open(() => (this._dialog = "backup")))
           : nothing}
         ${navRow("mdi:message-text-outline", t("feedback.title"), open(() => (this._dialog = "feedback")))}
         </div>
