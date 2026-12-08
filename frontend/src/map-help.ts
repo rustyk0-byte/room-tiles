@@ -10,6 +10,22 @@ import { LitElement, css, html } from "lit";
 import { DialogPin } from "./dialog-pin";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
 import { t, th } from "./i18n";
+import { feature, host } from "./host/host";
+
+/** The rows this smart home has (the panel's Help is Home Assistant's: all of
+ *  them): no full screen button in an app, no HA Card without HA's controls,
+ *  no pool / vacuum / appliance tile where the home has none. */
+function forHome<T extends string[]>(rows: T[]): T[] {
+  const h = host();
+  const hidden = new Set<string>([
+    ...(h.ownScreen ? ["help.common.full_screen_when_it_s_on_the_m"] : []),
+    ...(h.moreInfo ? [] : ["help.tile_controls.ha_card.what"]),
+    ...(feature("pool") === "none" ? ["help.tile_controls.pool_spa_heater.what"] : []),
+    ...(feature("robots") === "none" ? ["help.tile_controls.robot_vacuum.what"] : []),
+    ...(feature("appliances") === "none" ? ["help.tile_controls.appliance.what"] : []),
+  ]);
+  return rows.filter((r) => !r.some((k) => hidden.has(k)));
+}
 
 // the map itself (map.ts header: what a tap / long press does per kind)
 const VIEW_MARKERS: [string, string, string][] = [
@@ -292,7 +308,7 @@ export class RtMapHelp extends LitElement {
   private _pairs(rows: [string, string][]) {
     return html`<table class="pairs">
       <tbody>
-        ${rows.map(([what, how]) => html`<tr><th>${t(what)}</th><td>${t(how)}</td></tr>`)}
+        ${forHome(rows).map(([what, how]) => html`<tr><th>${t(what)}</th><td>${t(how)}</td></tr>`)}
       </tbody>
     </table>`;
   }
@@ -300,7 +316,7 @@ export class RtMapHelp extends LitElement {
   private _keys(keys: [string, string][]) {
     return html`<table class="keys">
       <tbody>
-        ${keys.map(([k, what]) => html`<tr><td>${t(k).split(" · ").map((x, i) => html`${i ? " " : ""}<kbd>${x}</kbd>`)}</td><td>${t(what)}</td></tr>`)}
+        ${forHome(keys).map(([k, what]) => html`<tr><td>${t(k).split(" · ").map((x, i) => html`${i ? " " : ""}<kbd>${x}</kbd>`)}</td><td>${t(what)}</td></tr>`)}
       </tbody>
     </table>`;
   }
@@ -311,7 +327,7 @@ export class RtMapHelp extends LitElement {
         <tr><th></th><th><ha-icon icon="mdi:gesture-tap"></ha-icon> ${t("help.touch")}</th><th><ha-icon icon="mdi:mouse"></ha-icon> ${t("help.mouse")}</th></tr>
       </thead>
       <tbody>
-        ${rows.map(([what, touch, mouse]) => html`<tr><th>${t(what)}</th><td>${t(touch)}</td><td>${t(mouse)}</td></tr>`)}
+        ${forHome(rows).map(([what, touch, mouse]) => html`<tr><th>${t(what)}</th><td>${t(touch)}</td><td>${t(mouse)}</td></tr>`)}
       </tbody>
     </table>`;
   }
@@ -324,7 +340,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${TILE_BUTTONS.map(
+        ${forHome(TILE_BUTTONS).map(
           ([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`,
         )}
       </div>
@@ -347,7 +363,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${QUEUE_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(QUEUE_BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.moving")}</div>
@@ -371,7 +387,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${VIEW_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(VIEW_BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
     </div>`;
   }
@@ -392,7 +408,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.selecting")}</div>
@@ -415,7 +431,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${PHOTO_VIEW_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(PHOTO_VIEW_BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
     </div>`;
   }
@@ -427,7 +443,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${PHOTO_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(PHOTO_BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.selecting")}</div>
@@ -459,7 +475,7 @@ export class RtMapHelp extends LitElement {
 
       <div class="section">${t("help.section.buttons")}</div>
       <div class="buttons">
-        ${PLAN_BUTTONS.map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
+        ${forHome(PLAN_BUTTONS).map(([icon, text]) => html`<ha-icon icon=${icon}></ha-icon><span>${t(text)}</span>`)}
       </div>
 
       <div class="section">${t("help.section.keyboard")} <span class="dim">${t("help.cmd_on_mac")}</span></div>

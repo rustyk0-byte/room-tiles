@@ -5,7 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { feature, featureDoc, host, staticBase } from "./host/host";
+import { feature, featureDoc, homeName, host, staticBase } from "./host/host";
 import { haSharedData } from "./data/ha-shared";
 import { setShared, shared } from "./data/current";
 import type { SharedData, SharedDoc, SharedStatus } from "./data/shared-data";
@@ -3014,7 +3014,7 @@ export class RoomTilesPanel extends LitElement {
         <div class="setting">
           <span class="label">${t("menu.language")}</span>
           <select aria-label=${t("menu.language")} @change=${(e: Event) => this._setLanguage((e.target as HTMLSelectElement).value)}>
-            <option value="" ?selected=${!this._language}>${t("menu.language_ha")}</option>
+            <option value="" ?selected=${!this._language}>${t("menu.language_home", { home: homeName() })}</option>
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>

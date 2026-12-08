@@ -12,7 +12,7 @@ import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, ScrollFad
 import "./unsaved";
 import { t } from "./i18n";
 import { lightsByArea } from "./core/area-lights";
-import { host } from "./host/host";
+import { homeName, host } from "./host/host";
 import { shared } from "./data/current";
 
 
@@ -170,13 +170,13 @@ export class RtAreaSettings extends LitElement {
           <div class="title">${t("areas.title")}</div>
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._tryClose}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        <div class="intro">${t("areas.intro")}</div>
+        <div class="intro">${t("areas.intro", { home: homeName() })}</div>
         <div class="list">
           <div class="group">
             <div class="group-head"><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t("areas.new_areas")}</div>
             <div class="setting">
-              <span class="label">${t("areas.auto_add")}</span>
-              ${toggle(auto, (on) => (this._auto = on), t("areas.auto_add"))}
+              <span class="label">${t("areas.auto_add", { home: homeName() })}</span>
+              ${toggle(auto, (on) => (this._auto = on), t("areas.auto_add", { home: homeName() }))}
             </div>
           </div>
           <div class="group areas">

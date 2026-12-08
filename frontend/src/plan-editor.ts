@@ -2330,15 +2330,17 @@ export class RtPlanEditor extends LitElement {
             @keydown=${(e: KeyboardEvent) => e.key === "Enter" && name && this._addMap()}
           />
         </div>
-        <div class="setting">
-          <span class="label">${tr("editor.ha_floor")}</span>
-          <select @change=${(e: Event) => (this._newFloor = (e.target as HTMLSelectElement).value)}>
-            <option value="" ?selected=${!this._newFloor}>${tr("common.none")}</option>
-            ${this._floors().map(
-              (f) => html`<option value=${f.floor_id} ?selected=${f.floor_id === this._newFloor}>${taken.includes(f.floor_id) ? tr("editor.floor_has_map", { name: f.name }) : f.name}</option>`,
-            )}
-          </select>
-        </div>
+        ${this._floors().length // (a home without floors: nothing to pick)
+          ? html`<div class="setting">
+              <span class="label">${tr("editor.ha_floor")}</span>
+              <select @change=${(e: Event) => (this._newFloor = (e.target as HTMLSelectElement).value)}>
+                <option value="" ?selected=${!this._newFloor}>${tr("common.none")}</option>
+                ${this._floors().map(
+                  (f) => html`<option value=${f.floor_id} ?selected=${f.floor_id === this._newFloor}>${taken.includes(f.floor_id) ? tr("editor.floor_has_map", { name: f.name }) : f.name}</option>`,
+                )}
+              </select>
+            </div>`
+          : nothing}
         </div>
         ${full ? html`<div class="hint warn">${tr("editor.maps_full", { n: MAX_MAPS })}</div>` : nothing}
         ${this.dirty && !full ? html`<div class="hint">${tr("editor.saved_first", { name: this._draft?.name ?? "" })}</div>` : nothing}
@@ -2416,13 +2418,15 @@ export class RtPlanEditor extends LitElement {
               }}
             />
           </div>
-          <div class="setting">
-            <span class="label">${tr("editor.ha_floor")}</span>
-            <select @change=${(e: Event) => this._change((m) => (m.ha_floor = (e.target as HTMLSelectElement).value || null))}>
-              <option value="" ?selected=${!d.ha_floor}>${tr("common.none")}</option>
-              ${floors.map((f) => html`<option value=${f.floor_id} ?selected=${f.floor_id === d.ha_floor}>${f.name}</option>`)}
-            </select>
-          </div>
+          ${floors.length || d.ha_floor // (a home without floors: nothing to pick)
+            ? html`<div class="setting">
+                <span class="label">${tr("editor.ha_floor")}</span>
+                <select @change=${(e: Event) => this._change((m) => (m.ha_floor = (e.target as HTMLSelectElement).value || null))}>
+                  <option value="" ?selected=${!d.ha_floor}>${tr("common.none")}</option>
+                  ${floors.map((f) => html`<option value=${f.floor_id} ?selected=${f.floor_id === d.ha_floor}>${f.name}</option>`)}
+                </select>
+              </div>`
+            : nothing}
           <div class="setting">
             <span class="label">${tr("editor.wall_thickness")}</span>
             <input

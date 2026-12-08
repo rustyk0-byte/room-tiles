@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "./map-help";
+import { IN_HA, setHost } from "./host/host";
 
 describe("rt-map-help", () => {
   it("shows the input tables and closes from X", async () => {
@@ -55,5 +56,27 @@ describe("rt-map-help", () => {
       expect(root.querySelector(".section")?.textContent).toBe(first);
       el.remove();
     }
+  });
+
+  it("the tiles' help lists only what the smart home has", async () => {
+    const tilesHelp = async () => {
+      const el = document.createElement("rt-map-help") as HTMLElement & { mode: string; updateComplete: Promise<boolean> };
+      el.mode = "tiles";
+      document.body.append(el);
+      await el.updateComplete;
+      const text = el.shadowRoot!.textContent!;
+      el.remove();
+      return text;
+    };
+    const ROWS = ["HA Card", "Pool / spa heater", "Robot vacuum", "Full screen (when"];
+    setHost(IN_HA);
+    const ha = await tilesHelp();
+    for (const r of ROWS) expect(ha).toContain(r);
+    // a Google home in the app: its own screen, no HA controls, no pool or vacuum
+    setHost({ ownScreen: true, features: { appliances: "live", pool: "none", robots: "none", reports: "none" } });
+    const google = await tilesHelp();
+    for (const r of ROWS) expect(google).not.toContain(r);
+    expect(google).toContain("Appliance");
+    setHost(IN_HA);
   });
 });
