@@ -604,6 +604,7 @@ export class RtPhotoCrop extends LitElement {
     } catch (err) {
       // (the rules refused it: their word - format / too_big / full / area...)
       const e = err as SharedDataError;
+      console.warn("Room Tiles: the photo wasn't added", e?.code, e?.message ?? err);
       this._error = e instanceof SharedDataError && e.code === "invalid" ? refusal(e.message, this.doc) : t("photos.err");
     } finally {
       this._busy = false;
