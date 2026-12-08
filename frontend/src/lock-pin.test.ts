@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { render } from "lit";
-import "./room-tiles-panel";
+import { savedPins } from "./room-tiles-panel";
 import type { HomeAssistant } from "./types";
 
 // A lock that wants its code (HA's code_format; a Google lock that needs its
 // PIN from the app) asks for it before unlocking; the code is never kept.
 describe("unlocking a lock that wants its PIN", () => {
+  afterEach(() => localStorage.clear());
   const setup = (codeFormat?: string, refuse = false) => {
     const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
     const calls: unknown[][] = [];
@@ -60,5 +61,31 @@ describe("unlocking a lock that wants its PIN", () => {
     panel._cancelPin();
     expect(panel._pin).toBeUndefined();
     expect(panel._pending["lock.front"]).toBeUndefined();
+  });
+
+  it("Remember on this device: the next unlock needs no PIN; a refused one is forgotten and asked again", async () => {
+    const ok = setup(".+");
+    ok.panel._onSwitch(ok.tile, false);
+    expect(ok.dialog().textContent).toContain("Remember on this device");
+    ok.panel._pin = { ...ok.panel._pin, remember: true };
+    await ok.panel._unlockWithPin("2468");
+    expect(savedPins()).toEqual({ "lock.front": "2468" });
+    ok.panel._onSwitch(ok.tile, false);
+    await Promise.resolve();
+    expect(ok.panel._pin).toBeUndefined(); // (no dialog)
+    expect(ok.calls.at(-1)).toEqual(["lock", "unlock", { entity_id: "lock.front", code: "2468" }, undefined, false]);
+    // the lock refuses it now: forgotten, and the dialog asks (Remember still ticked)
+    const no = setup(".+", true);
+    no.panel._onSwitch(no.tile, false);
+    await new Promise((r) => setTimeout(r));
+    expect(savedPins()).toEqual({});
+    expect([no.panel._pin.wrong, no.panel._pin.remember]).toEqual([true, true]);
+  });
+
+  it("not ticked: nothing is kept", async () => {
+    const { panel, tile } = setup(".+");
+    panel._onSwitch(tile, false);
+    await panel._unlockWithPin("2468");
+    expect(savedPins()).toEqual({});
   });
 });

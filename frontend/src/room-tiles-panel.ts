@@ -179,6 +179,27 @@ function save(key: string, value: string): void {
   }
 }
 
+/** Lock PINs this device remembers (the PIN dialog's "Remember on this
+ *  device"), by lock entity. */
+const PINS = "room-tiles-lock-pins";
+export function savedPins(): Record<string, string> {
+  try {
+    const v = JSON.parse(load(PINS) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+function savePin(entity: string, pin: string | null): void {
+  const { [entity]: _old, ...rest } = savedPins();
+  const all = pin ? { ...rest, [entity]: pin } : rest;
+  if (Object.keys(all).length) save(PINS, JSON.stringify(all));
+  else forget(PINS);
+}
+
+/** An unlock waiting for its PIN (the PIN dialog). */
+type PinAsk = { entity: string; data: Record<string, unknown>; wrong?: boolean; busy?: boolean; remember?: boolean };
+
 function forget(key: string): void {
   try {
     localStorage.removeItem(key);
@@ -413,7 +434,7 @@ export class RoomTilesPanel extends LitElement {
   private _outdated = false; // a newer build is installed than this page runs
   private _restartAsk = false; // the Restart bar's confirm is open
   /** a lock that wants its code (HA's code_format) asks for it before unlocking - never kept */
-  private _pin?: { entity: string; data: Record<string, unknown>; wrong?: boolean; busy?: boolean };
+  private _pin?: PinAsk;
   private _restarting = false; // Restart pressed: reload as soon as HA is back
   private _versionTries?: number; // (after a reconnect: version.json asked again till HA serves it)
   private _versionTimer?: number;
@@ -2538,25 +2559,31 @@ export class RoomTilesPanel extends LitElement {
     if (!c || !this.hass) return;
     const entity = typeof c.data.entity_id === "string" ? c.data.entity_id : "";
     if (c.domain === "lock" && c.service === "unlock" && this.hass.states[entity]?.attributes.code_format) {
-      this._pin = { entity, data: c.data };
+      const saved = savedPins()[entity];
+      if (saved) void this._unlockWithPin(saved, { entity, data: c.data, remember: true });
+      else this._pin = { entity, data: c.data };
       return;
     }
     this.hass.callService(c.domain, c.service, c.data);
   }
 
-  /** The PIN dialog: Unlock sends the code with the unlock; a refusal asks
-   *  again, Cancel puts the tile back. */
-  private async _unlockWithPin(code: string): Promise<void> {
-    const ask = this._pin;
+  /** The PIN dialog: Unlock sends the code with the unlock (and keeps it on
+   *  this device when Remember is ticked); a refusal asks again - a
+   *  remembered PIN that's refused is forgotten. Cancel puts the tile back.
+   *  `saved`: a remembered PIN, sent without the dialog. */
+  private async _unlockWithPin(code: string, saved?: PinAsk): Promise<void> {
+    const ask = saved ?? this._pin;
     if (!ask || !code || ask.busy || !this.hass) return;
-    this._pin = { ...ask, busy: true, wrong: false };
+    if (!saved) this._pin = { ...ask, busy: true, wrong: false };
     this._hold(ask.entity, { on: false }, settleMs("lock", false, 0));
     try {
       await this.hass.callService("lock", "unlock", { ...ask.data, code }, undefined, false);
+      if (!saved) savePin(ask.entity, ask.remember ? code : null);
       this._pin = undefined;
     } catch {
       this._dropPending(ask.entity);
-      this._pin = { ...ask, busy: false, wrong: true };
+      if (saved) savePin(ask.entity, null);
+      this._pin = { ...ask, busy: false, wrong: true, remember: !!ask.remember };
     }
   }
 
@@ -2591,6 +2618,10 @@ export class RoomTilesPanel extends LitElement {
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && submit()}
         />
         ${ask.wrong ? html`<div class="hint warn" role="alert">${t("lock.pin_wrong")}</div>` : nothing}
+        <label class="remember">
+          <input type="checkbox" .checked=${!!ask.remember} @change=${(e: Event) => (this._pin = { ...ask, remember: (e.target as HTMLInputElement).checked })} />
+          ${t("lock.remember")}
+        </label>
         <div class="actions">
           <button class="secondary" @click=${() => this._cancelPin()}>${t("common.cancel")}</button>
           <button class="primary" ?disabled=${ask.busy} @click=${submit}>${t("lock.unlock")}</button>
@@ -3082,6 +3113,9 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
+        ${Object.keys(savedPins()).length
+          ? navRow("mdi:lock-reset", t("lock.forget_pins"), open(() => forget(PINS)))
+          : nothing}
         ${(host().menu?.() ?? []).map((row) =>
           "run" in row
             ? navRow(row.icon, row.label, open(() => row.run()))
@@ -3680,6 +3714,20 @@ export class RoomTilesPanel extends LitElement {
     .hint {
       font-size: 0.85rem;
       color: var(--rt-text-secondary);
+    }
+    .notice.pin .remember {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px; /* (a 7" panel's finger) */
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+    .notice.pin .remember input {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      accent-color: var(--rt-accent);
     }
     .notice.pin .warn {
       color: var(--rt-light); /* (as ui.ts .warn) */
