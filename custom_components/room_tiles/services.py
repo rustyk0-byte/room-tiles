@@ -713,6 +713,11 @@ async def _suggest_short_name(call: ServiceCall) -> dict[str, Any]:
     return {"short_name": short, "review": review, "full_name": full}
 
 
+# The appliance setup schemas and actions below (set_appliance, remove_appliance,
+# combine_appliances, split_appliance, ignore_device): MIRRORED in
+# frontend/src/core/house.ts EDIT_RULES - a change here must be made there too
+# (tests/vectors/house.json checks both). clear_appliance is Home Assistant's
+# only (it needs a running appliance's memory).
 SET_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): dict})
 REMOVE_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string})
 CLEAR_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string, vol.Optional("unit"): cv.string})
@@ -758,6 +763,8 @@ def _place_new(hass: HomeAssistant, w: RoomTilesData, new: list, ask: list[str])
     return sections
 
 
+# MIRRORED: frontend/src/core/house.ts applianceEntity (the app's homes: always
+# the id this falls back to) - a change here must be made there too.
 def _appliance_entity(hass: HomeAssistant, appliance_id: str) -> str:
     """The appliance's sensor entity id (registered, else the one it'll get)."""
     found = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"appliance_{appliance_id}")

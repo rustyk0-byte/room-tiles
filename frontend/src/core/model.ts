@@ -8,10 +8,14 @@
 // Layer, Marker, PhotoPin, PhotoTile, Photo from_dict / as_dict;
 // RoomTilesData.validate) - a change on one side must be made on the other
 // too (tests/vectors/house_maps.json and house_photos.json check both).
+// Also the appliance profiles (ApplianceUnit, Appliance from_dict / as_dict;
+// tests/vectors/house.json checks them).
 // Python's own coercions are copied where they matter: float() of a number,
 // a numeric text or a bool; bool() of anything (truthiness).
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { MAX_SHORT_NAME } from "./short-name";
 
 /** An edit the house's rules refuse (model.py / ops.py ModelError): nothing changes. */
 export class HouseError extends Error {}
@@ -248,6 +252,71 @@ export function photoFrom(d: Record<string, any>): Record<string, any> {
   // (crop: the frame - none set: the whole picture)
   const frame = crop[2] && crop[3] ? [...crop] : [0, 0, size[0], size[1]];
   return { id: pid, name, file, size: [size[0], size[1]], area: req(d, "area"), crop: frame, markers, links, pins, tiles };
+}
+
+// ---- appliance profiles (model.py ApplianceUnit, Appliance) --------------------
+
+export const APPLIANCE_TYPES = ["washer", "dryer", "dishwasher"]; // (appliance.py)
+export const FINISHED_PHASES = ["done", "waiting", "idle"]; // (model.py)
+
+const isDict = (v: unknown): v is Record<string, any> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** model.py _short: a short name (none / "": refused), tidied, at most MAX_SHORT_NAME characters */
+function shortOf(v: unknown, what: string): string {
+  if (v == null || v === "") return err(`${what} needs a short name`);
+  if (typeof v !== "string") return err(`${what}: short name must be text`);
+  const s = v.split(/\s+/).filter(Boolean).join(" ");
+  if ([...s].length > MAX_SHORT_NAME) err(`${what}: short name '${s}' is longer than ${MAX_SHORT_NAME} characters`);
+  return s;
+}
+
+/** model.py _entity: none / "" -> null (refused when `required`); else text with a dot */
+function entityOf(v: unknown, what: string, required = false): string | null {
+  if (v == null || v === "") return required ? err(`${what} is required`) : null;
+  if (typeof v !== "string" || !v.includes(".")) return err(`${what} must be an entity id`);
+  return v;
+}
+
+/** model.py ApplianceUnit.from_dict + as_dict: one unit of an appliance tile, or HouseError. */
+export function unitFrom(d: unknown): Record<string, any> {
+  if (!isDict(d)) return err("an appliance unit must be a dictionary");
+  const appliance = req(d, "appliance");
+  if (!APPLIANCE_TYPES.includes(appliance)) err(`unknown appliance type '${appliance}'`);
+  // (Python's str(d.get("finished") or "done"): any other value is no phase)
+  const f = get(d, "finished");
+  const finished = pyBool(f) ? (typeof f === "string" ? f : "") : "done";
+  if (!FINISHED_PHASES.includes(finished)) err(`'finished' must be one of ${FINISHED_PHASES.join(", ")}`);
+  const clear = pyBool(get(d, "clear")) ? d.clear : [];
+  if (!Array.isArray(clear) || !clear.every((c) => typeof c === "string")) err("'clear' must be a list");
+  const overrides = pyBool(get(d, "overrides")) ? d.overrides : {};
+  if (!isDict(overrides)) err("'overrides' must be a mapping");
+  return {
+    id: req(d, "id"),
+    label: shortOf(get(d, "label"), `appliance unit ${String(get(d, "id", null))}`),
+    appliance,
+    preset: req(d, "preset"),
+    status: entityOf(get(d, "status"), "unit status", true),
+    time: entityOf(get(d, "time"), "unit time"),
+    door: entityOf(get(d, "door"), "unit door"),
+    door_clears: pyBool(get(d, "door_clears", true)),
+    finished,
+    clear: [...clear],
+    drawer: pyBool(get(d, "drawer", false)),
+    // (a list or a dictionary as an answer: refused - Python would keep its repr)
+    overrides: Object.fromEntries(Object.entries(overrides).map(([k, v]) => [k.toLowerCase(), isDict(v) || Array.isArray(v) ? err("an answer must be text") : pyStr(v)])),
+    power_on_w: num(get(d, "power_on_w", 5.0)),
+    power_off_min: num(get(d, "power_off_min", 3.0)),
+  };
+}
+
+/** model.py Appliance.from_dict + as_dict: an appliance tile's profile (one
+ *  or two units), or HouseError. */
+export function applianceFrom(d: Record<string, any>): Record<string, any> {
+  const raw = get(d, "units");
+  // (`for u in d.get("units") or []`: anything but a list fails in Python)
+  const units = (pyBool(raw) ? (Array.isArray(raw) ? raw : err("units must be a list")) : []).map(unitFrom);
+  if (units.length < 1 || units.length > 2) err(`appliance '${String(get(d, "id", null))}' needs one or two units`);
+  return { id: req(d, "id"), name: req(d, "name"), units };
 }
 
 // ---- the whole house (model.py RoomTilesData.validate) -------------------------

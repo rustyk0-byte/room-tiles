@@ -81,6 +81,8 @@ def _pt(v: Any) -> tuple[float, float]:
     return (_num(v[0]), _num(v[1]))
 
 
+# MIRRORED: frontend/src/core/model.ts shortOf - a change here must be made
+# there too (tests/vectors/house.json checks both).
 def _short(v: Any, what: str, required: bool = True) -> str | None:
     """A short name: what tiles and the map show. At most MAX_SHORT_NAME
     characters (shortnames.py also checks the pixel width, as a review flag)."""
@@ -745,6 +747,8 @@ class Catalog:
 FINISHED_PHASES = ("done", "waiting", "idle")
 
 
+# MIRRORED: frontend/src/core/model.ts entityOf - a change here must be made
+# there too (tests/vectors/house.json checks both).
 def _entity(v: Any, what: str, required: bool = False) -> str | None:
     if v is None or v == "":
         if required:
@@ -794,6 +798,8 @@ class ApplianceUnit:
     power_on_w: float = 5.0
     power_off_min: float = 3.0
 
+    # MIRRORED: frontend/src/core/model.ts unitFrom (from_dict + as_dict) - a change here must be
+    # made there too (tests/vectors/house.json checks both).
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> ApplianceUnit:
         appliance = _req(d, "appliance", str)
@@ -857,6 +863,8 @@ class Appliance:
     name: str
     units: list[ApplianceUnit] = field(default_factory=list)
 
+    # MIRRORED: frontend/src/core/model.ts applianceFrom (from_dict + as_dict) - a change here must
+    # be made there too (tests/vectors/house.json checks both).
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Appliance:
         units = [ApplianceUnit.from_dict(u) for u in d.get("units") or []]

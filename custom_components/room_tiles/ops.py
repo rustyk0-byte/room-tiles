@@ -1043,6 +1043,9 @@ def order_photos(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
 # ---- appliance profiles -------------------------------------------------------
 
 
+# MIRRORED: frontend/src/core/house.ts setAppliance - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def set_appliance(data: RoomTilesData, appliance: dict[str, Any]) -> tuple[str, ...]:
     """Add an appliance profile, or replace the one with the same id."""
     from .appliance_presets import PRESETS
@@ -1059,6 +1062,9 @@ def set_appliance(data: RoomTilesData, appliance: dict[str, Any]) -> tuple[str, 
     return (SECTION_APPLIANCES,)
 
 
+# MIRRORED: frontend/src/core/house.ts removeAppliance - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def remove_appliance(data: RoomTilesData, appliance_id: str) -> tuple[str, ...]:
     before = len(data.appliances)
     data.appliances = [a for a in data.appliances if a.id != appliance_id]
@@ -1068,6 +1074,9 @@ def remove_appliance(data: RoomTilesData, appliance_id: str) -> tuple[str, ...]:
     return (SECTION_APPLIANCES,)
 
 
+# MIRRORED: frontend/src/core/house.ts dropApplianceRules - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def _drop_appliance_rules(data: RoomTilesData, appliance_id: str) -> None:
     """An appliance went: nothing waits for it to start any more."""
     for ap in data.appliances:
@@ -1075,15 +1084,24 @@ def _drop_appliance_rules(data: RoomTilesData, appliance_id: str) -> None:
             u.clear = [c for c in u.clear if c != f"appliance:{appliance_id}"]
 
 
+# MIRRORED: frontend/src/core/house.ts replaceEntity - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def _replace_entity(data: RoomTilesData, old: str, new: str) -> set[str]:
     """Point tiles and markers using `old` at `new` (an appliance merged into
-    another); `old`'s catalog entry goes."""
+    another); `old`'s catalog entry goes. A board already showing `new`: the
+    `old` tile goes (empty slot) - one tile, not two alike."""
     sections: set[str] = set()
     for a in data.areas:
         for grid in a.tiles.values():
-            for t in grid:
+            shown = any(t.entity == new for t in grid)
+            for i, t in enumerate(grid):
                 if t.entity == old:
-                    t.entity = new
+                    if shown:
+                        grid[i] = Tile()
+                    else:
+                        t.entity = new
+                        shown = True
                     sections.add(SECTION_AREAS)
     for m in data.all_markers():
         if m.entity == old:
@@ -1095,6 +1113,9 @@ def _replace_entity(data: RoomTilesData, old: str, new: str) -> set[str]:
     return sections
 
 
+# MIRRORED: frontend/src/core/house.ts pairRules - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def _pair_rules(units: list) -> None:
     """A washer sharing a tile with a dryer waits for it (switch over until the
     dryer starts) - the same as setup's automatic pairing."""
@@ -1106,6 +1127,9 @@ def _pair_rules(units: list) -> None:
             u.clear = [*u.clear, f"unit:{dryer.id}"]
 
 
+# MIRRORED: frontend/src/core/house.ts combineAppliances - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def combine_appliances(
     data: RoomTilesData,
     first: str,
@@ -1142,6 +1166,9 @@ def combine_appliances(
     return tuple(sorted(sections))
 
 
+# MIRRORED: frontend/src/core/house.ts splitAppliance - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def split_appliance(data: RoomTilesData, appliance_id: str, unit_id: str) -> tuple[tuple[str, ...], str]:
     """Give one unit of a two-unit appliance its own tile: it becomes a new
     appliance (named after the unit); the tile(s) stay with the other unit.
@@ -1190,6 +1217,9 @@ def follow_entity_name(data: RoomTilesData, entity: str, full_name: str, lang: s
     return (SECTION_CATALOG,)
 
 
+# MIRRORED: frontend/src/core/house.ts followApplianceName - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def follow_appliance_name(data: RoomTilesData, entity: str, old: str | None, new: str) -> tuple[str, ...]:
     """An appliance was renamed: its tile-picker entry (what tiles show) takes
     the new name - renaming is renaming the tile. Shortened if needed (and
@@ -1215,6 +1245,9 @@ def set_pool(data: RoomTilesData, pool: dict[str, Any]) -> tuple[str, ...]:
     return (SECTION_POOLS,)
 
 
+# MIRRORED: frontend/src/core/house.ts removePool - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def remove_pool(data: RoomTilesData, pool_id: str) -> tuple[str, ...]:
     before = len(data.pools)
     data.pools = [p for p in data.pools if p.id != pool_id]
@@ -1238,6 +1271,9 @@ def set_robot(data: RoomTilesData, robot: dict[str, Any]) -> tuple[str, ...]:
     return (SECTION_ROBOTS,)
 
 
+# MIRRORED: frontend/src/core/house.ts removeRobot - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def remove_robot(data: RoomTilesData, robot_id: str) -> tuple[str, ...]:
     before = len(data.robots)
     data.robots = [r for r in data.robots if r.id != robot_id]
@@ -1249,6 +1285,9 @@ def remove_robot(data: RoomTilesData, robot_id: str) -> tuple[str, ...]:
 # ---- ignoring found devices (Appliances page) ---------------------------------
 
 
+# MIRRORED: frontend/src/core/house.ts deviceKeys - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def device_keys(kind: str, profile: dict[str, Any]) -> list[str]:
     """The entities that identify a found / set-up device: an appliance's
     unit status entities, a pool's water temperature (or heater) per body, a
@@ -1267,6 +1306,9 @@ def device_keys(kind: str, profile: dict[str, Any]) -> list[str]:
     raise ModelError(f"unknown kind '{kind}'")
 
 
+# MIRRORED: frontend/src/core/house.ts ignoreDevice - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def ignore_device(data: RoomTilesData, kind: str, entities: list[str], set_up_id: str | None = None) -> tuple[str, ...]:
     """Ignore a device: it leaves Room Tiles if it was set up (its sensor goes,
     its tiles go empty) and waits under Ignored - the dot doesn't count it."""
@@ -1281,6 +1323,9 @@ def ignore_device(data: RoomTilesData, kind: str, entities: list[str], set_up_id
     return tuple(sorted(sections))
 
 
+# MIRRORED: frontend/src/core/house.ts unignore - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
 def unignore(data: RoomTilesData, entities: list[str]) -> bool:
     """Set up again: its entities leave the ignored list (True if any did)."""
     before = len(data.ignored)

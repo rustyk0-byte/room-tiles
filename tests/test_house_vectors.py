@@ -1535,6 +1535,371 @@ def test_shared_photo_cases_are_up_to_date():
     assert have == json.loads(json.dumps(want)), "photo rules changed: regenerate the shared cases (UPDATE_VECTORS=1) and check the TS twins"
 
 
+# ---- appliances: the setup edits (services.py set_appliance, remove_appliance,
+# combine_appliances, split_appliance, ignore_device - run as they are, on a
+# stand-in store), on houses with appliances, pools, robots, ignored devices,
+# their tiles and markers - in house.json "appliance_edits"
+
+APPLIANCE_IDS = ["washer", "dryer", "dishwasher", "laundry", "drawers", "washer_2"]
+PRESETS_BY = {
+    "washer": ["lg_thinq_washer", "miele_washer", "power_washer", "matter_washer"],
+    "dryer": ["lg_thinq_dryer", "home_connect_dryer", "power_dryer"],
+    "dishwasher": ["ge_home_dishwasher", "fp_dishdrawer", "matter_dishwasher"],
+}
+UNIT_LABELS = ["Washer", "Dryer", "Dishwasher", "Upper Drawer", "  Lower   Drawer ", "Wäschetrockner"]
+APPLIANCE_NAMES = ["Washer", "Dryer", "Laundry", "Dishwasher", "Kitchen Dishwasher With Drawers", "  Spaced  Name ", "Waschmaschine"]
+APPLIANCE_KEYS = ("areas", "catalog", "settings", "maps", "markers", "photos", "appliances", "pools", "robots", "ignored")
+POOL = {"id": "pool", "name": "Pool", "layout": "pool", "pool": {"temp": "sensor.pool_temp"}}
+ROBOT = {"id": "robo", "name": "Robo", "vacuum": "vacuum.robo"}
+
+
+def _unit(rng: random.Random, uid: str, kind: str, n: int, found: bool = False) -> dict:
+    u = {"id": uid, "label": rng.choice(UNIT_LABELS), "appliance": kind, "preset": rng.choice(PRESETS_BY[kind]), "status": f"sensor.{uid}_status_{n}"}
+    if found or rng.random() < 0.5:
+        # (as setup finds it: every field)
+        u.update({
+            "time": rng.choice([None, f"sensor.{uid}_time_{n}"]), "door": rng.choice([None, "", f"binary_sensor.{uid}_door_{n}"]),
+            "door_clears": rng.choice([True, False]), "finished": rng.choice(["done", "waiting", "idle"]),
+            "clear": rng.choice([[], [f"binary_sensor.door_{n}"]]), "drawer": kind == "dishwasher" and rng.random() < 0.5,
+            "overrides": rng.choice([{}, {"Rinse": "washing"}]), "power_on_w": 5.0, "power_off_min": 3.0,
+        })
+    return u
+
+
+def _profile(rng: random.Random, aid: str, n: int, found: bool = False, kinds: list[str] | None = None) -> dict:
+    kinds = kinds or rng.choice([["washer"], ["dryer"], ["dishwasher"], ["washer"], ["dryer"], ["dryer", "washer"], ["dishwasher", "dishwasher"]])
+    units: list[dict] = []
+    for i, k in enumerate(kinds):
+        uid = k if all(u["id"] != k for u in units) else f"{k}_{i + 1}"
+        units.append(_unit(rng, uid, k, n * 10 + i, found))
+    if len(units) == 2 and units[1]["appliance"] == "washer" and rng.random() < 0.6:
+        # (the washer on a laundry tile waits for the dryer)
+        units[1]["finished"] = "waiting"
+        units[1]["clear"] = [*units[1].get("clear", []), f"unit:{units[0]['id']}"]
+    if rng.random() < 0.2:
+        units[0]["clear"] = [*units[0].get("clear", []), f"appliance:{rng.choice(APPLIANCE_IDS)}"]
+    p = {"id": aid, "name": rng.choice(APPLIANCE_NAMES), "units": units}
+    if found and rng.random() < 0.5:
+        p["notes"] = [{"k": "found"}]  # (a found profile's extra: not kept)
+    return p
+
+
+# set_appliance input the model refuses (each a change to a good profile)
+BAD_PROFILES = [
+    lambda p: p["units"][0].update(preset="acme_washer"), lambda p: p["units"][0].update(appliance="toaster"),
+    lambda p: p["units"][0].pop("status"), lambda p: p["units"][0].update(status="nodot"), lambda p: p["units"][0].update(status=""),
+    lambda p: p.update(units=[]), lambda p: p.update(units=[p["units"][0]] * 3), lambda p: p["units"][0].update(label=None),
+    lambda p: p["units"][0].update(label="A Label Far Too Long"), lambda p: p["units"][0].update(label=5),
+    lambda p: p["units"][0].update(finished="maybe"), lambda p: p["units"][0].update(finished=1),
+    lambda p: p["units"][0].update(clear="binary_sensor.x"), lambda p: p["units"][0].update(clear=[5]),
+    lambda p: p["units"][0].update(overrides=["x"]), lambda p: p["units"][0].update(power_on_w="x"),
+    lambda p: p["units"][0].update(power_on_w=None), lambda p: p["units"][0].update(power_off_min="inf"), lambda p: p.pop("id"),
+    lambda p: p.update(id=5), lambda p: p.update(name=None), lambda p: p.update(units="abc"), lambda p: p.update(units={"a": 1}),
+    lambda p: p.update(units=[5]), lambda p: p["units"][0].update(clear=["unit:nobody"]),
+    lambda p: p["units"][0].update(clear=[f"unit:{p['units'][0]['id']}"]), lambda p: p["units"][0].update(id=None),
+    lambda p: p["units"][0].update(time="notanentity"), lambda p: p["units"][0].update(door=7),
+    lambda p: p.update(units=[p["units"][0], dict(p["units"][0])]),
+]
+# odd input the model takes (tidied / defaulted)
+ODD_PROFILES = [
+    lambda p: p["units"][0].update(finished=None), lambda p: p["units"][0].update(finished=""), lambda p: p["units"][0].update(clear=None),
+    lambda p: p["units"][0].update(overrides=None), lambda p: p["units"][0].update(overrides={"Spin": 5, "DRY": True, "x": None, "y": 1.5}),
+    lambda p: p["units"][0].update(power_on_w="7.5"), lambda p: p["units"][0].update(power_on_w=True), lambda p: p["units"][0].update(door_clears="no"),
+    lambda p: p["units"][0].update(door_clears=None), lambda p: p["units"][0].update(drawer=1), lambda p: p["units"][0].update(label="   "),
+    lambda p: p["units"][0].update(label="  Big   Washer "), lambda p: p["units"][0].update(time=""), lambda p: p.update(name=""),
+    lambda p: p["units"][0].update(extra="kept out"), lambda p: p.update(units=[{**p["units"][0], "power_off_min": " 12 "}]),
+]
+
+
+def _appliance_house(rng: random.Random, lang: str) -> tuple[RoomTilesData, dict]:
+    """_house plus appliances (some on tiles, markers, in the catalog), maybe a
+    pool and a robot vacuum, ignored devices - and the home: each area's
+    items, the area of each device's entities."""
+    from custom_components.room_tiles.model import Appliance, Marker, PoolSystem, RobotProfile
+
+    data, items = _house(rng, lang)
+    areas = [a.id for a in data.areas]
+    for n, aid in enumerate(rng.sample(APPLIANCE_IDS, rng.choice([0, 1, 2, 2, 3, 3]))):
+        data.appliances.append(Appliance.from_dict(_profile(rng, aid, n)))
+    if rng.random() < 0.3:
+        data.pools.append(PoolSystem.from_dict(POOL))
+    if rng.random() < 0.3:
+        data.robots.append(RobotProfile.from_dict(ROBOT))
+    data.maps = [Map.from_dict({"id": "home", "name": "Home", "bounds": [0, 0, 400, 240]})]
+    if rng.random() < 0.4:
+        data.photos.append(Photo.from_dict({"id": "photo_0", "name": "Photo 0", "file": "photo_0-00000000.jpg", "size": [800, 600], "area": areas[0]}))
+    entity_areas: dict[str, str] = {}
+    for k, ap in enumerate(data.appliances):
+        eid = f"sensor.room_tiles_{ap.id}"
+        if rng.random() < 0.6:
+            ops.catalog_add(data, eid, "appliance", ap.name, lang=lang)
+        if rng.random() < 0.4:
+            a = rng.choice(data.areas)
+            layout = rng.choice(list(LAYOUTS))
+            if rng.random() < 0.5:
+                a.tiles[layout][rng.randrange(LAYOUTS[layout])] = Tile(kind="appliance", entity=eid)
+            else:
+                ops.set_tile(data, a.id, layout, rng.randrange(LAYOUTS[layout]), entity=eid, kind="appliance")
+        if rng.random() < 0.4:
+            data.markers.append(Marker.from_dict({"id": f"m{k}", "map": "home", "entity": eid, "x": 5, "y": 5}))
+        if data.photos and rng.random() < 0.4:
+            data.photos[0].markers.append(Marker.from_dict({"id": f"pm{k}", "map": "photo_0", "entity": eid, "x": 1, "y": 1}))
+        for u in ap.units:
+            if rng.random() < 0.7:
+                entity_areas[u.status] = rng.choice([*areas, "elsewhere"])
+    ignored = ["sensor.washer_status_0", "sensor.dryer_status_10", "sensor.pool_temp", "vacuum.robo", "sensor.dishwasher_status_20"]
+    data.ignored = rng.sample(ignored, rng.randint(0, 3))
+    return data, {"items": items, "areas": entity_areas}
+
+
+class _ChangeStore(_FakeStore):
+    """_FakeStore that keeps the sections an edit changed."""
+
+    def __init__(self, data: RoomTilesData):
+        super().__init__(data, [])
+        self.changed: tuple[str, ...] = ()
+
+    def async_changed(self, sections):
+        self.changed = tuple(sections)
+
+
+APPLIANCE_ACTIONS = {
+    "set_appliance": ("SET_APPLIANCE_SCHEMA", "_set_appliance"),
+    "remove_appliance": ("REMOVE_APPLIANCE_SCHEMA", "_remove_appliance"),
+    "combine_appliances": ("COMBINE_APPLIANCES_SCHEMA", "_combine_appliances"),
+    "split_appliance": ("SPLIT_APPLIANCE_SCHEMA", "_split_appliance"),
+    "ignore_device": ("IGNORE_SCHEMA", "_ignore_device"),
+}
+
+
+def _appliance_case(data: RoomTilesData, home: dict, edit: str, args: dict, lang: str) -> dict:
+    """One edit run by its services.py action (the home: sensors not
+    registered - sensor.room_tiles_<id> - each entity's area from `home`),
+    then what Home Assistant does after it (fill_shown)."""
+    import asyncio
+
+    from custom_components.room_tiles import defaults, services, shortnames
+    from homeassistant.exceptions import ServiceValidationError
+
+    before = data.as_dict()
+    store = _ChangeStore(RoomTilesData.from_dict(before))
+    items_of = _items_of(home["items"])
+
+    def area_of(entity):
+        return home["areas"].get(entity) if entity else None
+
+    schema, handler = (getattr(services, n) for n in APPLIANCE_ACTIONS[edit])
+    patched = [
+        (services, "_appliance_entity", lambda hass, aid: f"sensor.room_tiles_{aid}"),
+        (services, "found_appliances", lambda hass, w: {}),
+        (defaults, "place_new", lambda hass, w, new, found: defaults.place_new_items(w, new, area_of, items_of)),
+    ]
+    saved = [(mod, name, getattr(mod, name)) for mod, name, _ in patched]
+    for mod, name, fn in patched:
+        setattr(mod, name, fn)
+    wording.set_language(lang)
+    shortnames.set_language(lang)  # (the edits' short names: in HA's language)
+    try:
+        answer = asyncio.run(handler(_call(store, schema(args))))
+        sections = set(store.changed)
+        if SECTION_AREAS in sections:
+            # (__init__.py areas_changed: an area shown for the first time gets its defaults then)
+            sections |= fill_shown(store.data, items_of, lang=lang)
+        done = {"sections": sorted(sections), **{k: store.data.as_dict()[k] for k in APPLIANCE_KEYS}}
+        if answer is not None:
+            done["answer"] = answer
+    except (vol.Invalid, ServiceValidationError, TypeError, AttributeError, KeyError):
+        # (TypeError...: odd input the model's own checks fail on - HA fails the call)
+        done = {"error": True}
+    finally:
+        for mod, name, fn in saved:
+            setattr(mod, name, fn)
+        wording.set_language("en")
+        shortnames.set_language("en")
+    doc = {k: before[k] for k in APPLIANCE_KEYS}
+    # (a section left as it was: not repeated)
+    out = {"edit": edit, "data": args, "lang": lang, "home": home, "doc": doc, **{k: v for k, v in done.items() if k not in doc or v != doc[k]}}
+    return json.loads(json.dumps(out))
+
+
+def _appliance_args(rng: random.Random, data: RoomTilesData, home: dict, edit: str, n: int) -> dict:
+    ids = [a.id for a in data.appliances]
+    some = rng.choice(ids) if ids and rng.random() < 0.85 else "nope"
+    areas = [a.id for a in data.areas]
+    if edit == "set_appliance":
+        if ids and rng.random() < 0.35:
+            # an appliance set up again: its own profile, maybe renamed / changed
+            p = next(a for a in data.appliances if a.id == some).as_dict() if some != "nope" else _profile(rng, "nope", n)
+            if rng.random() < 0.5:
+                p["name"] = rng.choice(APPLIANCE_NAMES)
+            if rng.random() < 0.3:
+                p["units"][0]["label"] = rng.choice(UNIT_LABELS)
+        else:
+            p = _profile(rng, rng.choice([x for x in APPLIANCE_IDS if x not in ids] or ["new"]), 50 + n, found=rng.random() < 0.5)
+        if rng.random() < 0.2:
+            p = json.loads(json.dumps(p))
+            rng.choice(BAD_PROFILES)(p)
+        elif rng.random() < 0.15:
+            p = json.loads(json.dumps(p))
+            rng.choice(ODD_PROFILES)(p)
+        for u in p.get("units") if isinstance(p.get("units"), list) else []:
+            # (the home: where the device is - maybe nowhere it can tell)
+            if isinstance(u, dict) and isinstance(u.get("status"), str) and rng.random() < 0.7:
+                home["areas"][u["status"]] = rng.choice([*areas, *areas, "elsewhere"])
+            if isinstance(u, dict) and isinstance(u.get("status"), str) and rng.random() < 0.15 and data.ignored:
+                data.ignored.append(u["status"])  # (it was ignored: setting it up takes it back)
+        if isinstance(p.get("id"), str) and rng.random() < 0.1:
+            home["areas"][f"sensor.room_tiles_{p['id']}"] = rng.choice(areas)  # (its sensor has an area itself)
+        d = {"appliance": p}
+        if rng.random() < 0.03:
+            d = rng.choice([{"appliance": "x"}, {"appliance": p, "extra": 1}, {}])
+        return d
+    if edit == "remove_appliance":
+        return {"appliance": some}
+    if edit == "combine_appliances":
+        other = rng.choice(ids) if ids and rng.random() < 0.9 else "nope"
+        d = {"appliance": some, "with": other}
+        name = rng.choice([None, None, None, "", "   ", "Utility Room", "  Laundry   Room "])
+        if name is not None:
+            d["name"] = name
+        return d
+    if edit == "split_appliance":
+        ap = next((a for a in data.appliances if a.id == some), None)
+        unit = rng.choice([u.id for u in ap.units]) if ap and rng.random() < 0.85 else "nope"
+        return {"appliance": some, "unit": unit}
+    if edit == "ignore_device":
+        kind = rng.choice(["appliance", "appliance", "pool", "robot", "toaster"])
+        if kind == "pool":
+            device = rng.choice([POOL, {"pool": {"temp": "sensor.pool_temp"}, "spa": {"heater": "climate.spa"}}, {"spa": {"temp": None, "heater": "climate.spa_heat"}}, {"pool": "x"}, {"pool": None}, {}])
+            set_up = rng.choice([None, None, "pool", "nope"])
+        elif kind == "robot":
+            device = rng.choice([ROBOT, {"vacuum": "vacuum.other"}, {}])
+            set_up = rng.choice([None, None, "robo", "nope"])
+        else:
+            device = rng.choice([
+                *(a.as_dict() for a in data.appliances), _profile(rng, "found", 80 + n, found=True), {"units": "x"}, {"units": [5]}, {"units": []}, {},
+                {"units": [{"status": "sensor.washer_status_0"}, {"status": ""}, {"id": "x"}]},
+            ])
+            set_up = rng.choice([None, some, some, "nope"])
+        d = {"kind": kind, "device": device}
+        if set_up is not None:
+            d["set_up_id"] = set_up
+        if rng.random() < 0.03:
+            d["device"] = "x"
+        return d
+    raise AssertionError(edit)
+
+
+APPLIANCE_EDITS = [
+    "set_appliance", "set_appliance", "set_appliance", "set_appliance", "remove_appliance", "combine_appliances", "combine_appliances",
+    "split_appliance", "split_appliance", "ignore_device", "ignore_device",
+]
+
+
+def appliance_edit_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for n in range(300):
+        lang = rng.choice(LANGS)
+        data, home = _appliance_house(rng, lang)
+        edit = rng.choice(APPLIANCE_EDITS)
+        args = _appliance_args(rng, data, home, edit, n)
+        cases.append(_appliance_case(data, home, edit, args, lang))
+    return cases
+
+
+def appliance_sweep_cases(rng: random.Random) -> list[dict]:
+    """The paths random edits seldom take, one each."""
+    from custom_components.room_tiles.model import Appliance
+
+    cases = []
+
+    def house(lang="en", *profiles):
+        data, home = _appliance_house(random.Random(rng.random()), lang)
+        data.appliances = [Appliance.from_dict(p) for p in profiles]
+        return data, home
+
+    def single(aid, kind, n, **unit):
+        p = _profile(random.Random(n), aid, n, kinds=[kind])
+        p["units"][0].update(unit)
+        return p
+
+    # every bad profile, every odd one: as a new appliance
+    for i, bad in enumerate([*BAD_PROFILES, *ODD_PROFILES]):
+        data, home = house()
+        p = _profile(rng, "washer", 90 + i, found=True, kinds=rng.choice([["washer"], ["dryer", "washer"]]))
+        bad(p)
+        cases.append(_appliance_case(data, home, "set_appliance", {"appliance": p}, "en"))
+    # combined: the wording in each language; a dryer goes on top; the same unit ids; an idle washer
+    for lang in LANGS:
+        for kinds in (["washer", "dryer"], ["dryer", "washer"], ["dishwasher", "dishwasher"], ["washer", "dishwasher"], ["washer", "washer"]):
+            data, home = house(lang, single("a", kinds[0], 1), single("b", kinds[1], 2))
+            cases.append(_appliance_case(data, home, "combine_appliances", {"appliance": "a", "with": "b"}, lang))
+    for finished in ("idle", "done", "waiting"):
+        data, home = house("en", single("w", "washer", 3, finished=finished, clear=["appliance:d", "binary_sensor.door"]), single("d", "dryer", 4, clear=["appliance:w"]))
+        cases.append(_appliance_case(data, home, "combine_appliances", {"appliance": "w", "with": "d", "name": "  Utility   Room "}, "en"))
+    # combined: the second one's tiles, markers and catalog entry go to the first's
+    data, home = house("en", single("a", "washer", 5), single("b", "dryer", 6))
+    ops.catalog_add(data, "sensor.room_tiles_b", "appliance", "Dryer")
+    data.areas[0].tiles["5x2"][3] = Tile(kind="appliance", entity="sensor.room_tiles_b")
+    data.markers = [m for m in data.markers if m.map == "home"]
+    from custom_components.room_tiles.model import Marker
+
+    data.markers.append(Marker.from_dict({"id": "mb", "map": "home", "entity": "sensor.room_tiles_b", "x": 1, "y": 1}))
+    if data.photos:
+        data.photos[0].markers.append(Marker.from_dict({"id": "pb", "map": "photo_0", "entity": "sensor.room_tiles_b", "x": 1, "y": 1}))
+    cases.append(_appliance_case(data, home, "combine_appliances", {"appliance": "a", "with": "b"}, "en"))
+    # combined with both on one board: one tile stays, the other slot empties
+    data, home = house("en", single("a", "washer", 5), single("b", "dryer", 6))
+    for ent, i in (("sensor.room_tiles_a", 2), ("sensor.room_tiles_b", 3), ("sensor.room_tiles_b", 4)):
+        data.areas[0].tiles["5x2"][i] = Tile(kind="appliance", entity=ent)
+    data.areas[0].tiles["6x3"][7] = Tile(kind="appliance", entity="sensor.room_tiles_b")
+    cases.append(_appliance_case(data, home, "combine_appliances", {"appliance": "a", "with": "b"}, "en"))
+    # split: each unit off a laundry tile (the washer waiting for the dryer); an id taken
+    for unit in ("washer", "dryer"):
+        for taken in ([], ["washer", "dryer", "washer_2"]):
+            laundry = _profile(random.Random(7), "laundry", 7, kinds=["dryer", "washer"])
+            laundry["units"][1].update(finished="waiting", clear=["unit:dryer", "binary_sensor.door"])
+            data, home = house("en", laundry, *(single(t, "washer", 8 + i) for i, t in enumerate(taken)))
+            cases.append(_appliance_case(data, home, "split_appliance", {"appliance": "laundry", "unit": unit}, "en"))
+    # a new appliance's tile: boards automatic or changed, its area hidden / not filled / unknown, no area
+    for variant in range(8):
+        data, home = house("de" if variant % 3 == 0 else "en")
+        area = data.areas[0]
+        area.hidden, area.filled = variant == 2, variant != 3
+        if variant in (4, 5):
+            ops.move_tile(data, area.id, "5x2" if variant == 4 else "6x3", 0, 1)
+        if variant == 5:
+            ops.set_tile(data, area.id, "5x2", 2, entity="sensor.room_tiles_new", kind="appliance")
+        p = _profile(rng, "new", 99, kinds=["washer"])
+        status = p["units"][0]["status"]
+        home["areas"] = {status: {6: "elsewhere", 7: None}.get(variant, area.id)}
+        if variant == 7:
+            home["areas"] = {"sensor.room_tiles_new": area.id}
+        if variant == 1:
+            home["items"][area.id][1].append(["sensor.room_tiles_new", "appliance", "Washer", False])  # (the home lists it already)
+        cases.append(_appliance_case(data, home, "set_appliance", {"appliance": p}, "en"))
+    # set up again: renamed (its tile follows the name), the same name; ignored before
+    for name in ("Laundry", "Washing Machine In The Basement", ""):
+        p = single("w", "washer", 11)
+        p["name"] = "Laundry"
+        data, home = house("en", p)
+        ops.catalog_add(data, "sensor.room_tiles_w", "appliance", "Laundry")
+        data.ignored = [p["units"][0]["status"], "vacuum.robo"]
+        cases.append(_appliance_case(data, home, "set_appliance", {"appliance": {**p, "name": name}}, "en"))
+    # ignored: each kind, set up or not
+    for kind, device, set_up in [
+        ("appliance", single("w", "washer", 12), "w"), ("appliance", single("w", "washer", 12), None), ("pool", POOL, "pool"),
+        ("pool", POOL, None), ("robot", ROBOT, "robo"), ("robot", ROBOT, "nope"), ("pool", {"pool": {"temp": "", "heater": "climate.h"}}, None),
+    ]:
+        from custom_components.room_tiles.model import PoolSystem, RobotProfile
+
+        data, home = house("en", single("w", "washer", 12, clear=["appliance:w"]), single("d", "dryer", 13, clear=["appliance:w"]))
+        data.pools, data.robots = [PoolSystem.from_dict(POOL)], [RobotProfile.from_dict(ROBOT)]
+        d = {"kind": kind, "device": device, **({"set_up_id": set_up} if set_up else {})}
+        cases.append(_appliance_case(data, home, "ignore_device", d, "en"))
+    return cases
+
+
 def build() -> dict:
     rng = random.Random(20261208)
     return {
@@ -1546,6 +1911,8 @@ def build() -> dict:
         "edits": edit_cases(rng),
         "edit_entities": HOME_ENTITIES,
         "home_rules": home_rule_cases(rng),
+        # (their own random numbers: the cases above stay as they were)
+        "appliance_edits": appliance_edit_cases(random.Random(20261230)) + appliance_sweep_cases(random.Random(20261231)),
     }
 
 

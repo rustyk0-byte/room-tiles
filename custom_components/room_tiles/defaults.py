@@ -456,9 +456,32 @@ def place_new(hass: HomeAssistant, data: RoomTilesData, new: list[tuple[Item, st
     boards the user never changed are worked out again with it; the areas
     whose changed boards don't have it are returned - the dashboard asks
     about those. (Areas not filled yet get it when they're filled.)"""
+    return place_new_items(
+        data,
+        new,
+        lambda entity: entity_area(hass, entity),
+        lambda area: _area_items(hass, data, area, _ctx(hass, data, found)),
+    )
+
+
+# MIRRORED: frontend/src/core/house.ts placeNew - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
+def place_new_items(
+    data: RoomTilesData,
+    new: list[tuple[Item, str | None]],
+    area_of: Callable[[str | None], str | None],
+    items_of: Callable[[Area], tuple[Item | None, list[Item]]],
+    lang: str | None = None,
+) -> tuple[set[str], list[str]]:
+    """place_new with the area an entity is in from `area_of(entity)`
+    (entity_area) and each area's possible tiles from `items_of(area)`
+    (_area_items: Room Tiles' own tiles included); the new tiles join them.
+    `lang`: short names' language (None: HA's)."""
     by_area: dict[str, list[Item]] = {}
     for item, source in new:
-        aid = tile_area(hass, item[0], source)
+        # (tile_area: its sensor's area, else its source's)
+        aid = area_of(item[0]) or (area_of(source) if source else None)
         if aid:
             by_area.setdefault(aid, []).append(item)
     sections: set[str] = set()
@@ -467,13 +490,19 @@ def place_new(hass: HomeAssistant, data: RoomTilesData, new: list[tuple[Item, st
         area = next((a for a in data.areas if a.id == aid), None)
         if area is None or area.hidden or not area.filled:
             continue
-        first, items = _area_items(hass, data, area, _ctx(hass, data, found), extra)
+        first, items = items_of(area)
+        have = {it[0] for it in items}
+        for it in extra:
+            if it[0] not in have:
+                have.add(it[0])
+                items = [*items, it]
+        items = board_order(items)
         if not area.edited:
             # still all automatic: it starts on 6x3 when 5x2 can't hold it now
-            area.layout = start_layout(first, items)
+            area.layout = start_layout(first, items, first_photo(data, area) is not None)
         for layout in LAYOUTS:
             if layout not in area.edited:
-                sections |= fill_board(data, area, layout, first, items)
+                sections |= fill_board(data, area, layout, first, items, lang)
             elif not all(any(t.entity == it[0] for t in area.tiles[layout]) for it in extra) and aid not in ask:
                 ask.append(aid)
     return sections, ask

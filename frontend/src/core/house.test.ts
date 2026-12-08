@@ -46,7 +46,23 @@ function home(h: House, items: Record<string, [Item | null, Item[]]>, lang: stri
 
 describe("house rules match the integration", () => {
   it("has the cases", () => {
-    for (const k of ["sync", "fill", "catalog_new", "catalog_add", "edits", "home_rules"]) expect(CASES[k].length).toBeGreaterThan(5);
+    for (const k of ["sync", "fill", "catalog_new", "catalog_add", "edits", "home_rules", "appliance_edits"]) expect(CASES[k].length).toBeGreaterThan(5);
+  });
+
+  // (tests/test_house_vectors.py _appliance_case: sensors are sensor.room_tiles_<id>; each entity's area from the case's home)
+  const APPLIANCE_KEYS = ["areas", "catalog", "settings", "maps", "markers", "photos", "appliances", "pools", "robots", "ignored"] as const;
+  it.each(CASES.appliance_edits.map((c, i) => [i, c.edit, c]))("appliance edit %i %s", (_, __, c) => {
+    const h = house(c.doc);
+    const areas: Record<string, string | null> = c.home.areas;
+    const run = () => applyEdit(h, c.edit, structuredClone(c.data), { ...home(h, c.home.items, c.lang), area: (e) => (Object.hasOwn(areas, e) ? areas[e] : null) });
+    if (c.error) {
+      expect(run).toThrow(HouseError);
+      return;
+    }
+    const got = run();
+    expect([...got.sections].sort()).toEqual(c.sections);
+    for (const k of APPLIANCE_KEYS) expect(h[k], k).toEqual(c[k] ?? c.doc[k]);
+    expect(got.answer).toEqual(c.answer);
   });
 
   it.each(CASES.edits.map((c, i) => [i, c.edit, c]))("edit %i %s", (_, __, c) => {

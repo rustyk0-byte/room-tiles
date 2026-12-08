@@ -4,20 +4,23 @@
 // once, new devices into the tile list, and the edits' rules.
 //
 // MIRRORED: custom_components/room_tiles/ sync.py sync_area_list, defaults.py
-// fill_area + catalog_new_items, ops.py (the edits: boards, catalog, areas,
-// short names, maps and markers, photos) + services.py schemas, model.py
-// client_dict - a change on one side must be made on the other too
+// fill_area + catalog_new_items + place_new_items, ops.py (the edits: boards,
+// catalog, areas, short names, maps and markers, photos, appliances) +
+// services.py schemas and appliance actions, model.py client_dict - a change
+// on one side must be made on the other too
 // (tests/vectors/house.json, house_maps.json and house_photos.json, written
 // from the Python, check them all).
-import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
-import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
+import type { ApplianceProfile, ApplianceUnitProfile, Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
+import { PRESETS } from "./appliance-states";
+import { LAYOUTS, boardItems, boardOrder, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
 import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
 import { addBackup, dropMapBackups, ofMap, same, snapshot, summary, utcStamp, type HouseSide } from "./map-backups";
-import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, mapFrom, photoFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
+import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, applianceFrom, mapFrom, photoFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
 /** The part of the house these rules work on. */
-export type House = Pick<RoomTilesDoc, "areas" | "catalog" | "settings"> & Partial<Pick<RoomTilesDoc, "maps" | "markers" | "photos">>;
+export type House = Pick<RoomTilesDoc, "areas" | "catalog" | "settings"> &
+  Partial<Pick<RoomTilesDoc, "maps" | "markers" | "photos" | "appliances" | "pools" | "robots" | "ignored">>;
 
 /** A home's room: id, name, floor (in areaOrder). */
 export type HomeArea = [string, string, string | null];
@@ -195,6 +198,10 @@ export interface HouseHome {
   floors?(): FloorInfo[];
   /** now, as a backup's time says it (none: the clock - utcStamp) */
   now?(): string;
+  /** the area an entity is in - its own, else its device's (defaults.py
+   *  entity_area); null: none, or the home can't tell (none: no entity's) -
+   *  where a new appliance's tile goes */
+  area?(entityId: string): string | null;
 }
 
 /** An edit's outcome: the changed sections (none: nothing changed), whether
@@ -657,6 +664,242 @@ type Photo = NonNullable<House["photos"]>[number];
 // what set_photo may change; id / file / size / markers are not part of it (ops.py PHOTO_FIELDS)
 const PHOTO_FIELDS = ["name", "area", "crop", "links", "pins"];
 
+// ---- appliances (ops.py; services.py's appliance actions) -----------------------
+
+type Appliance = ApplianceProfile;
+type Unit = ApplianceUnitProfile;
+const isDict = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+/** voluptuous `dict`: a dictionary */
+const vDict: Check = (v) => (isDict(v) ? v : invalid("expected a dictionary"));
+
+/** An appliance's sensor entity (services.py _appliance_entity: the id Home
+ *  Assistant falls back to - the app's homes always use it). */
+export function applianceEntity(applianceId: string): string {
+  return `sensor.room_tiles_${applianceId}`;
+}
+
+// MIRRORED: ops.py set_appliance - add an appliance profile, or replace the
+// one with the same id (model.py Appliance.from_dict; known presets only)
+function setAppliance(house: House, ap: Json): string[] {
+  const made = applianceFrom(ap) as Appliance;
+  for (const u of made.units) if (!Object.hasOwn(PRESETS, u.preset)) invalid(`unknown appliance preset '${u.preset}'`);
+  const list = (house.appliances ??= []);
+  const i = list.findIndex((a) => a.id === made.id);
+  if (i < 0) list.push(made);
+  else list[i] = made;
+  return ["appliances"];
+}
+
+// MIRRORED: ops.py remove_appliance
+function removeAppliance(house: House, id: string): string[] {
+  const list = house.appliances ?? [];
+  if (!list.some((a) => a.id === id)) invalid(`no appliance '${id}'`);
+  house.appliances = list.filter((a) => a.id !== id);
+  dropApplianceRules(house, id);
+  return ["appliances"];
+}
+
+// MIRRORED: ops.py _drop_appliance_rules - an appliance went: nothing waits for it to start any more
+function dropApplianceRules(house: House, id: string): void {
+  for (const ap of house.appliances ?? []) for (const u of ap.units) u.clear = u.clear.filter((c) => c !== `appliance:${id}`);
+}
+
+// MIRRORED: ops.py _replace_entity - tiles and markers using `old` point at
+// `now` (an appliance merged into another); `old`'s catalog entry goes
+function replaceEntity(house: House, old: string, now: string): Set<string> {
+  const sections = new Set<string>();
+  for (const a of house.areas) {
+    // (a board already showing `now`: the `old` tile goes - one tile, not two alike)
+    for (const g of Object.values(a.tiles)) {
+      let shown = g.some((t) => t?.entity === now);
+      g.forEach((t, i) => {
+        if (t?.entity !== old) return;
+        if (shown) g[i] = null;
+        else (t.entity = now), (shown = true);
+        sections.add("areas");
+      });
+    }
+  }
+  for (const m of allMarkers(house)) if (m.entity === old) (m.entity = now), sections.add(photoOf(house, m.map) ? "photos" : "markers");
+  if (house.catalog.entries.some((e) => e.entity === old)) {
+    house.catalog.entries = house.catalog.entries.filter((e) => e.entity !== old);
+    sections.add("catalog");
+  }
+  return sections;
+}
+
+// MIRRORED: ops.py _pair_rules - a washer sharing a tile with a dryer waits
+// for it (switch over until the dryer starts), as setup pairs them
+function pairRules(units: Unit[]): void {
+  const dryer = units.find((u) => u.appliance === "dryer");
+  for (const u of units) {
+    u.clear = u.clear.filter((c) => !c.startsWith("appliance:")); // (now on this tile)
+    if (u.appliance === "washer" && dryer && u.finished !== "idle" && !u.clear.includes(`unit:${dryer.id}`)) {
+      u.finished = "waiting";
+      u.clear = [...u.clear, `unit:${dryer.id}`];
+    }
+  }
+}
+
+// MIRRORED: ops.py combine_appliances - two one-unit appliances on one tile:
+// `second`'s unit joins `first` (a dryer always on top), `second` goes; its
+// tiles / markers move to `first`'s sensor. Named "Laundry" / "Dishwashers"
+// (the house's wording), else "<first> + <second>" - unless `name` is given.
+function combineAppliances(house: House, first: string, second: string, name: string | undefined, home: HouseHome): string[] {
+  const list = house.appliances ?? [];
+  const a = list.find((x) => x.id === first);
+  const b = list.find((x) => x.id === second);
+  if (!a || !b || a === b) return invalid("pick two different appliances");
+  if (a.units.length !== 1 || b.units.length !== 1) invalid("only two single appliances can share a tile");
+  const unit = b.units[0];
+  if (unit.id === a.units[0].id) unit.id = `${unit.id}_2`;
+  unit.clear = unit.clear.filter((c) => !c.startsWith("unit:") && !c.startsWith("appliance:"));
+  a.units.push(unit);
+  // a dryer always goes above its washer (Swap order changes it later)
+  const rank = (u: Unit) => (u.appliance === "dryer" ? 0 : 1);
+  a.units.sort((x, y) => rank(x) - rank(y));
+  pairRules(a.units);
+  const kinds = new Set<string>(a.units.map((u) => u.appliance));
+  const laundry = kinds.size === 2 && kinds.has("washer") && kinds.has("dryer");
+  const dishes = kinds.size === 1 && kinds.has("dishwasher");
+  a.name = (name ?? "").trim() || (laundry ? home.word("names.laundry") : dishes ? home.word("names.dishwashers") : `${a.name} + ${b.name}`);
+  house.appliances = list.filter((x) => x.id !== second);
+  dropApplianceRules(house, second);
+  return sorted(new Set(["appliances", ...replaceEntity(house, applianceEntity(second), applianceEntity(first))]));
+}
+
+// MIRRORED: ops.py split_appliance - one unit of a two-unit appliance gets its
+// own tile: a new appliance named after the unit (the tiles stay with the
+// other unit) -> [sections, the new appliance's id]
+function splitAppliance(house: House, id: string, unitId: string): [string[], string] {
+  const list = (house.appliances ??= []);
+  const a = list.find((x) => x.id === id);
+  if (!a) return invalid(`no appliance '${id}'`);
+  const unit = a.units.find((u) => u.id === unitId);
+  if (!unit || a.units.length !== 2) return invalid("only a unit of a two-unit appliance can be split off");
+  a.units = a.units.filter((u) => u.id !== unitId);
+  const taken = new Set(list.map((x) => x.id));
+  let newId = unit.id;
+  for (let n = 1; taken.has(newId); ) newId = `${unit.id}_${++n}`;
+  // a washer keeps its Switch Over: now emptied by the dryer's own tile starting
+  const all = [...a.units, unit];
+  const tileOf = (u: Unit) => (u !== unit ? a.id : newId);
+  const dryer = all.find((u) => u.appliance === "dryer");
+  for (const u of all) {
+    const wasWaiting = u.finished === "waiting" && dryer !== undefined && u !== dryer;
+    u.clear = u.clear.filter((c) => !c.startsWith("unit:"));
+    if (wasWaiting) u.clear.push(`appliance:${tileOf(dryer!)}`);
+    else if (u.finished === "waiting") u.finished = "done";
+  }
+  list.push({ id: newId, name: unit.label, units: [unit] });
+  return [["appliances"], newId];
+}
+
+// MIRRORED: ops.py follow_appliance_name - a renamed appliance: its catalog
+// entry (what tiles show) takes a short name suggested from the new name
+function followApplianceName(house: House, entity: string, old: string | null, now: string, lang: string): string[] {
+  const entry = house.catalog.entries.find((e) => e.entity === entity);
+  if (!entry || old === null || old === now) return [];
+  [entry.short_name, entry.review] = suggest(now, lang);
+  return ["catalog"];
+}
+
+// MIRRORED: ops.py remove_pool
+function removePool(house: House, id: string): string[] {
+  const list = house.pools ?? [];
+  if (!list.some((p) => p.id === id)) invalid(`no pool '${id}'`);
+  house.pools = list.filter((p) => p.id !== id);
+  return ["pools"];
+}
+
+// MIRRORED: ops.py remove_robot
+function removeRobot(house: House, id: string): string[] {
+  const list = house.robots ?? [];
+  if (!list.some((r) => r.id === id)) invalid(`no robot vacuum '${id}'`);
+  house.robots = list.filter((r) => r.id !== id);
+  return ["robots"];
+}
+
+/** `profile.get(key) or {}`-style: a dictionary, or {} when empty (anything else fails in Python) */
+function dictOr(v: unknown): Json {
+  if (!pyBool(v)) return {};
+  return isDict(v) ? v : invalid("expected a dictionary");
+}
+
+// MIRRORED: ops.py device_keys - the entities that identify a found / set-up
+// device: an appliance's unit status entities, a pool's water temperature (or
+// heater) per body, a vacuum's entity. (One that isn't text: refused - Python
+// would keep it.)
+function deviceKeys(kind: string, profile: Json): string[] {
+  let keys: unknown[];
+  if (kind === "appliance") {
+    const units = pyBool(profile.units) ? profile.units : [];
+    if (!Array.isArray(units)) invalid("units must be a list");
+    keys = (units as unknown[]).map((u) => (isDict(u) ? u : invalid("a unit must be a dictionary"))).filter((u) => pyBool(u.status)).map((u) => u.status);
+  } else if (kind === "pool") {
+    keys = [];
+    for (const b of ["pool", "spa"]) {
+      const body = dictOr(profile[b]);
+      if (pyBool(body.temp) || pyBool(body.heater)) keys.push(pyBool(body.temp) ? body.temp : body.heater);
+    }
+  } else if (kind === "robot") {
+    keys = pyBool(profile.vacuum) ? [profile.vacuum] : [];
+  } else return invalid(`unknown kind '${kind}'`);
+  return keys.map((k) => (typeof k === "string" ? k : invalid("a device's entities are entity ids")));
+}
+
+// MIRRORED: ops.py ignore_device - a device ignored: it leaves Room Tiles if it
+// was set up (`setUpId`) and waits under Ignored
+function ignoreDevice(house: House, kind: string, entities: string[], setUpId: string | undefined): string[] {
+  const sections = new Set(["appliances"]); // (the found lists are worked out again)
+  if (setUpId !== undefined) {
+    const remove = kind === "appliance" ? removeAppliance : kind === "pool" ? removePool : removeRobot;
+    for (const s of remove(house, setUpId)) sections.add(s);
+  }
+  const ignored = (house.ignored ??= []);
+  for (const e of entities) if (!ignored.includes(e)) ignored.push(e);
+  return sorted(sections);
+}
+
+// MIRRORED: ops.py unignore - set up again: its entities leave the ignored list
+function unignore(house: House, entities: string[]): void {
+  if (house.ignored) house.ignored = house.ignored.filter((e) => !entities.includes(e));
+}
+
+// MIRRORED: defaults.py place_new_items - new Room Tiles tiles (an appliance
+// just set up), each with the entity it's made from (its area is the tile's -
+// home.area): the area's boards the user never changed are worked out again
+// with it (home.items: the area's tiles, the new ones join them); the areas
+// whose changed boards don't have it come back - the dashboard asks about
+// those. (Areas not filled yet get it when they're filled.)
+export function placeNew(house: House, made: [Item, string | null][], home: HouseHome): [Set<string>, string[]] {
+  const areaOf = (e: string | null) => (e ? (home.area?.(e) ?? null) : null);
+  const byArea = new Map<string, Item[]>();
+  for (const [item, source] of made) {
+    const aid = areaOf(item[0]) || areaOf(source); // (tile_area: its sensor's area, else its source's)
+    if (aid) byArea.set(aid, [...(byArea.get(aid) ?? []), item]);
+  }
+  const sections = new Set<string>();
+  const ask: string[] = [];
+  for (const [aid, extra] of byArea) {
+    const area = house.areas.find((a) => a.id === aid);
+    if (!area || area.hidden || !area.filled) continue;
+    const [first, own] = home.items(area);
+    const have = new Set(own.map((it) => it[0]));
+    const items = [...own];
+    for (const it of extra) if (!have.has(it[0])) have.add(it[0]), items.push(it);
+    const ordered = boardOrder(items);
+    const edited = area.edited ?? [];
+    // still all automatic: it starts on 6x3 when 5x2 can't hold it now
+    if (!edited.length) area.layout = startLayout(first, ordered, Boolean(house.photos?.some((p) => p.area === area.id)));
+    for (const layout of LAYOUT_LIST) {
+      if (!edited.includes(layout)) for (const s of fillBoard(house, area, layout, first, ordered, home.lang)) sections.add(s);
+      else if (!extra.every((it) => area.tiles[layout].some((t) => t?.entity === it[0])) && !ask.includes(aid)) ask.push(aid);
+    }
+  }
+  return [sections, ask];
+}
+
 /** model.py client_dict: the house as the dashboard gets it - each photo tile
  *  on its board, where the board's own slot is empty. (`doc` isn't changed.) */
 export function clientDoc<T extends Pick<House, "areas" | "photos">>(doc: T): T {
@@ -1006,6 +1249,59 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     const byId = new Map(photos.map((p) => [p.id, p]));
     house.photos = d.order.map((id) => byId.get(id) as Photo);
     return { sections: ["photos"] };
+  },
+
+  // ---- appliances (services.py's appliance actions; clear_appliance needs a
+  // running appliance's memory: Home Assistant only)
+
+  // MIRRORED: services.py _set_appliance - add / replace an appliance profile;
+  // it's offered in the tile picker at once, a renamed one's tile follows its
+  // name, a new one goes on its area's automatic boards. Answer: its sensor
+  // entity, the areas whose own boards lack it (the dashboard asks).
+  set_appliance(house, data, home) {
+    const ap = schema<{ appliance: Json }>(data, { appliance: vDict }).appliance;
+    const entity = applianceEntity(typeof ap.id === "string" ? ap.id : "");
+    const isNew = !(house.appliances ?? []).some((a) => a.id === ap.id);
+    const before = (house.appliances ?? []).find((a) => a.id === ap.id)?.name ?? null;
+    const sections = new Set(setAppliance(house, ap));
+    unignore(house, deviceKeys("appliance", ap));
+    const name = pyBool(ap.name) ? pyStr(ap.name) : entity;
+    for (const s of catalogAdd(house, entity, "appliance", name, null, false, home.lang)[0]) sections.add(s);
+    for (const s of followApplianceName(house, entity, before, name, home.lang)) sections.add(s);
+    let ask: string[] = [];
+    if (isNew) {
+      const made = house.appliances!.find((a) => a.id === ap.id)!;
+      const [placed, areas] = placeNew(house, [[[entity, "appliance", name, false], made.units[0]?.status ?? null]], home);
+      for (const s of placed) sections.add(s);
+      ask = areas;
+    }
+    return { sections: sorted(sections), answer: { entity, ask } };
+  },
+  // MIRRORED: services.py _remove_appliance
+  remove_appliance(house, data) {
+    const d = schema<{ appliance: string }>(data, { appliance: vStr });
+    return { sections: removeAppliance(house, d.appliance) };
+  },
+  // MIRRORED: services.py _combine_appliances - two single appliances on one tile (the first on top)
+  combine_appliances(house, data, home) {
+    const d = schema<{ appliance: string; with: string; name?: string }>(data, { appliance: vStr, with: vStr }, { name: vStr });
+    return { sections: combineAppliances(house, d.appliance, d.with, d.name, home) };
+  },
+  // MIRRORED: services.py _split_appliance - one unit of a two-unit appliance
+  // gets its own tile, offered in the tile picker at once. Answer: the new
+  // appliance and its sensor entity.
+  split_appliance(house, data, home) {
+    const d = schema<{ appliance: string; unit: string }>(data, { appliance: vStr, unit: vStr });
+    const [done, newId] = splitAppliance(house, d.appliance, d.unit);
+    const ap = house.appliances!.find((a) => a.id === newId)!;
+    const [added] = catalogAdd(house, applianceEntity(newId), "appliance", ap.name, null, false, home.lang);
+    return { sections: sorted(new Set([...done, ...added])), answer: { appliance: newId, entity: applianceEntity(newId) } };
+  },
+  // MIRRORED: services.py _ignore_device - ignore a found device (or a set-up
+  // one: it leaves Room Tiles); it waits under Ignored on the Appliances page
+  ignore_device(house, data) {
+    const d = schema<{ kind: string; device: Json; set_up_id?: string }>(data, { kind: vIn(["appliance", "pool", "robot"]), device: vDict }, { set_up_id: vStr });
+    return { sections: ignoreDevice(house, d.kind, deviceKeys(d.kind, d.device), d.set_up_id) };
   },
 };
 
