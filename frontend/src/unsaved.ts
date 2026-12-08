@@ -11,8 +11,8 @@ export class RtUnsaved extends LitElement {
   /** the dialog's top edge stays put while its content changes (dialog-pin.ts) */
   readonly dialogPin = new DialogPin(this);
   static properties = { what: { type: String } };
-  /** what has unsaved changes: "map" (the map editors) or "photo" (a photo's markers) */
-  what: "map" | "photo" = "map";
+  /** what has unsaved changes: "map" (the map editors), "photo" (a photo's markers) or "" (any other editor) */
+  what: "map" | "photo" | "" = "";
   private _opened = Date.now();
 
   private _fire(name: "save" | "discard" | "keep"): void {
@@ -24,10 +24,10 @@ export class RtUnsaved extends LitElement {
       <div class="scrim" style="--z:40" @click=${() => Date.now() - this._opened > 400 && this._fire("keep")}></div>
       <div class="dialog" style="--z:40" role="alertdialog" aria-label=${t("unsaved.dialog")}>
         <div class="head">
-          <div class="title">${t(`unsaved.title_${this.what}`)}</div>
+          <div class="title">${t(this.what ? `unsaved.title_${this.what}` : "unsaved.title")}</div>
           <button class="x" aria-label=${t("common.keep_editing")} @click=${() => this._fire("keep")}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        <div class="intro">${t(`unsaved.intro_${this.what}`)}</div>
+        <div class="intro">${t(this.what ? `unsaved.intro_${this.what}` : "unsaved.intro")}</div>
         <div class="footer">
           <button class="discard" @click=${() => this._fire("discard")}>${t("common.discard")}</button>
           <span class="grow"></span>

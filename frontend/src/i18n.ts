@@ -2,7 +2,7 @@
 // (frontend/i18n/<lang>.json - the same design as the integration's
 // wording/<lang>.json, DESIGN.md "Wording stays in one place").
 //
-//   t("unsaved.title")                       -> "Save your map changes?"
+//   t("unsaved.title")                       -> "Save your changes?"
 //   t("queue.rooms_left", { n: 3 })          -> placeholders: {n}
 //   tn("help.more_scenes", 3)                -> plurals: key.one / key.other
 //                                               (Intl.PluralRules; {n} filled)
