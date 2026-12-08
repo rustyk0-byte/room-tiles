@@ -305,8 +305,14 @@ export function saveError(e: unknown): string {
       return t("save.err_full");
     case "not_allowed":
       return t(shared().status().why === "signed_out" ? "save.err_signed_out" : "save.err_admin");
-    case "view_only":
-      return t("save.err_paused");
+    case "view_only": {
+      // (looked at only: why, when the words for it are known)
+      const why = shared().status().why;
+      if (why === "offline") return t("save.err_offline");
+      if (why === "signed_out") return t("save.err_signed_out");
+      if (why === "not_allowed") return t("save.err_admin");
+      return t("save.err_failed");
+    }
     default:
       return t("save.err_failed");
   }

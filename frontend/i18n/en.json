@@ -1273,7 +1273,6 @@
     "save.err_full": "Google Drive is full. Free up space, then try again.",
     "save.err_signed_out": "Sign in to Google Drive again (Sync), then try again.",
     "save.err_admin": "Only an administrator can change this.",
-    "save.err_paused": "Changes can't be made right now.",
     "save.err_failed": "Something went wrong. Try again."
   }
 }

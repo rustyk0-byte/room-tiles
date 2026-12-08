@@ -16,7 +16,7 @@ describe("a refused change, on the screen", () => {
     expect(err("offline", "Drive check: TypeError: Failed to fetch")).toBe(t("save.err_offline"));
     expect(err("full", "Drive save: 403 storageQuotaExceeded")).toBe(t("save.err_full"));
     expect(err("failed", "Drive save: 503")).toBe(t("save.err_failed"));
-    expect(err("view_only", "newer")).toBe(t("save.err_paused"));
+    expect(err("view_only", "newer")).toBe(t("save.err_failed"));
     expect(err("not_allowed", "Unauthorized")).toBe(t("save.err_admin"));
     expect(saveError(new Error("boom"))).toBe(t("save.err_failed"));
     // (the house rules' refusals: as they are)
@@ -26,6 +26,14 @@ describe("a refused change, on the screen", () => {
   it("signed out of Google Drive: says to sign in again", () => {
     withStatus({ mode: "view", why: "signed_out", sync: "problem" });
     expect(err("not_allowed", "Drive save: 401")).toBe(t("save.err_signed_out"));
+    expect(err("view_only", "signed_out")).toBe(t("save.err_signed_out"));
+  });
+
+  it("looked at only: the reason when it's known", () => {
+    withStatus({ mode: "view", why: "offline", sync: "offline" });
+    expect(err("view_only", "offline")).toBe(t("save.err_offline"));
+    withStatus({ mode: "view", why: "not_allowed", sync: "ok" });
+    expect(err("view_only", "not_allowed")).toBe(t("save.err_admin"));
   });
 
   it("a change saved without waiting: refused - the words go to the bar", async () => {

@@ -1267,7 +1267,6 @@
     "save.err_full": "Google Drive is vol. Maak ruimte vrij en probeer het opnieuw.",
     "save.err_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) en probeer het opnieuw.",
     "save.err_admin": "Alleen een beheerder kan dit wijzigen.",
-    "save.err_paused": "Wijzigingen zijn nu niet mogelijk.",
     "save.err_failed": "Er ging iets mis. Probeer het opnieuw."
   }
 }

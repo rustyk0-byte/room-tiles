@@ -1268,7 +1268,6 @@
     "save.err_full": "Google Drive è pieno. Liberare spazio, quindi riprovare.",
     "save.err_signed_out": "Accedere di nuovo a Google Drive (Sincronizzazione), quindi riprovare.",
     "save.err_admin": "Solo un amministratore può modificarlo.",
-    "save.err_paused": "Al momento non è possibile apportare modifiche.",
     "save.err_failed": "Si è verificato un problema. Riprovare."
   }
 }

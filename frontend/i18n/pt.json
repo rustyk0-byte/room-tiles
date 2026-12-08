@@ -1267,7 +1267,6 @@
     "save.err_full": "O Google Drive está cheio. Libere espaço e tente novamente.",
     "save.err_signed_out": "Entre novamente no Google Drive (Sincronização) e tente novamente.",
     "save.err_admin": "Somente um administrador pode alterar isso.",
-    "save.err_paused": "Não é possível fazer alterações agora.",
     "save.err_failed": "Algo deu errado. Tente novamente."
   }
 }

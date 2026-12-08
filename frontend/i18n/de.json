@@ -1267,7 +1267,6 @@
     "save.err_full": "Google Drive ist voll. Speicherplatz freigeben und erneut versuchen.",
     "save.err_signed_out": "Erneut bei Google Drive anmelden (Synchronisierung) und erneut versuchen.",
     "save.err_admin": "Nur ein Administrator kann dies ändern.",
-    "save.err_paused": "Änderungen sind gerade nicht möglich.",
     "save.err_failed": "Etwas ist schiefgelaufen. Erneut versuchen."
   }
 }
