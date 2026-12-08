@@ -6,6 +6,7 @@
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { feature, featureDoc, homeName, host, staticBase } from "./host/host";
+import { forgetPins, hasSavedPins, loadPin, savePin } from "./pin-store";
 import { haSharedData } from "./data/ha-shared";
 import { setShared, shared } from "./data/current";
 import type { SharedData, SharedDoc, SharedStatus } from "./data/shared-data";
@@ -177,24 +178,6 @@ function save(key: string, value: string): void {
   } catch {
     /* private mode etc.: just not remembered */
   }
-}
-
-/** Lock PINs this device remembers (the PIN dialog's "Remember on this
- *  device"), by lock entity. */
-const PINS = "room-tiles-lock-pins";
-export function savedPins(): Record<string, string> {
-  try {
-    const v = JSON.parse(load(PINS) ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {};
-  }
-}
-function savePin(entity: string, pin: string | null): void {
-  const { [entity]: _old, ...rest } = savedPins();
-  const all = pin ? { ...rest, [entity]: pin } : rest;
-  if (Object.keys(all).length) save(PINS, JSON.stringify(all));
-  else forget(PINS);
 }
 
 /** An unlock waiting for its PIN (the PIN dialog). */
@@ -2559,9 +2542,15 @@ export class RoomTilesPanel extends LitElement {
     if (!c || !this.hass) return;
     const entity = typeof c.data.entity_id === "string" ? c.data.entity_id : "";
     if (c.domain === "lock" && c.service === "unlock" && this.hass.states[entity]?.attributes.code_format) {
-      const saved = savedPins()[entity];
-      if (saved) void this._unlockWithPin(saved, { entity, data: c.data, remember: true });
-      else this._pin = { entity, data: c.data };
+      // (a remembered PIN - encrypted, pin-store.ts - goes straight with it)
+      if (!hasSavedPins(entity)) {
+        this._pin = { entity, data: c.data };
+        return;
+      }
+      void loadPin(entity).then((saved) => {
+        if (saved) void this._unlockWithPin(saved, { entity, data: c.data, remember: true });
+        else this._pin = { entity, data: c.data };
+      });
       return;
     }
     this.hass.callService(c.domain, c.service, c.data);
@@ -2578,11 +2567,11 @@ export class RoomTilesPanel extends LitElement {
     this._hold(ask.entity, { on: false }, settleMs("lock", false, 0));
     try {
       await this.hass.callService("lock", "unlock", { ...ask.data, code }, undefined, false);
-      if (!saved) savePin(ask.entity, ask.remember ? code : null);
       this._pin = undefined;
+      if (!saved) await savePin(ask.entity, ask.remember ? code : null).catch(() => {}); // (can't seal it: just not remembered)
     } catch {
       this._dropPending(ask.entity);
-      if (saved) savePin(ask.entity, null);
+      if (saved) await savePin(ask.entity, null);
       this._pin = { ...ask, busy: false, wrong: true, remember: !!ask.remember };
     }
   }
@@ -3113,10 +3102,10 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
-        ${Object.keys(savedPins()).length
+        ${hasSavedPins()
           ? html`<div class="setting">
               <span class="label">${t("lock.saved_pins")}</span>
-              <button class="pill" @click=${() => (forget(PINS), this.requestUpdate())}>${t("lock.forget")}</button>
+              <button class="pill" @click=${() => (forgetPins(), this.requestUpdate())}>${t("lock.forget")}</button>
             </div>`
           : nothing}
         ${(host().menu?.() ?? []).map((row) =>

@@ -58,6 +58,16 @@ export interface Host {
   /** hands a file the dashboard made to the user (an app: the phone's Share
    *  sheet - save it to Files or Drive, send it). Unset: the browser's download. */
   saveFile?(name: string, file: Blob): Promise<void>;
+  /** seals a secret (a remembered lock PIN) with a key in the device's
+   *  secure hardware (an app: Android Keystore). Unset: the browser's own
+   *  WebCrypto key - pin-store.ts */
+  sealer?: Sealer;
+}
+
+/** Turns a secret into text only this device can open again, and back. */
+export interface Sealer {
+  seal(text: string): Promise<string>;
+  open(sealed: string): Promise<string>;
 }
 
 /** Features a smart home may support fully, more simply, or not at all

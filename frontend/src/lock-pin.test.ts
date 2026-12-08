@@ -1,12 +1,24 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "lit";
-import { savedPins } from "./room-tiles-panel";
+import "./room-tiles-panel";
+import { IN_HA, setHost } from "./host/host";
+import { loadPin, setKeyBox } from "./pin-store";
 import type { HomeAssistant } from "./types";
 
 // A lock that wants its code (HA's code_format; a Google lock that needs its
 // PIN from the app) asks for it before unlocking; the code is never kept.
 describe("unlocking a lock that wants its PIN", () => {
-  afterEach(() => localStorage.clear());
+  // (the browser's key: kept in a stand-in for IndexedDB)
+  beforeEach(() => {
+    let key: CryptoKey | undefined;
+    setKeyBox({ get: async () => key, put: async (k) => void (key = k) });
+  });
+  afterEach(() => {
+    localStorage.clear();
+    setHost(IN_HA);
+  });
+  const stored = () => JSON.parse(localStorage.getItem("room-tiles-lock-pins") ?? "{}");
+  const settle = () => new Promise((r) => setTimeout(r, 20));
   const setup = (codeFormat?: string, refuse = false) => {
     const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
     const calls: unknown[][] = [];
@@ -69,16 +81,18 @@ describe("unlocking a lock that wants its PIN", () => {
     expect(ok.dialog().textContent).toContain("Remember on this device");
     ok.panel._pin = { ...ok.panel._pin, remember: true };
     await ok.panel._unlockWithPin("2468");
-    expect(savedPins()).toEqual({ "lock.front": "2468" });
+    expect(Object.keys(stored())).toEqual(["lock.front"]);
+    expect(JSON.stringify(stored())).not.toContain("2468"); // (sealed, never in the clear)
+    expect(await loadPin("lock.front")).toBe("2468");
     ok.panel._onSwitch(ok.tile, false);
-    await Promise.resolve();
+    await settle();
     expect(ok.panel._pin).toBeUndefined(); // (no dialog)
     expect(ok.calls.at(-1)).toEqual(["lock", "unlock", { entity_id: "lock.front", code: "2468" }, undefined, false]);
     // the lock refuses it now: forgotten, and the dialog asks (Remember still ticked)
     const no = setup(".+", true);
     no.panel._onSwitch(no.tile, false);
-    await new Promise((r) => setTimeout(r));
-    expect(savedPins()).toEqual({});
+    await settle();
+    expect(stored()).toEqual({});
     expect([no.panel._pin.wrong, no.panel._pin.remember]).toEqual([true, true]);
   });
 
@@ -86,6 +100,21 @@ describe("unlocking a lock that wants its PIN", () => {
     const { panel, tile } = setup(".+");
     panel._onSwitch(tile, false);
     await panel._unlockWithPin("2468");
-    expect(savedPins()).toEqual({});
+    expect(stored()).toEqual({});
+  });
+
+  it("in the app: sealed by the device's secure hardware (Host.sealer); one it can't open is forgotten", async () => {
+    const sealed: string[] = [];
+    setHost({ ...IN_HA, sealer: { seal: async (t) => (sealed.push(t), `hw:${sealed.length}`), open: async (s) => sealed[Number(s.slice(3)) - 1] } });
+    const { panel, tile } = setup(".+");
+    panel._onSwitch(tile, false);
+    panel._pin = { ...panel._pin, remember: true };
+    await panel._unlockWithPin("2468");
+    expect(stored()).toEqual({ "lock.front": "hw:1" });
+    expect(await loadPin("lock.front")).toBe("2468");
+    // its key gone (the app reinstalled): asked again
+    setHost({ ...IN_HA, sealer: { seal: async () => "x", open: async () => Promise.reject(new Error("no key")) } });
+    expect(await loadPin("lock.front")).toBeNull();
+    expect(stored()).toEqual({});
   });
 });

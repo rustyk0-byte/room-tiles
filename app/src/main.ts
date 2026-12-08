@@ -97,6 +97,16 @@ const houseFile = (kind: string, id: string) =>
 const GoogleDrive = registerPlugin<{ token(o: { interactive: boolean }): Promise<{ token: string }> }>("GoogleDrive");
 const driveToken = (interactive: boolean) => GoogleDrive.token({ interactive }).then((r) => r.token);
 
+/** Secrets sealed by the phone's secure hardware (SecretBoxPlugin.java: Android Keystore). */
+const SecretBox = registerPlugin<{
+  seal(o: { text: string }): Promise<{ sealed: string }>;
+  open(o: { sealed: string }): Promise<{ text: string }>;
+}>("SecretBox");
+const sealer = {
+  seal: (text: string) => SecretBox.seal({ text }).then((r) => r.sealed),
+  open: (sealed: string) => SecretBox.open({ sealed }).then((r) => r.text),
+};
+
 /** A file's bytes as Filesystem.writeFile takes them. */
 const base64 = (data: Blob) =>
   new Promise<string>((ok, fail) => {
@@ -162,6 +172,7 @@ void google().then((hasGoogle) => startApp(
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
     saveFile,
+    sealer: Capacitor.isPluginAvailable("SecretBox") ? sealer : undefined, // (iOS: not yet - the browser's)
     homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id), driveToken) } : undefined,
     screen(mode) {
       screen = { ...mode };

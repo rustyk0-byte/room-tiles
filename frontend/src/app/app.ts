@@ -30,7 +30,7 @@ import {
   type Connected,
   type TokenStore,
 } from "../host/ha-direct";
-import { host, setHost, type Host, type HostMenuRow } from "../host/host";
+import { host, setHost, type Host, type HostMenuRow, type Sealer } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
@@ -59,6 +59,8 @@ export interface AppPlatform {
   homes?: Partial<Record<OtherHome, HomeSource>>;
   /** a file for the user to keep (Host.saveFile; unset: the browser's download) */
   saveFile?(name: string, file: Blob): Promise<void>;
+  /** the device's secure hardware for secrets (Host.sealer) */
+  sealer?: Sealer;
 }
 
 /** The smart homes the app can work with (the first screen's choices, in this order). */
@@ -349,6 +351,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     setHost({
       ownScreen: true,
       saveFile: platform.saveFile,
+      sealer: platform.sealer,
       needsRoomTiles: NEEDS_ROOM_TILES,
       get staticBase() {
         return `${ha()}/room_tiles_frontend`; // (the integration's pictures, as HA serves them)
@@ -449,6 +452,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     setHost({
       ownScreen: true,
       saveFile: platform.saveFile,
+      sealer: platform.sealer,
       staticBase: source.staticBase,
       holdMs: source.holdMs,
       entityIds: source.entityIds,
@@ -566,6 +570,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     setHost({
       ownScreen: true,
       saveFile: platform.saveFile,
+      sealer: platform.sealer,
       staticBase: "static", // (the themes' pictures beside the page: build-app.mjs)
       menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => chooseHome() }],
     });
