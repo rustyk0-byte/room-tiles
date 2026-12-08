@@ -178,11 +178,16 @@ export function foundAppliances(house: SharedDoc, hass: HomeAssistant, lang: str
     const laundry = { id: "laundry", name: word("names.laundry"), units: [dryers[0].units[0], washer], notes: [] as [], device: word("names.laundry") };
     found = [...found.filter((f) => f !== washers[0] && f !== dryers[0]), laundry];
   }
-  // several of a kind: each named after its machine; ids unique, also against those set up
+  // several of a kind: each (and its part on a shared tile) named after its
+  // machine - two drawers read "Upper Drawer" / "Lower Drawer"; ids unique,
+  // also against those set up
   const names = found.map((f) => f.name);
   const taken = new Set((house.appliances ?? []).map((a) => a.id));
   const out: Found[] = found.map(({ device, ...f }) => {
-    if (names.filter((n) => n === f.name).length > 1) f.name = device;
+    if (names.filter((n) => n === f.name).length > 1) {
+      f.name = device;
+      if (f.units.length === 1) f.units[0].label = device;
+    }
     let id = f.id;
     for (let n = 2; taken.has(id); n++) id = `${f.id}_${n}`;
     taken.add(id);

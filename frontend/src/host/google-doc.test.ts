@@ -173,6 +173,48 @@ describe("A Google home's appliances (the Appliances page)", () => {
     expect(doc.catalog.entries.map((e: any) => e.entity).sort()).toEqual(["sensor.room_tiles_dryer", "sensor.room_tiles_washer"]);
   });
 
+  it("a dishwasher: offered on its own; set up: a running cycle on its tile, on its room's board", async () => {
+    const KITCHEN: GoogleHome = {
+      structure: { id: "s", name: "Home" },
+      rooms: [{ id: "kitchen", name: "Kitchen" }],
+      devices: [
+        { id: "dw", name: "Dishwasher", roomId: "kitchen", type: "Dishwasher", traits: { operational: { state: "running", phases: ["Pre-wash", "Main wash", "Rinse", "Dry"], phase: 1, countdown: 1800 } } },
+      ],
+    };
+    const { hass, doc } = await newHouse(KITCHEN);
+    const found = homeView(doc, hass).appliance_found!;
+    expect(found.map((f) => [f.id, f.name, f.units.map((u) => [u.id, u.label, u.preset, u.status])])).toEqual([
+      ["dishwasher", "Dishwasher", [["dishwasher", "Dishwasher", "matter_dishwasher", "sensor.dishwasher"]]],
+    ]);
+    const r: any = applyEdit(doc, "set_appliance", { appliance: (({ notes: _n, ...a }) => a)(found[0]) }, houseHome(hass, "en", doc));
+    expect(r.answer).toEqual({ entity: "sensor.room_tiles_dishwasher", ask: [] });
+    expect(doc.areas.find((a: any) => a.id === "kitchen").tiles["5x2"].filter(Boolean).map((t: any) => t.entity)).toContain("sensor.room_tiles_dishwasher");
+    const g = await googleHass(fakeGoogle(KITCHEN), { change: () => undefined, appliances: () => doc.appliances });
+    const st = g.hass.states["sensor.room_tiles_dishwasher"];
+    expect([st.state, st.attributes.tile]).toEqual(["active", "Dishwasher|washing|Main wash|plate|~30m"]);
+    g.stop();
+  });
+
+  it("two dishwashers (a double drawer): each named after its machine; one tile together - Dishwashers", async () => {
+    const DRAWERS: GoogleHome = {
+      structure: { id: "s", name: "Home" },
+      rooms: [{ id: "kitchen", name: "Kitchen" }],
+      devices: [
+        { id: "up", name: "Upper Drawer", roomId: "kitchen", type: "Dishwasher", traits: { operational: { state: "stopped" } } },
+        { id: "lo", name: "Lower Drawer", roomId: "kitchen", type: "Dishwasher", traits: { operational: { state: "stopped" } } },
+      ],
+    };
+    const { hass, doc } = await newHouse(DRAWERS);
+    const found = homeView(doc, hass).appliance_found!;
+    expect(found.map((f) => [f.id, f.name])).toEqual([["dishwasher", "Lower Drawer"], ["dishwasher_2", "Upper Drawer"]]);
+    for (const f of found) applyEdit(doc, "set_appliance", { appliance: (({ notes: _n, ...a }) => a)(f) }, houseHome(hass, "en", doc));
+    applyEdit(doc, "combine_appliances", { appliance: "dishwasher_2", with: "dishwasher" }, houseHome(hass, "en", doc));
+    expect(doc.appliances.map((a: any) => [a.id, a.name, a.units.map((u: any) => u.id)])).toEqual([["dishwasher_2", "Dishwashers", ["dishwasher", "dishwasher_2"]]]);
+    const g = await googleHass(fakeGoogle(DRAWERS), { change: () => undefined, appliances: () => doc.appliances });
+    expect(g.hass.states["sensor.room_tiles_dishwasher_2"].attributes.tile).toBe("Upper Drawer|idle||plate|;Lower Drawer|idle||plate|");
+    g.stop();
+  });
+
   it("each on its own otherwise, named after the machine when two share a name; ignored ones apart", async () => {
     const home: GoogleHome = { ...LAUNDRY, devices: [...LAUNDRY.devices, { id: "w2", name: "Basement Washer", type: "LaundryWasher", traits: {} }] };
     const g = await googleHass(fakeGoogle(home), { change: () => undefined });
