@@ -92,6 +92,8 @@ export interface HomeSource {
   holdMs?: number;
   /** false: its entity ids are made up by the app - names only (Host.entityIds) */
   entityIds?: boolean;
+  /** what it supports of Room Tiles' features (Host.features) */
+  features?: Host["features"];
 }
 
 /** Where a home's house is kept on this device: here only, or in the user's Google Drive. */
@@ -450,6 +452,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       staticBase: source.staticBase,
       holdMs: source.holdMs,
       entityIds: source.entityIds,
+      features: source.features,
       menu: () => [
         ...screenRows(),
         ...(other?.sync ? [{ icon: "mdi:cloud-sync-outline", label: t("app.sync"), run: () => editSync(other!.sync!) }] : []),

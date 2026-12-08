@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
 import type { HomeAssistant } from "../types";
+import { inferKind } from "../core/kinds";
+import { parseUnits } from "../appliance";
+import { localTile } from "../words";
 
 const dev = (d: Partial<GoogleDevice> & Pick<GoogleDevice, "type" | "traits">): GoogleDevice => ({ id: "d1", name: "Main Light", ...d });
 
@@ -33,6 +36,29 @@ describe("A Google home as HA", () => {
     expect(ids.get("k")).toBe("lock.front_door"); // (a lock never passes for a light)
     expect(ids.get("f")).toBe("fan.__proto__x");
     expect(ids.get("c")).toBe("cover.blinds");
+  });
+
+  it("a washer / dryer / dishwasher: an appliance tile with what its cycle does now", () => {
+    const washer = (operational: NonNullable<GoogleDevice["traits"]["operational"]>, online = true) =>
+      stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", online, traits: { onOff: { on: true }, operational } }), "sensor.washer", false, 0);
+    const idle = washer({ state: "stopped", phases: ["off"], phase: 0, countdown: 60 });
+    expect(idle.state).toBe("idle");
+    expect(idle.attributes.tile).toBe("Washer|idle||shirt|");
+    expect(inferKind("sensor.washer", idle.attributes)).toBe("appliance");
+    const running = washer({ state: "running", phases: ["Wash", "Rinse", "Spin"], phase: 1, countdown: 1790 });
+    expect(running.state).toBe("active");
+    expect(parseUnits(localTile(running.attributes))).toEqual([{ label: "Washer", state: "washing", status: "Rinse", base: "shirt", time: "~30m" }]);
+    // (no step name: "Running"; the end as a time instead of a countdown)
+    const plain = washer({ state: "running", phases: ["off"], phase: 0, doneAt: 45 * 60 });
+    expect(parseUnits(localTile(plain.attributes))[0]).toMatchObject({ status: "Running", time: "~45m" });
+    expect(parseUnits(localTile(washer({ state: "paused", countdown: 600 }).attributes))[0]).toMatchObject({ state: "paused", status: "Paused", time: "" });
+    expect(parseUnits(localTile(washer({ state: "error" }).attributes))[0]).toMatchObject({ state: "error", status: "Error" });
+    expect(washer({ state: "running" }, false).state).toBe("unavailable");
+    const dryer = stateOf(dev({ name: "Dryer", type: "LaundryDryer", traits: { operational: { state: "running" } } }), "sensor.dryer", false);
+    expect(parseUnits(dryer.attributes.tile)[0]).toMatchObject({ state: "drying", base: "shirt" });
+    const dish = stateOf(dev({ name: "Dishwasher", type: "Dishwasher", traits: { operational: { state: "stopped" } } }), "sensor.dishwasher", false);
+    expect(parseUnits(dish.attributes.tile)[0]).toMatchObject({ state: "idle", base: "plate" });
+    expect(entityIds([dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: {} })]).get("w")).toBe("sensor.washer");
   });
 
   it("homeassistant.* never reaches a lock (as in HA): only its own lock / unlock", () => {

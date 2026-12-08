@@ -10,6 +10,8 @@
 // the app keeps it itself (`feed` below - the porting plan's 2.2).
 
 import type { HassEntity, HomeAssistant } from "../types";
+import { PRESETS, RUNNING, livePhase, statusWord, type ApplianceType, type Word } from "../core/appliance-states";
+import { wordText } from "../words";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -27,13 +29,25 @@ export interface GoogleTraits {
   lock?: { state: "locked" | "unlocked" | "jammed" | "unknown" };
   /** Thermostat: temperatures in 100ths of a degree C */
   thermostat?: { mode: "off" | "heat" | "cool" | "auto"; current?: number; heat?: number; cool?: number; modes?: string[] };
+  /** OperationalState (washers, dryers, dishwashers): the cycle now - its phases'
+   *  names and the one it's in, seconds left (countdown: the whole cycle,
+   *  phaseLeft: this phase), when it ends (doneAt: Unix time), the maker's error */
+  operational?: {
+    state: "stopped" | "running" | "paused" | "error" | "unknown";
+    phases?: string[];
+    phase?: number;
+    countdown?: number;
+    phaseLeft?: number;
+    doneAt?: number;
+    error?: string;
+  };
 }
 
 export interface GoogleDevice {
   id: string;
   name: string;
   roomId?: string;
-  /** Matter device type, e.g. "DimmableLight", "Fan", "WindowCovering", "DoorLock", "Thermostat", "OnOffPlugInUnit" */
+  /** Matter device type, e.g. "DimmableLight", "Fan", "WindowCovering", "DoorLock", "Thermostat", "OnOffPlugInUnit", "LaundryWasher" */
   type: string;
   manufacturer?: string;
   traits: GoogleTraits;
@@ -80,7 +94,39 @@ const DOMAIN: Record<string, string> = {
   WindowCovering: "cover",
   DoorLock: "lock",
   Thermostat: "climate",
+  // (an appliance: a sensor with a `tile`, as Room Tiles' own in HA - appliance.ts)
+  LaundryWasher: "sensor",
+  LaundryDryer: "sensor",
+  Dishwasher: "sensor",
 };
+
+const APPLIANCE: Record<string, ApplianceType> = { LaundryWasher: "washer", LaundryDryer: "dryer", Dishwasher: "dishwasher" };
+// MIRRORED: custom_components/room_tiles/sensor.py BASE - a change here must be made there too.
+const BASE: Record<ApplianceType, string> = { dishwasher: "plate", washer: "shirt", dryer: "shirt" };
+
+/** An appliance's `tile` and `tile_words` (the HA sensor's: sensor.py
+ *  ApplianceSensor) - "live": what its cycle is doing now (core/appliance-states.ts
+ *  livePhase; no Done or Waiting - those need memory). Its state: idle / active. */
+function applianceTile(d: GoogleDevice, kind: ApplianceType, a: Record<string, any>, now: number): string {
+  const p = PRESETS[`matter_${kind}`];
+  const op = d.traits.operational;
+  const phase = livePhase(p, op?.state) ?? "idle";
+  // (running: the cycle step's own name when it gives one - "Rinse" - else "Running")
+  const step = op?.phases && op.phase !== undefined ? op.phases[op.phase] : undefined;
+  const raw = RUNNING.has(phase) && step && !/^(off|none)?$/i.test(step.trim()) ? step : op?.state;
+  const status: Word = statusWord(p, phase, raw);
+  let secs: number | undefined;
+  if (phase === "washing" || phase === "drying") {
+    if (op?.countdown) secs = op.countdown;
+    else if (op?.doneAt) secs = (op.doneAt > 1e12 ? op.doneAt : op.doneAt * 1000) / 1000 - now / 1000;
+  }
+  const time: Word = secs !== undefined && secs > 0 ? { min: Math.ceil(secs / 60) } : "";
+  // (the tile text's own separators can't appear inside a field)
+  const field = (v: string) => v.replace(/[|;]/g, "/");
+  a.tile = [field(d.name), phase, field(wordText(status)), BASE[kind], wordText(time)].join("|");
+  a.tile_words = JSON.stringify(Object.fromEntries(Object.entries({ "0.2": status, "0.4": time }).filter(([, w]) => w !== "")));
+  return phase === "idle" ? "idle" : "active";
+}
 
 /** The HA domain a device shows as - undefined: not one Room Tiles shows. */
 export function domainOf(d: GoogleDevice): string | undefined {
@@ -97,7 +143,7 @@ const temp = (v: number | undefined, f: boolean): number | undefined =>
 const fromTemp = (v: number, f: boolean): number => Math.round(f ? ((v - 32) * 5) / 9 * 100 : v * 100);
 
 /** A device's HA state + attributes. */
-export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean): HassEntity {
+export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, now = Date.now()): HassEntity {
   const t = d.traits;
   const a: Record<string, any> = { friendly_name: d.name };
   let state = "unknown";
@@ -159,6 +205,9 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean):
       }
       break;
     }
+    case "sensor":
+      state = applianceTile(d, APPLIANCE[d.type], a, now);
+      break;
   }
   if (d.online === false) state = "unavailable";
   return { entity_id: entityId, state, attributes: a };

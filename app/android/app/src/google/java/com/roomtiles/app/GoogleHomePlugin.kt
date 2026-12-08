@@ -20,10 +20,12 @@ import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
 import com.google.home.Room
 import com.google.home.Trait
+import com.google.home.google.ExtendedOperationalState
 import com.google.home.matter.standard.ColorControl
 import com.google.home.matter.standard.ColorControlTrait
 import com.google.home.matter.standard.ColorTemperatureLightDevice
 import com.google.home.matter.standard.DimmableLightDevice
+import com.google.home.matter.standard.DishwasherDevice
 import com.google.home.matter.standard.DimmablePlugInUnitDevice
 import com.google.home.matter.standard.DoorLock
 import com.google.home.matter.standard.DoorLockDevice
@@ -31,12 +33,16 @@ import com.google.home.matter.standard.DoorLockTrait
 import com.google.home.matter.standard.ExtendedColorLightDevice
 import com.google.home.matter.standard.FanControl
 import com.google.home.matter.standard.FanDevice
+import com.google.home.matter.standard.LaundryDryerDevice
+import com.google.home.matter.standard.LaundryWasherDevice
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.LevelControlTrait
 import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
+import com.google.home.matter.standard.OperationalState
+import com.google.home.matter.standard.OperationalStateTrait
 import com.google.home.matter.standard.Thermostat
 import com.google.home.matter.standard.ThermostatDevice
 import com.google.home.matter.standard.ThermostatTrait
@@ -65,11 +71,12 @@ class GoogleHomePlugin : Plugin() {
     companion object {
         /** The device types and traits Room Tiles reads (others aren't handed over at all). */
         private val registry = FactoryRegistry(
-            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat),
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState),
             types = listOf(
                 OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
                 OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
                 FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
+                LaundryWasherDevice, LaundryDryerDevice, DishwasherDevice,
             ),
         )
 
@@ -273,6 +280,9 @@ class GoogleHomePlugin : Plugin() {
         WindowCoveringDevice to "WindowCovering",
         DoorLockDevice to "DoorLock",
         ThermostatDevice to "Thermostat",
+        LaundryWasherDevice to "LaundryWasher",
+        LaundryDryerDevice to "LaundryDryer",
+        DishwasherDevice to "Dishwasher",
     )
 
     private val systemModes = mapOf(
@@ -327,6 +337,30 @@ class GoogleHomePlugin : Plugin() {
             th.occupiedHeatingSetpoint?.let { o.put("heat", it.toInt()) }
             th.occupiedCoolingSetpoint?.let { o.put("cool", it.toInt()) }
             t.put("thermostat", o)
+        }
+        traits.filterIsInstance<OperationalState>().firstOrNull()?.let { op ->
+            // (a washer's / dryer's / dishwasher's cycle: Matter's state, its phases, the time left)
+            val o = JSObject().put(
+                "state",
+                when (op.operationalState) {
+                    OperationalStateTrait.OperationalStateEnum.Stopped -> "stopped"
+                    OperationalStateTrait.OperationalStateEnum.Running -> "running"
+                    OperationalStateTrait.OperationalStateEnum.Paused -> "paused"
+                    OperationalStateTrait.OperationalStateEnum.Error -> "error"
+                    else -> "unknown"
+                },
+            )
+            op.phaseList?.let { o.put("phases", JSArray(it)) }
+            op.currentPhase?.let { o.put("phase", it.toInt()) }
+            op.countdownTime?.let { o.put("countdown", it.toLong()) }
+            op.operationalError?.let { e ->
+                if (e.errorStateId.toInt() != 0) o.put("error", e.errorStateLabel.getOrNull() ?: e.errorStateDetails.getOrNull() ?: "${e.errorStateId.toInt()}")
+            }
+            traits.filterIsInstance<ExtendedOperationalState>().firstOrNull()?.let { x ->
+                x.currentPhaseCountdownTimeSeconds?.let { o.put("phaseLeft", it.toLong()) }
+                x.operationCompletionTimestamp?.let { o.put("doneAt", it) }
+            }
+            t.put("operational", o)
         }
         val online = d.sourceConnectivity.connectivityState != ConnectivityState.OFFLINE
         return JSObject()
