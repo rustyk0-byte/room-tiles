@@ -200,6 +200,11 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
       return call(name, data);
     },
 
+    // (Home Assistant keeps each edit as it comes)
+    batch(run) {
+      return run((name, data) => this.edit(name, data));
+    },
+
     async query(name, data) {
       if (!isQuery(name)) throw new SharedDataError("unknown_edit", String(name));
       return call(name, data);

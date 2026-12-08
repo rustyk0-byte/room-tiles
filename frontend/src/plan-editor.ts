@@ -1356,26 +1356,31 @@ export class RtPlanEditor extends LitElement {
     let name = tr("editor.copy_name", { name: d.name });
     for (let k = 2; names.has(name); k++) name = tr("editor.copy_name_n", { name: d.name, n: k });
     this._busy = true;
+    const markers = ((this.doc?.markers as MapMarker[] | undefined) ?? [])
+      .filter((mk) => mk.map === d.id)
+      .map((mk) => ({ entity: mk.entity, x: mk.x, y: mk.y, layer: mk.layer, show_name: mk.show_name }));
     try {
-      const res = (await shared().edit("add_map", { name })) as { map?: string } | undefined;
-      const id = res?.map;
-      if (!id) return;
-      await shared().edit("set_map", {
-        map: id,
-        wall_width: d.wall_width,
-        bounds: d.bounds,
-        walls: d.walls,
-        windows: d.windows,
-        openings: d.openings,
-        shapes: d.shapes,
-        zones: d.zones,
-        links: d.links.filter((l) => l.to !== id),
-        layers: d.layers,
+      // (one save: the new map, its drawing and its markers together)
+      const id = await shared().batch(async (edit) => {
+        const res = (await edit("add_map", { name })) as { map?: string } | undefined;
+        const made = res?.map;
+        if (!made) return undefined;
+        await edit("set_map", {
+          map: made,
+          wall_width: d.wall_width,
+          bounds: d.bounds,
+          walls: d.walls,
+          windows: d.windows,
+          openings: d.openings,
+          shapes: d.shapes,
+          zones: d.zones,
+          links: d.links.filter((l) => l.to !== made),
+          layers: d.layers,
+        });
+        if (markers.length) await edit("set_markers", { map: made, markers });
+        return made;
       });
-      const markers = ((this.doc?.markers as MapMarker[] | undefined) ?? [])
-        .filter((mk) => mk.map === d.id)
-        .map((mk) => ({ entity: mk.entity, x: mk.x, y: mk.y, layer: mk.layer, show_name: mk.show_name }));
-      if (markers.length) await shared().edit("set_markers", { map: id, markers });
+      if (!id) return;
       this._dialog = undefined;
       this._emit("open-map", { map: id });
     } catch (err) {

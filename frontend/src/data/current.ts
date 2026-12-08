@@ -13,6 +13,7 @@ const NONE: SharedData = {
   subscribe: (l) => (l.status?.(NONE_STATUS), () => {}),
   status: () => NONE_STATUS,
   edit: offline,
+  batch: offline,
   query: offline,
   addPhoto: offline,
   photoUrl: offline,

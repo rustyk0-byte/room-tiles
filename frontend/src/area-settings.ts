@@ -128,20 +128,22 @@ export class RtAreaSettings extends LitElement {
     try {
       // any reorder: every area's final position, in order (exact result)
       const reordered = rows.map((r) => r.id).join() !== now.map((o) => o.id).join();
-      for (const [i, r] of rows.entries()) {
-        const old = now.find((o) => o.id === r.id);
-        if (!old) continue;
-        if (reordered || r.hidden !== old.hidden) {
-          await shared().edit("set_area", {
-            area: r.id,
-            hidden: r.hidden,
-            ...(reordered ? { position: i } : {}),
-          });
+      const auto = this._auto !== undefined && this._auto !== this.doc?.settings.auto_add_areas ? this._auto : undefined;
+      // (one save: every area's change together)
+      await shared().batch(async (edit) => {
+        for (const [i, r] of rows.entries()) {
+          const old = now.find((o) => o.id === r.id);
+          if (!old) continue;
+          if (reordered || r.hidden !== old.hidden) {
+            await edit("set_area", {
+              area: r.id,
+              hidden: r.hidden,
+              ...(reordered ? { position: i } : {}),
+            });
+          }
         }
-      }
-      if (this._auto !== undefined && this._auto !== this.doc?.settings.auto_add_areas) {
-        await shared().edit("set_settings", { auto_add_areas: this._auto });
-      }
+        if (auto !== undefined) await edit("set_settings", { auto_add_areas: auto });
+      });
       this._close();
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? String(err);
@@ -393,14 +395,16 @@ export class RtAreaLights extends LitElement {
     this._busy = true;
     this._error = "";
     try {
-      await shared().edit("set_area_lights", {
-        area: a.id,
-        entity: mode === "entity" ? this._entity ?? a.lights ?? "" : "",
-        exclude: this._exclude ?? a.lights_exclude,
+      // (one save: the lights and the lights button together)
+      await shared().batch(async (edit) => {
+        await edit("set_area_lights", {
+          area: a.id,
+          entity: mode === "entity" ? this._entity ?? a.lights ?? "" : "",
+          exclude: this._exclude ?? a.lights_exclude,
+        });
+        // "None": no lights button (and no Room Tiles light) for the area
+        if ((mode === "none") !== (a.light_entity === false)) await edit("set_area_light_entity", { area: a.id, enabled: mode !== "none" });
       });
-      // "None": no lights button (and no Room Tiles light) for the area
-      if ((mode === "none") !== (a.light_entity === false))
-        await shared().edit("set_area_light_entity", { area: a.id, enabled: mode !== "none" });
       this._close();
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? String(err);

@@ -19,6 +19,7 @@ export function editsVia(el: { hass?: unknown }): SharedData {
     subscribe: (l) => (l.status?.(EDITING), () => {}),
     status: () => EDITING,
     edit: call,
+    batch: (run) => run(call),
     query: call,
     addPhoto: () => Promise.reject(new SharedDataError("unsupported")),
     photoUrl: () => Promise.reject(new SharedDataError("unsupported")),

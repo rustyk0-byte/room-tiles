@@ -410,23 +410,25 @@ export class MarkerEditor implements ReactiveController {
       .map((m) => ({ photo: m.photo!, x: Math.round(m.x), y: Math.round(m.y), layer: layerIds.has(m.layer) ? m.layer : firstLayer, label: m.label ?? "" }));
     this._saving = true;
     this.host.requestUpdate();
+    const fields: Record<string, unknown> = {};
+    if (now?.kind === "map") {
+      // the whole-map view takes in every marker: refit the bounds as the
+      // Map Editor's Save does - bigger when one went outside, smaller
+      // again when it came back in
+      const map = now.map;
+      const bounds = fitBounds(map, [...markers, ...photos].map((m) => [m.x, m.y] as [number, number]));
+      if (bounds.some((v, i) => v !== map.bounds[i])) fields.bounds = bounds;
+      // where the layers start (set here) - names / order / adding stay in
+      // Map settings: only the ranges changed here, into HA's layers now
+      const layers = mergeLayerRanges(ed.baseLayers, ed.layers, layersOf(map));
+      if (layers && JSON.stringify(layers) !== JSON.stringify(layersOf(map))) fields.layers = layers;
+    }
     try {
-      await shared().edit("set_markers", { map: ed.view, markers, photos });
-      const after = editViewOf(this.deps.doc(), ed.view);
-      if (after?.kind === "map") {
-        // the whole-map view takes in every marker: refit the bounds as the
-        // Map Editor's Save does - bigger when one went outside, smaller
-        // again when it came back in
-        const map = after.map;
-        const fields: Record<string, unknown> = {};
-        const bounds = fitBounds(map, [...markers, ...photos].map((m) => [m.x, m.y] as [number, number]));
-        if (bounds.some((v, i) => v !== map.bounds[i])) fields.bounds = bounds;
-        // where the layers start (set here) - names / order / adding stay in
-        // Map settings: only the ranges changed here, into HA's layers now
-        const layers = mergeLayerRanges(ed.baseLayers, ed.layers, layersOf(map));
-        if (layers && JSON.stringify(layers) !== JSON.stringify(layersOf(map))) fields.layers = layers;
-        if (Object.keys(fields).length) await shared().edit("set_map", { map: ed.view, ...fields });
-      }
+      // (one save: the markers and the map's fit together)
+      await shared().batch(async (edit) => {
+        await edit("set_markers", { map: ed.view, markers, photos });
+        if (Object.keys(fields).length) await edit("set_map", { map: ed.view, ...fields });
+      });
       if (stay) {
         // go on editing the saved markers: same layer, tool, view; the
         // selection / "Here:" row keep the markers that kept their ids

@@ -154,6 +154,20 @@ describe("haSharedData", () => {
     expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "add_map", {}, undefined, true, true);
   });
 
+  it("a batch: Home Assistant gets each edit in turn, each answer handed on", async () => {
+    const { hass, sd } = await ready();
+    const got = await sd.batch(async (edit) => {
+      const made = await edit("add_map", {});
+      await edit("set_map", { map: made?.id });
+      return made?.id;
+    });
+    expect(got).toBe("m1");
+    expect((hass.callService as ReturnType<typeof vi.fn>).mock.calls.map((c) => [c[1], c[2]])).toEqual([
+      ["add_map", {}],
+      ["set_map", { map: "m1" }],
+    ]);
+  });
+
   it("refuses names that aren't edits - nothing reaches HA", async () => {
     const { hass, sd } = await ready();
     for (const bad of ["area_lights", "export_data", "turn_on", "__proto__", "toString"])

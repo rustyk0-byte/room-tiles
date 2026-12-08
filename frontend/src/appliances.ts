@@ -19,7 +19,7 @@ import type {
   RoomTilesDoc,
   SetupNote,
 } from "./types";
-import { dialogStyles, noSelectStyles, rowStyles, groupStyles, setUpDevice, ScrollFades } from "./ui";
+import { askTiles, dialogStyles, noSelectStyles, rowStyles, groupStyles, ScrollFades } from "./ui";
 import "./unsaved";
 import "./pools";
 import "./robots";
@@ -30,7 +30,6 @@ import { bodiesOf, tilesOf } from "./pools";
 import { listOf, num, t, th } from "./i18n";
 import { localText, wordText } from "./words";
 import { shared } from "./data/current";
-import type { EditName } from "./data/shared-data";
 
 const MAX_SHORT = 15;
 /** The full supported-devices page (docs/SUPPORTED.md): brands, models, features by model. */
@@ -967,14 +966,22 @@ export class RtApplianceEditor extends LitElement {
     });
     const arr = this._arrangements.find((a) => a.key === this._key)!;
     const p = this.profile!;
-    const call = (service: EditName, data: Record<string, unknown>) => shared().edit(service, data);
+    // a tile another one waits for (a dryer) is stored first: the rule needs it
+    const waitedFor = (ap: ApplianceProfile) => views.some((v) => v.units.some((u) => u.clear.includes(`appliance:${ap.id}`)));
+    views.sort((x, y) => Number(waitedFor(y)) - Number(waitedFor(x)));
     return this._run(async () => {
-      if (!this.adding && arr.key === "separate") await call("split_appliance", { appliance: p.id, unit: p.units[1].id });
-      if (!this.adding && arr.partner) await call("combine_appliances", { appliance: p.id, with: arr.partner });
-      // a tile another one waits for (a dryer) is stored first: the rule needs it
-      const waitedFor = (ap: ApplianceProfile) => views.some((v) => v.units.some((u) => u.clear.includes(`appliance:${ap.id}`)));
-      views.sort((x, y) => Number(waitedFor(y)) - Number(waitedFor(x)));
-      for (const ap of views) await setUpDevice(this, "set_appliance", { appliance: ap }, ap.name);
+      // (one save: the tile change and every appliance's settings together)
+      const asks = await shared().batch(async (edit) => {
+        const out: { areas: string[]; name: string }[] = [];
+        if (!this.adding && arr.key === "separate") await edit("split_appliance", { appliance: p.id, unit: p.units[1].id });
+        if (!this.adding && arr.partner) await edit("combine_appliances", { appliance: p.id, with: arr.partner });
+        for (const ap of views) {
+          const res = (await edit("set_appliance", { appliance: ap })) as { ask?: string[] } | undefined;
+          out.push({ areas: res?.ask ?? [], name: ap.name });
+        }
+        return out;
+      });
+      for (const a of asks) askTiles(this, a.areas, a.name);
     });
   }
 

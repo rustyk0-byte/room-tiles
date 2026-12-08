@@ -196,6 +196,15 @@ export interface SharedData {
    *  offline, failed. */
   edit(name: EditName, data: Record<string, unknown>): Promise<Record<string, unknown> | undefined>;
 
+  /** Several edits saved together (one Save): `run` makes them with the
+   *  `edit` it gets (never shared().edit - it waits for this), each seeing
+   *  the ones before (add_map's answer: the new map's id for the next). A
+   *  home that keeps the house itself keeps them all or none, and may run
+   *  `run` again when another device saved first - so `run` only makes
+   *  edits (anything else after it resolves). Home Assistant keeps each as
+   *  it comes. Resolves to what `run` does; refusals as edit's. */
+  batch<T>(run: (edit: SharedData["edit"]) => Promise<T>): Promise<T>;
+
   /** A question about the shared data (QUERIES). */
   query(name: QueryName, data: Record<string, unknown>): Promise<Record<string, unknown> | undefined>;
 

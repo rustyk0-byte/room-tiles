@@ -7,8 +7,18 @@
 // and syncs it through this (HouseRemote).
 //
 // Files are found by their appProperties (rtHome: the home's tag - homeTag;
-// rtKind: folder / house / picture), never by name, so renaming or moving
+// rtKind: folder / version / picture), never by name, so renaming or moving
 // them in Drive changes nothing.
+//
+// The house is a chain of versions, each saved as a new file - never one file
+// written over. Each names the id the next one must have (rtNext: an id Drive
+// handed out ahead - files.generateIds); Drive makes a file with a given id
+// only once (another try: 409 fileIdInUse), so of two devices saving at the
+// same moment exactly one gets the next version; the other reads it and makes
+// its change again on top (LocalHouse). Reading: is there a file with the
+// next id - one small request. Older versions are deleted as new ones come;
+// the first (rtSeq 1) stays: should two devices start a chain at once, the
+// one begun first is the house (rtRoot: each version's first).
 
 import { SharedDataError } from "./shared-data";
 import type { HouseRemote, RemotePicture } from "./local-shared";
@@ -31,7 +41,27 @@ export interface DriveOptions {
   fetch?: typeof fetch;
 }
 
-type Meta = { id: string; name?: string; version?: string; trashed?: boolean; createdTime?: string };
+type Meta = { id: string; name?: string; trashed?: boolean; createdTime?: string; appProperties?: Record<string, string> };
+
+/** A version of the house: its file, its number, the next one's id, its chain's first. */
+interface Version {
+  id: string;
+  seq: number;
+  next: string;
+  root: string;
+}
+
+const versionOf = (m: Meta): Version => {
+  const p = m.appProperties ?? {};
+  return { id: m.id, seq: Number(p.rtSeq) || 0, next: p.rtNext ?? "", root: p.rtRoot || m.id };
+};
+
+/** Versions kept before the newest (a device further behind finds the newest by listing). */
+const KEEP = 20;
+/** How often the versions are listed anyway (a chain begun twice; a next id Drive won't take). */
+const LIST_MS = 10 * 60_000;
+/** A chain begun at the same time as the house's: deleted when this old. */
+const STRAY_MS = 60 * 60_000;
 
 /** Drive's answer as a refusal the dashboard knows (offline / not_allowed / failed). */
 function failure(status: number, what: string): SharedDataError {
@@ -43,9 +73,14 @@ function failure(status: number, what: string): SharedDataError {
 export class DriveHouse implements HouseRemote {
   private token = "";
   private folder?: string;
-  private file?: string;
-  /** the house file's version last read or written here */
-  private seen?: string;
+  /** the newest version read or saved here */
+  private head?: Version;
+  /** when the versions were last listed (0: never) */
+  private listed = 0;
+  /** another device saved the version this one tried: list before trusting the chain */
+  private stale = false;
+  /** ids Drive handed out, not used yet */
+  private ids: string[] = [];
   private readonly http: typeof fetch;
 
   constructor(private readonly opts: DriveOptions) {
@@ -86,33 +121,40 @@ export class DriveHouse implements HouseRemote {
     return (await res.json()) as T;
   }
 
-  private q(kind: string): string {
+  private q(kind: string, props: Record<string, string> = {}): string {
     const tag = this.opts.home.replace(/[^0-9a-f]/g, ""); // (a hex tag: nothing to escape)
-    return `appProperties has { key='rtHome' and value='${tag}' } and appProperties has { key='rtKind' and value='${kind}' } and trashed = false`;
+    // (Drive's own ids and numbers: nothing to escape)
+    const more = Object.entries(props).map(([k, v]) => ` and appProperties has { key='${k}' and value='${v.replace(/[^\w-]/g, "")}' }`);
+    return `appProperties has { key='rtHome' and value='${tag}' } and appProperties has { key='rtKind' and value='${kind}' }${more.join("")} and trashed = false`;
   }
 
-  private async find(kind: string, fields = "id,name,version,createdTime"): Promise<Meta[]> {
+  private async find(kind: string, fields = "id,name,createdTime", props: Record<string, string> = {}, order = "createdTime", size = 1000): Promise<Meta[]> {
     const out: Meta[] = [];
     let page = "";
     do {
-      const url = `${API}?spaces=drive&pageSize=1000&orderBy=createdTime&q=${encodeURIComponent(this.q(kind))}&fields=${encodeURIComponent(`nextPageToken,files(${fields})`)}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`;
+      const url = `${API}?spaces=drive&pageSize=${size}&orderBy=${encodeURIComponent(order)}&q=${encodeURIComponent(this.q(kind, props))}&fields=${encodeURIComponent(`nextPageToken,files(${fields})`)}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`;
       const got = await this.json<{ files?: Meta[]; nextPageToken?: string }>(url, {}, "list");
       out.push(...(got.files ?? []));
-      page = got.nextPageToken ?? "";
+      page = size < 1000 ? "" : (got.nextPageToken ?? "");
     } while (page);
     return out;
   }
 
-  /** The house file in Drive (the first one made, should there be two). */
-  private async houseFile(): Promise<Meta | undefined> {
-    return (await this.find("house"))[0];
+  /** The newest version as Drive lists it (the listing may be a moment
+   *  behind: the chain is followed on from it), of the chain begun first. */
+  private async newest(): Promise<Version | undefined> {
+    this.listed = Date.now();
+    const first = (await this.find("version", "id,appProperties", { rtSeq: "1" }, "createdTime", 1))[0];
+    if (!first) return undefined;
+    const root = versionOf(first).root;
+    const top = (await this.find("version", "id,appProperties", { rtRoot: root }, "createdTime desc", 1))[0];
+    const v = versionOf(top ?? first);
+    return v.seq >= versionOf(first).seq ? v : versionOf(first);
   }
 
   /** Drive has this home's house already (turning sync on: use it, or replace it?). */
   async exists(): Promise<boolean> {
-    const f = await this.houseFile();
-    this.file = f?.id;
-    return !!f;
+    return !!(await this.newest());
   }
 
   private async folderId(): Promise<string> {
@@ -147,38 +189,119 @@ export class DriveHouse implements HouseRemote {
   }
 
   private async upload(id: string, body: Blob | string, mime: string): Promise<Meta> {
-    return this.json<Meta>(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=id,version`, { method: "PATCH", headers: { "Content-Type": mime }, body }, "upload");
+    return this.json<Meta>(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": mime }, body }, "upload");
+  }
+
+  /** An id Drive handed out for a file to come. */
+  private async newId(): Promise<string> {
+    if (!this.ids.length) this.ids = (await this.json<{ ids?: string[] }>(`${API}/generateIds?count=10&space=drive&type=files`, {}, "ids")).ids ?? [];
+    const id = this.ids.shift();
+    if (!id) throw new SharedDataError("failed", "Drive ids: none");
+    return id;
+  }
+
+  /** A version's file by id (null: there's none - not saved yet, or deleted). */
+  private async version(id: string): Promise<Version | null> {
+    const res = await this.call(`${API}/${encodeURIComponent(id)}?fields=id,appProperties`, {}, "check");
+    if (res.status === 404) return null;
+    if (!res.ok) throw failure(res.status, "check");
+    return versionOf((await res.json()) as Meta);
   }
 
   async pull(): Promise<string | null> {
-    if (!this.file) {
-      const f = await this.houseFile();
-      if (!f) return null; // (none yet: the next save makes it)
-      this.file = f.id;
+    let at = this.head;
+    let moved = false;
+    if (!at || this.stale || Date.now() - this.listed > LIST_MS) {
+      this.stale = false;
+      const top = await this.newest();
+      // (further on - or another chain: the one begun first is the house)
+      if (top && (!at || top.root !== at.root || top.seq > at.seq)) (at = top), (moved = true);
     }
-    const res = await this.call(`${API}/${encodeURIComponent(this.file)}?fields=version,trashed`, {}, "check");
-    if (res.status === 404) {
-      this.file = this.seen = undefined; // (deleted in Drive: looked for again, else made again)
-      return this.pull();
+    // the versions after it: each names the next one's id
+    for (let n = 0; at?.next && n < 10_000; n++) {
+      const v = await this.version(at.next);
+      if (!v || v.id === at.id) break;
+      at = v;
+      moved = true;
     }
-    if (!res.ok) throw failure(res.status, "check");
-    const meta = (await res.json()) as Meta;
-    if (meta.trashed) {
-      this.file = this.seen = undefined;
-      return null;
-    }
-    if (meta.version && meta.version === this.seen) return null;
-    const got = await this.call(`${API}/${encodeURIComponent(this.file)}?alt=media`, {}, "read");
+    if (!moved || !at) return null;
+    const got = await this.call(`${API}/${encodeURIComponent(at.id)}?alt=media`, {}, "read");
     if (!got.ok) throw failure(got.status, "read");
     const text = await got.text();
-    this.seen = meta.version;
+    this.head = at;
     return text;
   }
 
-  async push(text: string): Promise<void> {
-    this.file ??= (await this.houseFile())?.id ?? (await this.create("Room Tiles house.json", "house", "application/json"));
-    const done = await this.upload(this.file, text, "application/json");
-    this.seen = done.version;
+  /** Saves the next version - Drive takes a file with that id only once.
+   *  false: another device saved it first (pull, then try again). */
+  async commit(text: string): Promise<boolean> {
+    if (!this.head && !this.listed) {
+      const top = await this.newest(); // (never read here: replacing the newest)
+      if (top) this.head = top;
+    }
+    const was = this.head;
+    const id = was?.next || (await this.newId());
+    const next = await this.newId();
+    const seq = (was?.seq ?? 0) + 1;
+    const root = was?.root ?? id;
+    const res = await this.put(id, seq, next, root, text);
+    if (res.status === 409) {
+      this.ids.unshift(next); // (not used: kept for the next try)
+      this.stale = true;
+      return false;
+    }
+    if (res.status === 400 && was) {
+      // Drive won't take the id the newest version named (ids handed out
+      // ahead may not last): unless there's a newer version, this one is
+      // saved under a new id - found by listing
+      const top = await this.newest();
+      if (top && (top.root !== was.root || top.seq > was.seq)) {
+        this.ids.unshift(next); // (not used: kept for the next try)
+        this.stale = true;
+        return false;
+      }
+      const other = await this.newId();
+      const again = await this.put(other, seq, next, root, text);
+      if (!again.ok) throw failure(again.status, "save");
+      this.head = { id: other, seq, next, root };
+      return true;
+    }
+    if (!res.ok) throw failure(res.status, "save");
+    this.head = { id, seq, next, root };
+    if (seq === 1) this.listed = 0; // (a chain begun here: listed again soon - another device may have begun one too)
+    if (seq % KEEP === 0) await this.tidy().catch(() => {});
+    return true;
+  }
+
+  /** One version's file, made whole in one request (contents and all). */
+  private async put(id: string, seq: number, next: string, root: string, text: string): Promise<Response> {
+    const parent = await this.folderId();
+    const meta = {
+      id,
+      name: `Room Tiles house ${seq}.json`,
+      mimeType: "application/json",
+      parents: [parent],
+      appProperties: { rtHome: this.opts.home, rtKind: "version", rtSeq: String(seq), rtNext: next, rtRoot: root },
+    };
+    const b = `rt-${crypto.randomUUID()}`;
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${b}--`;
+    return this.call(`${UPLOAD}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${b}` }, body }, "save");
+  }
+
+  /** Older versions go (the chain's first stays: how the house is found),
+   *  and a chain begun at the same time as this one, once old. */
+  private async tidy(): Promise<void> {
+    const head = this.head;
+    if (!head) return;
+    const now = Date.now();
+    for (const m of await this.find("version", "id,createdTime,appProperties")) {
+      const v = versionOf(m);
+      const stray = v.root !== head.root && now - Date.parse(m.createdTime ?? "") > STRAY_MS;
+      const old = v.root === head.root && v.seq !== 1 && v.seq <= head.seq - KEEP;
+      if (!stray && !old) continue;
+      const res = await this.call(`${API}/${encodeURIComponent(v.id)}`, { method: "DELETE" }, "delete");
+      if (!res.ok && res.status !== 404) throw failure(res.status, "delete");
+    }
   }
 
   /** name -> its file id (the pictures in Drive) */

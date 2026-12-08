@@ -285,7 +285,11 @@ export async function setUpDevice(
   name: string,
 ): Promise<void> {
   const res = (await shared().edit(service, data)) as { ask?: string[] } | undefined;
-  const areas = res?.ask ?? [];
+  askTiles(el, res?.ask ?? [], name);
+}
+
+/** A device set up: the areas whose boards the user changed are asked about (setUpDevice's answer `ask`). */
+export function askTiles(el: HTMLElement, areas: string[], name: string): void {
   if (areas.length) el.dispatchEvent(new CustomEvent("tiles-ask", { detail: { areas, name }, bubbles: true, composed: true }));
 }
 
