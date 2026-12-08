@@ -1520,7 +1520,7 @@ export class RoomTilesPanel extends LitElement {
     const ed = photo ? this._mapEdit : undefined;
     const me = this._me;
     const a = this._doc?.areas.find((x) => x.id === area);
-    const admin = !!this.hass?.user?.is_admin && !!this.hass?.fetchWithAuth;
+    const admin = !!this.hass?.user?.is_admin; // (the picture goes to the house's data: shared().addPhoto)
     const addLabel = (cls: string) =>
       photosFull(this._doc)
         ? // (as many as there can be: a note says so - before a picture is chosen)
