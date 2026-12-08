@@ -113,7 +113,7 @@
     "area_lights.intro": "What the area's lights button switches.",
     "area_lights.no_button": "None",
     "area_lights.no_button_info": "No lights button for this area.",
-    "area_lights.none_in_area": "No lights are in this area in Home Assistant.",
+    "area_lights.none_in_area": "No lights are in this area.",
     "area_lights.one": "One entity (e.g. a light group)",
     "area_lights.title": "{area} · area lights",
     "areas.area_lights_btn": "Area lights…",

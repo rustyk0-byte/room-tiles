@@ -113,7 +113,7 @@
     "area_lights.intro": "Cosa comanda il pulsante luci dell'area.",
     "area_lights.no_button": "Nessuno",
     "area_lights.no_button_info": "Nessun pulsante luci per quest'area.",
-    "area_lights.none_in_area": "Non ci sono luci in quest'area in Home Assistant.",
+    "area_lights.none_in_area": "Non ci sono luci in quest'area.",
     "area_lights.one": "Un'entità (ad es. un gruppo di luci)",
     "area_lights.title": "{area} · luci dell'area",
     "areas.area_lights_btn": "Luci dell'area…",

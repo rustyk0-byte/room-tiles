@@ -113,7 +113,7 @@
     "area_lights.intro": "Ce que commute le bouton des lumières de la zone.",
     "area_lights.no_button": "Aucun",
     "area_lights.no_button_info": "Pas de bouton des lumières pour cette zone.",
-    "area_lights.none_in_area": "Aucune lumière dans cette zone dans Home Assistant.",
+    "area_lights.none_in_area": "Aucune lumière dans cette zone.",
     "area_lights.one": "Une entité (par ex. un groupe de lumières)",
     "area_lights.title": "{area} · lumières de la zone",
     "areas.area_lights_btn": "Lumières de la zone…",

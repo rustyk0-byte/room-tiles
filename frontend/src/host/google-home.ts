@@ -251,7 +251,7 @@ export interface GoogleHassOptions {
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
-export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void }> {
+export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void; refeed(): void }> {
   const home = await bridge.home();
   const f = opt.fahrenheit ?? false;
   const byId = new Map(home.devices.map((d) => [d.id, d]));
@@ -271,6 +271,8 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
   }
 
   let hass: HomeAssistant;
+  // the dashboard's feed subscriptions: Room Tiles' data changed -> refeed()
+  const feeds = new Set<(msg: unknown) => void>();
   const publish = () => {
     hass = { ...hass, states: { ...states } };
     opt.change(hass);
@@ -305,8 +307,10 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     },
     connection: {
       async subscribeMessage(callback: (msg: any) => void, msg: Record<string, unknown>) {
-        if (msg.type === "room_tiles/subscribe") setTimeout(() => callback(opt.feed()), 0);
-        return async () => {};
+        if (msg.type !== "room_tiles/subscribe") return async () => {};
+        feeds.add(callback);
+        setTimeout(() => callback(opt.feed()), 0);
+        return async () => void feeds.delete(callback);
       },
       async sendMessagePromise<T>(msg: Record<string, unknown>): Promise<T> {
         const { type, ...rest } = msg;
@@ -323,7 +327,8 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     states[ent] = stateOf(d, ent, f);
     publish();
   });
-  return { hass, stop };
+  // refeed: Room Tiles' data changed (an edit in the app) - the dashboard gets the new feed
+  return { hass, stop, refeed: () => feeds.forEach((cb) => cb(opt.feed())) };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------

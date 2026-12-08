@@ -212,6 +212,8 @@ export interface HassEntityEntry {
   device_id?: string | null;
   hidden?: boolean;
   entity_category?: string | null;
+  /** the name given in HA (null: its device's / the integration's) */
+  name?: string | null;
   /** the integration it comes from (HA's entity registry display entry) */
   platform?: string;
 }

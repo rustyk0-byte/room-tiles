@@ -113,7 +113,7 @@
     "area_lights.intro": "Lo que enciende y apaga el botón de luces de la zona.",
     "area_lights.no_button": "Ninguno",
     "area_lights.no_button_info": "Sin botón de luces para esta zona.",
-    "area_lights.none_in_area": "No hay luces en esta zona en Home Assistant.",
+    "area_lights.none_in_area": "No hay luces en esta zona.",
     "area_lights.one": "Una entidad (p. ej., un grupo de luces)",
     "area_lights.title": "{area} · luces de la zona",
     "areas.area_lights_btn": "Luces de la zona…",

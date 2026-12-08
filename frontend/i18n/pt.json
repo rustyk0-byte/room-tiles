@@ -113,7 +113,7 @@
     "area_lights.intro": "O que o botão de luzes da área liga e desliga.",
     "area_lights.no_button": "Nenhum",
     "area_lights.no_button_info": "Sem botão de luzes para esta área.",
-    "area_lights.none_in_area": "Não há luzes nesta área no Home Assistant.",
+    "area_lights.none_in_area": "Não há luzes nesta área.",
     "area_lights.one": "Uma entidade (por ex., um grupo de luzes)",
     "area_lights.title": "{area} · luzes da área",
     "areas.area_lights_btn": "Luzes da área…",

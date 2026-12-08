@@ -40,6 +40,10 @@ export interface Host {
    *  it (a home whose devices take longer to answer: Google's cloud can take
    *  ~10 s for a device's first command) - rules.ts settleMs */
   holdMs?: number;
+  /** entity ids mean something to the user and are shown beside names
+   *  (Home Assistant). false: a smart home whose ids the app made up from
+   *  names (Google Home) - names only */
+  entityIds?: boolean;
 }
 
 /** Features a smart home may support fully, more simply, or not at all

@@ -113,7 +113,7 @@
     "area_lights.intro": "Wat de lampenknop van de ruimte schakelt.",
     "area_lights.no_button": "Geen",
     "area_lights.no_button_info": "Geen lampenknop voor deze ruimte.",
-    "area_lights.none_in_area": "Er staan geen lampen in deze ruimte in Home Assistant.",
+    "area_lights.none_in_area": "Er staan geen lampen in deze ruimte.",
     "area_lights.one": "Eén entiteit (bijv. een lampengroep)",
     "area_lights.title": "{area} · lampen van de ruimte",
     "areas.area_lights_btn": "Lampen van de ruimte…",

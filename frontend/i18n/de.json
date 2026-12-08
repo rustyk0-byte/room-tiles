@@ -113,7 +113,7 @@
     "area_lights.intro": "Was die Lichttaste des Bereichs schaltet.",
     "area_lights.no_button": "Keine",
     "area_lights.no_button_info": "Keine Lichttaste für diesen Bereich.",
-    "area_lights.none_in_area": "In Home Assistant sind keine Lichter in diesem Bereich.",
+    "area_lights.none_in_area": "In diesem Bereich sind keine Lichter.",
     "area_lights.one": "Eine Entität (z. B. eine Lichtgruppe)",
     "area_lights.title": "{area} · Bereichslichter",
     "areas.area_lights_btn": "Bereichslichter…",

@@ -9,6 +9,13 @@ entities) and the area's `lights_exclude`. An area with an override
 
 from __future__ import annotations
 
+# MIRRORED: frontend/src/core/area-lights.ts (isLightGroup,
+# isDisplayBacklight, lightsByArea, resolve, resolveAll) - a change here must
+# be made there too, and the other way round. Who uses each side: Home
+# Assistant - this integration (the dashboard's Area lights dialog lists the
+# lights with area-lights.ts); the app's Google Home and the browser demo -
+# area-lights.ts. (Apple Home: area-lights.ts too, once it comes.)
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

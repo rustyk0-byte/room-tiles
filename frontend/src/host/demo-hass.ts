@@ -6,6 +6,7 @@
 // edits (tiles, maps, settings) aren't saved anywhere - on.unsaved() says one
 // was made, for the page to show.
 
+import { toggleAreaLights } from "../core/area-lights";
 import type { FeedMessage, HassEntity, HomeAssistant } from "../types";
 
 export interface DemoData {
@@ -154,11 +155,8 @@ export function demoHass(data: DemoData, on: DemoEvents): HomeAssistant {
     config: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     async callService(domain, service, svcData, target) {
       if (domain === "room_tiles" && service === "area_lights") {
-        // the area's lights button: any on -> all off, else all on (as the
-        // integration does)
-        const lights = (data.feed as any).data?.area_lights?.[String(svcData?.area)] ?? [];
-        const anyOn = lights.some((id: string) => states[id]?.state === "on");
-        return hass.callService("light", anyOn ? "turn_off" : "turn_on", { entity_id: lights });
+        // the area's lights button (core/area-lights.ts, as the integration does)
+        return toggleAreaLights(hass, (data.feed as any).data?.area_lights?.[String(svcData?.area)] ?? []);
       }
       if (domain === "room_tiles" && service === "clear_appliance") {
         // a tap on a finished unit empties it

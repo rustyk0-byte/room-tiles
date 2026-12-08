@@ -84,6 +84,8 @@ export interface HomeSource {
   staticBase: string;
   /** its devices can take this long to answer a tap (Host.holdMs) */
   holdMs?: number;
+  /** false: its entity ids are made up by the app - names only (Host.entityIds) */
+  entityIds?: boolean;
 }
 
 /** The first screen's choices on this platform: HA, then the ones it brings. */
@@ -424,6 +426,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       ownScreen: true,
       staticBase: source.staticBase,
       holdMs: source.holdMs,
+      entityIds: source.entityIds,
       menu: () => [
         ...screenRows(),
         {

@@ -5,8 +5,9 @@
 
 import type { HomeSource } from "./app";
 import { googleHass, type GoogleBridge, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
-import { starterFeed } from "../host/google-doc";
-import type { FeedMessage } from "../types";
+import { chooseAreaLights, starterFeed, type AreaChoices } from "../host/google-doc";
+import { toggleAreaLights } from "../core/area-lights";
+import type { FeedMessage, HomeAssistant, RoomTilesDoc } from "../types";
 
 /** The native plugin, as the page sees it (GoogleHomePlugin.kt). */
 export interface GooglePlugin {
@@ -23,12 +24,13 @@ export interface GooglePlugin {
   addListener(event: "home", cb: () => void): Promise<{ remove(): Promise<void> }>;
 }
 
-/** The plugin as the bridge google-home.ts takes. */
-function bridgeOf(plugin: GooglePlugin): GoogleBridge {
+/** The plugin as the bridge google-home.ts takes (`read`: the home as read). */
+function bridgeOf(plugin: GooglePlugin, read: (home: GoogleHome) => void): GoogleBridge {
   return {
     async home() {
       const home = await plugin.read();
       await plugin.watch();
+      read(home);
       return home;
     },
     onChange(cb) {
@@ -37,6 +39,16 @@ function bridgeOf(plugin: GooglePlugin): GoogleBridge {
     },
     command: (device, cmd) => plugin.command({ device, cmd }),
   };
+}
+
+/** The user's choices for a home's areas (google-doc.ts AreaChoices), kept on this device. */
+const CHOICES_KEY = (home: string) => `room-tiles:google-areas:${home}`;
+function loadChoices(home: string): AreaChoices {
+  try {
+    return JSON.parse(localStorage.getItem(CHOICES_KEY(home)) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Google's list updates come in bursts: wait this long after the last one. */
@@ -52,6 +64,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSour
   return {
     staticBase,
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
+    entityIds: false, // (made up from the names: google-home.ts entityIds)
     ready: () => plugin.state().then((s) => s.granted, () => false),
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
     async connect(change, reopen) {
@@ -62,13 +75,33 @@ export function googleSource(plugin: GooglePlugin, staticBase: string): HomeSour
         settle = setTimeout(() => reopen?.(), RESHAPE_MS);
       });
       let feed: FeedMessage | undefined;
-      const { hass, stop } = await googleHass(bridgeOf(plugin), {
-        feed: () => feed!,
-        change,
-        fahrenheit: fahrenheit(),
-        language: navigator.language.split("-")[0],
-      });
-      feed = starterFeed(hass);
+      let homeId = "";
+      let choices: AreaChoices = {};
+      let now: HomeAssistant | undefined; // (the latest states: the lights button reads them)
+      const { hass, stop, refeed } = await googleHass(
+        bridgeOf(plugin, (home) => ((homeId = home.structure.id), (choices = loadChoices(homeId)))),
+        {
+          feed: () => feed!,
+          change: (h) => change((now = h)),
+          fahrenheit: fahrenheit(),
+          language: navigator.language.split("-")[0],
+          // Room Tiles' own actions, as the integration's services
+          async roomTiles(type, data) {
+            const doc = (feed as { data: RoomTilesDoc }).data;
+            if (type === "area_lights") return toggleAreaLights(now ?? hass, doc.area_lights[String(data.area)] ?? []);
+            if (type === "set_area_lights" || type === "set_area_light_entity") {
+              choices = chooseAreaLights(doc, choices, type, data);
+              localStorage.setItem(CHOICES_KEY(homeId), JSON.stringify(choices));
+              feed = starterFeed(now ?? hass, choices);
+              refeed();
+              return {};
+            }
+            return undefined; // (the rest: editing in the app, porting plan G4)
+          },
+        },
+      );
+      now ??= hass;
+      feed = starterFeed(hass, choices);
       change(hass);
       return {
         close() {

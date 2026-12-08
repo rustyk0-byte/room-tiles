@@ -308,6 +308,8 @@ async def _set_area_lights(call: ServiceCall) -> None:
     store.async_notify(("area_lights",))
 
 
+# MIRRORED: frontend/src/core/area-lights.ts toggleAreaLights (the app's
+# Google Home, the browser demo; Apple Home once it comes) - the same toggle.
 async def _area_lights(call: ServiceCall) -> None:
     """Switch an area's lights (its override entity, or every light in the
     area minus the exclusions). Toggle: any on -> all off, else all on."""

@@ -11,6 +11,8 @@ import type { Area, HomeAssistant, RoomTilesDoc } from "./types";
 import { dialogStyles, rowStyles, toggle, noSelectStyles, groupStyles, ScrollFades } from "./ui";
 import "./unsaved";
 import { t } from "./i18n";
+import { lightsByArea } from "./core/area-lights";
+import { host } from "./host/host";
 
 
 interface Row {
@@ -345,21 +347,16 @@ export class RtAreaLights extends LitElement {
     return this.doc?.areas.find((x) => x.id === this.area);
   }
 
-  /** The INDIVIDUAL lights in the HA area, by HA's area-targeting rules
-   *  (own area or the device's; not hidden / settings entities) - no light
-   *  groups (they only repeat lights already here) - like arealights.py. */
+  /** The INDIVIDUAL lights in the area (core/area-lights.ts - the same
+   *  rules as what the lights button switches), by name. */
   private _lightsHere(): string[] {
-    const hass = this.hass;
-    if (!hass?.entities) return [];
-    return Object.values(hass.entities)
-      .filter((e) => e.entity_id.startsWith("light.") && !e.hidden && !e.entity_category)
-      // not Room Tiles' own "<Area> Lights" light - it IS these lights
-      .filter((e) => (e as { platform?: string }).platform !== "room_tiles")
-      // nor light groups
-      .filter((e) => (e as { platform?: string }).platform !== "group" && !Array.isArray(hass.states[e.entity_id]?.attributes.entity_id))
-      .filter((e) => (e.area_id ?? (e.device_id ? hass.devices?.[e.device_id]?.area_id : undefined)) === this.area)
-      .map((e) => e.entity_id)
-      .sort((a, b) => this._name(a).localeCompare(this._name(b)));
+    if (!this.hass) return [];
+    return [...(lightsByArea(this.hass)[this.area] ?? [])].sort((a, b) => this._name(a).localeCompare(this._name(b)));
+  }
+
+  /** An entity's id after its name - where ids mean something to the user (Home Assistant). */
+  private _id(e: string): string {
+    return host().entityIds === false ? "" : e;
   }
 
   /** The area's lights mode as stored. */
@@ -453,7 +450,7 @@ export class RtAreaLights extends LitElement {
                           this._exclude = [...next].sort();
                         }}
                       />
-                      <span>${this._name(e)} <small>${e}</small></span>
+                      <span>${this._name(e)} ${this._id(e) ? html`<small>${e}</small>` : nothing}</span>
                     </label>`,
                   )
                 : html`<div class="intro">${t("area_lights.none_in_area")}</div>`}
@@ -471,7 +468,7 @@ export class RtAreaLights extends LitElement {
               @change=${(e: Event) => (this._entity = (e.target as HTMLSelectElement).value)}
             >
               <option value="">${t("common.choose")}</option>
-              ${allLights.map((e) => html`<option value=${e} ?selected=${e === entity}>${this._name(e)} (${e})</option>`)}
+              ${allLights.map((e) => html`<option value=${e} ?selected=${e === entity}>${this._name(e)}${this._id(e) ? ` (${e})` : ""}</option>`)}
             </select>`
           : nothing}
         </div>
