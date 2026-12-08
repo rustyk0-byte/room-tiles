@@ -7,10 +7,13 @@
 // the smart home's own bookkeeping the data depends on (Google: the entity id
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
-import { HouseError, HouseUnsupported, applyEdit, applyQuery, type EditResult, type HouseHome } from "../core/house";
+import { HouseError, HouseUnsupported, addPhoto, applyEdit, applyQuery, clientDoc, photoRefusal, type EditResult, type HouseHome } from "../core/house";
+import { validateHouse } from "../core/model";
+import { fitSize } from "../core/pictures";
+import { browserCodec, memoryPhotos, newPhotoId, photoFileName, pictureOf, processPhoto, removePicture, sized, type PhotoFiles, type PictureCodec } from "./local-photos";
 import { readBackups, type HouseSide } from "../core/map-backups";
 import { feature } from "../host/host";
-import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, isQuery, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
+import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, isQuery, type PhotoPicture, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
 import { token } from "../words";
 
@@ -22,8 +25,9 @@ export const STORE_KEY = "room_tiles";
 export const STORE_VERSION = 1;
 export const STORE_MINOR = 12;
 
-/** The export file's document (beside it: photos/<file>, once photos come). */
+/** The export file's document (beside it: photos/<file>, each photo's picture). */
 export const EXPORT_DOC = "room_tiles.json";
+const EXPORT_PHOTO = /^photos\/([a-z0-9_]+-[0-9a-f]{8}\.jpg)$/;
 /** an import's most: the file, its entries, all of them unpacked, the document */
 const IMPORT_LIMITS = { file: 256 * 1024 * 1024, files: 1000, bytes: 256 * 1024 * 1024, doc: 16 * 1024 * 1024 };
 
@@ -35,12 +39,15 @@ export interface HouseStore {
   save(text: string): Promise<void>;
   /** move an unreadable file out of the way (kept beside it) */
   aside?(): Promise<void>;
+  /** where the photos' pictures are kept (none: no photos in this house) */
+  photos?: PhotoFiles;
 }
 
 /** A store in memory (the browser, tests). */
-export function memoryStore(text: string | null = null): HouseStore & { text: string | null } {
+export function memoryStore(text: string | null = null): HouseStore & { text: string | null; photos: ReturnType<typeof memoryPhotos> } {
   const s = {
     text,
+    photos: memoryPhotos(),
     load: async () => s.text,
     save: async (t: string) => void (s.text = t),
     aside: async () => void (s.text = null),
@@ -58,8 +65,9 @@ export interface MiniFs {
 
 /** A store in a file: written beside it first, then moved over it - a crash
  *  mid-write leaves the old file whole. */
-export function fileStore(fs: MiniFs, path: string): HouseStore {
+export function fileStore(fs: MiniFs, path: string, photos?: PhotoFiles): HouseStore {
   return {
+    photos,
     load: () => fs.read(path),
     async save(text) {
       const tmp = `${path}.new`;
@@ -115,7 +123,7 @@ function checked(data: unknown): SharedDoc {
   const objList = (v: unknown): boolean => Array.isArray(v) && v.every(isObj);
   for (const m of out.maps) if (!isStr(m.id) || !objList(m.zones ?? [])) bad("map");
   for (const p of out.photos) {
-    if (!isStr(p.id) || !isStr(p.area) || !objList(p.tiles ?? []) || !objList(p.pins ?? []) || !objList(p.markers ?? [])) bad("photo");
+    if (!isStr(p.id) || !isStr(p.area) || !isStr(p.file) || !objList(p.tiles ?? []) || !objList(p.pins ?? []) || !objList(p.markers ?? [])) bad("photo");
     p.tiles ??= [];
     p.pins ??= [];
     for (const t of p.tiles) if (!isStr(t.area)) bad("photo tile");
@@ -175,6 +183,8 @@ export interface LocalHouseOptions {
   /** a file was imported: the smart home opens the house again (its own
    *  bookkeeping came with the file) */
   imported?(): void;
+  /** reads and makes the photos' pictures (default: the browser's) */
+  codec?: PictureCodec;
 }
 
 /** The house in a file on this device: its data, edits, export / import. */
@@ -209,6 +219,8 @@ export class LocalHouse {
       console.warn("Room Tiles: the house file can't be read - kept aside, starting over", e);
       await store.aside?.().catch(() => {});
     }
+    // (pictures no photo has - left by a stop between saving and deleting)
+    if (!h.newer) await h.dropPictures(new Set((await store.photos?.list().catch(() => [])) ?? [])).catch(() => {});
     return h;
   }
 
@@ -239,18 +251,14 @@ export class LocalHouse {
         mine.add(l);
         house.listeners.add(l);
         l.status?.(house.status());
-        if (!house.newer) l.data(house.data);
+        if (!house.newer) l.data(clientDoc(house.data));
         return () => (mine.delete(l), house.listeners.delete(l));
       },
       status: () => house.status(),
       edit: (name, data) => house.edit(name, data),
       query: (name, data) => house.query(name, data),
-      addPhoto: async () => {
-        throw new SharedDataError("unsupported", "photos: not yet in this home");
-      },
-      photoUrl: async () => {
-        throw new SharedDataError("unsupported", "photos: not yet in this home");
-      },
+      addPhoto: (file, data) => house.addPhoto(file, data),
+      photoUrl: (file, size, crop) => house.photoUrl(file, size, crop),
       exportFile: () => house.exportFile(),
       importFile: (f) => house.importFile(f),
       close() {
@@ -279,11 +287,93 @@ export class LocalHouse {
     } catch (e) {
       throw new SharedDataError("failed", `can't save the house: ${String(e)}`);
     }
+    const was = this.data;
     this.data = data;
     this.home = home;
     this.side = side;
     this.lastSync = Date.now();
-    if (deliver) for (const l of [...this.listeners]) l.data(data);
+    if (deliver) {
+      const doc = clientDoc(data);
+      for (const l of [...this.listeners]) l.data(doc);
+    }
+    // the pictures of photos the house no longer has (removed, their area gone, imported over)
+    if (was.photos !== data.photos) await this.dropPictures(new Set((was.photos ?? []).map((p) => p.file))).catch(() => {});
+  }
+
+  /** Of these pictures (and their sizes), the ones no photo has go. */
+  private async dropPictures(names: Set<string>): Promise<void> {
+    const files = this.store.photos;
+    if (!files) return;
+    const kept = new Set((this.data.photos ?? []).map((p) => p.file));
+    for (const file of new Set([...names].map(pictureOf).filter(Boolean))) {
+      if (!kept.has(file)) await removePicture(files, file);
+    }
+    for (const [key, url] of this.urls) if (!kept.has(key.split("?")[0])) void url.then((u) => u.startsWith("blob:") && URL.revokeObjectURL(u)).catch(() => {}), this.urls.delete(key);
+  }
+
+  /** A new photo with its picture (photos.py PhotoUploadView): refused before
+   *  the picture is made - SharedDataError invalid with photos.py's word
+   *  (full / area / name / format / too_big / refused). */
+  private async addPhoto(raw: Blob, data: { area: string; name: string; crop: readonly number[] }): Promise<string> {
+    const files = this.store.photos;
+    if (!files) throw new SharedDataError("unsupported", "no room for photos in this home");
+    if (this.newer) throw new SharedDataError("view_only");
+    const why = photoRefusal(structuredClone(this.data), data.name, data.area);
+    if (why) throw new SharedDataError("invalid", why);
+    const crop = data.crop.length === 4 && data.crop.every(Number.isFinite) ? data.crop : null;
+    if (!crop) throw new SharedDataError("invalid", "refused");
+    const done = await processPhoto(raw, crop, this.opts.codec ?? browserCodec);
+    if (typeof done === "string") throw new SharedDataError("invalid", done);
+    const pid = newPhotoId();
+    const file = await photoFileName(pid, done.jpeg);
+    try {
+      await files.write(file, done.jpeg);
+    } catch (e) {
+      throw new SharedDataError("failed", `can't keep the picture: ${String(e)}`);
+    }
+    return this.run(async () => {
+      if (this.newer) throw new SharedDataError("view_only");
+      const house = structuredClone(this.data);
+      try {
+        addPhoto(house, { id: pid, name: data.name, file, size: done.size, area: data.area, crop: done.frame });
+        validateHouse(house);
+      } catch (e) {
+        // (changed meanwhile)
+        await removePicture(files, file).catch(() => {});
+        if (e instanceof HouseError) throw new SharedDataError("invalid", "refused");
+        throw e;
+      }
+      await this.keep(house, this.home);
+      return pid;
+    });
+  }
+
+  /** made sizes' addresses: "<file>?<size>" -> its URL */
+  private urls = new Map<string, Promise<string>>();
+
+  /** A photo's picture at a size, as an address the page can show (made
+   *  once, then kept - photos.py read). */
+  private photoUrl(file: string, size: PhotoPicture, _crop?: readonly number[]): Promise<string> {
+    const files = this.store.photos;
+    const photo = this.data.photos?.find((p) => p.file === file);
+    if (!files || !photo) return Promise.reject(new SharedDataError("invalid", `no photo picture '${file}'`));
+    // (a fit no smaller than the picture: the picture)
+    const fit = typeof size === "object" ? fitSize(size.fit, photo.size) : 0;
+    if (fit === null) size = "full";
+    const key = `${file}?${fit ? `fit${fit}` : size}-${photo.crop.join("_")}`;
+    let url = this.urls.get(key);
+    if (!url) {
+      url = (async () => {
+        const name = await sized(files, photo, size, this.opts.codec ?? browserCodec);
+        if (files.url) return files.url(name);
+        const blob = await files.read(name);
+        if (!blob) throw new SharedDataError("failed", `no picture '${name}'`);
+        return URL.createObjectURL(blob);
+      })();
+      url.catch(() => this.urls.delete(key)); // (tried again next time)
+      this.urls.set(key, url);
+    }
+    return url;
   }
 
   private tell(): void {
@@ -326,7 +416,12 @@ export class LocalHouse {
     return this.run(async () => {
       if (this.newer) throw new SharedDataError("view_only");
       // (no map backups: Home Assistant's exports have none either)
-      return makeZip([[EXPORT_DOC, new TextEncoder().encode(houseText(this.data, this.home))]]);
+      const entries: [string, Uint8Array][] = [[EXPORT_DOC, new TextEncoder().encode(houseText(this.data, this.home))]];
+      for (const p of this.data.photos ?? []) {
+        const pic = await this.store.photos?.read(p.file);
+        if (pic) entries.push([`photos/${p.file}`, new Uint8Array(await pic.arrayBuffer())]); // (a picture lost: its photo goes without it)
+      }
+      return makeZip(entries);
     });
   }
 
@@ -335,12 +430,18 @@ export class LocalHouse {
     return this.run(async () => {
       if (file.size > IMPORT_LIMITS.file) throw new SharedDataError("invalid", "too big");
       let text: string;
+      let pictures = new Map<string, Uint8Array>();
       try {
-        // (only what's read is unpacked)
-        const files = await readZip(file, { files: IMPORT_LIMITS.files, bytes: IMPORT_LIMITS.doc }, (name) => name === EXPORT_DOC);
-        const doc = files.get(EXPORT_DOC);
+        // (only what's read is unpacked: the document, then the pictures its photos have)
+        const doc = (await readZip(file, { files: IMPORT_LIMITS.files, bytes: IMPORT_LIMITS.doc }, (name) => name === EXPORT_DOC)).get(EXPORT_DOC);
         if (!doc) throw new SharedDataError("invalid", `no ${EXPORT_DOC} in the file`);
         text = new TextDecoder().decode(doc);
+        const got = parseHouse(text);
+        const want = new Set(got === "newer" ? [] : (got.data.photos ?? []).map((p) => p.file));
+        if (want.size && this.store.photos) {
+          const named = await readZip(file, { files: IMPORT_LIMITS.files, bytes: IMPORT_LIMITS.bytes }, (name) => want.has(EXPORT_PHOTO.exec(name)?.[1] ?? ""));
+          pictures = new Map([...named].map(([name, bytes]) => [EXPORT_PHOTO.exec(name)![1], bytes]));
+        }
       } catch (e) {
         if (!(e instanceof ZipError) || e.message !== "not a zip") throw e instanceof ZipError ? new SharedDataError("invalid", e.message) : e;
         if (file.size > IMPORT_LIMITS.doc) throw new SharedDataError("invalid", "too big");
@@ -348,6 +449,8 @@ export class LocalHouse {
       }
       const got = parseHouse(text);
       if (got === "newer") throw new SharedDataError("invalid", "newer");
+      // (a photo whose picture isn't in the file: kept, shown without it)
+      for (const [name, bytes] of pictures) await this.store.photos!.write(name, new Blob([bytes as BlobPart], { type: "image/jpeg" }));
       const was = this.newer;
       this.newer = false;
       try {

@@ -50,6 +50,9 @@ from custom_components.room_tiles.services import (
     ADD_MAP_SCHEMA,
     REMOVE_MAP_SCHEMA,
     ORDER_MAPS_SCHEMA,
+    SET_PHOTO_SCHEMA,
+    REMOVE_PHOTO_SCHEMA,
+    ORDER_PHOTOS_SCHEMA,
 )
 from custom_components.room_tiles import wording
 from custom_components.room_tiles.defaults import place_area_marker
@@ -60,6 +63,9 @@ import voluptuous as vol
 from custom_components.room_tiles.mapgen import AreaInfo
 from custom_components.room_tiles.model import Area, ModelError, RoomTilesData, Tile
 from custom_components.room_tiles.ops import SECTION_AREAS
+from custom_components.room_tiles.const import MAX_PHOTOS
+from custom_components.room_tiles.model import Photo
+from custom_components.room_tiles.photos import crop_box
 from custom_components.room_tiles.sync import area_order, sync_area_list
 
 from test_board_vectors import _dump
@@ -334,67 +340,85 @@ def _items_of(home: dict):
     return items_of
 
 
+def _apply_edit(work: RoomTilesData, edit: str, args: dict, home: dict, lang: str) -> tuple[tuple[str, ...], dict | None]:
+    """An edit as services.py carries it out (its schema, then ops.py): (sections, answer)."""
+    answer = None
+    if edit == "set_tile":
+        d = SET_TILE_SCHEMA(args)
+        sections = ops.set_tile(work, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"))
+    elif edit == "clear_tile":
+        d = CLEAR_TILE_SCHEMA(args)
+        sections = ops.clear_tile(work, d["area"], d["layout"], d["slot"])
+    elif edit == "move_tile":
+        d = MOVE_TILE_SCHEMA(args)
+        sections = ops.move_tile(work, d["area"], d["layout"], d["from_slot"], d["to_slot"])
+    elif edit == "auto_board":
+        d = AUTO_BOARD_SCHEMA(args)
+
+        sections = tuple(sorted(auto_board_items(work, d.get("area"), d.get("layout"), _items_of(home), lang)))
+    elif edit == "catalog_add":
+        d = CATALOG_ADD_SCHEMA(args)
+        entity = d["entity"]
+        known = work.catalog.get(entity)
+        inferred, full = HOME_ENTITIES.get(entity, [known.kind if known else None, entity])
+        kind = d.get("kind") or inferred
+        if kind is None:
+            raise ModelError("no tile for it - give its kind")
+        sections, entry = ops.catalog_add(work, entity, kind, full, d.get("short_name"), lang=lang)
+        entry = work.catalog.get(entity)
+        answer = {"entity": entity, "kind": entry.kind, "short_name": entry.short_name, "review": entry.review}
+    elif edit == "catalog_remove":
+        d = CATALOG_REMOVE_SCHEMA(args)
+        sections = ops.catalog_remove(work, d["entity"])
+    elif edit == "set_area":
+        d = SET_AREA_SCHEMA(args)
+        sections = ops.set_area(work, d["area"], d.get("hidden"), d.get("position"))
+    elif edit == "set_short_name":
+        d = SET_SHORT_NAME_SCHEMA(args)
+        sections = ops.set_short_name(work, d["short_name"], area_id=d.get("area"), entity=d.get("entity"))
+    elif edit == "reset_short_names":
+        d = RESET_SHORT_NAMES_SCHEMA(args)
+        sections, changed = ops.reset_short_names(work, d.get("entities"), lambda e: HOME_ENTITIES.get(e, [None, e])[1], lang=lang)
+        answer = {"changed": changed}
+    elif edit == "accept_short_names":
+        d = ACCEPT_SHORT_NAMES_SCHEMA(args)
+        sections, left = ops.accept_short_names(work, d.get("entities"))
+        answer = {"left": left}
+    elif edit == "set_settings":
+        d = SET_SETTINGS_SCHEMA(args)
+        sections = ops.set_settings(work, d.get("auto_add_areas"), d.get("auto_update_panels"))
+    elif edit == "set_area_lights":
+        d = SET_AREA_LIGHTS_SCHEMA(args)
+        sections = ops.set_area_lights(work, d["area"], d.get("entity") or None, d.get("exclude"))
+    elif edit == "set_area_light_entity":
+        d = SET_AREA_LIGHT_ENTITY_SCHEMA(args)
+        sections = ops.set_area_light_entity(work, d["area"], d["enabled"])
+    elif edit == "set_photo":
+        d = SET_PHOTO_SCHEMA(args)
+        sections = ops.set_photo(work, d["photo"], {k: v for k, v in d.items() if k != "photo"})
+    elif edit == "remove_photo":
+        sections, _ = ops.remove_photo(work, REMOVE_PHOTO_SCHEMA(args)["photo"])
+    elif edit == "order_photos":
+        sections = ops.order_photos(work, list(ORDER_PHOTOS_SCHEMA(args)["order"]))
+    elif edit == "add_photo":
+        # (photos.py PhotoUploadView: refused before the picture is processed, then added)
+        ops.check_new_photo(work, args["name"], args["area"])
+        sections, pid = ops.add_photo(work, args["name"], args["file"], tuple(args["size"]), args["area"], photo_id=args["photo"], crop=tuple(args["crop"]) if args.get("crop") else None)
+    else:
+        raise AssertionError(edit)
+    return sections, answer
+
+
 def _run_edit(data: RoomTilesData, edit: str, args: dict, home: dict, lang: str) -> dict:
     work = RoomTilesData.from_dict(data.as_dict())
-    answer = None
     try:
-        if edit == "set_tile":
-            d = SET_TILE_SCHEMA(args)
-            if d.get("kind") == "photo":
-                raise AssertionError("no photo tiles in these cases")
-            sections = ops.set_tile(work, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"))
-        elif edit == "clear_tile":
-            d = CLEAR_TILE_SCHEMA(args)
-            sections = ops.clear_tile(work, d["area"], d["layout"], d["slot"])
-        elif edit == "move_tile":
-            d = MOVE_TILE_SCHEMA(args)
-            sections = ops.move_tile(work, d["area"], d["layout"], d["from_slot"], d["to_slot"])
-        elif edit == "auto_board":
-            d = AUTO_BOARD_SCHEMA(args)
-
-            sections = tuple(sorted(auto_board_items(work, d.get("area"), d.get("layout"), _items_of(home), lang)))
-        elif edit == "catalog_add":
-            d = CATALOG_ADD_SCHEMA(args)
-            entity = d["entity"]
-            known = work.catalog.get(entity)
-            inferred, full = HOME_ENTITIES.get(entity, [known.kind if known else None, entity])
-            kind = d.get("kind") or inferred
-            if kind is None:
-                raise ModelError("no tile for it - give its kind")
-            sections, entry = ops.catalog_add(work, entity, kind, full, d.get("short_name"), lang=lang)
-            entry = work.catalog.get(entity)
-            answer = {"entity": entity, "kind": entry.kind, "short_name": entry.short_name, "review": entry.review}
-        elif edit == "catalog_remove":
-            d = CATALOG_REMOVE_SCHEMA(args)
-            sections = ops.catalog_remove(work, d["entity"])
-        elif edit == "set_area":
-            d = SET_AREA_SCHEMA(args)
-            sections = ops.set_area(work, d["area"], d.get("hidden"), d.get("position"))
-        elif edit == "set_short_name":
-            d = SET_SHORT_NAME_SCHEMA(args)
-            sections = ops.set_short_name(work, d["short_name"], area_id=d.get("area"), entity=d.get("entity"))
-        elif edit == "reset_short_names":
-            d = RESET_SHORT_NAMES_SCHEMA(args)
-            sections, changed = ops.reset_short_names(work, d.get("entities"), lambda e: HOME_ENTITIES.get(e, [None, e])[1], lang=lang)
-            answer = {"changed": changed}
-        elif edit == "accept_short_names":
-            d = ACCEPT_SHORT_NAMES_SCHEMA(args)
-            sections, left = ops.accept_short_names(work, d.get("entities"))
-            answer = {"left": left}
-        elif edit == "set_settings":
-            d = SET_SETTINGS_SCHEMA(args)
-            sections = ops.set_settings(work, d.get("auto_add_areas"), d.get("auto_update_panels"))
-        elif edit == "set_area_lights":
-            d = SET_AREA_LIGHTS_SCHEMA(args)
-            sections = ops.set_area_lights(work, d["area"], d.get("entity") or None, d.get("exclude"))
-        elif edit == "set_area_light_entity":
-            d = SET_AREA_LIGHT_ENTITY_SCHEMA(args)
-            sections = ops.set_area_light_entity(work, d["area"], d["enabled"])
+        sections, answer = _apply_edit(work, edit, args, home, lang)
         work.validate()
         if SECTION_AREAS in sections:
             # (__init__.py areas_changed: an area shown for the first time gets its defaults then)
             sections = tuple(sorted({*sections, *fill_shown(work, _items_of(home), lang=lang)}))
-    except (vol.Invalid, ModelError):
+    except (vol.Invalid, ModelError, TypeError, AttributeError, KeyError):
+        # (TypeError...: a photo's own checks on odd values - HA fails the call)
         return {"error": True}
     out = work.as_dict() if sections else data.as_dict()
     return {
@@ -1182,6 +1206,333 @@ def test_shared_map_cases_are_up_to_date():
     assert MAP_FILE.exists(), "no shared map cases yet: UPDATE_VECTORS=1"
     have = json.loads(MAP_FILE.read_text(encoding="utf-8"))
     assert have == json.loads(json.dumps(want)), "map rules changed: regenerate the shared cases (UPDATE_VECTORS=1) and check the TS twins"
+
+
+# ---- room photos: the photo edits (ops.py; a new photo as photos.py
+# PhotoUploadView adds it, the picture already made), photo tiles on boards,
+# an area's default tiles with its photos (defaults.py fill_area), the
+# dashboard's boards (model.py client_dict), the frame (photos.py crop_box)
+# - tests/vectors/house_photos.json
+
+PHOTO_FILE = Path(__file__).parent / "vectors" / "house_photos.json"
+PHOTO_NAMES = [
+    "Window", "  Big   Window ", "", "   ", "A Photo Name Too Long", "Photo 0", "PHOTO 1", "photo 2", "Straße", "STRASSE",
+    "Ünïcödé 15 chr.", "Ünïcödé 16 chrs.", 5, 2.5, True, False, 0, None,
+]
+PHOTO_CROPS = [
+    [0, 0, 0, 0], [10, 10, 400, 216], [0, 0, 800, 600], [700, 0, 200, 100], [-1, 0, 10, 10], [0, 0, 10, 0], [0, 0, 0, 10],
+    [1.5, 0, 10, 10], [True, 0, 10, 10], [0, 0, 10], "x", None, [], 0, {"a": 1}, [0, 0, 800, 601], [100, 100, 700, 500],
+]
+PHOTO_LINKS = [
+    [], [{"to": "home", "at": [1, 2]}], [{"to": "home", "at": [1, 2], "label": "Hall"}], [{"to": "gone", "at": [1, 2]}],
+    [{"to": "home"}], "x", {"to": "home", "at": [1, 2]}, [{"to": "home", "at": ["1", 2], "label": 5}], None, [{"to": "photo_0", "at": [1, 2]}],
+]
+
+
+def _photo_pins(pid: str) -> list:
+    return [
+        [], [{"map": "home", "x": 1, "y": 2}], [{"map": "home", "x": 1, "y": 2, "layer": "rooms", "label": "  A  "}],
+        [{"map": "home", "x": 1, "y": 2, "layer": "gone"}], [{"map": pid, "x": 1, "y": 2}], [{"map": "nope", "x": 1, "y": 2}],
+        [{"map": "home", "x": 1, "y": 2}, {"map": "home", "x": 3, "y": 4}], [{"map": "home", "x": "1", "y": 2}],
+        [{"map": "home", "x": True, "y": 2.5, "label": None}], [{"map": "photo_0" if pid != "photo_0" else "photo_1", "x": 1, "y": 2, "layer": "house"}],
+        [{"map": "home", "y": 2}], None, [{"map": "home", "x": 1, "y": 2, "layer": None, "label": 7}],
+    ]
+
+
+def _photo_house(rng: random.Random, lang: str, photos: int | None = None) -> tuple[RoomTilesData, dict]:
+    """A house with filled rooms (_house), a map, photos: their markers,
+    links, pins, and photo tiles on the boards."""
+    data, home = _house(rng, lang)
+    data.maps = [Map.from_dict({"id": "home", "name": "Home", "bounds": [0, 0, 400, 240], "layers": MAP_LAYERS[:2]})]
+    n = rng.choice([0, 1, 2, 3, 3, 4]) if photos is None else photos
+    for i in range(n):
+        size = rng.choice([[800, 600], [2560, 1380]])
+        data.photos.append(Photo.from_dict({
+            "id": f"photo_{i}", "name": f"Photo {i}", "file": f"photo_{i}-0000000{i % 10}.jpg", "size": size, "area": rng.choice(data.areas).id,
+            "crop": rng.choice([[0, 0, 0, 0], [100, 50, 556, 300], [0, 0, *size]]),
+            "markers": [{"id": f"p{i}m{j}", "entity": rng.choice(MARKER_ENTITIES[:4]), "x": 5 * j, "y": 7} for j in range(rng.randint(0, 2))],
+            "links": [{"to": "home", "at": [5, 5], "label": ""}] if rng.random() < 0.4 else [],
+        }))
+    for p in data.photos:
+        for v in rng.sample(["home", *(q.id for q in data.photos if q.id != p.id)], rng.randint(0, min(2, len(data.photos)))):
+            layer = rng.choice(["house", "rooms"]) if v == "home" else "house"
+            p.pins.append(_pin(v, layer))
+    for _ in range(rng.randint(0, 4) if data.photos else 0):
+        a = rng.choice(data.areas)
+        layout = rng.choice(list(LAYOUTS))
+        ops.set_tile(data, a.id, layout, rng.randrange(LAYOUTS[layout]), kind="photo", photo=rng.choice(data.photos).id)
+    return data, home
+
+
+def _pin(view: str, layer: str):
+    from custom_components.room_tiles.model import PhotoPin
+
+    return PhotoPin(map=view, x=10.0, y=10.0, layer=layer, label="")
+
+
+def _photo_args(rng: random.Random, data: RoomTilesData, edit: str, n: int) -> dict:
+    ids = [p.id for p in data.photos]
+    pid = rng.choice(ids) if ids and rng.random() < 0.9 else rng.choice(["nope", "home"])
+    if edit == "set_photo":
+        d: dict = {"photo": pid}
+        for f in rng.sample(list(ops.PHOTO_FIELDS), rng.randint(1, 2)):
+            d[f] = {
+                "name": lambda: rng.choice(PHOTO_NAMES),
+                "area": lambda: rng.choice([*(a.id for a in data.areas), "nowhere", 5, None]),
+                "crop": lambda: rng.choice(PHOTO_CROPS),
+                "links": lambda: rng.choice(PHOTO_LINKS),
+                "pins": lambda: rng.choice(_photo_pins(pid)),
+            }[f]()
+        if rng.random() < 0.05:
+            d[rng.choice(["file", "size", "markers", "extra"])] = "x"
+        return d
+    if edit == "remove_photo":
+        return {"photo": pid}
+    if edit == "order_photos":
+        order = rng.sample(ids, len(ids))
+        return {"order": rng.choice([order, order, order[:-1], [*order, "x"], [*order[1:], *order[:1]], order and [*order[:-1], order[0]]])}
+    if edit == "add_photo":
+        new = rng.choice([f"photo_new{n}", f"photo_new{n}", pid, "home"])
+        size = rng.choice([[800, 600], [2560, 1380]])
+        return {
+            "name": rng.choice(PHOTO_NAMES[:12] + ["New Photo"] * 12), "area": rng.choice([*(a.id for a in data.areas)] * 4 + ["nowhere", ""]),
+            "photo": new, "file": rng.choice([f"{new}-abcdef01.jpg"] * 5 + ["x.jpg"]), "size": size,
+            "crop": rng.choice([[0, 0, 0, 0], [10, 10, 400, 216], [0, 0, *size], [0, 0, 900, 600], None]),
+        }
+    if edit == "set_tile_photo":
+        area = rng.choice([a.id for a in data.areas]) if rng.random() < 0.9 else "nowhere"
+        d = {"area": area, "layout": rng.choice(["5x2", "6x3"]), "slot": _slot(rng), "kind": "photo", "photo": pid}
+        if rng.random() < 0.1:
+            del d["photo"]
+        return d
+    return _edit_args(rng, data, edit)
+
+
+def _photo_case(data: RoomTilesData, home: dict, edit: str, args: dict, lang: str) -> dict:
+    before = data.as_dict()
+    real = edit if edit != "set_tile_photo" else "set_tile"
+    done = _run_edit(data, real, args, home, lang)
+    if real == "add_photo" and done.get("error"):
+        # (photos.py PhotoUploadView's reason - the dashboard's words for it)
+        why = "full" if len(data.photos) >= MAX_PHOTOS else "area" if data.area(args["area"]) is None else ""
+        try:
+            ops.check_new_photo(data, args["name"], args["area"])
+        except ModelError:
+            done["why"] = why or "name"
+        else:
+            done["why"] = "refused"
+    if not done.get("error"):
+        out = RoomTilesData.from_dict(data.as_dict())
+        if done["sections"]:
+            out = _after(data, real, args, home, lang)
+        done["photos"] = out.as_dict()["photos"]
+        done["client"] = out.client_dict()["areas"]
+    doc = {k: before[k] for k in ("areas", "catalog", "settings", "maps", "photos")}
+    return {
+        "edit": real, "data": args, "lang": lang, "doc": doc,
+        **({"home": home} if edit == "auto_board" or any(not a.filled for a in data.areas) else {}),
+        **{k: v for k, v in done.items() if k not in doc or v != doc[k]},
+    }
+
+
+def _after(data: RoomTilesData, edit: str, args: dict, home: dict, lang: str) -> RoomTilesData:
+    """The house after the edit (as _run_edit: its fill_shown too)."""
+    work = RoomTilesData.from_dict(data.as_dict())
+    sections, _ = _apply_edit(work, edit, args, home, lang)
+    if SECTION_AREAS in sections:
+        fill_shown(work, _items_of(home), lang=lang)
+    return work
+
+
+PHOTO_EDITS = [
+    "set_photo", "set_photo", "set_photo", "set_photo", "remove_photo", "order_photos", "add_photo", "add_photo",
+    "set_tile_photo", "set_tile_photo", "set_tile", "clear_tile", "move_tile", "move_tile", "auto_board", "set_area",
+]
+
+
+def photo_edit_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for n in range(320):
+        lang = rng.choice(LANGS)
+        data, home = _photo_house(rng, lang)
+        edit = rng.choice(PHOTO_EDITS)
+        cases.append(_photo_case(data, home, edit, _photo_args(rng, data, edit, n), lang))
+    return cases
+
+
+def photo_sweep_cases(rng: random.Random) -> list[dict]:
+    """Each value alone: every name, crop, links, pins; a full house."""
+    cases = []
+    for name in PHOTO_NAMES:
+        data, home = _photo_house(rng, "en", photos=3)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "name": name}, "en"))
+        data, home = _photo_house(rng, "en", photos=3)
+        args = {"name": name, "area": data.areas[0].id, "photo": "photo_new", "file": "photo_new-abcdef01.jpg", "size": [800, 600], "crop": [0, 0, 0, 0]}
+        cases.append(_photo_case(data, home, "add_photo", args, "en"))
+    for crop in PHOTO_CROPS:
+        data, home = _photo_house(rng, "en", photos=2)
+        data.photos[0].size = (800, 600)
+        data.photos[0].crop = (0, 0, 0, 0)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "crop": crop}, "en"))
+    for links in PHOTO_LINKS:
+        data, home = _photo_house(rng, "en", photos=2)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_1", "links": links}, "en"))
+    for i in range(len(_photo_pins("photo_0"))):
+        data, home = _photo_house(rng, "en", photos=2)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_1", "pins": _photo_pins("photo_1")[i]}, "en"))
+    for area in ["nowhere", 5, None, ""]:
+        data, home = _photo_house(rng, "en", photos=2)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "area": area}, "en"))
+    # (an area's last: another area's photo moved in goes to the end)
+    for _ in range(4):
+        data, home = _photo_house(rng, "en", photos=4)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "area": rng.choice(data.areas).id, "name": "Photo 0"}, "en"))
+    # a house with as many photos as there can be
+    data, home = _photo_house(rng, "en", photos=0)
+    for i in range(MAX_PHOTOS):
+        data.photos.append(Photo.from_dict({"id": f"p{i}", "name": f"P{i}", "file": f"p{i}-00000000.jpg", "size": [8, 6], "area": data.areas[0].id}))
+    args = {"name": "One More", "area": data.areas[0].id, "photo": "photo_new", "file": "photo_new-abcdef01.jpg", "size": [800, 600], "crop": None}
+    cases.append(_photo_case(data, home, "add_photo", args, "en"))
+    data.photos.pop()
+    cases.append(_photo_case(data, home, "add_photo", args, "en"))
+    # a new photo's size; a pin label that's False / 0; casefold names; names
+    # already alike (an older house): kept when unchanged; orders as long as the photos
+    for size in [[0, 600], [800, 0], [-8, 6], [8, 6], [True, 6]]:
+        data, home = _photo_house(rng, "en", photos=1)
+        args = {"name": "New", "area": data.areas[0].id, "photo": "photo_new", "file": "photo_new-abcdef01.jpg", "size": size, "crop": None}
+        cases.append(_photo_case(data, home, "add_photo", args, "en"))
+    for label in [False, 0, "", None, 0.5, "False"]:
+        data, home = _photo_house(rng, "en", photos=2)
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_1", "pins": [{"map": "home", "x": 1, "y": 2, "label": label}]}, "en"))
+    for have, name in [("Straße", "STRASSE"), ("STRASSE", "straße"), ("Σίσυφος", "ΣΊΣΥΦΟΣ"), ("Ǆemal", "ǆemal"), ("ﬃ", "FFI")]:
+        data, home = _photo_house(rng, "en", photos=2)
+        data.photos[1].name = have
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "name": name}, "en"))
+        args = {"name": name, "area": data.areas[0].id, "photo": "photo_new", "file": "photo_new-abcdef01.jpg", "size": [8, 6], "crop": None}
+        cases.append(_photo_case(data, home, "add_photo", args, "en"))
+    for name in ["Photo 0", " Photo  0 ", "photo 0", "Other"]:
+        data, home = _photo_house(rng, "en", photos=2)
+        data.photos[1].name = "PHOTO 0"
+        cases.append(_photo_case(data, home, "set_photo", {"photo": "photo_0", "name": name, "crop": [0, 0, 0, 0]}, "en"))
+    for pick in range(4):
+        data, home = _photo_house(rng, "en", photos=3)
+        ids = [p.id for p in data.photos]
+        order = [[ids[0], ids[0], ids[1]], [*ids[:2], "x"], [ids[2], ids[1], ids[0]], [*ids[1:], ids[0]]][pick]
+        cases.append(_photo_case(data, home, "order_photos", {"order": order}, "en"))
+    # a photo removed: other photos' pins on it go, its tiles go with it
+    for _ in range(3):
+        data, home = _photo_house(rng, "en", photos=3)
+        for p in data.photos[1:]:
+            p.pins = [_pin("photo_0", "house")]
+        ops.set_tile(data, data.areas[0].id, "5x2", 4, kind="photo", photo="photo_0")
+        cases.append(_photo_case(data, home, "remove_photo", {"photo": "photo_0"}, "en"))
+    return cases
+
+
+def photo_fill_cases(rng: random.Random) -> list[dict]:
+    """fill_area with the area's photos (a board with only a photo tile isn't empty)."""
+    cases = []
+    for _ in range(60):
+        lang = rng.choice(LANGS)
+        items = board_order([tuple(_item(rng, i)) for i in range(rng.randint(0, 20))])
+        first = ("light.room_lights", "color_light", "Room Lights", True) if rng.random() < 0.4 else None
+        area = Area(id="room", name="Room")
+        area.layout = rng.choice([None, None, "5x2", "6x3"])
+        other = Area(id="other", name="Other")
+        data = RoomTilesData(areas=[area, other])
+        for i in range(rng.choice([0, 1, 1, 2])):
+            data.photos.append(Photo.from_dict({"id": f"photo_{i}", "name": f"P{i}", "file": f"photo_{i}-00000000.jpg", "size": [8, 6], "area": rng.choice(["room", "room", "other"])}))
+        for layout in LAYOUTS:
+            if items and rng.random() < 0.2:
+                area.tiles[layout][rng.randrange(LAYOUTS[layout])] = Tile(kind=items[0][1], entity=items[0][0])
+            if data.photos and rng.random() < 0.25:
+                ops.set_tile(data, rng.choice(["room", "other"]), layout, rng.randrange(LAYOUTS[layout]), kind="photo", photo=data.photos[0].id)
+        area.edited = []
+        before = data.as_dict()
+        sections = fill_area(data, area, first, list(items), lang)
+        after = data.as_dict()
+        cases.append({
+            "doc": {k: before[k] for k in ("areas", "catalog", "settings", "photos")},
+            "first": list(first) if first else None,
+            "items": [list(i) for i in items],
+            "lang": lang,
+            "sections": sorted(sections),
+            "areas": after["areas"],
+            "catalog": after["catalog"],
+            "photos": after["photos"],
+        })
+    return cases
+
+
+def photo_sync_cases(rng: random.Random) -> list[dict]:
+    """Areas gone from the home: their photos go, other photos' tiles and pins there too."""
+    cases = []
+    for _ in range(20):
+        data, _ = _photo_house(rng, "en", photos=rng.randint(1, 4))
+        keep = [a for a in data.areas if rng.random() < 0.5]
+        home = [AreaInfo(a.id, a.name, a.floor) for a in keep]
+        before = data.as_dict()
+        changed, added = sync_area_list(data, home, None, "en")
+        after = data.as_dict()
+        cases.append({
+            "doc": {k: before[k] for k in ("areas", "settings", "maps", "photos")},
+            "home": [[h.id, h.name, h.floor] for h in home],
+            "changed": changed,
+            "areas": after["areas"],
+            "maps": after["maps"],
+            "photos": after["photos"],
+        })
+    return cases
+
+
+def crop_box_cases(rng: random.Random) -> list[list]:
+    cases = []
+    # small pictures, simple fractions: sizes and starts on a half (rounded to even)
+    for _ in range(400):
+        w, h = rng.randint(1, 60), rng.randint(1, 60)
+        crop = [rng.choice([0.0, 0.125, 0.25, 0.5, 0.75, 1.0]) for _ in range(4)]
+        cases.append([w, h, crop, list(crop_box(w, h, tuple(crop)))])
+    for _ in range(150):
+        w, h = rng.choice([(4000, 3000), (3000, 4000), (2560, 1380), (1024, 552), (1, 1), (7, 3000), (3000, 7), (rng.randint(1, 3000), rng.randint(1, 3000))])
+        crop = None if rng.random() < 0.15 else [rng.choice([0.0, 1.0, -0.5, 1.5, rng.random(), round(rng.random(), 3)]) for _ in range(4)]
+        cases.append([w, h, crop, list(crop_box(w, h, tuple(crop) if crop else None))])
+    return cases
+
+
+def photo_client_cases(rng: random.Random) -> list[dict]:
+    """model.py client_dict: each photo tile on its board where the board's own slot is empty."""
+    cases = []
+    for _ in range(25):
+        data, _ = _photo_house(rng, "en", photos=rng.randint(1, 3))
+        for p in data.photos:
+            for t in p.tiles:
+                if rng.random() < 0.3:
+                    # (a board changed by an older Room Tiles: something in the photo tile's slot)
+                    data.area(t.area).tiles[t.layout][t.slot] = Tile(kind="map")
+        d = data.as_dict()
+        cases.append({"doc": {k: d[k] for k in ("areas", "photos")}, "areas": data.client_dict()["areas"]})
+    return cases
+
+
+def build_photos() -> dict:
+    return {
+        "_about": "Generated by tests/test_house_vectors.py from ops.py, model.py, defaults.py, photos.py - do not edit; regenerate (UPDATE_VECTORS=1).",
+        "max_photos": MAX_PHOTOS,
+        "edits": photo_edit_cases(random.Random(20261220)) + photo_sweep_cases(random.Random(20261221)),
+        "fill": photo_fill_cases(random.Random(20261222)),
+        "sync": photo_sync_cases(random.Random(20261223)),
+        "client": photo_client_cases(random.Random(20261224)),
+        "crop_box": crop_box_cases(random.Random(20261225)),
+    }
+
+
+def test_shared_photo_cases_are_up_to_date():
+    want = build_photos()
+    if os.environ.get("UPDATE_VECTORS"):
+        PHOTO_FILE.write_text(_dump(want), encoding="utf-8")
+    assert PHOTO_FILE.exists(), "no shared photo cases yet: UPDATE_VECTORS=1"
+    have = json.loads(PHOTO_FILE.read_text(encoding="utf-8"))
+    assert have == json.loads(json.dumps(want)), "photo rules changed: regenerate the shared cases (UPDATE_VECTORS=1) and check the TS twins"
 
 
 def build() -> dict:

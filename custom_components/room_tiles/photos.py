@@ -81,6 +81,9 @@ FILE_URL = "/api/room_tiles/photo/{file}"
 # ---- the pictures (executor: never on the event loop) ----------------------------
 
 
+# MIRRORED: frontend/src/core/pictures.ts cropBox (and the sizes above) - a
+# change here must be made there too (tests/vectors/house_photos.json checks
+# crop_box).
 def crop_box(w: int, h: int, crop: tuple[float, float, float, float] | None) -> tuple[int, int, int, int]:
     """The frame chosen (x, y, width, height as fractions of the upright
     picture; None: the largest centered one) as a pixel box (left, top,
@@ -191,8 +194,8 @@ def view_box(
     shape (width, height) shows: the frame, widened on its short side to the
     screen's shape with the picture around it (centered on the frame, moved
     to stay inside the picture). Where the picture is too small for that,
-    the frame is trimmed evenly instead. MIRRORED in frontend/src/photos.ts
-    viewBox."""
+    the frame is trimmed evenly instead. MIRRORED in
+    frontend/src/core/pictures.ts viewBox."""
     w, h = size
     fx, fy, fw, fh = frame
     want = shape[0] / shape[1]
@@ -338,6 +341,7 @@ class PhotoUploadView(HomeAssistantView):
         # refused before the work - each with its reason for the dashboard's
         # words: "full" (MAX_PHOTOS already), "area" (no such area now),
         # "name" (empty, too long, another photo's)
+        # (MIRRORED: frontend/src/core/house.ts photoRefusal)
         from .const import MAX_PHOTOS
 
         why = "full" if len(store.data.photos) >= MAX_PHOTOS else "area" if store.data.area(q.get("area", "")) is None else ""

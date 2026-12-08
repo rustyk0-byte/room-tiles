@@ -19,6 +19,7 @@ import { startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
 import { fileStore, type MiniFs } from "../../frontend/src/data/local-shared";
+import type { PhotoFiles } from "../../frontend/src/data/local-photos";
 import { APP_LINK, CLIENT_ID } from "./ids";
 
 declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
@@ -91,6 +92,39 @@ const FILES: MiniFs = {
 const houseFile = (kind: string, id: string) =>
   `houses/${kind}-${[...id].map((c) => (/[A-Za-z0-9_-]/.test(c) ? c : `.${c.codePointAt(0)!.toString(16)}.`)).join("")}.json`;
 
+/** A house's photos' pictures: a folder beside its file. Shown (and read
+ *  back) from the file itself - the WebView serves the app's files. */
+function photoFolder(dir: string): PhotoFiles {
+  const at = (name: string) => ({ path: `${dir}/${name}`, directory: Directory.Data });
+  const url = async (name: string) => Capacitor.convertFileSrc((await Filesystem.getUri(at(name))).uri);
+  return {
+    url,
+    async read(name) {
+      try {
+        const res = await fetch(await url(name));
+        return res.ok ? await res.blob() : null;
+      } catch {
+        return null;
+      }
+    },
+    async write(name, data) {
+      const b64 = await new Promise<string>((ok, fail) => {
+        const r = new FileReader();
+        r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+        r.onerror = () => fail(r.error);
+        r.readAsDataURL(data);
+      });
+      await Filesystem.writeFile({ ...at(name), data: b64, recursive: true });
+    },
+    remove: (name) => Filesystem.deleteFile(at(name)).catch(() => {}),
+    list: () => Filesystem.readdir({ path: dir, directory: Directory.Data }).then((r) => r.files.filter((f) => f.type === "file").map((f) => f.name), () => []),
+  };
+}
+const houseStore = (kind: string, id: string) => {
+  const file = houseFile(kind, id);
+  return fileStore(FILES, file, photoFolder(file.replace(/\.json$/, ".photos")));
+};
+
 // Google Home only where it works: a build made with Google's SDK (it has
 // the plugin - app/android/app/build.gradle), on a device whose Google Play
 // services has the Home APIs (not Android Go edition)
@@ -105,7 +139,7 @@ void google().then((hasGoogle) => startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
-    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => fileStore(FILES, houseFile("google", id))) } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id)) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

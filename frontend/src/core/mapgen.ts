@@ -11,7 +11,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Area } from "../types";
-import { MAX_MAPS, mapFrom } from "./model";
+import { MAX_MAPS, mapFrom, pyRound } from "./model";
 import { byCodePoint } from "./boards";
 
 type Json = Record<string, any>;
@@ -76,11 +76,6 @@ export function outdoorKind(name: string): string | null {
   return null;
 }
 
-/** Python's round(x): halves to even */
-function pyRound(x: number): number {
-  const r = Math.round(x);
-  return r - x === 0.5 && r % 2 !== 0 ? r - 1 : r;
-}
 /** Python's round(x, 1) (halves to even on the exact value) */
 function pyRound1(x: number): number {
   const t = x * 10;

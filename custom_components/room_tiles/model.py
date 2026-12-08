@@ -467,6 +467,8 @@ class Map:
         return next((z for z in self.zones if z.area == area_id), None)
 
 
+# MIRRORED: frontend/src/core/model.ts markerFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_photos.json checks both).
 @dataclass
 class Marker:
     """One placement of an entity on a map layer. An entity may have any
@@ -514,6 +516,8 @@ class Marker:
 PHOTO_FILE = re.compile(r"^[a-z0-9_]+-[0-9a-f]{8}\.jpg$")  # (photos.py names them)
 
 
+# MIRRORED: frontend/src/core/model.ts photoFrom (its pins) - a change here must be made
+# there too (tests/vectors/house_photos.json checks both).
 @dataclass
 class PhotoPin:
     """A link to the photo on a map or on another photo (`map`: that map's
@@ -542,6 +546,8 @@ class PhotoPin:
         return {"map": self.map, "x": self.x, "y": self.y, "layer": self.layer, "label": self.label}
 
 
+# MIRRORED: frontend/src/core/model.ts photoFrom (its tiles) - a change here must be made
+# there too (tests/vectors/house_photos.json checks both).
 @dataclass
 class PhotoTile:
     """A tile that opens the photo: its place on an area's board. Kept here,
@@ -569,6 +575,8 @@ class PhotoTile:
         return (self.area, self.layout, self.slot) == (area, layout, slot)
 
 
+# MIRRORED: frontend/src/core/model.ts photoFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_photos.json checks both).
 @dataclass
 class Photo:
     """A photo of a room, with markers on what's in it (a lamp's marker on
@@ -1204,6 +1212,8 @@ class RoomTilesData:
         if len(places) != len(set(places)):
             raise ModelError("two photo tiles in one slot")
 
+    # MIRRORED: frontend/src/core/house.ts clientDoc - a change here must be made there
+    # too (tests/vectors/house_photos.json checks both).
     def client_dict(self) -> dict[str, Any]:
         """The document as the dashboard gets it: each photo tile on its
         board (KIND_PHOTO, where the board's own slot is empty)."""

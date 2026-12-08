@@ -378,9 +378,9 @@ def place_photo(data: RoomTilesData, area: Area, layout: str, first: Item | None
 
 
 # MIRRORED: frontend/src/core/house.ts fillBoard - a change here must be made
-# there too (tests/vectors/house.json checks both; photos: not in house.ts
-# yet). Who uses each side: Home Assistant - this integration; the app's
-# Google Home - house.ts.
+# there too (tests/vectors/house.json and house_photos.json check both). Who
+# uses each side: Home Assistant - this integration; the app's Google Home -
+# house.ts.
 def fill_board(data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item], lang: str | None = None) -> set[str]:
     """Make `layout` the area's automatic board (its photo tiles go; the
     first photo's tile comes - place_photo); the changed sections. `lang`:
@@ -571,10 +571,9 @@ def fill_shown(
 
 
 # MIRRORED: frontend/src/core/house.ts fillArea - a change here must be made
-# there too (tests/vectors/house.json checks both; photos: not in house.ts yet
-# - it comes with Google homes' photos). Who uses each side: Home Assistant -
-# this integration; the app's Google Home - house.ts. (Apple Home: house.ts
-# too, once it comes.)
+# there too (tests/vectors/house.json and house_photos.json check both). Who
+# uses each side: Home Assistant - this integration; the app's Google Home -
+# house.ts. (Apple Home: house.ts too, once it comes.)
 def fill_area(data: RoomTilesData, area: Area, first: Item | None, items: list[Item], lang: str | None = None) -> set[str]:
     """An area's default tiles, once (`first`, `items`: what can be its tiles -
     _area_items): each still-empty board gets the automatic one, what's placed

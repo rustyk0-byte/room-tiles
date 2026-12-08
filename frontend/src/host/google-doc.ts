@@ -3,11 +3,12 @@
 // (core/house.ts, core/boards.ts, core/kinds.ts, core/short-name.ts - each a
 // MIRRORED twin of the Python, checked against the same cases) as the home
 // changes: rooms added / renamed / removed, a shown room's automatic boards
-// once, new devices into the tile list. Not yet (porting plan G4): maps,
-// photos, the other edits.
+// once, new devices into the tile list, a new room's square on the maps.
+// Not yet (porting plan G4): appliance, pool and robot profiles.
 
 import { lightsByArea, resolve, resolveAll } from "../core/area-lights";
 import { syncMaps } from "../core/mapgen";
+import { MAX_PHOTOS } from "../core/model";
 import { areaOrder, boardOrder, tileItem, type Item } from "../core/boards";
 import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type HouseHome } from "../core/house";
 import type { SharedDoc } from "../data/shared-data";
@@ -111,5 +112,5 @@ export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
 /** What the home works out from the house (the integration's feed beside the
  *  shared data): each area's lights button. */
 export function homeView(house: SharedDoc, hass: HomeAssistant): Partial<RoomTilesDoc> {
-  return { area_lights: resolveAll(hass, house.areas) };
+  return { area_lights: resolveAll(hass, house.areas), max_photos: MAX_PHOTOS };
 }

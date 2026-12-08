@@ -5,14 +5,15 @@
 //
 // MIRRORED: custom_components/room_tiles/ sync.py sync_area_list, defaults.py
 // fill_area + catalog_new_items, ops.py (the edits: boards, catalog, areas,
-// short names, maps and markers) + services.py schemas - a change on one side
-// must be made on the other too (tests/vectors/house.json and house_maps.json,
-// written from the Python, check both).
+// short names, maps and markers, photos) + services.py schemas, model.py
+// client_dict - a change on one side must be made on the other too
+// (tests/vectors/house.json, house_maps.json and house_photos.json, written
+// from the Python, check them all).
 import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
 import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
 import { addBackup, dropMapBackups, ofMap, same, snapshot, summary, utcStamp, type HouseSide } from "./map-backups";
-import { HouseError, MAX_LAYERS, MAX_MAPS, PHOTO_LAYERS, mapFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
+import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, mapFrom, photoFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
 /** The part of the house these rules work on. */
@@ -136,20 +137,22 @@ export function catalogAdd(
 }
 
 /** An area's default tiles, once (`first`, `items`: what can be its tiles):
- *  each still-empty board gets the automatic one, what's placed joins the
- *  catalog; the changed sections. (Photos: not here yet - the Python's
- *  photo tile comes with the apps' photos.) */
+ *  each still-empty board gets the automatic one (with the area's first
+ *  photo's tile), what's placed joins the catalog; the changed sections. */
 export function fillArea(house: House, area: Area, first: Item | null, items: Item[], lang: string): Set<string> {
   const sections = new Set(["areas"]);
   const placed = new Map<string, Item>();
+  const photo = Boolean(house.photos?.some((p) => p.area === area.id)); // (an area shown again may have photos)
   for (const layout of LAYOUT_LIST) {
-    if (area.tiles[layout].every((t) => !t || t.kind === "blank")) {
-      area.tiles[layout] = defaultBoard(first, items, LAYOUTS[layout]);
-      for (const it of boardItems(first, items, LAYOUTS[layout])) placed.set(it[0], it);
+    const photoTile = (house.photos ?? []).some((p) => p.tiles.some((t) => t.area === area.id && t.layout === layout));
+    if (area.tiles[layout].every((t) => !t || t.kind === "blank") && !photoTile) {
+      area.tiles[layout] = defaultBoard(first, items, LAYOUTS[layout], photo);
+      for (const it of boardItems(first, items, LAYOUTS[layout], photo)) placed.set(it[0], it);
+      for (const s of placePhoto(house, area, layout, first, items)) sections.add(s);
     }
   }
   // it starts on 6x3 when 5x2 can't hold all of it
-  if (placed.size && area.layout == null) area.layout = startLayout(first, items);
+  if (placed.size && area.layout == null) area.layout = startLayout(first, items, photo);
   for (const [eid, kind, name] of placed.values()) for (const s of catalogAdd(house, eid, kind, name, null, false, lang)[0]) sections.add(s);
   area.filled = true;
   return sections;
@@ -301,11 +304,19 @@ function tile(kind: string, entity?: string | null, name?: string | null): Tile 
   return { kind: kind as TileKind, ...(entity ? { entity } : {}), ...(name ? { name } : {}) } as Tile;
 }
 
-/** ops.py set_tile (photo tiles: not here yet). */
-function setTile(house: House, areaId: string, layout: Layout, slot: number, entity?: string, kind?: string, name?: string): string[] {
+/** ops.py set_tile: a photo's tile is kept in the photo (the board's slot left empty). */
+function setTile(house: House, areaId: string, layout: Layout, slot: number, entity?: string, kind?: string, name?: string, photo?: string): string[] {
   const [area, g] = grid(house, areaId, layout);
   slotOf(g, slot);
-  if (kind === "photo") throw new HouseUnsupported("photo tiles: not in this home yet");
+  if (kind === "photo") {
+    const p = photoOf(house, photo || "");
+    if (!p) throw new HouseError(`no photo '${photo}'`);
+    dropPhotoTiles(house, areaId, layout, slot);
+    g[slot] = null;
+    p.tiles.push({ area: areaId, layout, slot });
+    edited(area, layout);
+    return ["areas", "photos"];
+  }
   const dropped = dropPhotoTiles(house, areaId, layout, slot);
   if (kind !== undefined && !TILE_KINDS.includes(kind)) throw new HouseError(`unknown tile kind '${kind}'`);
   const nm = name ? name.split(/\s+/).filter(Boolean).join(" ") || null : null;
@@ -591,6 +602,80 @@ const MARKER_ITEM: Check = (v) =>
   schema(v as Json, { entity: vEntity, x: vCoord, y: vCoord }, { id: vStr, layer: vStr, show_name: vBool }, true);
 const PHOTO_LINK_ITEM: Check = (v) => schema(v as Json, { photo: vStr, x: vCoord, y: vCoord }, { layer: vStr, label: vStr }, true);
 
+// ---- photos (ops.py; a new photo comes with its picture: SharedData.addPhoto) ----
+
+/** Python's str.casefold() (near enough: "ß" -> "ss", final sigma...) */
+const casefold = (s: string) => s.toUpperCase().toLowerCase();
+
+// MIRRORED: ops.py check_photo_name - a new or changed photo name, tidied: 1
+// to MAX_SHORT_NAME characters, no other photo's (any case)
+export function checkPhotoName(house: House, name: unknown, photoId?: string): string {
+  const n = tidy(strOr(name));
+  if (!n) invalid("a photo needs a name");
+  if ([...n].length > MAX_SHORT_NAME) invalid(`a photo name is at most ${MAX_SHORT_NAME} characters`);
+  const k = casefold(n);
+  if ((house.photos ?? []).some((p) => p.id !== photoId && casefold(p.name) === k)) invalid(`another photo is called '${n}'`);
+  return n;
+}
+
+// MIRRORED: ops.py check_new_photo - refused before the picture is processed
+function checkNewPhoto(house: House, name: unknown, area: unknown): void {
+  checkPhotoName(house, name);
+  if ((house.photos?.length ?? 0) >= MAX_PHOTOS) invalid(`at most ${MAX_PHOTOS} photos`);
+  if (!area || !house.areas.some((a) => a.id === area)) invalid(`no area '${String(area)}'`);
+}
+
+// MIRRORED: photos.py PhotoUploadView - why a new photo is refused before its
+// picture is processed: "full" (MAX_PHOTOS already), "area" (no such area),
+// "name" (empty, too long, another photo's); "": it isn't
+export function photoRefusal(house: House, name: unknown, area: unknown): string {
+  const why = (house.photos?.length ?? 0) >= MAX_PHOTOS ? "full" : !house.areas.some((a) => a.id === area) ? "area" : "";
+  try {
+    checkNewPhoto(house, name, area);
+    return "";
+  } catch (e) {
+    if (e instanceof HouseError) return why || "name";
+    throw e;
+  }
+}
+
+// MIRRORED: ops.py add_photo - a new photo (its picture already kept as
+// `file`; `crop` its frame, none: the whole picture), the last of its area's
+export function addPhoto(
+  house: House,
+  p: { id: string; name: unknown; file: string; size: readonly (number | boolean)[]; area: unknown; crop?: readonly number[] | null },
+): string[] {
+  checkNewPhoto(house, p.name, p.area);
+  if (viewOf(house, p.id)) invalid(`'${p.id}' already exists`);
+  const size = p.size.map((v) => Math.trunc(Number(v))); // (Python's int())
+  const photo = photoFrom({ id: p.id, name: p.name, file: p.file, size, area: p.area, crop: p.crop ? [...p.crop] : [0, 0, 0, 0] });
+  (house.photos ??= []).push(photo as Photo);
+  return ["photos"];
+}
+type Photo = NonNullable<House["photos"]>[number];
+
+// what set_photo may change; id / file / size / markers are not part of it (ops.py PHOTO_FIELDS)
+const PHOTO_FIELDS = ["name", "area", "crop", "links", "pins"];
+
+/** model.py client_dict: the house as the dashboard gets it - each photo tile
+ *  on its board, where the board's own slot is empty. (`doc` isn't changed.) */
+export function clientDoc<T extends Pick<House, "areas" | "photos">>(doc: T): T {
+  if (!doc.photos?.some((p) => p.tiles.length)) return doc;
+  const areas = new Map(doc.areas.map((a) => [a.id, { ...a, tiles: { ...a.tiles } }]));
+  for (const p of doc.photos) {
+    for (const t of p.tiles) {
+      const a = areas.get(t.area);
+      const g = a?.tiles[t.layout as Layout];
+      if (a && g && t.slot < g.length && g[t.slot] === null) {
+        const copy = [...g];
+        copy[t.slot] = { kind: "photo", photo: p.id };
+        a.tiles[t.layout as Layout] = copy;
+      }
+    }
+  }
+  return { ...doc, areas: doc.areas.map((a) => areas.get(a.id) as Area) };
+}
+
 /** The edits a stored house carries out itself, by their services.py name:
  *  the edit's data as the dashboard sends it (checked as the service's
  *  schema checks it) -> what changed. HouseError: refused (nothing changes);
@@ -676,7 +761,7 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
       { area: vStr, layout: vLayout, slot: vSlot },
       { entity: vEntity, kind: vIn([...TILE_KINDS, "photo"]), name: vStr, photo: vStr },
     );
-    return { sections: sorted(setTile(house, d.area, d.layout, d.slot, d.entity, d.kind, d.name)) };
+    return { sections: sorted(setTile(house, d.area, d.layout, d.slot, d.entity, d.kind, d.name, d.photo)) };
   },
   clear_tile(house, data) {
     const d = schema<{ area: string; layout: Layout; slot: number }>(data, { area: vStr, layout: vLayout, slot: vSlot });
@@ -886,6 +971,41 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     }
     for (const mid of redone) addBackup(side, before.get(mid)!);
     return { sections: sorted(out), side: redone.length > 0, answer: { maps: redone.map((mid) => ({ map: mid, backup: before.get(mid)!.id })), new: added } };
+  },
+  // a photo's name, area (it becomes that area's last), crop (x, y, width,
+  // height in the picture's pixels), links or pins
+  set_photo(house, data) {
+    const d = schema<Json>(data, { photo: vStr }, Object.fromEntries(PHOTO_FIELDS.map((f) => [f, vAny])));
+    const photo = photoOf(house, d.photo);
+    if (!photo) invalid(`no photo '${d.photo}'`);
+    const fields: Json = { ...d };
+    delete fields.photo;
+    if ("name" in fields && tidy(strOr(fields.name)) !== photo!.name) fields.name = checkPhotoName(house, fields.name, d.photo);
+    const fresh = photoFrom({ ...photo, ...fields }) as Photo;
+    const photos = house.photos!;
+    const i = photos.indexOf(photo!);
+    if (fresh.area !== photo!.area) photos.splice(i, 1), photos.push(fresh);
+    else photos[i] = fresh;
+    return { sections: ["photos"] };
+  },
+  // a photo with its markers, tiles and the links to it (other photos' on it
+  // too) - its picture goes once the house no longer has it
+  remove_photo(house, data) {
+    const d = schema<{ photo: string }>(data, { photo: vStr });
+    if (!photoOf(house, d.photo)) invalid(`no photo '${d.photo}'`);
+    house.photos = house.photos!.filter((p) => p.id !== d.photo);
+    for (const p of house.photos) p.pins = p.pins.filter((pin) => pin.map !== d.photo);
+    return { sections: ["photos"] };
+  },
+  // the photos in this order (an area's are swiped through in it): every photo once
+  order_photos(house, data) {
+    const d = schema<{ order: string[] }>(data, { order: vListOf(vStr) });
+    const photos = house.photos ?? [];
+    const key = (ids: string[]) => JSON.stringify([...ids].sort());
+    if (key(d.order) !== key(photos.map((p) => p.id))) invalid("the order must list every photo exactly once");
+    const byId = new Map(photos.map((p) => [p.id, p]));
+    house.photos = d.order.map((id) => byId.get(id) as Photo);
+    return { sections: ["photos"] };
   },
 };
 

@@ -1,11 +1,13 @@
 // The house's model checks for the apps' own houses (Google Home; Apple Home
-// once it comes): a map as the integration reads it (model.py Map.from_dict:
-// tidied numbers, defaults, refusals) and the whole house's cross-checks
-// (RoomTilesData.validate) - run after every edit, as Home Assistant does.
+// once it comes): a map or a photo as the integration reads it (model.py
+// Map.from_dict, Photo.from_dict: tidied numbers, defaults, refusals) and the
+// whole house's cross-checks (RoomTilesData.validate) - run after every
+// edit, as Home Assistant does.
 //
 // MIRRORED: custom_components/room_tiles/model.py (Map, Zone, Shape, Link,
-// Layer, Marker from_dict / as_dict; RoomTilesData.validate) - a change on one
-// side must be made on the other too (tests/vectors/house.json checks both).
+// Layer, Marker, PhotoPin, PhotoTile, Photo from_dict / as_dict;
+// RoomTilesData.validate) - a change on one side must be made on the other
+// too (tests/vectors/house_maps.json and house_photos.json check both).
 // Python's own coercions are copied where they matter: float() of a number,
 // a numeric text or a bool; bool() of anything (truthiness).
 
@@ -23,6 +25,7 @@ export const MAX_LAYERS = 6; // (const.py)
 export const SHAPE_STYLES = ["floor", "water", "grass", "deck", "paving"]; // (const.py)
 export const LAYER_HOUSE = "house"; // (model.py)
 export const LAYOUT_SLOTS: Record<string, number> = { "5x2": 10, "6x3": 18 }; // (const.py LAYOUTS)
+export const MAX_PHOTOS = 200; // (const.py)
 
 /** Python's truthiness (bool(v)). */
 export function pyBool(v: unknown): boolean {
@@ -44,6 +47,12 @@ export function pyFloat(v: unknown): number | null {
   return null;
 }
 
+/** Python's round(x): halves to even */
+export function pyRound(x: number): number {
+  const r = Math.round(x);
+  return r - x === 0.5 && r % 2 !== 0 ? r - 1 : r;
+}
+
 /** model.py _num: a number that is one (never NaN / infinity). */
 export function num(v: unknown): number {
   const f = pyFloat(v);
@@ -57,6 +66,13 @@ function req(d: Record<string, any>, key: string): string {
   if (!Object.hasOwn(d, key)) return err(`missing '${key}'`);
   const v = d[key];
   return typeof v === "string" ? v : err(`'${key}' has the wrong type`);
+}
+
+/** model.py _num(_req(d, key, (int, float))): a number (a bool is one in Python) */
+function reqNum(d: Record<string, any>, key: string): number {
+  if (!Object.hasOwn(d, key)) return err(`missing '${key}'`);
+  const v = d[key];
+  return typeof v === "number" || typeof v === "boolean" ? num(v) : err(`'${key}' has the wrong type`);
 }
 
 const get = (d: Record<string, any>, key: string, dflt?: unknown) => (Object.hasOwn(d, key) ? d[key] : dflt);
@@ -118,7 +134,7 @@ export function pyStr(v: unknown): string {
   return err("a label must be text");
 }
 
-function linkFrom(d: Record<string, any>): Record<string, any> {
+export function linkFrom(d: Record<string, any>): Record<string, any> {
   return { to: req(d, "to"), at: pt(get(d, "at")), label: pyStr(get(d, "label", "")) };
 }
 
@@ -166,6 +182,72 @@ export function mapFrom(d: Record<string, any>, main: string): Record<string, an
     links: objs(get(d, "links"), "link").map(linkFrom),
     layers,
   };
+}
+
+// ---- photos (model.py Marker, PhotoPin, PhotoTile, Photo) ----------------------
+
+/** Python's str(d.get(key) or dflt) */
+const strOr = (d: Record<string, any>, key: string, dflt: string) => (pyBool(get(d, key)) ? pyStr(d[key]) : dflt);
+
+/** model.py Marker.from_dict + as_dict */
+export function markerFrom(d: Record<string, any>): Record<string, any> {
+  return {
+    id: req(d, "id"),
+    map: req(d, "map"),
+    entity: req(d, "entity"),
+    x: reqNum(d, "x"),
+    y: reqNum(d, "y"),
+    layer: strOr(d, "layer", LAYER_HOUSE),
+    show_name: pyBool(get(d, "show_name", false)),
+  };
+}
+
+/** `for x in d.get(key) or []` over dictionaries (anything else - a text, a
+ *  dictionary's keys: Python fails on it) */
+function items(d: Record<string, any>, key: string): Record<string, any>[] {
+  const v = get(d, key);
+  if (!pyBool(v)) return [];
+  const list = Array.isArray(v) ? v : err(`${key} must be a list`);
+  return list.map((x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, any>) : err(`a ${key} entry must be a dictionary`)));
+}
+
+const PHOTO_FILE = /^[a-z0-9_]+-[0-9a-f]{8}\.jpg$/; // (photos.py names them)
+const isInt = (v: unknown) => Number.isInteger(v) || typeof v === "boolean"; // (Python: a bool is an int)
+
+/** model.py Photo.from_dict + as_dict: a photo as kept, or HouseError. */
+export function photoFrom(d: Record<string, any>): Record<string, any> {
+  const pid = req(d, "id");
+  const file = req(d, "file");
+  if (!PHOTO_FILE.test(file)) err(`photo '${pid}' has a bad file name`);
+  const size = get(d, "size");
+  if (!(Array.isArray(size) && size.length === 2 && size.every((v) => isInt(v) && v > 0))) err(`photo '${pid}' needs a size [width, height]`);
+  const crop = pyBool(get(d, "crop")) ? d.crop : [0, 0, 0, 0];
+  if (
+    !(
+      Array.isArray(crop) &&
+      crop.length === 4 &&
+      crop.every((v) => Number.isInteger(v) && v >= 0) &&
+      crop[0] + crop[2] <= size[0] &&
+      crop[1] + crop[3] <= size[1] &&
+      crop[2] > 0 === crop[3] > 0
+    )
+  )
+    err(`photo '${pid}' has a crop outside its picture`);
+  const name = req(d, "name").split(/\s+/).filter(Boolean).join(" ");
+  if (!name) err("a photo needs a name");
+  const markers = items(d, "markers").map((m) => markerFrom({ ...m, map: pid, layer: LAYER_HOUSE }));
+  const links = items(d, "links").map(linkFrom);
+  const pins = items(d, "pins").map((p) => ({ map: req(p, "map"), x: reqNum(p, "x"), y: reqNum(p, "y"), layer: strOr(p, "layer", LAYER_HOUSE), label: strOr(p, "label", "") }));
+  const tiles = items(d, "tiles").map((t) => {
+    const layout = req(t, "layout");
+    if (!Object.hasOwn(LAYOUT_SLOTS, layout)) err(`unknown layout '${layout}'`);
+    if (!Object.hasOwn(t, "slot") || !isInt(t.slot)) err("a tile slot must be a number");
+    if (t.slot < 0) err("a tile slot can't be negative");
+    return { area: req(t, "area"), layout, slot: t.slot };
+  });
+  // (crop: the frame - none set: the whole picture)
+  const frame = crop[2] && crop[3] ? [...crop] : [0, 0, size[0], size[1]];
+  return { id: pid, name, file, size: [size[0], size[1]], area: req(d, "area"), crop: frame, markers, links, pins, tiles };
 }
 
 // ---- the whole house (model.py RoomTilesData.validate) -------------------------

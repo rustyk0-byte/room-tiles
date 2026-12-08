@@ -62,7 +62,7 @@ def _slot(grid: list[Tile], slot: int) -> int:
     return slot
 
 
-# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_tile (photo tiles: not in house.ts yet) - a change here must be made there
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_tile - a change here must be made there
 # too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
 # this integration; the app's Google Home - house.ts.
 def set_tile(
@@ -930,6 +930,9 @@ def order_maps(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
 # ---- photos ---------------------------------------------------------------------
 
 
+# MIRRORED: frontend/src/core/house.ts checkPhotoName - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def check_photo_name(data: RoomTilesData, name: str, photo_id: str | None = None) -> str:
     """A new or changed photo name, tidied: 1 to MAX_SHORT_NAME characters
     (a short name's - it's what tiles show), no other photo's (any case)."""
@@ -943,6 +946,9 @@ def check_photo_name(data: RoomTilesData, name: str, photo_id: str | None = None
     return name
 
 
+# MIRRORED: frontend/src/core/house.ts checkNewPhoto - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def check_new_photo(data: RoomTilesData, name: str, area: str) -> None:
     """Refused before the picture is processed (photos.PhotoUploadView)."""
     check_photo_name(data, name)
@@ -952,6 +958,9 @@ def check_new_photo(data: RoomTilesData, name: str, area: str) -> None:
         raise ModelError(f"no area '{area}'")
 
 
+# MIRRORED: frontend/src/core/house.ts addPhoto - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def add_photo(
     data: RoomTilesData,
     name: str,
@@ -975,9 +984,13 @@ def add_photo(
 
 
 # what set_photo may change; id / file / size / markers are not part of it
+# (MIRRORED: frontend/src/core/house.ts PHOTO_FIELDS)
 PHOTO_FIELDS = ("name", "area", "crop", "links", "pins")
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_photo - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ...]:
     """Change a photo's name, area (it becomes that area's last), crop
     (x, y, width, height in the picture's pixels), links or pins."""
@@ -999,6 +1012,9 @@ def set_photo(data: RoomTilesData, photo_id: str, fields: dict) -> tuple[str, ..
     return (SECTION_PHOTOS,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.remove_photo - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def remove_photo(data: RoomTilesData, photo_id: str) -> tuple[tuple[str, ...], str]:
     """Delete a photo with its markers and the links to it; other photos'
     links on it go too. Returns (sections, its file - the caller deletes it)."""
@@ -1011,6 +1027,9 @@ def remove_photo(data: RoomTilesData, photo_id: str) -> tuple[tuple[str, ...], s
     return (SECTION_PHOTOS,), photo.file
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.order_photos - a change here must be made there
+# too (tests/vectors/house_photos.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def order_photos(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
     """Put the photos in this order - an area's photos are swiped through
     in it; every photo exactly once."""

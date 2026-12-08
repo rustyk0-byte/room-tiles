@@ -144,8 +144,8 @@ describe("a house kept on this device", () => {
     await expect(sd.edit("set_area_lights", { area: "kitchen", entity: "nodot" })).rejects.toMatchObject({ code: "invalid" });
     await expect(sd.edit("no_such" as never, {})).rejects.toMatchObject({ code: "unknown_edit" });
     await expect(sd.edit("move_tile", {})).rejects.toMatchObject({ code: "invalid" });
-    await expect(sd.edit("set_tile", { area: "kitchen", layout: "5x2", slot: 0, kind: "photo", photo: "p" })).rejects.toMatchObject({ code: "unsupported" });
-    await expect(sd.edit("order_photos", { order: [] })).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("set_tile", { area: "kitchen", layout: "5x2", slot: 0, kind: "photo", photo: "p" })).rejects.toMatchObject({ code: "invalid" });
+    await expect(sd.edit("remove_pool", { pool: "p" })).rejects.toMatchObject({ code: "unsupported" });
     expect(docs).toHaveLength(2);
 
     // an edit that changes nothing: not saved, not delivered; its answer comes back

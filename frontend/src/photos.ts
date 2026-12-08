@@ -133,35 +133,7 @@ export function photoUrl(
   return p;
 }
 
-/** The part of the picture (left, top, right, bottom) a screen of this
- *  shape shows: the frame, widened on its short side to the screen's shape
- *  with the picture around it (centered on the frame, moved to stay inside
- *  the picture); where the picture is too small, the frame trimmed evenly.
- *  MIRRORED in photos.py view_box. */
-export function viewBox(
-  size: readonly [number, number],
-  crop: readonly [number, number, number, number],
-  shape: readonly [number, number],
-): [number, number, number, number] {
-  const [w, h] = size;
-  const [fx, fy, fw, fh] = crop[2] && crop[3] ? crop : [0, 0, w, h];
-  const want = shape[0] / shape[1];
-  let vw: number, vh: number;
-  if (fw / fh < want) {
-    // the screen is wider: widen
-    vh = fh;
-    vw = vh * want;
-    if (vw > w) [vw, vh] = [w, w / want];
-  } else {
-    // taller: heighten
-    vw = fw;
-    vh = vw / want;
-    if (vh > h) [vw, vh] = [h * want, h];
-  }
-  const left = Math.min(Math.max(fx + fw / 2 - vw / 2, 0), w - vw);
-  const top = Math.min(Math.max(fy + fh / 2 - vh / 2, 0), h - vh);
-  return [left, top, left + vw, top + vh];
-}
+export { viewBox } from "./core/pictures";
 
 /** A photo as the map view (<rt-map>) takes it, with `photo` set: the
  *  frame as its bounds, the photo's one marker layer, nothing drawn. The
