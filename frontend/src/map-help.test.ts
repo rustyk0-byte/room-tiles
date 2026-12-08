@@ -75,8 +75,8 @@ describe("rt-map-help", () => {
     // a Google home in the app: its own screen, no HA controls, no pool or vacuum
     setHost({ ownScreen: true, features: { appliances: "live", pool: "none", robots: "none", reports: "none" } });
     const google = await tilesHelp();
-    for (const r of ROWS) expect(google).not.toContain(r);
-    expect(google).toContain("Appliance");
+    for (const r of [...ROWS, "Appliance"]) expect(google).not.toContain(r);
+    expect(google).toContain("Scene, script");
     setHost(IN_HA);
   });
 });

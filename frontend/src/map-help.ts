@@ -14,7 +14,8 @@ import { feature, host } from "./host/host";
 
 /** The rows this smart home has (the panel's Help is Home Assistant's: all of
  *  them): no full screen button in an app, no HA Card without HA's controls,
- *  no pool / vacuum / appliance tile where the home has none. */
+ *  no pool / vacuum tile where the home has none, no clearing a finished
+ *  appliance where nothing is remembered. */
 function forHome<T extends string[]>(rows: T[]): T[] {
   const h = host();
   const hidden = new Set<string>([
@@ -22,7 +23,8 @@ function forHome<T extends string[]>(rows: T[]): T[] {
     ...(h.moreInfo ? [] : ["help.tile_controls.ha_card.what"]),
     ...(feature("pool") === "none" ? ["help.tile_controls.pool_spa_heater.what"] : []),
     ...(feature("robots") === "none" ? ["help.tile_controls.robot_vacuum.what"] : []),
-    ...(feature("appliances") === "none" ? ["help.tile_controls.appliance.what"] : []),
+    // (its row is about clearing Done - only where appliances are remembered)
+    ...(feature("appliances") !== "full" ? ["help.tile_controls.appliance.what"] : []),
   ]);
   return rows.filter((r) => !r.some((k) => hidden.has(k)));
 }
