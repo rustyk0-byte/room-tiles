@@ -12,6 +12,8 @@ import { DriveHouse, type DriveToken } from "../data/drive";
 import type { HouseSync, SyncTarget } from "./app";
 import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
+import { FEEDBACK, feedbackPreview, homeSecrets } from "../core/report";
+import manifest from "../../../custom_components/room_tiles/manifest.json";
 import { language } from "../i18n";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
 
@@ -99,6 +101,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       let house: LocalHouse | undefined;
       let homeId = ""; // (which home: homeTag - a copy from another one is told)
       let structure: GoogleHome["structure"] | undefined;
+      let read: GoogleHome | undefined; // (the home as last read: its names for reports)
       let ticker: ReturnType<typeof setInterval> | undefined;
       const onShow = () => document.visibilityState === "visible" && void house?.sync();
       const driveHouse = () => new DriveHouse({ token: drive!, home: homeId, folderName: `Room Tiles - ${structure!.name}` });
@@ -124,6 +127,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         const g = await googleHass(
           // (the house opens with the home: its devices' ids are kept in it)
           bridgeOf(plugin, async (home) => {
+            read = home;
             structure = home.structure;
             homeId = await homeTag(home.structure.id);
             house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: (data) => houseHome(now ?? hass!, language(), data) });
@@ -145,10 +149,32 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
             // Room Tiles' own actions on the home
             async roomTiles(type, data) {
               if (type === "area_lights") return toggleAreaLights(now ?? hass!, view.area_lights?.[String(data.area)] ?? []);
+              if (type === "report_preview") return report(String(data.kind), (data.draft ?? {}) as Record<string, unknown>);
               return undefined;
             },
           },
         );
+        // Send feedback: built here, as HA builds it (core/report.ts) - the
+        // other reports need HA (Host.features reports "none")
+        const report = (kind: string, draft: Record<string, unknown>) => {
+          if (!FEEDBACK.has(kind)) throw new Error(`${kind}: not in a Google home`);
+          const states = (now ?? hass)?.states ?? {};
+          const doc = house && !house.newer ? house.data : undefined;
+          const secrets = homeSecrets({
+            names: [
+              read?.structure.name,
+              ...(read?.rooms ?? []).map((r) => r.name),
+              ...(read?.devices ?? []).map((d) => d.name),
+              ...Object.values(states).map((s) => s.attributes.friendly_name as string | undefined),
+              ...(doc?.areas ?? []).flatMap((a) => [a.name, a.short_name]),
+              ...(doc?.catalog?.entries ?? []).map((e) => e.short_name),
+              ...(doc?.appliances ?? []).map((a) => a.name),
+            ],
+            ids: [read?.structure.id ?? "", ...(read?.rooms ?? []).map((r) => r.id), ...(read?.devices ?? []).map((d) => d.id)].filter((x) => x),
+            entities: Object.keys(states),
+          });
+          return feedbackPreview(kind, draft, secrets, { room_tiles: manifest.version, smart_home: "google_home" });
+        };
         hass = g.hass;
         stopHass = g.stop;
         now ??= hass;

@@ -96,11 +96,14 @@ export class RtReport extends LitElement {
     this._step = "check";
     this._error = "";
     try {
-      this._preview = await this.hass!.connection.sendMessagePromise!<ReportPreview>({
+      const preview = await this.hass!.connection.sendMessagePromise!<ReportPreview | undefined>({
         type: "room_tiles/report_preview",
         kind: this.kind,
         ...(this.draft ? { draft: this.draft } : {}),
       });
+      // (a home that can't build it - nothing back: said, never waited on)
+      if (!preview?.issue) this._error = t("report.failed");
+      else this._preview = preview;
     } catch (err) {
       this._error = String((err as { message?: string })?.message ?? err);
     }

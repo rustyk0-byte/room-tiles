@@ -1,0 +1,1018 @@
+{
+ "scrub": [
+  {
+   "name": "the developer test report",
+   "doc": {
+    "kind": "recording",
+    "device": {
+     "manufacturer": "GE Appliances",
+     "model": "PTD9000SN",
+     "serial_number": "DRY0099887766",
+     "name": "Grandma's Dryer"
+    },
+    "integration": {
+     "domain": "ge_home",
+     "version": "2026.10.1"
+    },
+    "kind_of_device": "dryer",
+    "entity_id": "sensor.grandmas_dryer_status",
+    "recording": [
+     {
+      "t": "2026-11-17T13:00:00+00:00",
+      "role": "status",
+      "state": "idle",
+      "attributes": {
+       "friendly_name": "Grandma's Dryer"
+      }
+     },
+     {
+      "t": "2026-11-17T13:01:30+00:00",
+      "role": "status",
+      "state": "drying",
+      "attributes": {
+       "cycle": "cotton",
+       "wifi_mac": "aa:bb:cc:dd:ee:ff",
+       "host": "192.168.1.40"
+      }
+     },
+     {
+      "t": "2026-11-17T14:02:05+00:00",
+      "role": "status",
+      "state": "done",
+      "attributes": {
+       "finished_at": "2026-11-17T14:02:00+00:00",
+       "owner": "grandma@example.com"
+      }
+     }
+    ],
+    "answers": [
+     {
+      "role": "status",
+      "state": "steam_fresh",
+      "answer": "not_running"
+     }
+    ],
+    "notes": "This is Grandma's dryer in the basement at 12 Main St."
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "recording",
+    "device": {
+     "manufacturer": "GE Appliances",
+     "model": "PTD9000SN"
+    },
+    "integration": {
+     "domain": "ge_home",
+     "version": "2026.10.1"
+    },
+    "kind_of_device": "dryer",
+    "recording": [
+     {
+      "t": 0.0,
+      "role": "status",
+      "state": "idle"
+     },
+     {
+      "t": 90.0,
+      "role": "status",
+      "state": "drying",
+      "attributes": {
+       "cycle": "cotton"
+      }
+     },
+     {
+      "t": 3725.0,
+      "role": "status",
+      "state": "done",
+      "attributes": {
+       "finished_at": "+3720s"
+      }
+     }
+    ],
+    "answers": [
+     {
+      "role": "status",
+      "state": "steam_fresh",
+      "answer": "not_running"
+     }
+    ]
+   },
+   "dropped": [
+    [
+     "device.serial_number",
+     "not something reports send"
+    ],
+    [
+     "device.name",
+     "not something reports send"
+    ],
+    [
+     "entity_id",
+     "not something reports send"
+    ],
+    [
+     "recording[0].attributes.friendly_name",
+     "a name, place, id or time"
+    ],
+    [
+     "recording[1].attributes.wifi_mac",
+     "a name, place, id or time"
+    ],
+    [
+     "recording[1].attributes.host",
+     "a name, place, id or time"
+    ],
+    [
+     "recording[2].attributes.owner",
+     "a name, place, id or time"
+    ],
+    [
+     "notes",
+     "not something reports send"
+    ]
+   ],
+   "summary": [
+    "report.has.device",
+    "report.has.integration",
+    "report.has.answers",
+    "report.has.recording"
+   ]
+  },
+  {
+   "name": "a bug on the dashboard: browser, errors masked",
+   "doc": {
+    "kind": "bug",
+    "description": "Tapping Edith's dryer at 7:15 pm froze it.\nSee 192.168.1.20",
+    "where": "dashboard",
+    "browser": {
+     "name": "chrome",
+     "version": "131",
+     "os": "android",
+     "window": "1280x800"
+    },
+    "errors": [
+     {
+      "ago_s": 12,
+      "message": "TypeError at https://ha.local:8123/x: sensor.edith_dryer_status is null (Edith)",
+      "where": "app.js:3:5123"
+     },
+     {
+      "ago_s": 40,
+      "message": "failed for aa:bb:cc:dd:ee:ff at 2026-11-17 13:00 by bob@example.com",
+      "where": "C:/Users/x/app.js:1"
+     },
+     {
+      "ago_s": "soon",
+      "message": "",
+      "where": "room-tiles-panel.js:1:2"
+     }
+    ],
+    "room_tiles": "0.1.13",
+    "smart_home": "google_home"
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "bug",
+    "description": "Tapping Edith's dryer at 7:15 pm froze it.\nSee 192.168.1.20",
+    "where": "dashboard",
+    "browser": {
+     "name": "chrome",
+     "version": "131",
+     "os": "android",
+     "window": "1280x800"
+    },
+    "errors": [
+     {
+      "ago_s": 12,
+      "message": "TypeError at <url> <entity> is null (<name>)",
+      "where": "app.js:3:5123"
+     },
+     {
+      "ago_s": 40,
+      "message": "failed for <id> at <time> by <email>"
+     },
+     {
+      "where": "room-tiles-panel.js:1:2"
+     }
+    ],
+    "room_tiles": "0.1.13",
+    "smart_home": "google_home"
+   },
+   "dropped": [
+    [
+     "errors[1].where",
+     "not a place in the code"
+    ],
+    [
+     "errors[2].ago_s",
+     "not a number"
+    ],
+    [
+     "errors[2].message",
+     "empty"
+    ]
+   ],
+   "summary": [
+    "report.has.version",
+    "report.has.smart_home",
+    "report.has.description",
+    "report.has.where",
+    "report.has.browser",
+    "report.has.errors"
+   ]
+  },
+  {
+   "name": "an idea from a Google home",
+   "doc": {
+    "kind": "idea",
+    "description": "  Bigger clock please  ",
+    "room_tiles": "0.1.13",
+    "smart_home": "google_home",
+    "secret": "x"
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "idea",
+    "description": "Bigger clock please",
+    "room_tiles": "0.1.13",
+    "smart_home": "google_home"
+   },
+   "dropped": [
+    [
+     "secret",
+     "not something reports send"
+    ]
+   ],
+   "summary": [
+    "report.has.version",
+    "report.has.smart_home",
+    "report.has.description"
+   ]
+  },
+  {
+   "name": "a smart home that isn't one",
+   "doc": {
+    "kind": "question",
+    "smart_home": "home_assistant",
+    "description": "Why?"
+   },
+   "secrets": [],
+   "out": {
+    "kind": "question",
+    "description": "Why?"
+   },
+   "dropped": [
+    [
+     "smart_home",
+     "not one of the choices"
+    ]
+   ],
+   "summary": [
+    "report.has.description"
+   ]
+  },
+  {
+   "name": "a recording: times, attributes, a preset",
+   "doc": {
+    "kind": "recording",
+    "kind_of_device": "washer",
+    "preset": "ge_home_washer",
+    "device": {
+     "manufacturer": "GE Appliances",
+     "model": "GFW850SPN",
+     "name": "x",
+     "sw_version": "1.2.3"
+    },
+    "integration": {
+     "domain": "ge_home",
+     "version": "2026.10.1"
+    },
+    "recording": [
+     {
+      "t": 1763384400,
+      "role": "status",
+      "state": "idle",
+      "attributes": {
+       "cycle": "cotton",
+       "room": "Laundry",
+       "Spin": "x"
+      }
+     },
+     {
+      "t": 1763384490.5,
+      "role": "status",
+      "state": "washing",
+      "attributes": {
+       "temp": 40,
+       "options": [
+        "a",
+        "b"
+       ],
+       "nested": [
+        [
+         1
+        ]
+       ]
+      }
+     },
+     {
+      "t": 1763388000000,
+      "role": "time_left",
+      "state": 35,
+      "attributes": {
+       "at": "2026-11-17T14:00:00Z"
+      }
+     },
+     {
+      "t": "2026-11-17T13:30:00+0000",
+      "role": "room_tiles",
+      "state": "Edith washing"
+     }
+    ],
+    "events": [
+     {
+      "t": 1763384400,
+      "event": "ha_started"
+     },
+     {
+      "t": 1763384500,
+      "event": "nope"
+     }
+    ],
+    "cycle": {
+     "from": "history",
+     "ended": "quiet",
+     "trimmed": 3
+    }
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "recording",
+    "kind_of_device": "washer",
+    "preset": "ge_home_washer",
+    "device": {
+     "manufacturer": "GE Appliances",
+     "model": "GFW850SPN",
+     "sw_version": "1.2.3"
+    },
+    "integration": {
+     "domain": "ge_home",
+     "version": "2026.10.1"
+    },
+    "recording": [
+     {
+      "t": 0.0,
+      "role": "status",
+      "state": "idle",
+      "attributes": {
+       "cycle": "cotton"
+      }
+     },
+     {
+      "t": 90.5,
+      "role": "status",
+      "state": "washing",
+      "attributes": {
+       "temp": 40,
+       "options": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     {
+      "t": 3600.0,
+      "role": "time_left",
+      "state": 35,
+      "attributes": {
+       "at": "+31539600s"
+      }
+     },
+     {
+      "t": 31537800.0,
+      "role": "room_tiles"
+     }
+    ],
+    "events": [
+     {
+      "t": 0.0,
+      "event": "ha_started"
+     },
+     {
+      "t": 100.0
+     }
+    ],
+    "cycle": {
+     "from": "history",
+     "ended": "quiet",
+     "trimmed": 3
+    }
+   },
+   "dropped": [
+    [
+     "device.name",
+     "not something reports send"
+    ],
+    [
+     "recording[0].attributes.room",
+     "a name, place, id or time"
+    ],
+    [
+     "recording[0].attributes.Spin",
+     "a name, place, id or time"
+    ],
+    [
+     "recording[1].attributes.nested",
+     "nested"
+    ],
+    [
+     "recording[3].state",
+     "a name or id from this home"
+    ],
+    [
+     "events[1].event",
+     "not one of the choices"
+    ]
+   ],
+   "summary": [
+    "report.has.device",
+    "report.has.integration",
+    "report.has.recording",
+    "report.has.shown",
+    "report.has.restarts"
+   ]
+  },
+  {
+   "name": "a model report: checklist, outcome, answers",
+   "doc": {
+    "kind": "model",
+    "outcome": "partly",
+    "checklist": {
+     "time_left": "works",
+     "door": "broken",
+     "device_name": "works",
+     "X": "works",
+     "extra": "maybe"
+    },
+    "answers": [
+     {
+      "role": "status",
+      "state": "steam_fresh",
+      "answer": "running"
+     },
+     {
+      "role": "status",
+      "state": "x",
+      "answer": "huh"
+     }
+    ],
+    "states": [
+     {
+      "role": "status",
+      "state": "SN12345678AB",
+      "attributes": {}
+     },
+     {
+      "role": "door",
+      "state": "open"
+     }
+    ],
+    "preset": "not_a_preset",
+    "layout": "shared"
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "model",
+    "outcome": "partly",
+    "checklist": {
+     "time_left": "works",
+     "door": "broken"
+    },
+    "answers": [
+     {
+      "role": "status",
+      "state": "steam_fresh",
+      "answer": "running"
+     },
+     {
+      "role": "status",
+      "state": "x"
+     }
+    ],
+    "states": [
+     {
+      "role": "status"
+     },
+     {
+      "role": "door",
+      "state": "open"
+     }
+    ],
+    "layout": "shared"
+   },
+   "dropped": [
+    [
+     "checklist.device_name",
+     "a name, place, id or time"
+    ],
+    [
+     "checklist.X",
+     "a name, place, id or time"
+    ],
+    [
+     "checklist.extra",
+     "not one of the choices"
+    ],
+    [
+     "answers[1].answer",
+     "not one of the choices"
+    ],
+    [
+     "states[0].state",
+     "a serial number"
+    ],
+    [
+     "preset",
+     "not a preset"
+    ]
+   ],
+   "summary": [
+    "report.has.states",
+    "report.has.answers",
+    "report.has.checklist"
+   ]
+  },
+  {
+   "name": "a panel bug",
+   "doc": {
+    "kind": "bug",
+    "where": "panel",
+    "panel": {
+     "board": "elecrow-p4-10in",
+     "firmware": "0.1.13",
+     "build": "deadbeef",
+     "hand_built": false,
+     "online": true,
+     "reset_reason": "Software reset",
+     "uptime_s": 3600,
+     "restarts_24h": [
+      {
+       "ago_s": 120
+      },
+      {
+       "ago_s": 1763384400
+      }
+     ],
+     "heap_free": 12345,
+     "psram_free": "lots"
+    }
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "bug",
+    "where": "panel",
+    "panel": {
+     "board": "elecrow-p4-10in",
+     "firmware": "0.1.13",
+     "build": "deadbeef",
+     "hand_built": false,
+     "online": true,
+     "reset_reason": "Software reset",
+     "uptime_s": 3600,
+     "restarts_24h": [
+      {
+       "ago_s": 120
+      }
+     ],
+     "heap_free": 12345
+    }
+   },
+   "dropped": [
+    [
+     "panel.restarts_24h[1].ago_s",
+     "not a number"
+    ],
+    [
+     "panel.psram_free",
+     "not a number"
+    ]
+   ],
+   "summary": [
+    "report.has.where",
+    "report.has.panel"
+   ]
+  },
+  {
+   "name": "not a map at all",
+   "doc": {
+    "kind": "bug",
+    "browser": "chrome",
+    "errors": {
+     "a": 1
+    },
+    "states": [
+     1,
+     2
+    ]
+   },
+   "secrets": [],
+   "out": {
+    "kind": "bug",
+    "states": []
+   },
+   "dropped": [
+    [
+     "browser",
+     "not the expected form"
+    ],
+    [
+     "errors",
+     "not the expected form"
+    ],
+    [
+     "states[0]",
+     "not the expected form"
+    ],
+    [
+     "states[1]",
+     "not the expected form"
+    ]
+   ],
+   "summary": []
+  },
+  {
+   "name": "unicode states",
+   "doc": {
+    "kind": "unknown_state",
+    "states": [
+     {
+      "role": "status",
+      "state": "Trocknen läuft",
+      "attributes": {
+       "stufe": "Öko 40°"
+      }
+     }
+    ]
+   },
+   "secrets": [],
+   "out": {
+    "kind": "unknown_state",
+    "states": [
+     {
+      "role": "status",
+      "state": "Trocknen läuft",
+      "attributes": {
+       "stufe": "Öko 40°"
+      }
+     }
+    ]
+   },
+   "dropped": [],
+   "summary": [
+    "report.has.states"
+   ]
+  }
+ ],
+ "warnings": [
+  {
+   "text": "",
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": []
+  },
+  {
+   "text": "Edith's dryer stops at 7:15 pm at 12 Maple Street. Call +1 (555) 123-4567 or mail me@example.com",
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": [
+    {
+     "text": "Edith",
+     "why": "name"
+    },
+    {
+     "text": "7:15 pm",
+     "why": "time"
+    },
+    {
+     "text": "12 Maple Street.",
+     "why": "address"
+    },
+    {
+     "text": "+1 (555) 123-4567",
+     "why": "phone"
+    },
+    {
+     "text": "me@example.com",
+     "why": "email"
+    }
+   ]
+  },
+  {
+   "text": "Version 2026.11.2 broke the kitchen tile; serial A1B2C3D4E5F6G7, see www.example.com",
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": [
+    {
+     "text": "kitchen",
+     "why": "name"
+    },
+    {
+     "text": "A1B2C3D4E5F6G7",
+     "why": "id"
+    },
+    {
+     "text": "www.",
+     "why": "address"
+    }
+   ]
+  },
+  {
+   "text": "Nothing personal here",
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": []
+  },
+  {
+   "text": "Edith edith EDITH",
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": [
+    {
+     "text": "Edith",
+     "why": "name"
+    }
+   ]
+  }
+ ],
+ "words": [
+  {
+   "text": "",
+   "out": []
+  },
+  {
+   "text": "TV",
+   "out": []
+  },
+  {
+   "text": "Jamie's Office",
+   "out": [
+    "jamie",
+    "jamie's office"
+   ]
+  },
+  {
+   "text": "  Living Room Lamp  ",
+   "out": [
+    "living room lamp"
+   ]
+  },
+  {
+   "text": "Edith_Dryer.status",
+   "out": [
+    "edith",
+    "edith_dryer.status"
+   ]
+  },
+  {
+   "text": "Garage (Side) Door",
+   "out": [
+    "garage (side) door",
+    "side"
+   ]
+  },
+  {
+   "text": "Kitchen",
+   "out": [
+    "kitchen"
+   ]
+  }
+ ],
+ "issue": [
+  {
+   "doc": {
+    "kind": "bug",
+    "description": "It froze\n\nwhen I tapped it - and then the whole page stopped answering for a minute or so",
+    "where": "dashboard",
+    "browser": {
+     "name": "chrome",
+     "version": "131"
+    },
+    "errors": [
+     {
+      "ago_s": 12,
+      "message": "boom",
+      "where": "app.js:1:2"
+     }
+    ],
+    "room_tiles": "0.1.13",
+    "smart_home": "google_home"
+   },
+   "kind": "bug",
+   "out": {
+    "title": "Bug: It froze",
+    "body": "**What happened** (in the sender's own words):\n\n> It froze\n>\n> when I tapped it - and then the whole page stopped answering for a minute or so\n\nSent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"bug\",\n  \"where\": \"dashboard\",\n  \"browser\": {\n    \"name\": \"chrome\",\n    \"version\": \"131\"\n  },\n  \"errors\": [\n    {\"ago_s\": 12, \"message\": \"boom\", \"where\": \"app.js:1:2\"}\n  ],\n  \"room_tiles\": \"0.1.13\",\n  \"smart_home\": \"google_home\"\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "bug.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "idea",
+    "room_tiles": "0.1.13"
+   },
+   "kind": "idea",
+   "out": {
+    "title": "Idea",
+    "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"idea\",\n  \"room_tiles\": \"0.1.13\"\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "idea.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "question",
+    "description": "Is there a dark theme?",
+    "smart_home": "apple_home"
+   },
+   "kind": "question",
+   "out": {
+    "title": "Question: Is there a dark theme?",
+    "body": "**The question** (in the sender's own words):\n\n> Is there a dark theme?\n\nSent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"question\",\n  \"smart_home\": \"apple_home\"\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "question.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "model",
+    "outcome": "broken",
+    "device": {
+     "manufacturer": "LG",
+     "model": "WM4000"
+    },
+    "checklist": {
+     "door": "works"
+    },
+    "description": "Fine otherwise"
+   },
+   "kind": "model",
+   "out": {
+    "title": "Model report (doesn't work): LG WM4000",
+    "body": "**Notes** (in the sender's own words):\n\n> Fine otherwise\n\nSent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"model\",\n  \"outcome\": \"broken\",\n  \"device\": {\n    \"manufacturer\": \"LG\",\n    \"model\": \"WM4000\"\n  },\n  \"checklist\": {\n    \"door\": \"works\"\n  }\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "model.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "unknown_state",
+    "kind_of_device": "dryer",
+    "answers": [
+     {
+      "role": "status",
+      "state": "x",
+      "answer": "off"
+     }
+    ]
+   },
+   "kind": "unknown_state",
+   "out": {
+    "title": "Unknown state: dryer",
+    "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"unknown_state\",\n  \"kind_of_device\": \"dryer\",\n  \"answers\": [\n    {\"role\": \"status\", \"state\": \"x\", \"answer\": \"off\"}\n  ]\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "unknown_state.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "recording",
+    "recording": [
+     {
+      "t": 1.5,
+      "role": "status",
+      "state": "on",
+      "attributes": {
+       "a": "ü"
+      }
+     }
+    ]
+   },
+   "kind": "recording",
+   "out": {
+    "title": "Recorded cycle: Room Tiles",
+    "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"recording\",\n  \"recording\": [\n    {\"t\": 1.5, \"role\": \"status\", \"state\": \"on\", \"attributes\": {\"a\": \"ü\"}}\n  ]\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new"
+   }
+  },
+  {
+   "doc": {
+    "kind": "test"
+   },
+   "kind": "test",
+   "out": {
+    "title": "Test report: Room Tiles",
+    "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"test\"\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new"
+   }
+  }
+ ]
+}

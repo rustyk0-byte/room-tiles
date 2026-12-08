@@ -127,7 +127,7 @@ export class RtFeedback extends LitElement {
       if (this._where === "dashboard") {
         draft.browser = browserFacts(navigator.userAgent, window.innerWidth, window.innerHeight);
         const errors = recentErrors();
-        if (errors.length) draft.errors = errors; // (Room Tiles' own, scrubbed in HA)
+        if (errors.length) draft.errors = errors; // (Room Tiles' own, scrubbed in HA - or by the app: core/report.ts)
       }
       if (this._where === "panel") {
         // (HA adds what it knows of it: report.py panel_facts)

@@ -138,3 +138,27 @@ describe("a Google home's house", () => {
     home.close();
   });
 });
+
+describe("Send feedback from a Google home (no Home Assistant to build it)", () => {
+  it("built in the app: the home's names and ids masked, Room Tiles' version and Google Home said; other reports refused", async () => {
+    const home: GoogleHome = {
+      structure: { id: "struct-123", name: "Maplewood" },
+      rooms: [{ id: "r", name: "Jamie's Office" }],
+      devices: [{ id: "dev-abc", name: "Edith Lamp", roomId: "r", type: "OnOffLight", traits: { onOff: { on: false } } }],
+    };
+    let hass: HomeAssistant | undefined;
+    await googleSource(fakePlugin(home).plugin, "static", stores().of).connect((h) => (hass = h));
+    const ask = (kind: string, draft: Record<string, unknown>) =>
+      hass!.connection.sendMessagePromise!<any>({ type: "room_tiles/report_preview", kind, draft });
+    const p = await ask("bug", {
+      description: "The Edith Lamp tile at Maplewood",
+      where: "dashboard",
+      errors: [{ ago_s: 2, message: "light.edith_lamp failed (dev-abc) in Jamie's Office", where: "app.js:1:2" }],
+    });
+    expect(p.report).toMatchObject({ kind: "bug", room_tiles: expect.stringMatching(/^\d/), smart_home: "google_home" });
+    expect(p.report.errors[0].message).toBe("<entity> failed (<name>) in <name>");
+    expect(p.warnings.map((w: any) => w.text)).toEqual(["Edith Lamp", "Maplewood"]);
+    expect(p.issue.title).toBe("Bug: The Edith Lamp tile at Maplewood");
+    await expect(ask("model", {})).rejects.toThrow();
+  });
+});

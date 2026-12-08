@@ -11,6 +11,11 @@ the home; entity ids, unique ids). A dropped value is noted (path + why),
 so tests can check it and the confirmation screen can say what was left out.
 
 Pure functions (no HA) except `secrets_from_hass`.
+
+MIRRORED: frontend/src/core/report.ts (scrub, summary, description_warnings,
+_words, issue) - the app builds the reports of a home with no Home Assistant
+(Google Home, Apple Home); tests/vectors/report.json (test_report_vectors.py)
+holds the cases both run.
 """
 
 from __future__ import annotations
@@ -41,6 +46,8 @@ WHERE = frozenset({"dashboard", "panel", "device", "other"})
 CYCLE_FROM = frozenset({"history", "window", "recorded"})
 CYCLE_ENDS = frozenset({"quiet", "stopped", "limit", "no_cycle", "history"})
 EVENTS = frozenset({"cycle_started", "ha_stopping", "ha_started", "ha_stopped_unclean", "room_tiles_reloaded", "stopped"})
+# the smart home a report came from, when it isn't Home Assistant (the app's own reports)
+SMART_HOMES = frozenset({"google_home", "apple_home"})
 
 MAX_STR = 64  # (longer: dropped - free text)
 MAX_LIST = 3000  # (a recording: a cycle's state changes - cycles.MAX_ROWS)
@@ -316,6 +323,7 @@ REPORT: dict[str, Any] = {
     "kind": _enum(KINDS),
     "room_tiles": _version,
     "home_assistant": _version,
+    "smart_home": _enum(SMART_HOMES),
     "integration": {"domain": _domain, "version": _version},
     "device": {"manufacturer": _model, "model": _model, "model_id": _model, "hw_version": _version, "sw_version": _version},
     "kind_of_device": _enum(frozenset({"washer", "dryer", "dishwasher", "pool", "vacuum"})),  # (Room Tiles' own kind)
@@ -496,8 +504,12 @@ def summary(doc: dict[str, Any]) -> list[str]:
         out.append("report.has.device")
     if doc.get("integration"):
         out.append("report.has.integration")
-    if doc.get("room_tiles") or doc.get("home_assistant"):
+    if doc.get("home_assistant"):
         out.append("report.has.versions")
+    elif doc.get("room_tiles"):
+        out.append("report.has.version")
+    if doc.get("smart_home"):
+        out.append("report.has.smart_home")
     if doc.get("states"):
         out.append("report.has.states")
     if doc.get("answers"):
