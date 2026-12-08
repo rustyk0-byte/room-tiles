@@ -3114,7 +3114,10 @@ export class RoomTilesPanel extends LitElement {
           </select>
         </div>
         ${Object.keys(savedPins()).length
-          ? navRow("mdi:lock-reset", t("lock.forget_pins"), open(() => forget(PINS)))
+          ? html`<div class="setting">
+              <span class="label">${t("lock.saved_pins")}</span>
+              <button class="pill" @click=${() => (forget(PINS), this.requestUpdate())}>${t("lock.forget")}</button>
+            </div>`
           : nothing}
         ${(host().menu?.() ?? []).map((row) =>
           "run" in row
