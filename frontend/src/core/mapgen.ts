@@ -296,7 +296,8 @@ export function buildWalls(m: Json): void {
   m.windows = windows;
 }
 
-const floorOrder = (a: FloorInfo, b: FloorInfo) =>
+/** floors in order: by level (none last), then name */
+export const floorOrder = (a: FloorInfo, b: FloorInfo) =>
   Number(a.level === null) - Number(b.level === null) || (a.level ?? 0) - (b.level ?? 0) || byCodePoint(a.name.toLowerCase(), b.name.toLowerCase());
 
 /** One generated map per floor that has areas, in floor order; areas without

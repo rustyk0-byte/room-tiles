@@ -7,11 +7,14 @@ import { describe, expect, it } from "vitest";
 import type { Area } from "../types";
 import type { Item } from "./boards";
 import { addAreaZone, generateMaps, gridShape, placeMarker, syncMaps, type AreaInfo, type FloorInfo } from "./mapgen";
-import { HouseError, applyEdit, catalogAdd, catalogNew, fillArea, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
+import type { HouseSide } from "./map-backups";
+import { HouseError, applyEdit, applyQuery, catalogAdd, catalogNew, fillArea, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house.json"), "utf8"));
 const MAP_CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house_maps.json"), "utf8"));
+/** the cases' new ids (tests/test_house_vectors.py _Ids): 1, 2, 3... first */
+const ID = (n: number) => n.toString(16).padStart(12, "0") + "0".repeat(20);
 /** the integration's wording in a language (wording.py t) */
 const word = (lang: string) => (key: string) =>
   JSON.parse(readFileSync(join(__dirname, `../../../custom_components/room_tiles/wording/${lang}.json`), "utf8")).strings[key] as string;
@@ -22,6 +25,9 @@ const house = (doc: Partial<House>): House => ({
   settings: { auto_add_areas: false, auto_update_panels: true },
   ...structuredClone(doc),
 });
+
+/** a home with nothing in its areas */
+const home0 = (h: House, lang: string) => home(h, {}, lang);
 
 /** The home the cases' edits see (tests/test_house_vectors.py: each area's
  *  items; HOME_ENTITIES, else what the catalog knows). */
@@ -62,7 +68,7 @@ describe("house rules match the integration", () => {
     // (the case's areas: by id; a section the edit left as it was: not repeated)
     const h = house({ ...c.doc, areas: c.doc.areas.map((id: string) => ({ id })) });
     let n = 0; // (the cases' new ids: 1, 2, 3... as uuid4().hex)
-    const run = () => applyEdit(h, c.edit, structuredClone(c.data), { ...home(h, {}, c.lang), newId: () => (++n).toString(16).padStart(32, "0") });
+    const run = () => applyEdit(h, c.edit, structuredClone(c.data), { ...home(h, {}, c.lang), newId: () => ID(++n) });
     if (c.error) {
       expect(run).toThrow(HouseError);
       return;
@@ -78,6 +84,35 @@ describe("house rules match the integration", () => {
 
   it.each(MAP_CASES.generate.map((c, i) => [i, c]))("starter maps %i", (_, c) => {
     expect(generateMaps(infos(c.areas), floors(c.floors), word(c.lang))).toEqual(c.maps);
+  });
+
+  it.each(MAP_CASES.backups.map((c, i) => [i, c]))("map backups and starting over %i", (_, c) => {
+    let h = house({ ...c.doc, areas: c.doc.areas.map((a: any) => ({ ...a, floor: null })) });
+    let side: HouseSide = { map_backups: structuredClone(c.backups ?? []) };
+    let n = 0; // (one id source for the whole case, as the integration's uuid4)
+    const home: HouseHome = {
+      ...home0(h, c.lang),
+      newId: () => ID(++n),
+      now: () => "2026-12-08T10:00:00+00:00",
+      rooms: () => c.home.areas.map(([id, name, floor]: any) => ({ id, name, floor })),
+      floors: () => c.home.floors.map(([id, name, level]: any) => ({ id, name, level })),
+      marker: (a) => c.home.lights[a.id] ?? null,
+    };
+    let want: Record<string, unknown> = { maps: c.doc.maps, markers: c.doc.markers, photos: c.doc.photos, backups: c.backups ?? [] };
+    for (const [i, st] of c.steps.entries()) {
+      const work = structuredClone(h), mine = structuredClone(side);
+      const run = () =>
+        st.edit === "map_backups" ? { sections: [], answer: applyQuery(work, st.edit, structuredClone(st.data), home, mine) } : applyEdit(work, st.edit, structuredClone(st.data), home, mine);
+      if (st.error) {
+        expect(run, `step ${i} ${st.edit}`).toThrow(HouseError);
+        continue;
+      }
+      const got = run();
+      expect(got.answer, `step ${i} ${st.edit}`).toEqual(st.answer);
+      [h, side] = [work, mine];
+      want = { ...want, ...Object.fromEntries(["maps", "markers", "photos", "backups"].filter((k) => k in st).map((k) => [k, st[k]])) };
+      expect({ maps: h.maps, markers: h.markers, photos: h.photos, backups: side.map_backups }, `step ${i} ${st.edit}`).toEqual(want);
+    }
   });
 
   it("grid shapes", () => {
@@ -109,7 +144,7 @@ describe("house rules match the integration", () => {
   it.each(MAP_CASES.place_marker.map((c, i) => [i, c]))("a room's lights marker %i", (_, c) => {
     const h = house({ maps: c.maps, markers: c.markers });
     let n = 0;
-    const sections = placeMarker(h, { id: c.area } as Area, c.entity, () => (++n).toString(16).padStart(32, "0"), c.only ? new Set(c.only) : undefined);
+    const sections = placeMarker(h, { id: c.area } as Area, c.entity, () => ID(++n), c.only ? new Set(c.only) : undefined);
     expect(sections).toEqual(c.sections);
     expect(h.markers).toEqual(c.after);
   });

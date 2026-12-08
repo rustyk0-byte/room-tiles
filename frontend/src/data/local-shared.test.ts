@@ -27,11 +27,11 @@ describe("the house file's format is the integration's", () => {
 
   it("reads its own text back", () => {
     const got = parseHouse(houseText(house(), { ids: { a: "light.a" } }));
-    expect(got).toEqual({ data: house(), home: { ids: { a: "light.a" } } });
+    expect(got).toEqual({ data: house(), home: { ids: { a: "light.a" } }, side: { map_backups: [] } });
   });
 
   it("missing sections get their defaults; a newer file isn't read; anything else is refused", () => {
-    expect(parseHouse(text({ areas: [] }))).toEqual({ data: emptyHouse(), home: {} });
+    expect(parseHouse(text({ areas: [] }))).toEqual({ data: emptyHouse(), home: {}, side: { map_backups: [] } });
     expect(parseHouse(text({}, { minor_version: STORE_MINOR + 1 }))).toBe("newer");
     expect(parseHouse(text({}, { version: STORE_VERSION + 1 }))).toBe("newer");
     const bad = [
@@ -145,8 +145,7 @@ describe("a house kept on this device", () => {
     await expect(sd.edit("no_such" as never, {})).rejects.toMatchObject({ code: "unknown_edit" });
     await expect(sd.edit("move_tile", {})).rejects.toMatchObject({ code: "invalid" });
     await expect(sd.edit("set_tile", { area: "kitchen", layout: "5x2", slot: 0, kind: "photo", photo: "p" })).rejects.toMatchObject({ code: "unsupported" });
-    await expect(sd.edit("backup_map", {})).rejects.toMatchObject({ code: "unsupported" });
-    await expect(sd.query("map_backups", {})).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("order_photos", { order: [] })).rejects.toMatchObject({ code: "unsupported" });
     expect(docs).toHaveLength(2);
 
     // an edit that changes nothing: not saved, not delivered; its answer comes back
@@ -176,6 +175,37 @@ describe("a house kept on this device", () => {
     await expect(sd.edit("add_marker", { map: "erdgeschoss", entity: "light.lamp", x: 1, y: 1, layer: "rooms" })).rejects.toMatchObject({ code: "invalid" });
     await expect(sd.edit("remove_map", { map: "erdgeschoss" })).rejects.toMatchObject({ code: "invalid" }); // (the last map stays)
     expect((parseHouse(store.text!) as { data: SharedDoc }).data.markers).toHaveLength(1);
+  });
+
+  it("map backups: kept in the house file, not delivered, not exported; a restore delivers the map", async () => {
+    const store = memoryStore(text());
+    const h = await LocalHouse.open(store);
+    const sd = h.shared();
+    const docs: SharedDoc[] = [];
+    sd.subscribe({ data: (d) => docs.push(d) });
+    await sd.edit("add_map", { name: "Upstairs" });
+    const { backup } = (await sd.edit("backup_map", { map: "upstairs" })) as { backup: string };
+    expect(docs).toHaveLength(2); // (a backup changes no shared data)
+    expect(JSON.parse(store.text!).map_backups).toMatchObject([{ id: backup, map: "upstairs", auto: false }]);
+    expect(await sd.query("map_backups", { map: "upstairs" })).toMatchObject({ backups: [{ id: backup, layers: 1, markers: 0 }], backed_up: true });
+    await sd.edit("add_marker", { map: "upstairs", entity: "light.lamp", x: 1, y: 2 });
+    expect(await sd.edit("restore_map_backup", { backup })).toMatchObject({ before: expect.any(String) });
+    expect(docs.at(-1)!.markers).toEqual([]);
+    expect(JSON.parse(store.text!).map_backups).toHaveLength(2);
+    await expect(sd.query("map_backups", {})).rejects.toMatchObject({ code: "invalid" });
+    await expect(sd.query("nope" as never, {})).rejects.toMatchObject({ code: "unknown_edit" });
+    // opened again: still there; not in an export; an import keeps them
+    const again = await LocalHouse.open(store);
+    expect(again.side.map_backups).toHaveLength(2);
+    const exported = await again.shared().exportFile();
+    const doc = (await readZip(exported, { files: 4, bytes: 1 << 20 })).get("room_tiles.json")!;
+    expect(JSON.parse(new TextDecoder().decode(doc)).map_backups).toBeUndefined();
+    await again.shared().importFile(exported);
+    expect(again.side.map_backups).toHaveLength(2);
+    // the map gone: its backups too
+    await again.shared().edit("add_map", { name: "Yard" });
+    await again.shared().edit("remove_map", { map: "upstairs" });
+    expect(JSON.parse(store.text!).map_backups).toEqual([]);
   });
 
   it("edits one after another, in order", async () => {

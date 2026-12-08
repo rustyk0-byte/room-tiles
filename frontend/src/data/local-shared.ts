@@ -7,9 +7,10 @@
 // the smart home's own bookkeeping the data depends on (Google: the entity id
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
-import { HouseError, HouseUnsupported, applyEdit, type EditResult, type HouseHome } from "../core/house";
+import { HouseError, HouseUnsupported, applyEdit, applyQuery, type EditResult, type HouseHome } from "../core/house";
+import { readBackups, type HouseSide } from "../core/map-backups";
 import { feature } from "../host/host";
-import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
+import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, isQuery, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
 import { token } from "../words";
 
@@ -135,9 +136,10 @@ function checked(data: unknown): SharedDoc {
   return out as SharedDoc;
 }
 
-/** A house file's text -> its data + home bookkeeping; `newer`: from a newer
- *  Room Tiles (not read). Throws invalid. */
-export function parseHouse(text: string): { data: SharedDoc; home: HomeBag } | "newer" {
+/** A house file's text -> its data + home bookkeeping + what it keeps beside
+ *  them (map backups; an export has none); `newer`: from a newer Room Tiles
+ *  (not read). Throws invalid. */
+export function parseHouse(text: string): { data: SharedDoc; home: HomeBag; side: HouseSide } | "newer" {
   let f: unknown;
   try {
     f = JSON.parse(text);
@@ -148,12 +150,19 @@ export function parseHouse(text: string): { data: SharedDoc; home: HomeBag } | "
   const minor = Number.isInteger(f.minor_version) ? f.minor_version : 0;
   if (f.version > STORE_VERSION || (f.version === STORE_VERSION && minor > STORE_MINOR)) return "newer";
   if (f.version < STORE_VERSION) throw new SharedDataError("invalid", "too old");
-  return { data: checked(f.data), home: isObj(f.home) ? f.home : {} };
+  return { data: checked(f.data), home: isObj(f.home) ? f.home : {}, side: { map_backups: readBackups(f.map_backups) } };
 }
 
-/** The file's text for a house. */
-export function houseText(data: SharedDoc, home: HomeBag): string {
-  return JSON.stringify({ version: STORE_VERSION, minor_version: STORE_MINOR, key: STORE_KEY, data, home });
+/** The file's text for a house (`side`: kept beside the data - not in an export). */
+export function houseText(data: SharedDoc, home: HomeBag, side?: HouseSide): string {
+  return JSON.stringify({ version: STORE_VERSION, minor_version: STORE_MINOR, key: STORE_KEY, data, home, ...(side ? { map_backups: side.map_backups } : {}) });
+}
+
+/** A house rule's refusal as the dashboard gets it. */
+function refused(e: unknown): unknown {
+  if (e instanceof HouseUnsupported) return new SharedDataError("unsupported", e.message);
+  if (e instanceof HouseError) return new SharedDataError("invalid", e.message);
+  return e;
 }
 
 /** A home that tells nothing (every area empty). */
@@ -173,6 +182,8 @@ export class LocalHouse {
   /** the shared data now (replaced on every change, never changed in place) */
   data: SharedDoc = emptyHouse();
   home: HomeBag = {};
+  /** kept beside the data: the map backups (Home Assistant: their own file) */
+  side: HouseSide = { map_backups: [] };
   /** the file is from a newer Room Tiles: shown and kept as is, nothing read */
   newer = false;
   private listeners = new Set<SharedListener>();
@@ -193,7 +204,7 @@ export class LocalHouse {
     try {
       const got = parseHouse(text);
       if (got === "newer") h.newer = true;
-      else ({ data: h.data, home: h.home } = got);
+      else ({ data: h.data, home: h.home, side: h.side } = got);
     } catch (e) {
       console.warn("Room Tiles: the house file can't be read - kept aside, starting over", e);
       await store.aside?.().catch(() => {});
@@ -233,9 +244,7 @@ export class LocalHouse {
       },
       status: () => house.status(),
       edit: (name, data) => house.edit(name, data),
-      query: async () => {
-        throw new SharedDataError("unsupported");
-      },
+      query: (name, data) => house.query(name, data),
       addPhoto: async () => {
         throw new SharedDataError("unsupported", "photos: not yet in this home");
       },
@@ -263,16 +272,18 @@ export class LocalHouse {
     return p;
   }
 
-  private async keep(data: SharedDoc, home: HomeBag): Promise<void> {
+  /** Saves, then delivers (`side` alone changed: saved, nothing to deliver). */
+  private async keep(data: SharedDoc, home: HomeBag, side = this.side, deliver = true): Promise<void> {
     try {
-      await this.store.save(houseText(data, home));
+      await this.store.save(houseText(data, home, side));
     } catch (e) {
       throw new SharedDataError("failed", `can't save the house: ${String(e)}`);
     }
     this.data = data;
     this.home = home;
+    this.side = side;
     this.lastSync = Date.now();
-    for (const l of [...this.listeners]) l.data(data);
+    if (deliver) for (const l of [...this.listeners]) l.data(data);
   }
 
   private tell(): void {
@@ -286,22 +297,35 @@ export class LocalHouse {
       const needs = EDITS[name];
       if (needs && feature(needs) === "none") throw new SharedDataError("unsupported", name);
       const data = structuredClone(this.data);
+      const side = structuredClone(this.side);
       let done: EditResult;
       try {
-        done = applyEdit(data, name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME);
+        done = applyEdit(data, name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME, side);
       } catch (e) {
-        if (e instanceof HouseUnsupported) throw new SharedDataError("unsupported", e.message);
-        if (e instanceof HouseError) throw new SharedDataError("invalid", e.message);
-        throw e;
+        throw refused(e);
       }
-      if (done.sections.length) await this.keep(data, this.home); // (none: nothing changed)
+      // (nothing changed: nothing saved)
+      if (done.sections.length || done.side) await this.keep(data, this.home, side, done.sections.length > 0);
       return done.answer;
+    });
+  }
+
+  private query(name: string, args: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
+    return this.run(async () => {
+      if (!isQuery(name)) throw new SharedDataError("unknown_edit", name);
+      if (this.newer) throw new SharedDataError("view_only");
+      try {
+        return applyQuery(structuredClone(this.data), name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME, structuredClone(this.side));
+      } catch (e) {
+        throw refused(e);
+      }
     });
   }
 
   private exportFile(): Promise<Blob> {
     return this.run(async () => {
       if (this.newer) throw new SharedDataError("view_only");
+      // (no map backups: Home Assistant's exports have none either)
       return makeZip([[EXPORT_DOC, new TextEncoder().encode(houseText(this.data, this.home))]]);
     });
   }

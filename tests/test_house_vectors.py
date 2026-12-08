@@ -629,14 +629,15 @@ def _map_edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
 
 
 class _Ids:
-    """uuid4 for the cases: 1, 2, 3... (ops.py's new marker ids)"""
+    """uuid4 for the cases: 1, 2, 3... first (ops.py's new marker ids; a map
+    backup's id is the first 12 characters)"""
 
     def __init__(self):
         self.n = 0
 
     def uuid4(self):
         self.n += 1
-        return type("U", (), {"hex": f"{self.n:032x}"})()
+        return type("U", (), {"hex": f"{self.n:012x}" + "0" * 20})()
 
 
 def _run_map_edit(data: RoomTilesData, edit: str, args: dict) -> dict:
@@ -918,6 +919,249 @@ def place_marker_cases(rng: random.Random) -> list[dict]:
     return cases
 
 
+# ---- map backups and "Start over" (services.py backup_map, map_backups,
+# restore_map_backup, delete_map_backup, remove_map, regenerate_maps - run
+# as they are, on a stand-in store): steps on a house, each step's outcome
+
+BACKUP_AT = "2026-12-08T10:00:00+00:00"
+
+
+class _FakeStore:
+    """What services.py reaches through _store(hass): the data, its map backups."""
+
+    def __init__(self, data: RoomTilesData, backups: list[dict]):
+        from custom_components.room_tiles import map_backups
+
+        self.data = data
+        real = map_backups.Store
+        map_backups.Store = lambda *a, **k: type("S", (), {"async_delay_save": lambda self, *a: None})()
+        try:
+            self.map_backups = map_backups.MapBackups(None)
+        finally:
+            map_backups.Store = real
+        self.map_backups.items = backups
+
+    def async_changed(self, sections):
+        pass
+
+
+def _call(store: _FakeStore, data: dict):
+    hass = type("H", (), {})()
+    hass.config_entries = type("C", (), {"async_loaded_entries": lambda self, d: [type("E", (), {"runtime_data": store})()]})()
+    return type("Call", (), {"hass": hass, "data": data})()
+
+
+BACKUP_STEPS = ["backup_map", "backup_map", "map_backups", "restore_map_backup", "restore_map_backup", "delete_map_backup", "remove_map",
+                "regenerate_maps", "set_markers", "set_map"]
+
+
+def _backup_step(rng: random.Random, store: _FakeStore) -> tuple[str, dict]:
+    maps = [m.id for m in store.data.maps]
+    ids = [b["id"] for b in store.map_backups.items]
+    step = rng.choice(BACKUP_STEPS)
+    mid = rng.choice(maps) if rng.random() < 0.9 else "nowhere"
+    if step in ("backup_map", "map_backups", "remove_map"):
+        return step, {"map": mid}
+    if step == "restore_map_backup":
+        d = {"backup": rng.choice(ids) if ids and rng.random() < 0.9 else "gone"}
+        if rng.random() < 0.5:
+            d["backup_first"] = rng.choice([True, False, "off"])
+        return step, d
+    if step == "delete_map_backup":
+        return step, {"backup": rng.choice(ids) if ids and rng.random() < 0.9 else "gone"}
+    if step == "regenerate_maps":
+        return step, {k: v for k, v in {"maps": rng.choice([None, None, [mid], mid, maps[:1], []])}.items() if v is not None}
+    if step == "set_markers":
+        return step, {"map": mid, "markers": [{"entity": "light.lamp", "x": rng.randint(0, 99), "y": 5}]}
+    return step, {"map": mid, "walls": rng.choice([[], [[0, 0, 50, 0]]]), "layers": rng.choice([MAP_LAYERS[:1], MAP_LAYERS])}
+
+
+def _run_backup_step(store: _FakeStore, step: str, args: dict, home: dict) -> dict:
+    import asyncio
+
+    from custom_components.room_tiles import defaults, map_backups, services, sync
+    from homeassistant.exceptions import ServiceValidationError
+
+    schema, handler = {
+        "backup_map": (services.MAP_BACKUP_SCHEMA, services._backup_map),
+        "map_backups": (services.MAP_BACKUP_SCHEMA, services._map_backups),
+        "restore_map_backup": (services.RESTORE_BACKUP_SCHEMA, services._restore_map_backup),
+        "delete_map_backup": (services.BACKUP_ID_SCHEMA, services._delete_map_backup),
+        "remove_map": (REMOVE_MAP_SCHEMA, services._remove_map),
+        "regenerate_maps": (services.REGENERATE_MAPS_SCHEMA, services._regenerate_maps),
+        "set_markers": (SET_MARKERS_SCHEMA, services._set_markers),
+        "set_map": (SET_MAP_SCHEMA, services._set_map),
+    }[step]
+    # (the home: its areas and floors; a room's lights marker - defaults.py _marker_entity)
+    patched = [
+        (sync, "ha_areas_and_floors", lambda hass: ([AreaInfo(*a) for a in home["areas"]], [FloorInfo(*f) for f in home["floors"]])),
+        (defaults, "place_marker", lambda hass, data, area, maps=None: (
+            defaults.place_area_marker(data, area, home["lights"][area.id], None, maps) if home["lights"].get(area.id) else set())),
+        (map_backups.dt_util, "utcnow", lambda: __import__("datetime").datetime.fromisoformat(BACKUP_AT)),
+    ]
+    saved = [(mod, name, getattr(mod, name)) for mod, name, _ in patched]
+    for mod, name, fn in patched:
+        setattr(mod, name, fn)
+    try:
+        answer = asyncio.run(handler(_call(store, schema(args))))
+    except (vol.Invalid, ServiceValidationError):
+        return {"error": True}
+    finally:
+        for mod, name, fn in saved:
+            setattr(mod, name, fn)
+    return {"answer": answer} if answer is not None else {}
+
+
+def _backup_case(data: RoomTilesData, home: dict, lang: str, steps_of, backups: list[dict] | None = None) -> dict:
+    """One case: `steps_of(rng-free store) -> [(step, args or fn(store) -> args)]`, run in order."""
+    from custom_components.room_tiles import map_backups
+
+    store = _FakeStore(data, [dict(b) for b in backups or []])
+    before = data.as_dict()
+    steps = []
+    real = ops.uuid
+    ops.uuid = map_backups.uuid = _Ids()
+    wording.set_language(lang)
+    try:
+        # (each step: what it changed - a section left as it was is not repeated)
+        prev = json.loads(json.dumps({**{k: before[k] for k in ("maps", "markers", "photos")}, "backups": store.map_backups.items}))
+        for step, args in steps_of(store):
+            args = args(store) if callable(args) else args
+            out = _run_backup_step(store, step, args, home)
+            now = json.loads(json.dumps({**{k: v for k, v in store.data.as_dict().items() if k in prev}, "backups": store.map_backups.items}))
+            steps.append({"edit": step, "data": args, **out, **{k: v for k, v in now.items() if v != prev[k]}})
+            prev = now
+    finally:
+        ops.uuid = map_backups.uuid = real
+        wording.set_language("en")
+    return {
+        "doc": {"areas": [{"id": a["id"], "name": a["name"], "hidden": a["hidden"]} for a in before["areas"]], **{k: before[k] for k in ("maps", "markers", "photos")}},
+        "backups": json.loads(json.dumps(backups or [])),
+        "home": home, "lang": lang, "steps": json.loads(json.dumps(steps)),
+    }
+
+
+def _latest(store) -> dict:
+    return {"backup": store.map_backups.items[-1]["id"]}
+
+
+def backup_sweep_cases(rng: random.Random) -> list[dict]:
+    """The paths random steps seldom take, one scenario each."""
+    cases = []
+    two = [{"entity": "light.lamp", "x": 1, "y": 1, "layer": "house"}, {"entity": "light.lamp", "x": 2, "y": 2, "layer": "rooms"}, {"entity": "light.lamp", "x": 2, "y": 1}]
+    nolights = {"areas": [], "floors": [], "lights": {}}
+
+    def house():
+        seed = 0
+        while [m.id for m in _map_house(random.Random(seed), full=True).maps] != ["home", "upstairs", "yard"]:
+            seed += 1
+        data = _map_house(random.Random(seed), full=True)
+        home = {"areas": [[a.id, a.name, None] for a in data.areas], "floors": [], "lights": {a.id: f"light.{a.id}" for a in data.areas}}
+        return data, home
+
+    # the same markers in another order: still backed up; a restore keeps no copy
+    data, home = house()
+    cases.append(_backup_case(data, home, "en", lambda st: [
+        ("set_markers", {"map": "home", "markers": two}), ("backup_map", {"map": "home"}),
+        ("set_markers", {"map": "home", "markers": list(reversed(two))}), ("map_backups", {"map": "home"}),
+        ("restore_map_backup", _latest), ("map_backups", {"map": "home"}),
+    ]))
+    # newest first; a restore backs up first by default (the map changed)
+    data, home = house()
+    cases.append(_backup_case(data, home, "de", lambda st: [
+        ("backup_map", {"map": "home"}), ("set_markers", {"map": "home", "markers": two[:1]}), ("backup_map", {"map": "home"}),
+        ("set_markers", {"map": "home", "markers": two[1:]}), ("map_backups", {"map": "home"}),
+        ("restore_map_backup", {"backup": "000000000001"}), ("map_backups", {"map": "home"}),
+        ("restore_map_backup", {"backup": "000000000001", "backup_first": False}), ("delete_map_backup", {"backup": "000000000001"}),
+        ("map_backups", {"map": "home"}), ("map_backups", {"map": "nowhere"}),
+    ]))
+    # more than a map keeps: the oldest go
+    data, home = house()
+    cases.append(_backup_case(data, home, "en", lambda st: [("backup_map", {"map": "home"})] * 12 + [("map_backups", {"map": "home"})]))
+    # a backup with a link to its own map, one to a map gone since
+    data, home = house()
+    cases.append(_backup_case(data, home, "en", lambda st: [
+        ("set_map", {"map": "home", "links": [{"to": "home", "at": [1, 2]}, {"to": "upstairs", "at": [3, 4]}]}), ("backup_map", {"map": "home"}),
+        ("set_map", {"map": "home", "links": []}), ("remove_map", {"map": "upstairs"}), ("restore_map_backup", _latest),
+    ]))
+    # backups of a map that's gone, of a marker that isn't an entity
+    data, home = house()
+    snap = {"id": "orphan", "map": "gone", "at": BACKUP_AT, "auto": False, "drawing": {"bounds": [0, 0, 9, 9], "layers": MAP_LAYERS[:1]}, "markers": []}
+    odd = {**snap, "id": "odd", "map": "home", "markers": [{"entity": "nodot", "x": 1, "y": 2}]}
+    cases.append(_backup_case(data, home, "en", lambda st: [
+        ("restore_map_backup", {"backup": "orphan"}), ("restore_map_backup", {"backup": "odd"}), ("map_backups", {"map": "gone"}),
+        ("delete_map_backup", {"backup": "orphan"}),
+    ], [snap, odd]))
+    # starting over: floors and the maps on them
+    for variant in range(6):
+        data, home = house()
+        floors = [["ground", "Ground", 0], ["upstairs", "Upstairs", 1], ["basement", "Basement", -1], ["home", "Home Floor", None], ["loft", "loft", None], ["attic", "Attic", None]]
+        ids = [m.id for m in data.maps]
+        data.maps[0].ha_floor = "ground"
+        if len(ids) > 1:
+            data.maps[1].ha_floor = "ground" if variant % 2 else None  # (a second map on a floor: left alone)
+        if len(ids) > 2:
+            data.maps[2].ha_floor = None
+        if variant == 2:  # "Home" and "Other" without floors: the rest on the first
+            data.maps[0].ha_floor, data.maps[2].ha_floor = None, "ground"
+            data.maps.append(Map(id="other", name="Other", bounds=(0.0, 0.0, 9.0, 9.0)))
+        if variant == 3:  # as many maps as there can be: no new ones
+            data.maps += [Map(id=f"m{i}", name=f"M{i}", bounds=(0.0, 0.0, 9.0, 9.0)) for i in range(8 - len(data.maps) - 1)]
+        names = [a.id for a in data.areas]
+        areas = [[aid, aid.title(), [None, "ground", "upstairs", "basement", "home", "loft", "attic"][(i + variant) % 7]] for i, aid in enumerate(names)]
+        areas += [[f"x{i}", f"Extra {i}", f] for i, f in enumerate(["upstairs", "basement", "home", "loft", None, "attic"])]
+        data.areas += [Area(id=a[0], name=a[1], floor=a[2], hidden=a[0] == "x5") for a in areas[len(names):]]
+        home = {"areas": areas, "floors": floors, "lights": {a[0]: f"light.{a[0]}" for a in areas}}
+        only = [None, None, None, None, ["nowhere"], [ids[0]]][variant]
+        cases.append(_backup_case(data, home, ["en", "de", "fr"][variant % 3], lambda st, only=only: [
+            ("regenerate_maps", {"maps": only} if only else {}), ("map_backups", {"map": ids[0]}),
+        ]))
+    return cases
+
+
+def backup_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for _ in range(50):
+        data = _map_house(rng, full=rng.random() < 0.5)
+        for m in data.maps:
+            m.generated = rng.random() < 0.5
+        lang = rng.choice(LANGS)
+        floors = _gen_floors(rng)
+        home = {
+            "areas": [[a.id, a.name, rng.choice([None, *(f.id for f in floors)])] for a in data.areas],
+            "floors": [[f.id, f.name, f.level] for f in floors],
+            "lights": {a.id: f"light.{a.id}" for a in data.areas if rng.random() < 0.7},
+        }
+        for a in data.areas:
+            a.hidden = rng.random() < 0.2
+        store = _FakeStore(data, [])
+        before = data.as_dict()
+        steps = []
+        real = ops.uuid
+        from custom_components.room_tiles import map_backups
+
+        ids = _Ids()
+        ops.uuid = map_backups.uuid = ids
+        wording.set_language(lang)
+        try:
+            # (each step: what it changed - a section left as it was is not repeated)
+            prev = {**{k: before[k] for k in ("maps", "markers", "photos")}, "backups": []}
+            for i in range(rng.randint(2, 6)):
+                step, args = _backup_step(rng, store) if i else ("backup_map", {"map": rng.choice(data.maps).id})
+                out = _run_backup_step(store, step, args, home)
+                now = json.loads(json.dumps({**{k: v for k, v in store.data.as_dict().items() if k in prev}, "backups": store.map_backups.items}))
+                steps.append({"edit": step, "data": args, **out, **{k: v for k, v in now.items() if v != prev[k]}})
+                prev = now
+        finally:
+            ops.uuid = map_backups.uuid = real
+            wording.set_language("en")
+        cases.append({
+            "doc": {"areas": [{"id": a["id"], "name": a["name"], "hidden": a["hidden"]} for a in before["areas"]], **{k: before[k] for k in ("maps", "markers", "photos")}},
+            "home": home, "lang": lang, "steps": json.loads(json.dumps(steps)),
+        })
+    return cases
+
+
 def build_maps() -> dict:
     return {
         "_about": "Generated by tests/test_house_vectors.py from ops.py, model.py, services.py - do not edit; regenerate (UPDATE_VECTORS=1).",
@@ -926,6 +1170,7 @@ def build_maps() -> dict:
         "add_zone": add_zone_cases(random.Random(20261212)),
         "sync_maps": sync_maps_cases(random.Random(20261213)),
         "place_marker": place_marker_cases(random.Random(20261214)),
+        "backups": backup_cases(random.Random(20261215)) + backup_sweep_cases(random.Random(20261216)),
         "grid": [[n, *grid_shape(n)] for n in range(0, 41)] + [[n, *grid_shape(n, 1.0)] for n in range(1, 21)],
     }
 

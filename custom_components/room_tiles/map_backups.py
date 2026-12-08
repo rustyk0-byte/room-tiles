@@ -7,6 +7,11 @@ meanwhile; panels see a restore like any map edit.
 Their own file (.storage/room_tiles.map_backups): in HA's backups with the
 rest, never in exports or a panel's payload. MAX_PER_MAP per map, the
 oldest going first; a map's backups go when the map does.
+
+MIRRORED: frontend/src/core/map-backups.ts (snapshot, same, is_backed_up,
+restore - there house.ts restoreBackup -, summary, MapBackups) - a change here
+must be made there too (tests/vectors/house_maps.json checks both). The apps'
+own houses keep their backups beside the data in the house file.
 """
 
 from __future__ import annotations

@@ -99,6 +99,7 @@ export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
     },
     lang,
     word: (key) => token(key, lang),
+    rooms: () => homeRooms(hass).map(([id, name, floor]) => ({ id, name, floor })),
     // (defaults.py _marker_entity: no "<Area> Lights" light of Room Tiles' own here - the room's one light)
     marker(area) {
       const lights = resolve(hass, area, lightsByArea(hass));

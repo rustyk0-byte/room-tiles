@@ -461,6 +461,9 @@ async def _add_map(call: ServiceCall) -> dict[str, Any]:
     return {"map": mid}
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.remove_map (+ its backups) - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _remove_map(call: ServiceCall) -> None:
     _edit(call, lambda w: ops.remove_map(w, call.data["map"]))
     _store(call.hass).map_backups.drop_map(call.data["map"])
@@ -503,6 +506,9 @@ RESTORE_BACKUP_SCHEMA = vol.Schema(
 )
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.backup_map - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _backup_map(call: ServiceCall) -> dict[str, Any]:
     from . import map_backups
 
@@ -515,6 +521,9 @@ async def _backup_map(call: ServiceCall) -> dict[str, Any]:
     return {"backup": b["id"]}
 
 
+# MIRRORED: frontend/src/core/house.ts QUERY_RULES.map_backups - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _map_backups(call: ServiceCall) -> dict[str, Any]:
     from . import map_backups
 
@@ -534,6 +543,9 @@ def _backup(call: ServiceCall) -> dict[str, Any]:
     return b
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.restore_map_backup - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
     """The backup back on its map. `backup_first` (on by default): the map as
     it was is backed up first (its id returned: Restore of that one undoes
@@ -558,6 +570,9 @@ async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
 REGENERATE_MAPS_SCHEMA = vol.Schema({vol.Optional("maps"): vol.All(cv.ensure_list, [cv.string])})
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.regenerate_maps - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
     """Make new starter maps (admins only - Developer tools > Actions): each
     map with an HA floor, and the starter "Home" / "Other" maps, gets the
@@ -595,6 +610,9 @@ async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
     return {"maps": [{"map": mid, "backup": before[mid]["id"]} for mid in redone], "new": added}
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.delete_map_backup - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 async def _delete_map_backup(call: ServiceCall) -> None:
     _backup(call)
     _store(call.hass).map_backups.remove(call.data["backup"])

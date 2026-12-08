@@ -10,7 +10,8 @@
 // written from the Python, check both).
 import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
-import { placeMarker } from "./mapgen";
+import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
+import { addBackup, dropMapBackups, ofMap, same, snapshot, summary, utcStamp, type HouseSide } from "./map-backups";
 import { HouseError, MAX_LAYERS, MAX_MAPS, PHOTO_LAYERS, mapFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
@@ -185,13 +186,22 @@ export interface HouseHome {
   marker?(area: Area): string | null;
   /** a new marker's id (none: a random one - uuid4().hex) */
   newId?(): string;
+  /** the home's areas, in area order (none: the house's own) - starting maps over */
+  rooms?(): AreaInfo[];
+  /** the home's floors (none: no floors) */
+  floors?(): FloorInfo[];
+  /** now, as a backup's time says it (none: the clock - utcStamp) */
+  now?(): string;
 }
 
-/** An edit's outcome: the changed sections (none: nothing changed) and its answer. */
+/** An edit's outcome: the changed sections (none: nothing changed), whether
+ *  what the house keeps beside them changed (its map backups), its answer. */
 export interface EditResult {
   sections: string[];
+  side?: boolean;
   answer?: Record<string, unknown>;
 }
+export type { HouseSide };
 
 // ---- the services' input checks (services.py schemas: voluptuous + HA's cv) ----
 
@@ -421,10 +431,10 @@ function acceptShortNames(house: House, entities: string[] | undefined): [string
 /** An edit by name, then what Home Assistant does after it: the house's
  *  cross-checks (refused: HouseError), a shown area not filled yet gets its
  *  tiles (__init__.py areas_changed). */
-export function applyEdit(house: House, name: string, data: Record<string, any>, home: HouseHome): EditResult {
+export function applyEdit(house: House, name: string, data: Record<string, any>, home: HouseHome, side: HouseSide = { map_backups: [] }): EditResult {
   const rule = Object.hasOwn(EDIT_RULES, name) ? EDIT_RULES[name] : undefined;
   if (!rule) throw new HouseUnsupported(`'${name}': not in this home yet`);
-  const done = rule(house, data, home);
+  const done = rule(house, data, home, side);
   validateHouse(house); // (services.py _edit: the whole house's cross-checks)
   if (done.sections.includes("areas")) done.sections = sorted(new Set([...done.sections, ...fillShown(house, home)]));
   return done;
@@ -502,6 +512,70 @@ function mapId(house: House, name: string): string {
   return id;
 }
 
+/** Python's str(v or ""): "" for anything empty */
+const strOr = (v: unknown) => (pyBool(v) ? pyStr(v) : "");
+
+/** Python's float(v) (refused where it raises) */
+function pyNum(v: unknown): number {
+  const f = pyFloat(v);
+  return f === null ? invalid(`'${String(v)}' is not a number`) : f;
+}
+
+// MIRRORED: ops.py set_markers - ALL of a map's (or photo's) markers in one
+// step: each item entity, x, y, layer (default: the first), show_name, id
+// (kept when given and free, else a new one). `photos` (given: ALL the photo
+// links on it): photo, x, y, layer, label. The changed sections.
+function setMarkers(house: House, viewId: string, markers: Json[], photos: Json[] | undefined, home: HouseHome): string[] {
+  const view = viewOf(house, viewId);
+  if (!view) invalid(`no map '${viewId}'`);
+  const sections = photos !== undefined ? setPhotoLinks(house, viewId, photos) : [];
+  const layers = layerIds(view!);
+  const photo = photoOf(house, viewId);
+  const others = ((house.markers ?? []) as Json[]).filter((m) => m.map !== viewId);
+  const used = new Set(allMarkers(house).filter((m) => m.map !== viewId).map((m) => m.id));
+  const fresh = markers.map((item) => {
+    const entity = strOr(item.entity);
+    if (!entity.includes(".")) invalid(`marker entity '${entity}' is not an entity id`);
+    const layer = item.layer || view!.layers[0].id;
+    if (!layers.has(layer)) invalid(`map '${viewId}' has no layer '${layer}'`);
+    let id = strOr(item.id) || newId(home);
+    while (used.has(id)) id = newId(home);
+    used.add(id);
+    return { id, map: viewId, entity, x: pyNum(item.x), y: pyNum(item.y), layer, show_name: pyBool(item.show_name ?? false) };
+  });
+  if (photo) {
+    photo.markers = fresh;
+    return ["photos"];
+  }
+  house.markers = [...others, ...fresh];
+  return sorted(new Set(["markers", ...sections]));
+}
+
+// MIRRORED: ops.py set_map - a map's drawing in one step (the map editor's
+// Save): any of MAP_FIELDS, the rest kept. Edited: no longer `generated`
+// (its bounds and layers alone aren't an edit of the drawing). Markers on
+// a layer that went move to the map's first. The changed sections.
+function setMap(house: House, id: string, fields: Json, home: HouseHome): string[] {
+  const unknown = Object.keys(fields).filter((f) => !MAP_FIELDS.includes(f));
+  if (unknown.length) invalid(`unknown map field(s): ${unknown.sort(byCodePoint).join(", ")}`);
+  const old = mapOf(house, id);
+  if (!old) invalid(`no map '${id}'`);
+  const d: Json = { ...old, ...fields, id };
+  if (Object.keys(fields).some((f) => f !== "bounds" && f !== "layers")) d.generated = false;
+  if (typeof d.name === "string" ? !d.name.trim() : !pyBool(d.name)) invalid("a map needs a name");
+  if (!pyBool(d.layers)) invalid(`map '${id}' needs at least one layer`);
+  if (pyLen(d.layers) > MAX_LAYERS) invalid(`at most ${MAX_LAYERS} layers on a map`);
+  const map = mapFrom(d, home.word("names.layer_main")) as MapJson;
+  house.maps = (house.maps as Json[]).map((m) => (m.id === id ? map : m));
+  const layers = layerIds(map);
+  const sections = new Set(["maps"]);
+  for (const mk of (house.markers ?? []) as Json[]) {
+    if (mk.map === id && !layers.has(mk.layer)) (mk.layer = map.layers[0].id), sections.add("markers");
+  }
+  if (fixPinLayers(house, id)) sections.add("photos");
+  return sorted(sections);
+}
+
 /** Python's len(): a list's, a text's, a dictionary's (anything else: refused) */
 function pyLen(v: unknown): number {
   if (typeof v === "string") return [...v].length;
@@ -521,7 +595,7 @@ const PHOTO_LINK_ITEM: Check = (v) => schema(v as Json, { photo: vStr, x: vCoord
  *  the edit's data as the dashboard sends it (checked as the service's
  *  schema checks it) -> what changed. HouseError: refused (nothing changes);
  *  HouseUnsupported: not in this home yet. */
-export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>, home: HouseHome) => EditResult> = {
+export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>, home: HouseHome, side: HouseSide) => EditResult> = {
   // Area Lights: `entity` = one entity (e.g. a group); none = every light in
   // the area. `exclude` (absent = unchanged) replaces the exclude list.
   set_area_lights(house, data) {
@@ -713,54 +787,15 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     }
     return invalid(`no marker '${d.marker}'`);
   },
-  // MIRRORED: ops.py set_markers - ALL of a map's (or photo's) markers in one
-  // step (the map editor's Save); `photos`: all the photo links on it
+  // services.py SET_MARKERS_SCHEMA, then setMarkers (the map editor's Save)
   set_markers(house, data, home) {
     const d = schema<{ map: string; markers: Json[]; photos?: Json[] }>(data, { map: vStr, markers: vListOf(MARKER_ITEM) }, { photos: vListOf(PHOTO_LINK_ITEM) });
-    const view = viewOf(house, d.map);
-    if (!view) invalid(`no map '${d.map}'`);
-    const sections = d.photos !== undefined ? setPhotoLinks(house, d.map, d.photos) : [];
-    const layers = layerIds(view!);
-    const photo = photoOf(house, d.map);
-    const others = ((house.markers ?? []) as Json[]).filter((m) => m.map !== d.map);
-    const used = new Set(allMarkers(house).filter((m) => m.map !== d.map).map((m) => m.id));
-    const fresh = d.markers.map((item) => {
-      const layer = item.layer || view!.layers[0].id;
-      if (!layers.has(layer)) invalid(`map '${d.map}' has no layer '${layer}'`);
-      let id: string = item.id || newId(home);
-      while (used.has(id)) id = newId(home);
-      used.add(id);
-      return { id, map: d.map, entity: item.entity, x: item.x, y: item.y, layer, show_name: item.show_name ?? false };
-    });
-    if (photo) {
-      photo.markers = fresh;
-      return { sections: ["photos"] };
-    }
-    house.markers = [...others, ...fresh];
-    return { sections: sorted(new Set(["markers", ...sections])) };
+    return { sections: setMarkers(house, d.map, d.markers, d.photos, home) };
   },
-  // MIRRORED: ops.py set_map - a map's drawing in one step (the map editor's
-  // Save): any of MAP_FIELDS, the rest kept. Edited: no longer `generated`
-  // (its bounds and layers alone aren't an edit of the drawing). Markers on
-  // a layer that went move to the map's first.
+  // services.py SET_MAP_SCHEMA, then setMap (the map editor's Save)
   set_map(house, data, home) {
     const { map: id, ...fields } = schema<Json>(data, { map: vStr }, Object.fromEntries(MAP_FIELDS.map((f) => [f, vAny])));
-    const old = mapOf(house, id);
-    if (!old) invalid(`no map '${id}'`);
-    const d: Json = { ...old, ...fields, id };
-    if (Object.keys(fields).some((f) => f !== "bounds" && f !== "layers")) d.generated = false;
-    if (typeof d.name === "string" ? !d.name.trim() : !pyBool(d.name)) invalid("a map needs a name");
-    if (!pyBool(d.layers)) invalid(`map '${id}' needs at least one layer`);
-    if (pyLen(d.layers) > MAX_LAYERS) invalid(`at most ${MAX_LAYERS} layers on a map`);
-    const map = mapFrom(d, home.word("names.layer_main")) as MapJson;
-    house.maps = (house.maps as Json[]).map((m) => (m.id === id ? map : m));
-    const layers = layerIds(map);
-    const sections = new Set(["maps"]);
-    for (const mk of (house.markers ?? []) as Json[]) {
-      if (mk.map === id && !layers.has(mk.layer)) (mk.layer = map.layers[0].id), sections.add("markers");
-    }
-    if (fixPinLayers(house, id)) sections.add("photos");
-    return { sections: sorted(sections) };
+    return { sections: setMap(house, id, fields, home) };
   },
   // MIRRORED: ops.py add_map - a new, empty map at the end; answer: its id
   add_map(house, data, home) {
@@ -775,7 +810,7 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
   },
   // MIRRORED: ops.py remove_map - a map with its markers; links to it go too.
   // The last map can't go.
-  remove_map(house, data) {
+  remove_map(house, data, _home, side) {
     const d = schema<{ map: string }>(data, { map: vStr });
     const maps = (house.maps ?? []) as Json[];
     if (!mapOf(house, d.map)) invalid(`no map '${d.map}'`);
@@ -787,7 +822,8 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
       p.links = p.links.filter((lk) => lk.to !== d.map);
       p.pins = p.pins.filter((pin) => pin.map !== d.map);
     }
-    return { sections: ["maps", "markers", "photos"] };
+    // (services.py _remove_map: its backups go too)
+    return { sections: ["maps", "markers", "photos"], side: dropMapBackups(side, d.map) };
   },
   // MIRRORED: ops.py order_maps - every map exactly once
   order_maps(house, data) {
@@ -799,4 +835,144 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     house.maps = d.order.map((i) => byId.get(i));
     return { sections: ["maps"] };
   },
+
+  // ---- map backups (Map settings > Backups) and starting maps over
+
+  // MIRRORED: services.py _backup_map - the map as it is now; answer: the backup's id
+  backup_map(house, data, home, side) {
+    const d = schema<{ map: string }>(data, { map: vStr });
+    const b = backupOf(house, d.map, home);
+    if (!b) invalid(`no map '${d.map}'`);
+    addBackup(side, b!);
+    return { sections: [], side: true, answer: { backup: b!.id } };
+  },
+  // MIRRORED: services.py _restore_map_backup - the backup back on its map.
+  // `backup_first` (on by default): the map as it was is backed up first
+  // (answer: its id) - unless it's already one of its backups.
+  restore_map_backup(house, data, home, side) {
+    const d = schema<{ backup: string; backup_first?: boolean }>(data, { backup: vStr }, { backup_first: vBool });
+    const b = side.map_backups.find((x) => x.id === d.backup);
+    if (!b) invalid(`no map backup '${d.backup}'`);
+    if (!mapOf(house, b!.map)) invalid(`no map '${b!.map}'`);
+    const before = backupOf(house, b!.map, home, true)!;
+    const keep = (d.backup_first ?? true) && !ofMap(side, b!.map).some((old) => same(before, old));
+    const sections = restoreBackup(house, b!, home);
+    if (keep) addBackup(side, before);
+    return { sections, side: keep, answer: { before: keep ? before.id : null } };
+  },
+  // MIRRORED: services.py _delete_map_backup
+  delete_map_backup(house, data, _home, side) {
+    const d = schema<{ backup: string }>(data, { backup: vStr });
+    if (!side.map_backups.some((b) => b.id === d.backup)) invalid(`no map backup '${d.backup}'`);
+    side.map_backups = side.map_backups.filter((b) => b.id !== d.backup);
+    return { sections: [], side: true };
+  },
+  // MIRRORED: services.py _regenerate_maps - new starter maps: each map with
+  // a floor, and the starter "Home" / "Other" maps, gets the drawing a new
+  // house gets, in place, with a lights marker per room; each backed up
+  // first ("Before new starter maps"). `maps`: only these.
+  regenerate_maps(house, data, home, side) {
+    const d = schema<{ maps?: string[] }>(data, {}, { maps: vList(vStr) });
+    const shown = new Set(house.areas.filter((a) => !a.hidden).map((a) => a.id));
+    const rooms = (home.rooms?.() ?? house.areas.map((a) => ({ id: a.id, name: a.name, floor: a.floor ?? null }))).filter((a) => shown.has(a.id));
+    const before = new Map(((house.maps ?? []) as Json[]).map((m) => [m.id, backupOf(house, m.id, home, true, "start_over")!]));
+    const [sections, redone, added] = startOverMaps(house, rooms, home.floors?.() ?? [], d.maps ?? null, home);
+    if (!sections.length) return { sections: [], answer: { maps: [], new: [] } };
+    const done = new Set([...redone, ...added]);
+    const out = new Set(sections);
+    for (const area of house.areas) {
+      const lights = area.hidden ? null : home.marker?.(area);
+      if (lights) for (const s of placeMarker(house, area, lights, () => newId(home), done)) out.add(s);
+    }
+    for (const mid of redone) addBackup(side, before.get(mid)!);
+    return { sections: sorted(out), side: redone.length > 0, answer: { maps: redone.map((mid) => ({ map: mid, backup: before.get(mid)!.id })), new: added } };
+  },
 };
+
+/** Questions about the house (an answer, nothing changes), by their services.py name. */
+export const QUERY_RULES: Record<string, (house: House, data: Record<string, any>, home: HouseHome, side: HouseSide) => Record<string, unknown>> = {
+  // MIRRORED: services.py _map_backups - a map's backups, newest first; and
+  // whether the map as it is now is one of them (restoring loses nothing)
+  map_backups(house, data, home, side) {
+    const d = schema<{ map: string }>(data, { map: vStr });
+    const backups = ofMap(side, d.map);
+    const now = backupOf(house, d.map, home);
+    return { backups: backups.map(summary), backed_up: now !== null && backups.some((b) => same(now, b)) };
+  },
+};
+
+/** A question by name (HouseUnsupported: not in this home yet; HouseError: refused). */
+export function applyQuery(house: House, name: string, data: Record<string, any>, home: HouseHome, side: HouseSide): Record<string, unknown> {
+  const rule = Object.hasOwn(QUERY_RULES, name) ? QUERY_RULES[name] : undefined;
+  if (!rule) throw new HouseUnsupported(`'${name}': not in this home yet`);
+  return rule(house, data, home, side);
+}
+
+/** map_backups.py snapshot: a new backup of the map (null: no such map) */
+function backupOf(house: House, mapId: string, home: HouseHome, auto = false, reason?: string): Json | null {
+  return mapOf(house, mapId) ? snapshot(house, mapId, newId(home), home.now?.() ?? utcStamp(new Date()), auto, reason) : null;
+}
+
+// MIRRORED: map_backups.py restore - a backup back on its map (links to maps
+// gone since are left out). The changed sections.
+function restoreBackup(house: House, backup: Json, home: HouseHome): string[] {
+  const mapId = backup.map;
+  const fields: Json = { ...backup.drawing };
+  const maps = new Set(((house.maps ?? []) as Json[]).map((m) => m.id));
+  fields.links = (pyBool(fields.links) ? (fields.links as Json[]) : []).filter((lk) => {
+    if (!lk || typeof lk !== "object" || Array.isArray(lk)) invalid("a link must be a dictionary");
+    return maps.has(lk.to) && lk.to !== mapId;
+  });
+  const sections = new Set(setMap(house, mapId, fields, home));
+  for (const s of setMarkers(house, mapId, pyBool(backup.markers) ? backup.markers : [], undefined, home)) sections.add(s);
+  return sorted(sections);
+}
+
+// MIRRORED: ops.py start_over_maps - each map with a floor of the home, and
+// the starter "Home" / "Other" maps, gets a starter drawing in place (name and
+// floor stay) and is `generated` again; its markers go. A floor with areas but
+// no map gets a new one (not when `only` names maps). Maps without a floor
+// stay as they are. -> the sections, the maps started over, the new maps.
+function startOverMaps(house: House, areas: AreaInfo[], floors: FloorInfo[], only: string[] | null, home: HouseHome): [string[], string[], string[]] {
+  const main = home.word("names.layer_main");
+  const floorIds = new Set<unknown>(floors.map((f) => f.id));
+  if (only !== null) for (const mid of only) if (!mapOf(house, mid)) invalid(`no map '${mid}'`);
+  // a floor's map: the first map on it
+  const byFloor = new Map<unknown, string>();
+  for (const m of (house.maps ?? []) as Json[]) if (floorIds.has(m.ha_floor) && !byFloor.has(m.ha_floor)) byFloor.set(m.ha_floor, m.id);
+  const added: string[] = [];
+  if (only === null) {
+    for (const f of [...floors].sort(floorOrder)) {
+      if (byFloor.has(f.id) || !areas.some((a) => a.floor === f.id)) continue;
+      if ((house.maps ?? []).length >= MAX_MAPS) break; // (its areas go on "Home" / "Other", if there is one)
+      const mid = mapOf(house, f.id) ? mapId(house, f.name) : f.id;
+      house.maps = [...(house.maps ?? []), mapFrom({ id: mid, name: f.name, bounds: [0, 0, 1, 1], ha_floor: f.id }, main)];
+      byFloor.set(f.id, mid);
+      added.push(mid);
+    }
+  }
+  const rest = areas.filter((a) => !byFloor.has(a.floor));
+  const targets: string[] = [];
+  let restTaken = false;
+  for (const m of [...((house.maps ?? []) as Json[])]) {
+    if (only !== null && !only.includes(m.id)) continue;
+    let mine: AreaInfo[];
+    if (floorIds.has(m.ha_floor)) {
+      if (byFloor.get(m.ha_floor) !== m.id) continue; // (a second map on the same floor: drawn by hand, left alone)
+      mine = areas.filter((a) => a.floor === m.ha_floor);
+    } else if (m.ha_floor === null && (m.id === HOME_MAP_ID || m.id === OTHER_MAP_ID)) {
+      mine = restTaken ? [] : rest;
+      restTaken = true;
+    } else continue;
+    const fresh = squareMap(m.id, m.name, mine, m.ha_floor, main);
+    if (!mine.length) fresh.bounds = [0, 0, 400, 240];
+    house.maps = (house.maps as Json[]).map((x) => (x.id === m.id ? fresh : x));
+    targets.push(m.id);
+  }
+  if (!targets.length) return [[], [], []];
+  // (links on other maps to these stay: the maps keep their ids)
+  house.markers = ((house.markers ?? []) as Json[]).filter((mk) => !targets.includes(mk.map));
+  // (photo links on them stay, on the new drawing's first layer if theirs went)
+  const pins = targets.map((t) => fixPinLayers(house, t));
+  return [["maps", "markers", ...(pins.some(Boolean) ? ["photos"] : [])], targets.filter((t) => !added.includes(t)), added];
+}

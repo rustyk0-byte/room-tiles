@@ -808,6 +808,9 @@ def _map_id(data: RoomTilesData, name: str) -> str:
     return mid
 
 
+# MIRRORED: frontend/src/core/house.ts startOverMaps - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def start_over_maps(
     data: RoomTilesData, areas: list, floors: list, only: list[str] | None = None
 ) -> tuple[tuple[str, ...], tuple[list[str], list[str]]]:
