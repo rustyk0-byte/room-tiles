@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
+import { applianceStates, commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
 import type { HomeAssistant } from "../types";
 import { inferKind } from "../core/kinds";
 import { parseUnits } from "../appliance";
@@ -38,27 +38,37 @@ describe("A Google home as HA", () => {
     expect(ids.get("c")).toBe("cover.blinds");
   });
 
-  it("a washer / dryer / dishwasher: an appliance tile with what its cycle does now", () => {
-    const washer = (operational: NonNullable<GoogleDevice["traits"]["operational"]>, online = true) =>
-      stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", online, traits: { onOff: { on: true }, operational } }), "sensor.washer", false, 0);
-    const idle = washer({ state: "stopped", phases: ["off"], phase: 0, countdown: 60 });
-    expect(idle.state).toBe("idle");
-    expect(idle.attributes.tile).toBe("Washer|idle||shirt|");
-    expect(inferKind("sensor.washer", idle.attributes)).toBe("appliance");
-    const running = washer({ state: "running", phases: ["Wash", "Rinse", "Spin"], phase: 1, countdown: 1790 });
-    expect(running.state).toBe("active");
-    expect(parseUnits(localTile(running.attributes))).toEqual([{ label: "Washer", state: "washing", status: "Rinse", base: "shirt", time: "~30m" }]);
-    // (no step name: "Running"; the end as a time instead of a countdown)
-    const plain = washer({ state: "running", phases: ["off"], phase: 0, doneAt: 45 * 60 });
-    expect(parseUnits(localTile(plain.attributes))[0]).toMatchObject({ status: "Running", time: "~45m" });
-    expect(parseUnits(localTile(washer({ state: "paused", countdown: 600 }).attributes))[0]).toMatchObject({ state: "paused", status: "Paused", time: "" });
-    expect(parseUnits(localTile(washer({ state: "error" }).attributes))[0]).toMatchObject({ state: "error", status: "Error" });
-    expect(washer({ state: "running" }, false).state).toBe("unavailable");
-    const dryer = stateOf(dev({ name: "Dryer", type: "LaundryDryer", traits: { operational: { state: "running" } } }), "sensor.dryer", false);
-    expect(parseUnits(dryer.attributes.tile)[0]).toMatchObject({ state: "drying", base: "shirt" });
-    const dish = stateOf(dev({ name: "Dishwasher", type: "Dishwasher", traits: { operational: { state: "stopped" } } }), "sensor.dishwasher", false);
-    expect(parseUnits(dish.attributes.tile)[0]).toMatchObject({ state: "idle", base: "plate" });
+  it("a washer / dryer / dishwasher: its status as a sensor (not a tile), for an appliance set up on it", () => {
+    const st = stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: { operational: { state: "running", phases: ["Wash", "Rinse"], phase: 1, countdown: 1790 } } }), "sensor.washer", false, 0);
+    expect(st.state).toBe("running");
+    expect(st.attributes).toMatchObject({ machine: "washer", step: "Rinse", ends: new Date(1790_000).toISOString() });
+    expect(inferKind("sensor.washer", st.attributes)).toBeUndefined();
+    const idle = stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: { operational: { state: "stopped", phases: ["off"], phase: 0 } } }), "sensor.washer", false, 0);
+    expect(idle.attributes.step).toBeUndefined();
     expect(entityIds([dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: {} })]).get("w")).toBe("sensor.washer");
+  });
+
+  it("an appliance set up: its tile with what each machine does now (live: no Done / Waiting)", () => {
+    const unit = (id: string, appliance: "washer" | "dryer", status: string) =>
+      ({ id, label: appliance === "washer" ? "Washer" : "Dryer", appliance, preset: `matter_${appliance}`, status, time: null, door: null, door_clears: true, finished: "done" as const, clear: [], drawer: false, overrides: {} });
+    const laundry = { id: "laundry", name: "Laundry", units: [unit("dryer", "dryer", "sensor.dryer"), unit("washer", "washer", "sensor.washer")] };
+    const machine = (state: string, attributes: Record<string, unknown> = {}) => ({ entity_id: "", state, attributes });
+    const now = 1_000_000;
+    let out = applianceStates([laundry], { "sensor.dryer": machine("stopped"), "sensor.washer": machine("running", { step: "Rinse", ends: new Date(now + 1790_000).toISOString() }) }, now);
+    const st = out["sensor.room_tiles_laundry"];
+    expect(st.state).toBe("active");
+    expect(st.attributes).toMatchObject({ appliance: "laundry", friendly_name: "Laundry" });
+    expect(inferKind("sensor.room_tiles_laundry", st.attributes)).toBe("appliance");
+    expect(parseUnits(localTile(st.attributes))).toEqual([
+      { label: "Dryer", state: "idle", status: "", base: "shirt", time: "" },
+      { label: "Washer", state: "washing", status: "Rinse", base: "shirt", time: "~30m" },
+    ]);
+    out = applianceStates([laundry], { "sensor.dryer": machine("paused"), "sensor.washer": machine("error") }, now);
+    expect(parseUnits(localTile(out["sensor.room_tiles_laundry"].attributes)).map((u) => [u.state, u.status])).toEqual([["paused", "Paused"], ["error", "Error"]]);
+    // (no step name: "Running"; every machine gone from the home: unavailable)
+    out = applianceStates([laundry], { "sensor.dryer": machine("running"), "sensor.washer": machine("unavailable") }, now);
+    expect(parseUnits(localTile(out["sensor.room_tiles_laundry"].attributes))[0]).toMatchObject({ state: "drying", status: "Running" });
+    expect(applianceStates([laundry], {}, now)["sensor.room_tiles_laundry"].state).toBe("unavailable");
   });
 
   it("homeassistant.* never reaches a lock (as in HA): only its own lock / unlock", () => {

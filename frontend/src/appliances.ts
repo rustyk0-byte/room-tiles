@@ -8,7 +8,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { DialogPin } from "./dialog-pin";
-import { feature } from "./host/host";
+import { feature, homeName } from "./host/host";
 import type {
   RobotProfile,
   PoolProfile,
@@ -412,12 +412,12 @@ export class RtAppliances extends LitElement {
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="intro">
-          ${th("appliances.intro", { link: html`<a href=${SUPPORTED_URL} target="_blank" rel="noreferrer">${t("appliances.supported_devices")}</a>` })}
+          ${th("appliances.intro", { home: homeName(), link: html`<a href=${SUPPORTED_URL} target="_blank" rel="noreferrer">${t("appliances.supported_devices")}</a>` })}
         </div>
         <div class="list">
           ${found.length || pools.found.length || robots.found.length
             ? html`<div class="group found-list">
-                <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${t("appliances.found")}</div>
+                <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${t("appliances.found", { home: homeName() })}</div>
                 ${pools.found} ${robots.found}
                 ${found.map(
                   (f) => html`<div class="card found">
@@ -456,7 +456,7 @@ export class RtAppliances extends LitElement {
               </div>`
             : nothing}
           ${!set.length && !found.length && !pools.set.length && !pools.found.length && !robots.set.length && !robots.found.length
-            ? html`<div class="empty">${t("appliances.none_found")}</div>`
+            ? html`<div class="empty">${t("appliances.none_found", { home: homeName() })}</div>`
             : nothing}
           ${feature("appliances") === "full" ? this._byHand() : nothing}
           ${ignored.length
@@ -1119,8 +1119,9 @@ export class RtApplianceEditor extends LitElement {
   }
 
   private _unit(ap: number, u: ApplianceUnitProfile, i: number) {
-    // "live" appliances (no memory - host.ts feature): no smart plugs, nothing
-    // about when a finished unit counts as emptied
+    // "live" appliances (no memory - host.ts feature): no brand to pick (the
+    // smart home says what it is), no smart plugs, nothing about when a
+    // finished unit counts as emptied
     const full = feature("appliances") === "full";
     const presets = (this.doc?.appliance_presets ?? []).filter((x) => x.appliance === u.appliance && (full || !x.power));
     const set = (fn: (x: ApplianceUnitProfile) => void) => this._change(ap, (d) => fn(d.units[i]));
@@ -1135,12 +1136,7 @@ export class RtApplianceEditor extends LitElement {
           @input=${(e: Event) => set((x) => (x.label = (e.target as HTMLInputElement).value))}
         />
       </div>
-      <div class="setting">
-        <span class="label">${t("appliances.brand")}</span>
-        <select @change=${(e: Event) => set((x) => (x.preset = (e.target as HTMLSelectElement).value))}>
-          ${presets.map((x) => html`<option value=${x.id} ?selected=${x.id === u.preset}>${x.verified ? x.name : t("appliances.beta", { name: x.name })}</option>`)}
-        </select>
-      </div>
+      ${full ? this._brand(u, presets, set) : nothing}
       ${this._isPower(u)
         ? this._powerFields(ap, u, i)
         : html`<div class="info">
@@ -1149,6 +1145,17 @@ export class RtApplianceEditor extends LitElement {
               : t("appliances.reads", { a: friendly(this.hass, u.status) })}
           </div>`}
       ${full ? this._whenFinished(ap, u, i) : nothing}
+    </div>`;
+  }
+
+  /** The unit's brand (its preset) - full appliances only: a "live" smart
+   *  home says what the machine is itself. */
+  private _brand(u: ApplianceUnitProfile, presets: { id: string; name: string; verified: boolean }[], set: (fn: (x: ApplianceUnitProfile) => void) => void) {
+    return html`<div class="setting">
+      <span class="label">${t("appliances.brand")}</span>
+      <select @change=${(e: Event) => set((x) => (x.preset = (e.target as HTMLSelectElement).value))}>
+        ${presets.map((x) => html`<option value=${x.id} ?selected=${x.id === u.preset}>${x.verified ? x.name : t("appliances.beta", { name: x.name })}</option>`)}
+      </select>
     </div>`;
   }
 

@@ -43,6 +43,7 @@ from .pool import tile_name
 from .pool_ha import PoolRuntime
 
 ICONS = {"dishwasher": "mdi:dishwasher", "washer": "mdi:washing-machine", "dryer": "mdi:tumble-dryer"}
+# MIRRORED: frontend/src/host/google-home.ts BASE (an app's appliance tiles) - a change here must be made there too.
 BASE = {"dishwasher": "plate", "washer": "shirt", "dryer": "shirt"}
 OPEN = frozenset({"on", "open", "opening"})
 TICK = timedelta(seconds=30)

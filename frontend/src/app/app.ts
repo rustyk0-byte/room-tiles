@@ -453,6 +453,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       holdMs: source.holdMs,
       entityIds: source.entityIds,
       features: source.features,
+      homeName: home,
       menu: () => [
         ...screenRows(),
         ...(other?.sync ? [{ icon: "mdi:cloud-sync-outline", label: t("app.sync"), run: () => editSync(other!.sync!) }] : []),

@@ -7,7 +7,7 @@
 // the smart home's own bookkeeping the data depends on (Google: the entity id
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
-import { HouseError, HouseUnsupported, addPhoto, applyEdit, applyQuery, clientDoc, photoRefusal, type EditResult, type HouseHome } from "../core/house";
+import { HouseError, HouseUnsupported, addPhoto, applyEdit, applyQuery, clientDoc, photoRefusal, type EditResult, type House, type HouseHome } from "../core/house";
 import { PHOTO_FILE, validateHouse } from "../core/model";
 import { fitSize } from "../core/pictures";
 import { browserCodec, memoryPhotos, newPhotoId, photoFileName, pictureOf, processPhoto, removePicture, sized, type PhotoFiles, type PictureCodec } from "./local-photos";
@@ -265,8 +265,8 @@ const NO_HOME: HouseHome = { items: () => [null, []], entity: (id) => ({ kind: n
 
 export interface LocalHouseOptions {
   /** what the home tells the edits that depend on it (its devices by area, an
-   *  entity's kind and name) - asked at each edit */
-  home?(): HouseHome;
+   *  entity's kind and name) - asked at each edit, with the house it edits */
+  home?(house: House): HouseHome;
   /** a file was imported: the smart home opens the house again (its own
    *  bookkeeping came with the file) */
   imported?(): void;
@@ -503,7 +503,7 @@ export class LocalHouse {
     if (needs && feature(needs) === "none") throw new SharedDataError("unsupported", name);
     let done: EditResult;
     try {
-      done = applyEdit(w.data, name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME, w.side);
+      done = applyEdit(w.data, name, structuredClone(args ?? {}), this.opts.home?.(w.data) ?? NO_HOME, w.side);
     } catch (e) {
       throw refused(e);
     }
@@ -703,7 +703,8 @@ export class LocalHouse {
       if (!isQuery(name)) throw new SharedDataError("unknown_edit", name);
       if (this.newer) throw new SharedDataError("view_only");
       try {
-        return applyQuery(structuredClone(this.data), name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME, structuredClone(this.side));
+        const data = structuredClone(this.data);
+        return applyQuery(data, name, structuredClone(args ?? {}), this.opts.home?.(data) ?? NO_HOME, structuredClone(this.side));
       } catch (e) {
         throw refused(e);
       }

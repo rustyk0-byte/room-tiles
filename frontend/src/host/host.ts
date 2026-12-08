@@ -32,6 +32,9 @@ export interface Host {
   /** where the themes' pictures are (the integration's frontend folder, as
    *  HA serves it - frontend.py STATIC_URL - or a copy beside the page) */
   staticBase?: string;
+  /** the smart home's name, as the text says it ("Found in Google Home");
+   *  unset: "Home Assistant" - homeName() below */
+  homeName?: string;
   /** how much of each feature this smart home supports (unset: "full", as
    *  inside HA) - feature() below */
   features?: Partial<Record<Feature, FeatureLevel>>;
@@ -81,6 +84,11 @@ export function haTooOld(doc: { version?: string; dev_build?: boolean }): boolea
     if (d) return d < 0;
   }
   return false;
+}
+
+/** The smart home's name, for the text (Host.homeName). */
+export function homeName(): string {
+  return current.homeName ?? "Home Assistant";
 }
 
 /** How much of a feature this smart home supports. */

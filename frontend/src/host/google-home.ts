@@ -9,9 +9,10 @@
 // Room Tiles' own data (boards, maps, photos) isn't here: for a Google home
 // the app keeps it itself (`feed` below - the porting plan's 2.2).
 
-import type { HassEntity, HomeAssistant } from "../types";
+import type { ApplianceProfile, HassEntity, HomeAssistant } from "../types";
 import { PRESETS, RUNNING, livePhase, statusWord, type ApplianceType, type Word } from "../core/appliance-states";
 import { wordText } from "../words";
+import { applianceEntity } from "../core/house";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -101,32 +102,6 @@ const DOMAIN: Record<string, string> = {
 };
 
 const APPLIANCE: Record<string, ApplianceType> = { LaundryWasher: "washer", LaundryDryer: "dryer", Dishwasher: "dishwasher" };
-// MIRRORED: custom_components/room_tiles/sensor.py BASE - a change here must be made there too.
-const BASE: Record<ApplianceType, string> = { dishwasher: "plate", washer: "shirt", dryer: "shirt" };
-
-/** An appliance's `tile` and `tile_words` (the HA sensor's: sensor.py
- *  ApplianceSensor) - "live": what its cycle is doing now (core/appliance-states.ts
- *  livePhase; no Done or Waiting - those need memory). Its state: idle / active. */
-function applianceTile(d: GoogleDevice, kind: ApplianceType, a: Record<string, any>, now: number): string {
-  const p = PRESETS[`matter_${kind}`];
-  const op = d.traits.operational;
-  const phase = livePhase(p, op?.state) ?? "idle";
-  // (running: the cycle step's own name when it gives one - "Rinse" - else "Running")
-  const step = op?.phases && op.phase !== undefined ? op.phases[op.phase] : undefined;
-  const raw = RUNNING.has(phase) && step && !/^(off|none)?$/i.test(step.trim()) ? step : op?.state;
-  const status: Word = statusWord(p, phase, raw);
-  let secs: number | undefined;
-  if (phase === "washing" || phase === "drying") {
-    if (op?.countdown) secs = op.countdown;
-    else if (op?.doneAt) secs = (op.doneAt > 1e12 ? op.doneAt : op.doneAt * 1000) / 1000 - now / 1000;
-  }
-  const time: Word = secs !== undefined && secs > 0 ? { min: Math.ceil(secs / 60) } : "";
-  // (the tile text's own separators can't appear inside a field)
-  const field = (v: string) => v.replace(/[|;]/g, "/");
-  a.tile = [field(d.name), phase, field(wordText(status)), BASE[kind], wordText(time)].join("|");
-  a.tile_words = JSON.stringify(Object.fromEntries(Object.entries({ "0.2": status, "0.4": time }).filter(([, w]) => w !== "")));
-  return phase === "idle" ? "idle" : "active";
-}
 
 /** The HA domain a device shows as - undefined: not one Room Tiles shows. */
 export function domainOf(d: GoogleDevice): string | undefined {
@@ -205,9 +180,20 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       }
       break;
     }
-    case "sensor":
-      state = applianceTile(d, APPLIANCE[d.type], a, now);
+    case "sensor": {
+      // a washer / dryer / dishwasher's status (the unit status entity an
+      // appliance set up on the Appliances page reads - applianceStates)
+      const op = t.operational;
+      state = op?.state ?? "unknown";
+      a.machine = APPLIANCE[d.type];
+      const step = op?.phases && op.phase !== undefined ? op.phases[op.phase] : undefined;
+      if (step && !/^(off|none)?$/i.test(step.trim())) a.step = step;
+      // (the time left: the whole cycle's countdown, else when it ends)
+      if (op?.countdown) a.ends = new Date(now + op.countdown * 1000).toISOString();
+      else if (op?.doneAt) a.ends = new Date(op.doneAt > 1e12 ? op.doneAt : op.doneAt * 1000).toISOString();
+      if (op?.error) a.error = op.error;
       break;
+    }
   }
   if (d.online === false) state = "unavailable";
   return { entity_id: entityId, state, attributes: a };
@@ -235,6 +221,51 @@ export function entityIds(devices: GoogleDevice[], known: ReadonlyMap<string, st
   }
   // (in the devices' order)
   return new Map(live.map((d) => [d.id, out.get(d.id)!]));
+}
+
+// ---- appliances set up (the Appliances page) -> their tiles ---------------------------
+
+// MIRRORED: custom_components/room_tiles/sensor.py BASE - a change here must be made there too.
+const BASE: Record<ApplianceType, string> = { dishwasher: "plate", washer: "shirt", dryer: "shirt" };
+
+
+/** Each appliance set up as the sensor Room Tiles makes for it in HA
+ *  (sensor.py ApplianceSensor: `tile`, `tile_words`, `units`...) - "live":
+ *  what each unit's machine reports now (core/appliance-states.ts livePhase;
+ *  no Done or Waiting - those need memory). `states`: the home's, with each
+ *  unit's status entity. */
+export function applianceStates(appliances: readonly ApplianceProfile[], states: Readonly<Record<string, HassEntity>>, now = Date.now()): Record<string, HassEntity> {
+  const out: Record<string, HassEntity> = {};
+  for (const ap of appliances) {
+    const words: Record<string, Word> = {};
+    let gone = true;
+    const units = ap.units.map((u, i) => {
+      const p = PRESETS[u.preset];
+      const st = states[u.status];
+      if (st && st.state !== "unavailable") gone = false;
+      const raw = st?.state;
+      const phase = (p && livePhase(p, raw)) ?? "idle";
+      // (running: the cycle step's own name when it gives one - "Rinse" - else "Running")
+      const status: Word = p ? statusWord(p, phase, RUNNING.has(phase) && st?.attributes.step ? String(st.attributes.step) : raw) : "";
+      const ends = Date.parse(String(st?.attributes.ends ?? ""));
+      const mins = (phase === "washing" || phase === "drying") && ends > now ? Math.ceil((ends - now) / 60000) : null;
+      const time: Word = mins ? { min: mins } : "";
+      if (status !== "") words[`${i}.2`] = status;
+      if (time !== "") words[`${i}.4`] = time;
+      return { id: u.id, label: u.label, appliance: u.appliance, phase, status: wordText(status), time_left: wordText(time), minutes: mins, running: RUNNING.has(phase) };
+    });
+    // (the tile text's own separators can't appear inside a field)
+    const field = (v: string) => v.replace(/[|;]/g, "/");
+    const tile = units.map((v) => [field(v.label), v.phase, field(v.status), BASE[v.appliance], v.time_left].join("|")).join(";");
+    const entity = applianceEntity(ap.id);
+    out[entity] = {
+      entity_id: entity,
+      // (every unit's machine gone from the home: unavailable, as HA shows it)
+      state: gone ? "unavailable" : units.every((v) => v.phase === "idle") ? "idle" : "active",
+      attributes: { friendly_name: ap.name, own_name: ap.name, appliance: ap.id, units, tile, tile_words: JSON.stringify(words), questions: [] },
+    };
+  }
+  return out;
 }
 
 // ---- HA's actions -> Matter commands ------------------------------------------------
@@ -309,10 +340,12 @@ export interface GoogleHassOptions {
   change(hass: HomeAssistant): void;
   fahrenheit?: boolean;
   language?: string;
+  /** the appliances set up (the house's): each one's sensor joins the states (applianceStates) */
+  appliances?(): readonly ApplianceProfile[];
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
-export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void }> {
+export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void; refresh(): void }> {
   const home = await bridge.home();
   const f = opt.fahrenheit ?? false;
   const byId = new Map(home.devices.map((d) => [d.id, d]));
@@ -331,9 +364,25 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     devices[d.id] = { area_id: d.roomId ?? null, manufacturer: d.manufacturer ?? null };
   }
 
+  // the appliances set up: their sensors, in their first machine's room (as HA's)
+  const own = new Set<string>();
+  const withAppliances = (): Record<string, HassEntity> => {
+    const list = opt.appliances?.() ?? [];
+    const made = applianceStates(list, states);
+    for (const e of own) if (!made[e]) delete entities[e];
+    own.clear();
+    for (const ap of list) {
+      const ent = applianceEntity(ap.id);
+      own.add(ent);
+      const dev = device.get(ap.units[0]?.status ?? "");
+      entities[ent] = { entity_id: ent, device_id: dev ?? null, area_id: null, platform: "room_tiles" };
+    }
+    return { ...states, ...made };
+  };
+
   let hass: HomeAssistant;
   const publish = () => {
-    hass = { ...hass, states: { ...states } };
+    hass = { ...hass, states: withAppliances(), entities: { ...entities } };
     opt.change(hass);
   };
 
@@ -343,8 +392,8 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
   };
 
   hass = {
-    states: { ...states },
-    entities,
+    states: withAppliances(),
+    entities: { ...entities },
     devices,
     areas,
     services: {},
@@ -384,7 +433,8 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     states[ent] = stateOf(d, ent, f);
     publish();
   });
-  return { hass, stop };
+  // (the appliances set up changed: their sensors again)
+  return { hass, stop, refresh: publish };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------

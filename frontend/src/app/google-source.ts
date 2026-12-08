@@ -126,7 +126,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
           bridgeOf(plugin, async (home) => {
             structure = home.structure;
             homeId = await homeTag(home.structure.id);
-            house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: () => houseHome(now ?? hass!, language()) });
+            house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: (data) => houseHome(now ?? hass!, language(), data) });
             // kept in Google Drive on this device: Drive's house first (can't be
             // reached: this device's last copy, looked at only, until it can)
             if (drive && savedTarget(home.structure.id) === "drive") await house.attach(driveHouse(), "pull", true).catch(() => {});
@@ -140,6 +140,8 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
             change: (x) => change((now = x)),
             fahrenheit: fahrenheit(),
             language: navigator.language.split("-")[0],
+            // (the appliances set up on the Appliances page: their tiles)
+            appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             // Room Tiles' own actions on the home
             async roomTiles(type, data) {
               if (type === "area_lights") return toggleAreaLights(now ?? hass!, view.area_lights?.[String(data.area)] ?? []);
@@ -154,8 +156,9 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         // the home's view follows the house (before the dashboard hears of a change)
         unlisten = house!.listen({
           data: (doc) => {
-            view = homeView(doc, now ?? home, homeId);
+            view = homeView(doc, now ?? home, homeId, language());
             for (const v of views) v(view, true);
+            g.refresh(); // (an appliance set up, changed or gone: its tile)
           },
         });
         // the house in step with the home (rooms, boards, new devices)
@@ -163,7 +166,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
           const kept = keepIds(bag, ids);
           return syncHouse(doc, home, added, language(), bag) || kept;
         });
-        if (!house!.newer) view = homeView(house!.data, home, homeId);
+        if (!house!.newer) view = homeView(house!.data, home, homeId, language());
       } catch (e) {
         close();
         throw e;

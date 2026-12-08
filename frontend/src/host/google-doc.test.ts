@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { render } from "lit";
 import "../room-tiles-panel";
 import { fakeGoogle, googleHass, type GoogleHome } from "./google-home";
-import { deviceIds, homeView, keepIds, syncHouse } from "./google-doc";
+import { deviceIds, foundAppliances, homeView, keepIds, syncHouse } from "./google-doc";
 import { emptyHouse, type HomeBag } from "../data/local-shared";
+import { applyEdit } from "../core/house";
+import { houseHome } from "./google-doc";
 import type { HomeAssistant } from "../types";
 
 /** A new house for the home, by the integration's rules (what the app keeps). */
@@ -112,5 +114,74 @@ describe("a Google home's house as the home changes", () => {
     const { hass } = await googleHass(fakeGoogle(later), { change: () => undefined });
     expect(syncHouse(doc, hass, [], "en")).toBe(true);
     expect(doc.areas.map((a: any) => [a.id, a.hidden, a.filled])).toEqual([["office", false, true], ["den", true, false]]);
+  });
+});
+
+describe("A Google home's appliances (the Appliances page)", () => {
+  const LAUNDRY: GoogleHome = {
+    structure: { id: "s", name: "Home" },
+    rooms: [{ id: "garage", name: "Garage" }],
+    devices: [
+      { id: "w", name: "Washer", roomId: "garage", type: "LaundryWasher", traits: { operational: { state: "stopped" } } },
+      { id: "d", name: "Dryer", roomId: "garage", type: "LaundryDryer", traits: { operational: { state: "running" } } },
+    ],
+  };
+
+  it("one washer and one dryer: offered as one Laundry tile, the dryer on top; set up: their tile", async () => {
+    let appliances: any[] = [];
+    let latest: HomeAssistant | undefined;
+    const google = fakeGoogle(LAUNDRY);
+    const g = await googleHass(google, { change: (h) => (latest = h), appliances: () => appliances });
+    const doc: any = emptyHouse();
+    const found = foundAppliances(doc, g.hass, "en");
+    expect(found.offered.map((f) => [f.id, f.name, f.units.map((u) => [u.id, u.preset, u.status])])).toEqual([
+      ["laundry", "Laundry", [["dryer", "matter_dryer", "sensor.dryer"], ["washer", "matter_washer", "sensor.washer"]]],
+    ]);
+    expect(homeView(doc, g.hass).appliance_found).toEqual(found.offered);
+    // set up as offered: no longer found, and its tile is in the home
+    appliances = doc.appliances = found.offered.map(({ notes: _n, ...a }) => a);
+    expect(foundAppliances(doc, g.hass, "en").offered).toEqual([]);
+    g.refresh();
+    const st = latest!.states["sensor.room_tiles_laundry"];
+    expect(st.attributes.tile).toBe("Dryer|drying|Running|shirt|;Washer|idle||shirt|");
+    expect(latest!.entities!["sensor.room_tiles_laundry"].device_id).toBe("d"); // (its room: the top machine's)
+    g.stop();
+  });
+
+  it("set up through the house's edits: on the room's board; together, then apart again", async () => {
+    const { hass, doc } = await newHouse(LAUNDRY);
+    const home = () => houseHome(hass, "en", doc);
+    const garage = () => doc.areas.find((a: any) => a.id === "garage");
+    expect(garage().tiles["5x2"].filter(Boolean)).toEqual([]); // (the raw machines are no tiles)
+    const offered = homeView(doc, hass).appliance_found!.map(({ notes: _n, ...a }: any) => a);
+    // apart: two tiles
+    for (const u of offered[0].units) {
+      const r: any = applyEdit(doc, "set_appliance", { appliance: { id: u.id, name: u.label, units: [{ ...u, finished: "done", clear: [] }] } }, home());
+      expect(r.answer).toEqual({ entity: `sensor.room_tiles_${u.id}`, ask: [] });
+    }
+    expect(garage().tiles["5x2"].filter(Boolean).map((t: any) => t.entity)).toEqual(["sensor.room_tiles_dryer", "sensor.room_tiles_washer"]);
+    // together: one Laundry tile
+    applyEdit(doc, "combine_appliances", { appliance: "dryer", with: "washer" }, home());
+    expect(doc.appliances.map((a: any) => [a.id, a.name, a.units.map((u: any) => [u.id, u.finished, u.clear])])).toEqual([
+      ["dryer", "Laundry", [["dryer", "done", []], ["washer", "waiting", ["unit:dryer"]]]],
+    ]);
+    expect(garage().tiles["5x2"].filter(Boolean).map((t: any) => t.entity)).toEqual(["sensor.room_tiles_dryer"]);
+    // apart again
+    const r: any = applyEdit(doc, "split_appliance", { appliance: "dryer", unit: "washer" }, home());
+    expect(r.answer.entity).toBe("sensor.room_tiles_washer");
+    expect(doc.catalog.entries.map((e: any) => e.entity).sort()).toEqual(["sensor.room_tiles_dryer", "sensor.room_tiles_washer"]);
+  });
+
+  it("each on its own otherwise, named after the machine when two share a name; ignored ones apart", async () => {
+    const home: GoogleHome = { ...LAUNDRY, devices: [...LAUNDRY.devices, { id: "w2", name: "Basement Washer", type: "LaundryWasher", traits: {} }] };
+    const g = await googleHass(fakeGoogle(home), { change: () => undefined });
+    const doc: any = emptyHouse();
+    const found = foundAppliances(doc, g.hass, "en");
+    expect(found.offered.map((f) => [f.id, f.name])).toEqual([["washer", "Basement Washer"], ["dryer", "Dryer"], ["washer_2", "Washer"]]);
+    doc.ignored = ["sensor.basement_washer"];
+    const again = foundAppliances(doc, g.hass, "en");
+    expect(again.ignored.map((f) => f.name)).toEqual(["Basement Washer"]);
+    expect(again.offered.map((f) => f.id)).toEqual(["dryer", "washer_2"]);
+    g.stop();
   });
 });
