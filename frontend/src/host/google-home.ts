@@ -166,8 +166,9 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
     }
     case "lock":
       state = t.lock?.state === "locked" ? "locked" : t.lock?.state === "unlocked" ? "unlocked" : t.lock?.state === "jammed" ? "jammed" : "unknown";
-      // (HA's way to say a lock wants a code: the dashboard asks for it)
-      if (t.lock?.pin) a.code_format = ".+";
+      // (HA's way to say a lock wants a code: the dashboard asks for it; a
+      // lock's PIN is digits - the number pad)
+      if (t.lock?.pin) a.code_format = "^\\d+$";
       break;
     case "climate": {
       const th = t.thermostat;
