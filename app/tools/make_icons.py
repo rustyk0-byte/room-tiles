@@ -33,6 +33,31 @@ def on_bg(w: int, h: int, mark: int, round_mask: bool = False) -> Image.Image:
     return img
 
 
+def splash_icon() -> Image.Image:
+    """Android 12+'s launch screen icon (values-v31/styles.xml): the tiles
+    with "Room Tiles" right under them, as the app's first screens show them
+    - one picture (the system scales it as a whole; its branding image would
+    sit at the bottom of the screen). 288 dp square at 4x, everything inside
+    the middle 192 dp circle the system shows."""
+    import sys
+
+    from PIL import ImageDraw, ImageFont
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    from check_panel_text import font_file  # (Roboto, as the page's system font draws it)
+
+    k = 4
+    img = Image.new("RGBA", (288 * k, 288 * k), (0, 0, 0, 0))
+    mark, gap, size = 76 * k, 9 * k, 28 * k
+    font = ImageFont.truetype(str(font_file(700)), size)
+    x0, top, x1, bottom = font.getbbox("Room Tiles", anchor="ls")  # (top < 0: above the baseline)
+    cap = -top
+    y = (288 * k - (mark + gap + cap)) // 2  # (the whole stack in the middle)
+    img.alpha_composite(tiles(mark), ((288 * k - mark) // 2, y))
+    ImageDraw.Draw(img).text((144 * k, y + mark + gap + cap), "Room Tiles", font=font, fill=(242, 242, 242, 255), anchor="ms")
+    return img
+
+
 def main() -> None:
     for name, k in DENSITY.items():
         d = RES / f"mipmap-{name}"
@@ -48,10 +73,7 @@ def main() -> None:
     (RES / "values" / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111111</color>\n</resources>\n'
     )
-    # Android 12+'s launch screen: the mark alone (drawable/splash_icon.xml
-    # puts "Room Tiles" under it), sharp at any density
-    (RES / "drawable-nodpi").mkdir(exist_ok=True)
-    tiles(88 * 4).save(RES / "drawable-nodpi" / "splash_mark.png")
+    splash_icon().save(RES / "drawable-nodpi" / "splash_icon.png")
     # splash screens: the template's sizes, the mark in the middle
     for splash in RES.glob("drawable*/splash.png"):
         w, h = Image.open(splash).size
