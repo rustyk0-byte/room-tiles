@@ -106,8 +106,8 @@ export interface HouseSync {
   target(): SyncTarget;
   status(): SharedStatus;
   /** keep the house in Drive: "ask" - Drive has this home's house already,
-   *  ask which one stays ("pull": Drive's; "push": this device's) and call
-   *  again with the answer. Refused: SharedDataError (nothing changes). */
+   *  ask which one stays ("pull": Drive's - the Sync screen asks whether to
+   *  switch to it; "push": this device's) and call again with the answer. Refused: SharedDataError (nothing changes). */
   useDrive(choice?: "pull" | "push"): Promise<"done" | "ask">;
   /** keep it on this device only (Drive's copy stays where it is) */
   useDevice(): void;
@@ -539,8 +539,9 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       syncProblem.textContent = "";
       draw();
     };
-    syncAsk.querySelector<HTMLButtonElement>(".pull")!.onclick = () => void drive("pull");
-    syncAsk.querySelector<HTMLButtonElement>(".push")!.onclick = () => void drive("push");
+    // (Google Drive already has this home's setup: switch to it, or stay)
+    syncAsk.querySelector<HTMLButtonElement>(".yes")!.onclick = () => void drive("pull");
+    syncAsk.querySelector<HTMLButtonElement>(".no")!.onclick = () => void (syncAsk.hidden = true);
     syncAsk.hidden = true;
     syncProblem.textContent = "";
     busy(false);
@@ -596,7 +597,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   platform.onBack?.(() => {
     if (current === "app-root" && panel?.back?.()) return;
     if (current === "app-addresses") return show("app-root");
-    if (current === "app-sync") return show("app-root");
+    if (current === "app-sync") return syncAsk.hidden ? show("app-root") : void (syncAsk.hidden = true);
     if (current === "app-connect") return chooseHome();
     if (current === "app-status" && !giveUp.hidden) return giveUp.click();
     platform.leave?.();

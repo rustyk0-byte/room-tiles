@@ -37,7 +37,10 @@
       border-radius: 14px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 19px;
       text-align: left; --mdc-icon-size: 36px; }
     .screen button.home[aria-pressed="true"] { border: 2px solid #4b9ef3; }
-    .ask:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 560px; }
+    .ask:not([hidden]) { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(0, 0, 0, 0.6); }
+    .ask .box { display: flex; flex-direction: column; align-items: center; gap: 24px; max-width: 520px; padding: 28px 24px;
+      border-radius: 20px; background: #1e1e1e; border: 1px solid #333; }
     .ask .text { text-wrap: balance; }
     .screen button.home .check { margin-left: auto; visibility: hidden; color: #4b9ef3; }
     .screen button.home[aria-pressed="true"] .check { visibility: visible; }
@@ -109,11 +112,14 @@
     </div>
     <div class="hint" data-t="app.sync_drive_hint"></div>
     <div class="hint state" role="status"></div>
+    <!-- (Google Drive already has the home's setup: a pop-up over the screen) -->
     <div class="ask" hidden>
-      <p class="text" data-t="app.sync_ask"></p>
-      <div class="buttons">
-        <button type="button" class="push secondary" data-t="app.sync_push"></button>
-        <button type="button" class="pull primary" data-t="app.sync_pull"></button>
+      <div class="box" role="alertdialog" aria-modal="true" aria-labelledby="app-sync-ask">
+        <p class="text" id="app-sync-ask" data-t="app.sync_ask"></p>
+        <div class="buttons">
+          <button type="button" class="no secondary" data-t="common.no"></button>
+          <button type="button" class="yes primary" data-t="common.yes"></button>
+        </div>
       </div>
     </div>
     <div class="problem" role="alert"></div>
