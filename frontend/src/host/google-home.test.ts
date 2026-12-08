@@ -75,6 +75,12 @@ describe("A Google home as HA", () => {
     const lock = HOME.devices.find((d) => d.id === "k")!;
     for (const service of ["toggle", "turn_on", "turn_off"]) expect(commandsFor(lock, "homeassistant", service, {}, false)).toEqual([]);
     expect(commandsFor(lock, "lock", "unlock", {}, false)).toEqual([{ trait: "lock", locked: false }]);
+    // a lock that wants its PIN: HA's code_format, and the code goes with the unlock only
+    const pinLock: GoogleDevice = { ...lock, traits: { lock: { state: "locked", pin: true } } };
+    expect(stateOf(pinLock, "lock.front", false).attributes.code_format).toBe(".+");
+    expect(stateOf(lock, "lock.front", false).attributes.code_format).toBeUndefined();
+    expect(commandsFor(pinLock, "lock", "unlock", { code: "2468" }, false)).toEqual([{ trait: "lock", locked: false, pin: "2468" }]);
+    expect(commandsFor(pinLock, "lock", "lock", { code: "2468" }, false)).toEqual([{ trait: "lock", locked: true }]);
   });
 
   it("Matter's units in HA's: brightness, Kelvin, hue, cover open %, °F", () => {

@@ -250,6 +250,7 @@ export class RoomTilesPanel extends LitElement {
     _shortFocus: { state: true },
     _outdated: { state: true },
     _restartAsk: { state: true },
+    _pin: { state: true },
     _restarting: { state: true },
     _dialog: { state: true },
     _areaLightsFor: { state: true },
@@ -411,6 +412,8 @@ export class RoomTilesPanel extends LitElement {
   private _shortFocus?: string; // the Short names dialog opened on this entity
   private _outdated = false; // a newer build is installed than this page runs
   private _restartAsk = false; // the Restart bar's confirm is open
+  /** a lock that wants its code (HA's code_format) asks for it before unlocking - never kept */
+  private _pin?: { entity: string; data: Record<string, unknown>; wrong?: boolean; busy?: boolean };
   private _restarting = false; // Restart pressed: reload as soon as HA is back
   private _versionTries?: number; // (after a reconnect: version.json asked again till HA serves it)
   private _versionTimer?: number;
@@ -2532,7 +2535,67 @@ export class RoomTilesPanel extends LitElement {
   // ---- actions ----------------------------------------------------------------
 
   private _call(c?: Call): void {
-    if (c && this.hass) this.hass.callService(c.domain, c.service, c.data);
+    if (!c || !this.hass) return;
+    const entity = typeof c.data.entity_id === "string" ? c.data.entity_id : "";
+    if (c.domain === "lock" && c.service === "unlock" && this.hass.states[entity]?.attributes.code_format) {
+      this._pin = { entity, data: c.data };
+      return;
+    }
+    this.hass.callService(c.domain, c.service, c.data);
+  }
+
+  /** The PIN dialog: Unlock sends the code with the unlock; a refusal asks
+   *  again, Cancel puts the tile back. */
+  private async _unlockWithPin(code: string): Promise<void> {
+    const ask = this._pin;
+    if (!ask || !code || ask.busy || !this.hass) return;
+    this._pin = { ...ask, busy: true, wrong: false };
+    this._hold(ask.entity, { on: false }, settleMs("lock", false, 0));
+    try {
+      await this.hass.callService("lock", "unlock", { ...ask.data, code }, undefined, false);
+      this._pin = undefined;
+    } catch {
+      this._dropPending(ask.entity);
+      this._pin = { ...ask, busy: false, wrong: true };
+    }
+  }
+
+  private _cancelPin(): void {
+    if (this._pin) this._dropPending(this._pin.entity);
+    this._pin = undefined;
+  }
+
+  private _dropPending(entity: string): void {
+    const { [entity]: _gone, ...rest } = this._pending;
+    this._pending = rest;
+  }
+
+  private _renderPin() {
+    const ask = this._pin;
+    if (!ask) return nothing;
+    const st = this.hass?.states[ask.entity];
+    const name = String(st?.attributes.friendly_name ?? ask.entity);
+    const digits = /\\d/.test(String(st?.attributes.code_format ?? "")); // (a digits-only code: the number pad)
+    const submit = () => void this._unlockWithPin((this.renderRoot.querySelector("#rt-pin") as HTMLInputElement | null)?.value ?? "");
+    return html`<div class="scrim dim" style="z-index:40" @click=${() => this._cancelPin()}></div>
+      <div class="notice pin" style="z-index:41" role="dialog" aria-labelledby="pin-title">
+        <div class="menu-title" id="pin-title">${t("lock.pin_title", { name })}</div>
+        <input
+          id="rt-pin"
+          type="password"
+          autocomplete="off"
+          inputmode=${digits ? "numeric" : "text"}
+          aria-label=${t("lock.pin")}
+          placeholder=${t("lock.pin")}
+          ?disabled=${ask.busy}
+          @keydown=${(e: KeyboardEvent) => e.key === "Enter" && submit()}
+        />
+        ${ask.wrong ? html`<div class="hint warn" role="alert">${t("lock.pin_wrong")}</div>` : nothing}
+        <div class="actions">
+          <button class="secondary" @click=${() => this._cancelPin()}>${t("common.cancel")}</button>
+          <button class="primary" ?disabled=${ask.busy} @click=${submit}>${t("lock.unlock")}</button>
+        </div>
+      </div>`;
   }
 
   /** A tap on a finished unit (done / switch over) of a Room Tiles appliance
@@ -2770,6 +2833,7 @@ export class RoomTilesPanel extends LitElement {
             @area-photos=${(e: CustomEvent) => void this._openPhotoEditor(e.detail.area, undefined, { dialog: this._dialog })}
           ></rt-area-settings>`
         : nothing}
+      ${this._renderPin()}
       ${this._dialog === "panels"
         ? html`<rt-panels .hass=${this.hass} .doc=${this._doc} .theme=${this.theme} @close=${() => (this._dialog = undefined)}></rt-panels>`
         : nothing}
@@ -3616,6 +3680,25 @@ export class RoomTilesPanel extends LitElement {
     .hint {
       font-size: 0.85rem;
       color: var(--rt-text-secondary);
+    }
+    .notice.pin .warn {
+      color: var(--rt-light); /* (as ui.ts .warn) */
+      margin-bottom: 8px;
+    }
+    .notice.pin input {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 12px 0;
+      padding: 10px 12px;
+      min-height: 48px; /* (a 7" panel's finger) */
+      font: inherit;
+      font-size: 1.2rem;
+      letter-spacing: 0.2em;
+      color: var(--rt-text);
+      background: var(--rt-tile);
+      border: 1px solid var(--rt-tile-border);
+      border-radius: 10px;
     }
     .actions {
       display: flex;

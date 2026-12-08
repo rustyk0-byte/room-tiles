@@ -27,7 +27,7 @@ export interface GoogleTraits {
    *  none: it doesn't say (a cover from another cloud may not - it still opens / closes) */
   covering?: { lift100ths?: number };
   /** DoorLock */
-  lock?: { state: "locked" | "unlocked" | "jammed" | "unknown" };
+  lock?: { state: "locked" | "unlocked" | "jammed" | "unknown"; /** wants its PIN to unlock from the app (Matter RequirePINforRemoteOperation) */ pin?: boolean };
   /** Thermostat: temperatures in 100ths of a degree C */
   thermostat?: { mode: "off" | "heat" | "cool" | "auto"; current?: number; heat?: number; cool?: number; modes?: string[] };
   /** OperationalState (washers, dryers, dishwashers): the cycle now - its phases'
@@ -70,7 +70,7 @@ export type GoogleCommand =
   | { trait: "color"; hue: number; saturation: number }
   | { trait: "fan"; percent: number }
   | { trait: "covering"; lift100ths: number }
-  | { trait: "lock"; locked: boolean }
+  | { trait: "lock"; locked: boolean; pin?: string }
   | { trait: "thermostat"; mode?: string; heat?: number; cool?: number };
 
 /** The app's Android plugin, as this file needs it (a fake one in tests and the browser). */
@@ -166,6 +166,8 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
     }
     case "lock":
       state = t.lock?.state === "locked" ? "locked" : t.lock?.state === "unlocked" ? "unlocked" : t.lock?.state === "jammed" ? "jammed" : "unknown";
+      // (HA's way to say a lock wants a code: the dashboard asks for it)
+      if (t.lock?.pin) a.code_format = ".+";
       break;
     case "climate": {
       const th = t.thermostat;
@@ -311,6 +313,7 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
       return open === undefined ? [] : [{ trait: "covering", lift100ths: (100 - open) * 100 }];
     }
     case "lock":
+      if (service === "unlock" && typeof data.code === "string" && data.code) return [{ trait: "lock", locked: false, pin: data.code }];
       if (service === "lock" || service === "unlock") return [{ trait: "lock", locked: service === "lock" }];
       return service === "toggle" ? [{ trait: "lock", locked: isOn !== "locked" }] : [];
     case "climate": {

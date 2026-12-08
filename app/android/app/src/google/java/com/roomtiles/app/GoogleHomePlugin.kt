@@ -108,7 +108,10 @@ class GoogleHomePlugin : Plugin() {
 
     private fun home() = client(context)
 
-    private fun fail(call: PluginCall, e: Throwable) = call.reject(e.message ?: e.javaClass.simpleName)
+    private fun fail(call: PluginCall, e: Throwable) {
+        android.util.Log.w("RoomTilesGoogle", "${call.methodName} failed: ${e.javaClass.name}: ${e.message}")
+        call.reject(e.message ?: e.javaClass.simpleName)
+    }
 
     /** {available}: Google Home can work here: Google Play services is on
      *  the device (not on Amazon Fire tablets, for example), and it isn't
@@ -254,7 +257,13 @@ class GoogleHomePlugin : Plugin() {
                     }
                     "fan" -> traits.filterIsInstance<FanControl>().first().update { setPercentSetting(cmd.getInt("percent").coerceIn(0, 100).toUByte()) }
                     "covering" -> traits.filterIsInstance<WindowCovering>().first().goToLiftPercentage(cmd.getInt("lift100ths").coerceIn(0, 10000).toUShort())
-                    "lock" -> traits.filterIsInstance<DoorLock>().first().let { if (cmd.getBoolean("locked")) it.lockDoor() else it.unlockDoor() }
+                    "lock" -> traits.filterIsInstance<DoorLock>().first().let { l ->
+                        // (a lock that wants its PIN: sent with the unlock, never kept)
+                        val pin = cmd.getString("pin")
+                        if (cmd.getBoolean("locked")) l.lockDoor()
+                        else if (pin != null) l.unlockDoor { pinCode = pin.toByteArray() }
+                        else l.unlockDoor()
+                    }
                     "thermostat" -> traits.filterIsInstance<Thermostat>().first().update {
                         cmd.getString("mode")?.let { m -> systemModes[m]?.let { setSystemMode(it) } }
                         if (cmd.has("heat")) setOccupiedHeatingSetpoint(cmd.getInt("heat").toShort())
@@ -329,7 +338,10 @@ class GoogleHomePlugin : Plugin() {
                 null -> "unknown"
                 else -> "jammed"
             }
-            t.put("lock", JSObject().put("state", s))
+            t.put("lock", JSObject().put("state", s).apply {
+                // (a lock that wants its PIN with remote unlocks - Matter RequirePINforRemoteOperation)
+                l.requirePinforRemoteOperation?.let { put("pin", it) }
+            })
         }
         traits.filterIsInstance<Thermostat>().firstOrNull()?.let { th ->
             val o = JSObject().put("mode", th.systemMode?.toString()?.lowercase()?.let { m -> systemModes.keys.firstOrNull { m.contains(it) } } ?: "off")
