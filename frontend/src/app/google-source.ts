@@ -6,7 +6,7 @@
 
 import type { HomeSource } from "./app";
 import { googleHass, type GoogleBridge, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
-import { deviceIds, homeView, keepIds, syncHouse } from "../host/google-doc";
+import { deviceIds, homeView, houseHome, keepIds, syncHouse } from "../host/google-doc";
 import { LocalHouse, type HouseStore } from "../data/local-shared";
 import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
@@ -89,7 +89,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       try {
         const g = await googleHass(
           // (the house opens with the home: its devices' ids are kept in it)
-          bridgeOf(plugin, async (home) => void (house = await LocalHouse.open(store(home.structure.id), { imported: () => reopen?.() }))),
+          bridgeOf(plugin, async (home) => void (house = await LocalHouse.open(store(home.structure.id), { imported: () => reopen?.(), home: () => houseHome(now ?? hass!, language()) }))),
           {
             ids: (devices: GoogleDevice[]) => {
               const got = deviceIds(devices, house!.home);

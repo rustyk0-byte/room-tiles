@@ -24,7 +24,16 @@ from pathlib import Path
 
 from custom_components.room_tiles import ops
 from custom_components.room_tiles.const import LAYOUTS
-from custom_components.room_tiles.defaults import ORDER, board_order, catalog_new_items, fill_area
+from custom_components.room_tiles.defaults import ORDER, auto_board_items, board_order, catalog_new_items, fill_area
+from custom_components.room_tiles.services import (
+    AUTO_BOARD_SCHEMA,
+    CATALOG_ADD_SCHEMA,
+    CATALOG_REMOVE_SCHEMA,
+    CLEAR_TILE_SCHEMA,
+    MOVE_TILE_SCHEMA,
+    SET_TILE_SCHEMA,
+)
+import voluptuous as vol
 from custom_components.room_tiles.mapgen import AreaInfo
 from custom_components.room_tiles.model import Area, ModelError, RoomTilesData, Tile
 from custom_components.room_tiles.sync import area_order, sync_area_list
@@ -234,6 +243,145 @@ def area_light_cases() -> list[dict]:
     return cases
 
 
+# ---- the edits, as the dashboard sends them: the service's schema, then
+# its op on a copy (services.py _edit: a refused edit changes nothing)
+
+TILE_KIND_CHOICES = [None, None, None, None, "blank", "map", "color_light", "switch", "lock", "toaster"]
+NAMES = [None, "", "  Big   Lamp ", "A Name Too Long For A Tile", "Lamp"]
+
+
+def _house(rng: random.Random, lang: str) -> tuple[RoomTilesData, dict]:
+    """A house with a few filled rooms - and what the home has in each."""
+    rooms = rng.sample(ROOMS, rng.randint(1, 2))
+    data = RoomTilesData(areas=[Area(id=r[0], name=r[1], floor=r[2], hidden=rng.random() < 0.2) for r in rooms])
+    home: dict[str, list] = {}
+    n = 0
+    for a in data.areas:
+        items = board_order([tuple(_item(rng, n + i)) for i in range(rng.randint(0, 12))])
+        n += 20
+        first = (f"light.{a.id}_lights", "color_light", f"{a.name} Lights", True) if rng.random() < 0.4 else None
+        home[a.id] = [list(first) if first else None, [list(i) for i in items]]
+        if not a.hidden and rng.random() < 0.8:
+            fill_area(data, a, first, list(items), lang)
+            if items and rng.random() < 0.4:
+                # a board the user changed (it's theirs: no automatic tiles)
+                ops.move_tile(data, a.id, rng.choice(list(LAYOUTS)), 0, 1)
+    if rng.random() < 0.5:
+        # one Room Tiles added by itself (a new device)
+        it = _item(rng, 99)
+        ops.catalog_add(data, it[0], it[1], it[2], auto=True, lang=lang)
+    return data, home
+
+
+def _entity(rng: random.Random, data: RoomTilesData) -> str | None:
+    known = [e.entity for e in data.catalog.entries]
+    if rng.random() < 0.6 and known:
+        return rng.choice(known)
+    return rng.choice(["light.unknown_lamp", "Light.Mixed_Case", "switch.new_plug", "bad id", "light._x", None])
+
+
+def _slot(rng: random.Random):
+    if rng.random() < 0.85:
+        return rng.choice([0, 1, 2, 3, 5, 9, "2", 12, 17])
+    return rng.choice([10, 18, -1, "x"])
+
+
+def _edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
+    area = rng.choice([a.id for a in data.areas]) if rng.random() < 0.9 else "nowhere"
+    layout = rng.choice(["5x2", "5x2", "6x3", "6x3", "5x2", "6x3", "5x2", "6x3", "7x7"])
+    d: dict = {}
+    if edit == "set_tile":
+        d = {"area": area, "layout": layout, "slot": _slot(rng), "entity": _entity(rng, data), "kind": rng.choice(TILE_KIND_CHOICES), "name": rng.choice(NAMES)}
+    elif edit == "clear_tile":
+        d = {"area": area, "layout": layout, "slot": _slot(rng)}
+    elif edit == "move_tile":
+        d = {"area": area, "layout": layout, "from_slot": _slot(rng), "to_slot": _slot(rng)}
+    elif edit == "auto_board":
+        d = {"area": rng.choice([area, None]), "layout": rng.choice([layout, None])}
+    elif edit == "catalog_add":
+        d = {"entity": _entity(rng, data), "kind": rng.choice([None, None, "dimmable_light", "switch", "map"]), "short_name": rng.choice([None, None, "Mine", "  My   Plug ", "Way Too Long A Name"])}
+    elif edit == "catalog_remove":
+        d = {"entity": _entity(rng, data)}
+    if rng.random() < 0.05:
+        d["extra"] = 1  # (a key the service doesn't take)
+    return {k: v for k, v in d.items() if v is not None}
+
+
+# what the home tells about an entity the dashboard adds (services.py
+# _catalog_add: its kind when not given, its full name)
+HOME_ENTITIES = {
+    "light.unknown_lamp": ["dimmable_light", "Unknown Lamp In The Hallway"],
+    "light.mixed_case": [None, "Mixed Case"],
+    "switch.new_plug": ["switch", "New Smart Plug By The Window"],
+}
+
+
+def _run_edit(data: RoomTilesData, edit: str, args: dict, home: dict, lang: str) -> dict:
+    work = RoomTilesData.from_dict(data.as_dict())
+    answer = None
+    try:
+        if edit == "set_tile":
+            d = SET_TILE_SCHEMA(args)
+            if d.get("kind") == "photo":
+                raise AssertionError("no photo tiles in these cases")
+            sections = ops.set_tile(work, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"))
+        elif edit == "clear_tile":
+            d = CLEAR_TILE_SCHEMA(args)
+            sections = ops.clear_tile(work, d["area"], d["layout"], d["slot"])
+        elif edit == "move_tile":
+            d = MOVE_TILE_SCHEMA(args)
+            sections = ops.move_tile(work, d["area"], d["layout"], d["from_slot"], d["to_slot"])
+        elif edit == "auto_board":
+            d = AUTO_BOARD_SCHEMA(args)
+
+            def items_of(a: Area):
+                first, items = home.get(a.id, [None, []])
+                return (tuple(first) if first else None), [tuple(i) for i in items]
+
+            sections = tuple(sorted(auto_board_items(work, d.get("area"), d.get("layout"), items_of, lang)))
+        elif edit == "catalog_add":
+            d = CATALOG_ADD_SCHEMA(args)
+            entity = d["entity"]
+            known = work.catalog.get(entity)
+            inferred, full = HOME_ENTITIES.get(entity, [known.kind if known else None, entity])
+            kind = d.get("kind") or inferred
+            if kind is None:
+                raise ModelError("no tile for it - give its kind")
+            sections, entry = ops.catalog_add(work, entity, kind, full, d.get("short_name"), lang=lang)
+            entry = work.catalog.get(entity)
+            answer = {"entity": entity, "kind": entry.kind, "short_name": entry.short_name, "review": entry.review}
+        elif edit == "catalog_remove":
+            d = CATALOG_REMOVE_SCHEMA(args)
+            sections = ops.catalog_remove(work, d["entity"])
+        work.validate()
+    except (vol.Invalid, ModelError):
+        return {"error": True}
+    out = work.as_dict() if sections else data.as_dict()
+    return {"sections": sorted(sections), "areas": out["areas"], "catalog": out["catalog"], **({"answer": answer} if answer else {})}
+
+
+EDITS = ["set_tile", "set_tile", "clear_tile", "move_tile", "move_tile", "auto_board", "catalog_add", "catalog_remove"]
+
+
+def edit_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for _ in range(300):
+        lang = rng.choice(LANGS)
+        data, home = _house(rng, lang)
+        edit = rng.choice(EDITS)
+        args = _edit_args(rng, data, edit)
+        before = data.as_dict()
+        cases.append({
+            "edit": edit,
+            "data": args,
+            **({"home": home} if edit == "auto_board" else {}),
+            "lang": lang,
+            "doc": {"areas": before["areas"], "catalog": before["catalog"]},
+            **_run_edit(data, edit, args, home, lang),
+        })
+    return cases
+
+
 def build() -> dict:
     rng = random.Random(20261208)
     return {
@@ -243,6 +391,8 @@ def build() -> dict:
         "catalog_new": catalog_new_cases(rng),
         "catalog_add": catalog_add_cases(),
         "area_lights": area_light_cases(),
+        "edits": edit_cases(rng),
+        "edit_entities": HOME_ENTITIES,
     }
 
 

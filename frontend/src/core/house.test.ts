@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Item } from "./boards";
-import { EDIT_RULES, HouseError, catalogAdd, catalogNew, fillArea, syncAreaList, type HomeArea, type House } from "./house";
+import { EDIT_RULES, HouseError, catalogAdd, catalogNew, fillArea, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house.json"), "utf8"));
@@ -17,9 +17,37 @@ const house = (doc: Partial<House>): House => ({
   ...structuredClone(doc),
 });
 
+/** The home the cases' edits see (tests/test_house_vectors.py: each area's
+ *  items; HOME_ENTITIES, else what the catalog knows). */
+function home(h: House, items: Record<string, [Item | null, Item[]]>, lang: string): HouseHome {
+  const entities = CASES.edit_entities as unknown as Record<string, [string | null, string]>;
+  return {
+    items: (a) => items[a.id] ?? [null, []],
+    entity(id) {
+      const [kind, name] = entities[id] ?? [h.catalog.entries.find((e) => e.entity === id)?.kind ?? null, id];
+      return { kind, name };
+    },
+    lang,
+  };
+}
+
 describe("house rules match the integration", () => {
   it("has the cases", () => {
-    for (const k of ["sync", "fill", "catalog_new", "catalog_add", "area_lights"]) expect(CASES[k].length).toBeGreaterThan(5);
+    for (const k of ["sync", "fill", "catalog_new", "catalog_add", "area_lights", "edits"]) expect(CASES[k].length).toBeGreaterThan(5);
+  });
+
+  it.each(CASES.edits.map((c, i) => [i, c.edit, c]))("edit %i %s", (_, __, c) => {
+    const h = house(c.doc);
+    const run = () => EDIT_RULES[c.edit](h, structuredClone(c.data), home(h, c.home ?? {}, c.lang));
+    if (c.error) {
+      expect(run).toThrow(HouseError);
+      return;
+    }
+    const got = run();
+    expect([...got.sections].sort()).toEqual(c.sections);
+    expect(h.areas).toEqual(c.areas);
+    expect(h.catalog).toEqual(c.catalog);
+    if (c.answer) expect(got.answer).toEqual(c.answer);
   });
 
   it.each(CASES.sync.map((c, i) => [i, c]))("sync %i", (_, c) => {
@@ -61,10 +89,10 @@ describe("house rules match the integration", () => {
   it.each(CASES.area_lights.map((c, i) => [i, c]))("area_lights %i", (_, c) => {
     const h = house({ areas: c.areas_in });
     if (c.error) {
-      expect(() => EDIT_RULES[c.edit](h, c.data)).toThrow(HouseError);
+      expect(() => EDIT_RULES[c.edit](h, c.data, home(h, {}, "en"))).toThrow(HouseError);
       return;
     }
-    expect(EDIT_RULES[c.edit](h, c.data)).toEqual(c.sections);
+    expect(EDIT_RULES[c.edit](h, c.data, home(h, {}, "en")).sections).toEqual(c.sections);
     expect(h.areas).toEqual(c.areas);
   });
 });

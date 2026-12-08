@@ -8,7 +8,7 @@
 
 import { resolveAll } from "../core/area-lights";
 import { areaOrder, boardOrder, tileItem, type Item } from "../core/boards";
-import { catalogNew, fillArea, syncAreaList, type HomeArea } from "../core/house";
+import { catalogNew, fillArea, syncAreaList, type HomeArea, type HouseHome } from "../core/house";
 import type { SharedDoc } from "../data/shared-data";
 import type { HomeBag } from "../data/local-shared";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
@@ -70,6 +70,24 @@ export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[]
   const fresh = new Set(added);
   if (catalogNew(house, items.filter(([id]) => fresh.has(id)), lang).size) changed = true;
   return changed;
+}
+
+/** What the home tells the house's edits (core/house.ts HouseHome): each
+ *  room's devices that can be tiles, an entity's kind and name. */
+export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
+  return {
+    items(area) {
+      const mine = homeItems(hass).filter(([, it, room]) => it && room === area.id).map(([, it]) => it!);
+      // (Google Home has no "<Area> Lights" light of Room Tiles' own: no first tile)
+      return [null, boardOrder(mine)];
+    },
+    entity(id) {
+      const attrs = hass.states[id]?.attributes;
+      const name = attrs?.friendly_name || id;
+      return { kind: tileItem(id, attrs, name)?.[1] ?? null, name };
+    },
+    lang,
+  };
 }
 
 /** What the home works out from the house (the integration's feed beside the

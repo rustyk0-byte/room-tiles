@@ -94,8 +94,17 @@ describe("a Google home's house", () => {
     await hass!.callService("room_tiles", "area_lights", { area: "r", action: "toggle" });
     expect(plugin.command).toHaveBeenCalledTimes(1);
     expect(plugin.command).toHaveBeenCalledWith({ device: "g", cmd: expect.objectContaining({ trait: "onOff", on: true }) });
-    // an edit the house can't make here yet
-    await expect(sd.edit("set_tile", { area: "r", layout: "5x2", slot: 0, kind: "blank" })).rejects.toMatchObject({ code: "unsupported" });
+    // the boards and the tile list: edited here, by the integration's rules
+    await sd.edit("move_tile", { area: "r", layout: "5x2", from_slot: 0, to_slot: 5 });
+    expect(doc!.areas[0].tiles["5x2"][5]).toEqual({ kind: "onoff_light", entity: "light.ceiling" });
+    expect(doc!.areas[0].edited).toEqual(["5x2"]);
+    await sd.edit("catalog_remove", { entity: "light.ceiling" });
+    expect(await sd.edit("catalog_add", { entity: "light.ceiling" })).toMatchObject({ kind: "onoff_light", short_name: "Ceiling" });
+    await sd.edit("auto_board", { area: "r" });
+    expect(doc!.areas[0].tiles["5x2"][0]).toEqual({ kind: "onoff_light", entity: "light.ceiling" });
+    expect(doc!.areas[0].edited).toEqual([]);
+    // an edit this home can't make yet
+    await expect(sd.edit("add_map", { name: "x" })).rejects.toMatchObject({ code: "unsupported" });
     await expect(sd.edit("set_area_lights", { area: "nowhere" })).rejects.toMatchObject({ code: "invalid" });
     sd.close();
     home.close();

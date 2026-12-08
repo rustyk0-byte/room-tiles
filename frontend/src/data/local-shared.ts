@@ -7,7 +7,7 @@
 // the smart home's own bookkeeping the data depends on (Google: the entity id
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
-import { EDIT_RULES, HouseError } from "../core/house";
+import { EDIT_RULES, HouseError, HouseUnsupported, type EditResult, type HouseHome } from "../core/house";
 import { feature } from "../host/host";
 import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
@@ -155,7 +155,13 @@ export function houseText(data: SharedDoc, home: HomeBag): string {
   return JSON.stringify({ version: STORE_VERSION, minor_version: STORE_MINOR, key: STORE_KEY, data, home });
 }
 
+/** A home that tells nothing (every area empty). */
+const NO_HOME: HouseHome = { items: () => [null, []], entity: (id) => ({ kind: null, name: id }), lang: "en" };
+
 export interface LocalHouseOptions {
+  /** what the home tells the edits that depend on it (its devices by area, an
+   *  entity's kind and name) - asked at each edit */
+  home?(): HouseHome;
   /** a file was imported: the smart home opens the house again (its own
    *  bookkeeping came with the file) */
   imported?(): void;
@@ -277,17 +283,19 @@ export class LocalHouse {
       if (!isEdit(name)) throw new SharedDataError("unknown_edit", name);
       if (this.newer) throw new SharedDataError("view_only");
       const needs = EDITS[name];
-      const rule = EDIT_RULES[name];
+      const rule = Object.hasOwn(EDIT_RULES, name) ? EDIT_RULES[name] : undefined;
       if ((needs && feature(needs) === "none") || !rule) throw new SharedDataError("unsupported", name);
       const data = structuredClone(this.data);
+      let done: EditResult;
       try {
-        rule(data, structuredClone(args ?? {}));
+        done = rule(data, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME);
       } catch (e) {
+        if (e instanceof HouseUnsupported) throw new SharedDataError("unsupported", e.message);
         if (e instanceof HouseError) throw new SharedDataError("invalid", e.message);
         throw e;
       }
-      await this.keep(data, this.home);
-      return undefined;
+      if (done.sections.length) await this.keep(data, this.home); // (none: nothing changed)
+      return done.answer;
     });
   }
 

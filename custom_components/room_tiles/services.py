@@ -358,6 +358,9 @@ def _full_name(hass: HomeAssistant, entity: str) -> str:
     return (reg.name or reg.original_name) if reg and (reg.name or reg.original_name) else entity
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.catalog_add (the kind from
+# the home when not given, the answer) - a change here must be made there too
+# (tests/vectors/house.json checks both).
 async def _catalog_add(call: ServiceCall) -> dict[str, Any]:
     """Offer an entity in the tile picker; kind inferred from HA when not given,
     short name suggested from its full name when not given."""

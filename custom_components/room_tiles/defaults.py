@@ -32,6 +32,7 @@ gets the area's lights marker - its "<Area> Lights" light, or its only light.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -376,9 +377,14 @@ def place_photo(data: RoomTilesData, area: Area, layout: str, first: Item | None
     return {ops.SECTION_PHOTOS}
 
 
-def _fill(hass: HomeAssistant, data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item]) -> set[str]:
+# MIRRORED: frontend/src/core/house.ts fillBoard - a change here must be made
+# there too (tests/vectors/house.json checks both; photos: not in house.ts
+# yet). Who uses each side: Home Assistant - this integration; the app's
+# Google Home - house.ts.
+def fill_board(data: RoomTilesData, area: Area, layout: str, first: Item | None, items: list[Item], lang: str | None = None) -> set[str]:
     """Make `layout` the area's automatic board (its photo tiles go; the
-    first photo's tile comes - place_photo); the changed sections."""
+    first photo's tile comes - place_photo); the changed sections. `lang`:
+    short names' language (None: HA's)."""
     count = LAYOUTS[layout]
     photo = first_photo(data, area) is not None
     area.tiles[layout] = default_board(first, items, count, photo)
@@ -386,7 +392,7 @@ def _fill(hass: HomeAssistant, data: RoomTilesData, area: Area, layout: str, fir
     sections: set[str] = {ops.SECTION_AREAS}
     sections |= place_photo(data, area, layout, first, items)
     for eid, kind, name, _ in board_items(first, items, count, photo):
-        sections.update(ops.catalog_add(data, eid, kind, name)[0])
+        sections.update(ops.catalog_add(data, eid, kind, name, lang=lang)[0])
     return sections
 
 
@@ -467,7 +473,7 @@ def place_new(hass: HomeAssistant, data: RoomTilesData, new: list[tuple[Item, st
             area.layout = start_layout(first, items)
         for layout in LAYOUTS:
             if layout not in area.edited:
-                sections |= _fill(hass, data, area, layout, first, items)
+                sections |= fill_board(data, area, layout, first, items)
             elif not all(any(t.entity == it[0] for t in area.tiles[layout]) for it in extra) and aid not in ask:
                 ask.append(aid)
     return sections, ask
@@ -480,6 +486,28 @@ def auto_board(
     home gets) and are automatic from now on. `layout` None = both of the
     area's boards; `area_id` None = every shown area (hidden ones get theirs
     when they're shown)."""
+    ctx: Ctx | None = None
+
+    def items_of(area: Area) -> tuple[Item | None, list[Item]]:
+        nonlocal ctx
+        ctx = ctx or _ctx(hass, data, found)
+        return _area_items(hass, data, area, ctx)
+
+    return auto_board_items(data, area_id, layout, items_of)
+
+
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.auto_board - a change here
+# must be made there too (tests/vectors/house.json checks both). Who uses
+# each side: Home Assistant - this integration; the app's Google Home -
+# house.ts.
+def auto_board_items(
+    data: RoomTilesData,
+    area_id: str | None,
+    layout: str | None,
+    items_of: Callable[[Area], tuple[Item | None, list[Item]]],
+    lang: str | None = None,
+) -> set[str]:
+    """auto_board with each area's possible tiles from `items_of(area)`."""
     if area_id is None:
         areas = [a for a in data.areas if not a.hidden and a.filled]
     else:
@@ -487,12 +515,11 @@ def auto_board(
         if area is None:
             raise ops.ModelError(f"no area '{area_id}'")
         areas = [area]
-    ctx = _ctx(hass, data, found)
     sections: set[str] = {ops.SECTION_AREAS}
     for area in areas:
-        first, items = _area_items(hass, data, area, ctx)
+        first, items = items_of(area)
         for lay in [layout] if layout else list(LAYOUTS):
-            sections |= _fill(hass, data, area, lay, first, items)
+            sections |= fill_board(data, area, lay, first, items, lang)
         if not area.edited:
             # every board automatic: it starts on 6x3 when 5x2 can't hold all of it
             photo = 1 if first_photo(data, area) else 0

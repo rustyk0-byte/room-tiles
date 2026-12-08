@@ -60,6 +60,9 @@ def _slot(grid: list[Tile], slot: int) -> int:
     return slot
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_tile (photo tiles: not in house.ts yet) - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_tile(
     data: RoomTilesData,
     area_id: str,
@@ -122,10 +125,16 @@ def _drop_photo_tiles(data: RoomTilesData, area_id: str, layout: str, slot: int 
     return gone
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.clear_tile - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def clear_tile(data: RoomTilesData, area_id: str, layout: str, slot: int) -> tuple[str, ...]:
     return set_tile(data, area_id, layout, slot)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.move_tile - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def move_tile(
     data: RoomTilesData, area_id: str, layout: str, from_slot: int, to_slot: int
 ) -> tuple[str, ...]:
@@ -485,6 +494,9 @@ def catalog_add(
     return (SECTION_CATALOG,), entry
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.catalog_remove - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def catalog_remove(data: RoomTilesData, entity: str) -> tuple[str, ...]:
     """Take an entity out of the tile picker (tiles already using it stay)."""
     entry = data.catalog.get(entity)

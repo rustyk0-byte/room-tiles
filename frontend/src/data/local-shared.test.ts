@@ -143,9 +143,20 @@ describe("a house kept on this device", () => {
 
     await expect(sd.edit("set_area_lights", { area: "kitchen", entity: "nodot" })).rejects.toMatchObject({ code: "invalid" });
     await expect(sd.edit("no_such" as never, {})).rejects.toMatchObject({ code: "unknown_edit" });
-    await expect(sd.edit("move_tile", {})).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("move_tile", {})).rejects.toMatchObject({ code: "invalid" });
+    await expect(sd.edit("set_tile", { area: "kitchen", layout: "5x2", slot: 0, kind: "photo", photo: "p" })).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("add_map", {})).rejects.toMatchObject({ code: "unsupported" });
     await expect(sd.query("map_backups", {})).rejects.toMatchObject({ code: "unsupported" });
     expect(docs).toHaveLength(2);
+
+    // an edit that changes nothing: not saved, not delivered; its answer comes back
+    const saved = store.text;
+    await sd.edit("catalog_add", { entity: "light.x", kind: "switch" });
+    expect(docs).toHaveLength(3);
+    expect(await sd.edit("catalog_add", { entity: "light.x", kind: "switch" })).toEqual({ entity: "light.x", kind: "switch", short_name: "Light.x", review: false });
+    expect(docs).toHaveLength(3);
+    expect(store.text).not.toBe(saved);
+    docs.splice(2);
 
     // closed: no more deliveries to it
     sd.close();
