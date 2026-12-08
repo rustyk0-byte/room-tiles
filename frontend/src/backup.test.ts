@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupError, copyName } from "./backup";
+import { backupError, copyName, copyWarnings } from "./backup";
 import { SharedDataError } from "./data/shared-data";
 import { t } from "./i18n";
 
@@ -18,5 +18,15 @@ describe("Back up and restore", () => {
     expect(err("offline")).toBe(t("backup.err_offline"));
     expect(err("failed", "500")).toBe(t("backup.err_failed"));
     expect(backupError(new Error("x"))).toBe(t("backup.err_failed"));
+  });
+
+  it("tells before another home's copy, and how many of its areas this home has", () => {
+    const doc = { home_id: "aaaa", areas: [{ id: "office" }, { id: "hall" }] } as never;
+    expect(copyWarnings({ home: "aaaa", areas: ["office", "hall"] }, doc)).toEqual([]);
+    expect(copyWarnings({ home: "", areas: ["office"] }, doc)).toEqual([]); // (an older copy: no home said)
+    expect(copyWarnings({ home: "bbbb", areas: ["office", "hall"] }, doc)).toEqual([t("backup.other_home")]); // (e.g. a new install)
+    expect(copyWarnings({ home: "bbbb", areas: ["kitchen", "office", "den"] }, doc)).toEqual([t("backup.other_home"), t("backup.areas_kept", { n: 1, total: 3 })]);
+    expect(copyWarnings({ home: "aaaa", areas: ["office", "gone"] }, doc)).toEqual([t("backup.areas_kept", { n: 1, total: 2 })]);
+    expect(copyWarnings(null, doc)).toEqual([]);
   });
 });

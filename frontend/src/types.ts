@@ -90,6 +90,7 @@ export interface RoomTilesDoc {
   version?: string; // the Room Tiles version HA runs (manifest)
   dev_build?: boolean; // a developer build (a source checkout): its test-only menu items
   max_photos?: number; // the most photos a home can have (const.py MAX_PHOTOS)
+  home_id?: string; // which home this is, hashed (transfer.py home_tag) - Back up and restore warns before another home's copy
   recordings?: Record<string, RecordingView>; // "Report a problem": appliance id -> its recording
   /** what's beta ("Report how it went"): "<kind>:<id>" -> its beta units ("" for a pool / vacuum) */
   beta?: Record<string, string[]>;

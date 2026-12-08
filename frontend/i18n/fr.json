@@ -1247,6 +1247,8 @@
     "backup.err_format": "Ce fichier n'est pas une copie Room Tiles.",
     "backup.err_admin": "Seul un administrateur peut faire cela.",
     "backup.err_offline": "Room Tiles est injoignable. Réessayez.",
-    "backup.err_failed": "Cela n'a pas fonctionné. Réessayez."
+    "backup.err_failed": "Cela n'a pas fonctionné. Réessayez.",
+    "backup.other_home": "Cette copie provient d'une autre maison.",
+    "backup.areas_kept": "Seules {n} de ses {total} zones existent dans cette maison. Les autres sont ignorées."
   }
 }

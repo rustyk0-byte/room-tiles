@@ -111,6 +111,6 @@ export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
 
 /** What the home works out from the house (the integration's feed beside the
  *  shared data): each area's lights button. */
-export function homeView(house: SharedDoc, hass: HomeAssistant): Partial<RoomTilesDoc> {
-  return { area_lights: resolveAll(hass, house.areas), max_photos: MAX_PHOTOS };
+export function homeView(house: SharedDoc, hass: HomeAssistant, homeId = ""): Partial<RoomTilesDoc> {
+  return { area_lights: resolveAll(hass, house.areas), max_photos: MAX_PHOTOS, home_id: homeId };
 }

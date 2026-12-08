@@ -1,6 +1,6 @@
 """The whole setup as one file, for the dashboard's Back up and restore: a
-download (a zip: room_tiles.json - the setup with its storage version - and
-photos/<file>, each photo's picture) and an upload that replaces the setup
+download (a zip: room_tiles.json - the setup with its storage version and
+the home it's from, home_tag - and photos/<file>, each photo's picture) and an upload that replaces the setup
 with one (services.py replace_setup: the current one is saved to
 room_tiles_backups/ first). The same file the apps' own homes make and read
 (frontend/src/data/local-shared.ts exportFile / importFile), so a setup moves
@@ -13,6 +13,7 @@ by their own names (never a path from the file). Admins only.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
@@ -36,6 +37,14 @@ MAX_FILE = 256 * 1024 * 1024  # the upload
 MAX_ENTRIES = 1000
 MAX_DOC = 16 * 1024 * 1024  # room_tiles.json, or a plain JSON file
 MAX_UNPACKED = 256 * 1024 * 1024  # every entry taken, together
+
+
+def home_tag(home_id: str) -> str:
+    """Which home a copy is from, without saying which: HA's instance id (an
+    app's home: its own id) hashed. The dashboard warns before loading a copy
+    from another home. MIRRORED: frontend/src/data/local-shared.ts homeTag
+    (tests/vectors/transfer.json)."""
+    return hashlib.sha256(f"room-tiles-home:{home_id}".encode()).hexdigest()[:16] if home_id else ""
 
 
 def make_zip(doc: dict[str, Any], pictures: dict[str, bytes]) -> bytes:
@@ -117,7 +126,7 @@ class ExportView(HomeAssistantView):
         from .const import STORAGE_MINOR_VERSION, STORAGE_VERSION
 
         data = store.data
-        doc = wrap(STORAGE_VERSION, STORAGE_MINOR_VERSION, data.as_dict())
+        doc = {**wrap(STORAGE_VERSION, STORAGE_MINOR_VERSION, data.as_dict()), "home_id": store.home_id}
         folder = photos.folder_of(hass)
         files = [p.file for p in data.photos]
 

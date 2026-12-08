@@ -1556,6 +1556,11 @@ steps as `import_data`. An upload is measured before it's read: its size, its
 entries, only the pictures its photos name. The apps' own homes make and read
 the same file (`frontend/src/data/local-shared.ts`), so a setup moves between
 Home Assistant and an app; `tests/vectors/transfer.json` checks the two agree.
+A copy says which home made it (`home_id`: the home's own id hashed - HA's
+instance id, an app home's id), and the dashboard reads a chosen copy before
+loading it: from another home, or with areas this home doesn't have (those
+are left out - areas follow the home), the question says so. It's a warning,
+not a block: a new install or a move to an app is "another home" too.
 
 ## Where the dashboard runs
 

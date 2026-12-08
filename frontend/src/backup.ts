@@ -2,8 +2,10 @@
 // shared setup, its photos with it, or load one to replace the setup - the
 // same file in Home Assistant and in the apps (data/shared-data.ts
 // exportFile / importFile), so a setup also moves from one to the other.
-// Loading asks first. Shown where the house allows either (SharedStatus
-// canExport / canImport: Home Assistant's admins).
+// Loading asks first - and says so when the copy is from another home (its
+// home_id, transfer.py home_tag) or has areas this home doesn't (those are
+// left out: areas follow the home). Shown where the house allows either
+// (SharedStatus canExport / canImport: Home Assistant's admins).
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
@@ -11,6 +13,8 @@ import { dialogStyles, noSelectStyles } from "./ui";
 import { host } from "./host/host";
 import { shared } from "./data/current";
 import { SharedDataError } from "./data/shared-data";
+import { readCopy } from "./data/local-shared";
+import type { RoomTilesDoc } from "./types";
 import { t } from "./i18n";
 
 type Step = "start" | "confirm" | "busy" | "done";
@@ -32,6 +36,19 @@ export function backupError(e: unknown): string {
   return t("backup.err_format"); // (not a copy, or its data isn't right)
 }
 
+/** What to tell before a copy replaces this home's setup: from another
+ *  home, and how many of its areas this home has (the others are left out). */
+export function copyWarnings(copy: { home: string; areas: string[] } | null, doc: Pick<RoomTilesDoc, "home_id" | "areas"> | undefined): string[] {
+  if (!copy) return [];
+  const out: string[] = [];
+  if (copy.home && doc?.home_id && copy.home !== doc.home_id) out.push(t("backup.other_home"));
+  const here = new Set((doc?.areas ?? []).map((a) => a.id));
+  const total = copy.areas.length;
+  const n = copy.areas.filter((id) => here.has(id)).length;
+  if (total && n < total) out.push(t("backup.areas_kept", { n, total }));
+  return out;
+}
+
 /** The browser's download (no host of its own: a page in HA or a browser). */
 function download(name: string, file: Blob): Promise<void> {
   const url = URL.createObjectURL(file);
@@ -49,11 +66,16 @@ function download(name: string, file: Blob): Promise<void> {
 export class RtBackup extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = {
+    doc: { attribute: false },
+    _warnings: { state: true },
     _step: { state: true },
     _file: { state: true },
     _error: { state: true },
     _saving: { state: true },
   };
+  /** the shared setup now (its areas, the home's id) */
+  doc?: RoomTilesDoc;
+  private _warnings: string[] = [];
   private _step: Step = "start";
   private _file?: File;
   private _error?: string;
@@ -78,13 +100,14 @@ export class RtBackup extends LitElement {
     }
   }
 
-  private _choose(e: Event): void {
+  private async _choose(e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = ""; // (the same file again: chosen again)
     if (!file) return;
     this._error = undefined;
     this._file = file;
+    this._warnings = copyWarnings(await readCopy(file), this.doc);
     this._step = "confirm";
   }
 
@@ -118,6 +141,7 @@ export class RtBackup extends LitElement {
     if (this._step === "confirm") {
       return html`
         <div class="intro">${t("backup.confirm", { file: this._file?.name ?? "" })}</div>
+        ${this._warnings.map((w) => html`<div class="warn">${w}</div>`)}
         <div class="footer">
           <button @click=${() => ((this._step = "start"), (this._file = undefined))}>${t("common.cancel")}</button>
           <button class="primary" @click=${() => void this._load()}>${t("backup.replace")}</button>
@@ -144,7 +168,7 @@ export class RtBackup extends LitElement {
         ${status.canImport
           ? html`<label class="row">
               <ha-icon icon="mdi:folder-open-outline"></ha-icon>${t("backup.load")}
-              <input type="file" accept=".zip,.json,application/zip,application/json" @change=${(e: Event) => this._choose(e)} />
+              <input type="file" accept=".zip,.json,application/zip,application/json" @change=${(e: Event) => void this._choose(e)} />
             </label>`
           : nothing}
       </div>

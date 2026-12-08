@@ -1250,6 +1250,8 @@
     "backup.err_format": "This file isn't a Room Tiles copy.",
     "backup.err_admin": "Only an administrator can do this.",
     "backup.err_offline": "Room Tiles can't be reached. Try again.",
-    "backup.err_failed": "That didn't work. Try again."
+    "backup.err_failed": "That didn't work. Try again.",
+    "backup.other_home": "This copy is from a different home.",
+    "backup.areas_kept": "Only {n} of its {total} areas are in this home. The others are left out."
   }
 }

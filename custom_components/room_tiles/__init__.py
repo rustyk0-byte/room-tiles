@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
+from homeassistant.helpers import instance_id
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_state_added_domain, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
@@ -44,6 +45,7 @@ from .repairs import (
 from .services import _full_name as full_name
 from .services import async_register_services
 from .sync import sync_areas
+from .transfer import home_tag
 from .vacuums import vacuum_areas
 from .appliances_ha import found_appliances
 from .store import RoomTilesStore
@@ -76,6 +78,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
     firmware.set_time_zone(dt_util.DEFAULT_TIME_ZONE)  # (build times shown in HA's)
     store = RoomTilesStore(hass)
     await store.async_load()
+    store.home_id = home_tag(await instance_id.async_get(hass))
     changed = sync_areas(hass, store.data, first_setup=dict(entry.data))
     found_panels = panels.find_panels(hass)
     store.panel_link.devices_seen(found_panels)

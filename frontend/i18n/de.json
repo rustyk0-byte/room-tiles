@@ -1244,6 +1244,8 @@
     "backup.err_format": "Diese Datei ist keine Room-Tiles-Kopie.",
     "backup.err_admin": "Nur ein Administrator kann dies tun.",
     "backup.err_offline": "Room Tiles ist nicht erreichbar. Erneut versuchen.",
-    "backup.err_failed": "Das hat nicht funktioniert. Erneut versuchen."
+    "backup.err_failed": "Das hat nicht funktioniert. Erneut versuchen.",
+    "backup.other_home": "Diese Kopie stammt aus einem anderen Zuhause.",
+    "backup.areas_kept": "Nur {n} ihrer {total} Bereiche gibt es in diesem Zuhause. Die übrigen werden ausgelassen."
   }
 }

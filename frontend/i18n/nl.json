@@ -1244,6 +1244,8 @@
     "backup.err_format": "Dit bestand is geen Room Tiles-kopie.",
     "backup.err_admin": "Alleen een beheerder kan dit doen.",
     "backup.err_offline": "Room Tiles is niet bereikbaar. Probeer het opnieuw.",
-    "backup.err_failed": "Dat is niet gelukt. Probeer het opnieuw."
+    "backup.err_failed": "Dat is niet gelukt. Probeer het opnieuw.",
+    "backup.other_home": "Deze kopie komt uit een ander huis.",
+    "backup.areas_kept": "Slechts {n} van de {total} ruimtes bestaan in dit huis. De andere worden weggelaten."
   }
 }

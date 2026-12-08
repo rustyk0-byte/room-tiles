@@ -163,9 +163,50 @@ export function parseHouse(text: string): { data: SharedDoc; home: HomeBag; side
   return { data: checked(f.data), home: isObj(f.home) ? f.home : {}, side: { map_backups: readBackups(f.map_backups) } };
 }
 
-/** The file's text for a house (`side`: kept beside the data - not in an export). */
-export function houseText(data: SharedDoc, home: HomeBag, side?: HouseSide): string {
-  return JSON.stringify({ version: STORE_VERSION, minor_version: STORE_MINOR, key: STORE_KEY, data, home, ...(side ? { map_backups: side.map_backups } : {}) });
+/** The file's text for a house (`side`: kept beside the data - not in an
+ *  export; `homeId`: the home it's from - an export's, homeTag). */
+export function houseText(data: SharedDoc, home: HomeBag, side?: HouseSide, homeId?: string): string {
+  return JSON.stringify({
+    version: STORE_VERSION,
+    minor_version: STORE_MINOR,
+    key: STORE_KEY,
+    data,
+    home,
+    ...(side ? { map_backups: side.map_backups } : {}),
+    ...(homeId ? { home_id: homeId } : {}),
+  });
+}
+
+/** Which home a copy is from, without saying which: the home's own id
+ *  hashed. MIRRORED: custom_components/room_tiles/transfer.py home_tag
+ *  (tests/vectors/transfer.json). */
+export async function homeTag(id: string): Promise<string> {
+  if (!id || !globalThis.crypto?.subtle) return "";
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`room-tiles-home:${id}`)));
+  return [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** What a copy holds, read before it's loaded (Back up and restore's
+ *  question): the home it's from and its areas. null: not one to read here
+ *  (loading it says why). */
+export async function readCopy(file: Blob): Promise<{ home: string; areas: string[] } | null> {
+  try {
+    let text: string;
+    try {
+      const doc = (await readZip(file, { files: IMPORT_LIMITS.files, bytes: IMPORT_LIMITS.doc }, (name) => name === EXPORT_DOC)).get(EXPORT_DOC);
+      if (!doc) return null;
+      text = new TextDecoder().decode(doc);
+    } catch (e) {
+      if (!(e instanceof ZipError) || e.message !== "not a zip" || file.size > IMPORT_LIMITS.doc) return null;
+      text = await file.text(); // (a plain JSON file)
+    }
+    const f = JSON.parse(text) as Record<string, unknown>;
+    const data = (isObj(f) && isObj(f.data) ? f.data : f) as Record<string, unknown>; // (an export of the integration's own: the data alone)
+    const areas = Array.isArray(data.areas) ? data.areas.filter(isObj).map((a) => a.id).filter(isStr) : [];
+    return { home: isStr(f.home_id) ? f.home_id : "", areas };
+  } catch {
+    return null;
+  }
 }
 
 /** A house rule's refusal as the dashboard gets it. */
@@ -185,6 +226,8 @@ export interface LocalHouseOptions {
   /** a file was imported: the smart home opens the house again (its own
    *  bookkeeping came with the file) */
   imported?(): void;
+  /** which home this is (homeTag) - written in an export */
+  homeId?: string;
   /** reads and makes the photos' pictures (default: the browser's) */
   codec?: PictureCodec;
 }
@@ -418,7 +461,7 @@ export class LocalHouse {
     return this.run(async () => {
       if (this.newer) throw new SharedDataError("view_only");
       // (no map backups: Home Assistant's exports have none either)
-      const entries: [string, Uint8Array][] = [[EXPORT_DOC, new TextEncoder().encode(houseText(this.data, this.home))]];
+      const entries: [string, Uint8Array][] = [[EXPORT_DOC, new TextEncoder().encode(houseText(this.data, this.home, undefined, this.opts.homeId))]];
       for (const p of this.data.photos ?? []) {
         const pic = await this.store.photos?.read(p.file);
         if (pic) entries.push([`photos/${p.file}`, new Uint8Array(await pic.arrayBuffer())]); // (a picture lost: its photo goes without it)

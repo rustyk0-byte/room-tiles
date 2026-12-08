@@ -2754,7 +2754,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._dialog === "appliances"
         ? html`<rt-appliances .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-appliances>`
         : nothing}
-      ${this._dialog === "backup" ? html`<rt-backup @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
+      ${this._dialog === "backup" ? html`<rt-backup .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
       ${this._dialog === "feedback"
         ? html`<rt-feedback .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-feedback>`
         : nothing}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { EXPORT_DOC, IMPORT_LIMITS, LocalHouse, STORE_KEY, STORE_MINOR, STORE_VERSION, emptyHouse, fileStore, houseText, memoryStore, parseHouse, type MiniFs } from "./local-shared";
+import { EXPORT_DOC, IMPORT_LIMITS, LocalHouse, homeTag, readCopy, STORE_KEY, STORE_MINOR, STORE_VERSION, emptyHouse, fileStore, houseText, memoryStore, parseHouse, type MiniFs } from "./local-shared";
 import { SharedDataError, sharedPart, type SharedDoc, type SharedStatus } from "./shared-data";
 import { ZipError, crc32, makeZip, readZip } from "./zip";
 
@@ -273,6 +273,18 @@ describe("a house kept on this device", () => {
     await expect(h.shared().importFile(makeZip([[EXPORT_DOC, enc(text({}, { minor_version: STORE_MINOR + 1 }))]]))).rejects.toThrow("newer");
     expect(store.text).toBe(kept);
     expect(h.data).toEqual(house());
+  });
+
+  it("which home a copy is from: the same tag as Home Assistant's; in the export; read back before loading", async () => {
+    const v = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/transfer.json"), "utf8"));
+    for (const [id, tag] of Object.entries(v.home_tags)) expect(await homeTag(id)).toBe(tag);
+    const h = await LocalHouse.open(memoryStore(text()), { homeId: "abcd" });
+    const file = await h.shared().exportFile();
+    expect(await readCopy(file)).toEqual({ home: "abcd", areas: house().areas.map((a) => a.id) });
+    expect(await readCopy(makeZip([[EXPORT_DOC, enc(JSON.stringify(v.export))]]))).toEqual({ home: v.export.home_id, areas: v.export.data.areas.map((a: { id: string }) => a.id) });
+    expect(await readCopy(new Blob([JSON.stringify(v.export.data)]))).toEqual({ home: "", areas: ["office", "hall"] }); // (the integration's export_data: the data alone)
+    expect(await readCopy(new Blob(["nope"]))).toBeNull();
+    expect(await readCopy(makeZip([["other.json", enc("{}")]]))).toBeNull();
   });
 
   it("the file and its limits are Home Assistant's (transfer.py)", () => {

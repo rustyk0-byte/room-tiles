@@ -1245,6 +1245,8 @@
     "backup.err_format": "Este archivo no es una copia de Room Tiles.",
     "backup.err_admin": "Solo un administrador puede hacer esto.",
     "backup.err_offline": "No se puede conectar con Room Tiles. Inténtelo de nuevo.",
-    "backup.err_failed": "No funcionó. Inténtelo de nuevo."
+    "backup.err_failed": "No funcionó. Inténtelo de nuevo.",
+    "backup.other_home": "Esta copia es de otra casa.",
+    "backup.areas_kept": "Solo {n} de sus {total} áreas existen en esta casa. Las demás se omiten."
   }
 }

@@ -83,6 +83,9 @@ class RoomTilesStore:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
+        # which home this is (transfer.home_tag: HA's instance id hashed) - in
+        # the payload and in a copy, so a copy from another home is told
+        self.home_id = ""
         self._store = _MigratingStore(
             hass, STORAGE_VERSION, STORAGE_KEY, minor_version=STORAGE_MINOR_VERSION
         )
@@ -400,6 +403,7 @@ class RoomTilesStore:
             "dev_build": DEV_BUILD,
             # the most photos a home can have (the dashboard says so before a new one is chosen)
             "max_photos": MAX_PHOTOS,
+            "home_id": self.home_id,
             "appliance_found": self.appliance_found["found"],
             "appliance_again": self.appliance_found["again"],
             "pool_found": self.appliance_found["pools"],

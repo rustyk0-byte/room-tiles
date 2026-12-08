@@ -7,7 +7,7 @@
 import type { HomeSource } from "./app";
 import { googleHass, type GoogleBridge, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
 import { deviceIds, homeView, houseHome, keepIds, syncHouse } from "../host/google-doc";
-import { LocalHouse, type HouseStore } from "../data/local-shared";
+import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
 import { language } from "../i18n";
@@ -70,6 +70,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         settle = setTimeout(() => reopen?.(), RESHAPE_MS);
       });
       let house: LocalHouse | undefined;
+      let homeId = ""; // (which home: homeTag - a copy from another one is told)
       let added: string[] = [];
       let now: HomeAssistant | undefined; // (the latest states: the lights button reads them)
       let view: Partial<RoomTilesDoc> = {};
@@ -89,7 +90,10 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       try {
         const g = await googleHass(
           // (the house opens with the home: its devices' ids are kept in it)
-          bridgeOf(plugin, async (home) => void (house = await LocalHouse.open(store(home.structure.id), { imported: () => reopen?.(), home: () => houseHome(now ?? hass!, language()) }))),
+          bridgeOf(plugin, async (home) => {
+            homeId = await homeTag(home.structure.id);
+            house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: () => houseHome(now ?? hass!, language()) });
+          }),
           {
             ids: (devices: GoogleDevice[]) => {
               const got = deviceIds(devices, house!.home);
@@ -113,7 +117,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         // the home's view follows the house (before the dashboard hears of a change)
         unlisten = house!.listen({
           data: (doc) => {
-            view = homeView(doc, now ?? home);
+            view = homeView(doc, now ?? home, homeId);
             for (const v of views) v(view, true);
           },
         });
@@ -122,7 +126,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
           const kept = keepIds(bag, ids);
           return syncHouse(doc, home, added, language(), bag) || kept;
         });
-        if (!house!.newer) view = homeView(house!.data, home);
+        if (!house!.newer) view = homeView(house!.data, home, homeId);
       } catch (e) {
         close();
         throw e;
