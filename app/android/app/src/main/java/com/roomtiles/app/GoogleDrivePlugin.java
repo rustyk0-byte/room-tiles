@@ -63,8 +63,9 @@ public class GoogleDrivePlugin extends Plugin {
             .addOnFailureListener(e -> call.reject(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
     }
 
+    // (getGrantedScopes() holds the scope strings, not Scope objects)
     private static void done(PluginCall call, AuthorizationResult r) {
-        if (r.getAccessToken() == null || !r.getGrantedScopes().contains(DRIVE_FILE)) {
+        if (r.getAccessToken() == null || !String.valueOf(r.getGrantedScopes()).contains(DRIVE_FILE.getScopeUri())) {
             call.reject("consent", "consent");
             return;
         }
