@@ -34,6 +34,10 @@ function home(): HomeAssistant {
 }
 
 describe("area lights (arealights.py's rules)", () => {
+  it("an area id that's also an object's own name: no lights, no crash", () => {
+    for (const id of ["toString", "__proto__", "constructor"]) expect(resolve(home(), area(id), {})).toEqual([]);
+  });
+
   it("an area's individual lights: own area or the device's; no groups, backlights, hidden or Room Tiles' own", () => {
     expect(lightsByArea(home())).toEqual({ office: ["light.a", "light.b", "light.on_device"] });
   });

@@ -14,9 +14,11 @@ import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
+import { fileStore, type MiniFs } from "../../frontend/src/data/local-shared";
 import { APP_LINK, CLIENT_ID } from "./ids";
 
 declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
@@ -68,6 +70,27 @@ function login(hassUrl: string): Promise<Awaited<ReturnType<typeof exchangeCode>
   });
 }
 
+// The houses of the smart homes the app keeps itself (a Google home): a file
+// each in the app's private folder
+const FILES: MiniFs = {
+  async read(path) {
+    try {
+      return String((await Filesystem.readFile({ path, directory: Directory.Data, encoding: Encoding.UTF8 })).data);
+    } catch {
+      // (none yet - or unreadable: the house starts empty, the file kept)
+      const there = await Filesystem.stat({ path, directory: Directory.Data }).then(() => true, () => false);
+      if (there) throw new Error(`can't read ${path}`);
+      return null;
+    }
+  },
+  write: (path, data) => Filesystem.writeFile({ path, data, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true }).then(() => {}),
+  rename: (from, to) => Filesystem.rename({ from, to, directory: Directory.Data, toDirectory: Directory.Data }),
+  remove: (path) => Filesystem.deleteFile({ path, directory: Directory.Data }),
+};
+/** A home's file name from its id (any characters: only safe ones kept, the rest as hex). */
+const houseFile = (kind: string, id: string) =>
+  `houses/${kind}-${[...id].map((c) => (/[A-Za-z0-9_-]/.test(c) ? c : `.${c.codePointAt(0)!.toString(16)}.`)).join("")}.json`;
+
 // Google Home only where it works: a build made with Google's SDK (it has
 // the plugin - app/android/app/build.gradle), on a device whose Google Play
 // services has the Home APIs (not Android Go edition)
@@ -82,7 +105,7 @@ void google().then((hasGoogle) => startApp(
     onBack: (handler) => void App.addListener("backButton", handler),
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
-    homes: hasGoogle ? { google: googleSource(GoogleHome, "static") } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => fileStore(FILES, houseFile("google", id))) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

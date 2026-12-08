@@ -130,3 +130,6 @@ when the app is registered:
 The app needs nothing else: Google recognizes it by its package name and
 key. On the device, Google Play services must be up to date, and the
 Google account must have a home in the Google Home app.
+
+A Google home's Room Tiles setup (rooms, boards, tile list, lights
+buttons) is kept on the device, in a file in the app's private folder.

@@ -9,7 +9,7 @@
 // Room Tiles' own data (boards, maps, photos) isn't here: for a Google home
 // the app keeps it itself (`feed` below - the porting plan's 2.2).
 
-import type { FeedMessage, HassEntity, HomeAssistant } from "../types";
+import type { HassEntity, HomeAssistant } from "../types";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -164,20 +164,28 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean):
   return { entity_id: entityId, state, attributes: a };
 }
 
-/** HA-style entity ids from the devices' names ("Main Light" -> light.main_light), unique. */
-export function entityIds(devices: GoogleDevice[]): Map<string, string> {
+/** HA-style entity ids from the devices' names ("Main Light" -> light.main_light),
+ *  unique. `known`: ids given earlier (device id -> entity id) - those devices
+ *  keep theirs, also when renamed (if two ever claim one: the first). */
+export function entityIds(devices: GoogleDevice[], known: ReadonlyMap<string, string> = new Map()): Map<string, string> {
   const out = new Map<string, string>();
   const used = new Set<string>();
-  for (const d of devices) {
-    const domain = domainOf(d);
-    if (!domain) continue;
-    const base = `${domain}.${d.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "device"}`;
+  const live = devices.filter((d) => domainOf(d));
+  for (const d of live) {
+    const id = known.get(d.id);
+    // (kept only if it's still an id of the device's kind: the ids come from a file)
+    if (id && !used.has(id) && new RegExp(`^${domainOf(d)}\\.[a-z0-9_]+$`).test(id)) out.set(d.id, id), used.add(id);
+  }
+  for (const d of live) {
+    if (out.has(d.id)) continue;
+    const base = `${domainOf(d)}.${d.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "device"}`;
     let id = base;
     for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
     used.add(id);
     out.set(d.id, id);
   }
-  return out;
+  // (in the devices' order)
+  return new Map(live.map((d) => [d.id, out.get(d.id)!]));
 }
 
 // ---- HA's actions -> Matter commands ------------------------------------------------
@@ -188,6 +196,9 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
   const isOn = stateOf(d, "", fahrenheit).state;
   const on = isOn === "on" || isOn === "open" || isOn === "unlocked";
   const kind = domainOf(d);
+  // (as in HA: homeassistant.* never reaches a lock - there's no lock.toggle /
+  // turn_on; a lock only changes by its own lock / unlock)
+  if (domain === "homeassistant" && kind === "lock") return [];
   if (domain === "homeassistant") domain = kind ?? domain;
   if (domain !== kind) return [];
   const want = service === "toggle" ? !on : service === "turn_on";
@@ -240,9 +251,10 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
 // ---- the hass -------------------------------------------------------------------
 
 export interface GoogleHassOptions {
-  /** Room Tiles' own data for this home (kept by the app): the feed */
-  feed(): FeedMessage;
-  /** an edit to Room Tiles' data (callService "room_tiles" / a websocket command) */
+  /** the devices' entity ids (default: entityIds - from their names) */
+  ids?(devices: GoogleDevice[]): Map<string, string>;
+  /** Room Tiles' own actions on the home (callService "room_tiles" / a
+   *  websocket command - e.g. area_lights; its data: data/local-shared.ts) */
   roomTiles?(type: string, data: Record<string, unknown>): Promise<unknown>;
   /** the states changed: the dashboard gets this new hass */
   change(hass: HomeAssistant): void;
@@ -251,11 +263,11 @@ export interface GoogleHassOptions {
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
-export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void; refeed(): void }> {
+export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void }> {
   const home = await bridge.home();
   const f = opt.fahrenheit ?? false;
   const byId = new Map(home.devices.map((d) => [d.id, d]));
-  const ids = entityIds(home.devices);
+  const ids = (opt.ids ?? entityIds)(home.devices);
   const device = new Map([...ids].map(([dev, ent]) => [ent, dev]));
 
   const states: Record<string, HassEntity> = {};
@@ -271,8 +283,6 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
   }
 
   let hass: HomeAssistant;
-  // the dashboard's feed subscriptions: Room Tiles' data changed -> refeed()
-  const feeds = new Set<(msg: unknown) => void>();
   const publish = () => {
     hass = { ...hass, states: { ...states } };
     opt.change(hass);
@@ -306,11 +316,9 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
       return {};
     },
     connection: {
-      async subscribeMessage(callback: (msg: any) => void, msg: Record<string, unknown>) {
-        if (msg.type !== "room_tiles/subscribe") return async () => {};
-        feeds.add(callback);
-        setTimeout(() => callback(opt.feed()), 0);
-        return async () => void feeds.delete(callback);
+      // (Room Tiles' data: not a feed here - the house is kept by the app)
+      async subscribeMessage() {
+        return async () => {};
       },
       async sendMessagePromise<T>(msg: Record<string, unknown>): Promise<T> {
         const { type, ...rest } = msg;
@@ -327,8 +335,7 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     states[ent] = stateOf(d, ent, f);
     publish();
   });
-  // refeed: Room Tiles' data changed (an edit in the app) - the dashboard gets the new feed
-  return { hass, stop, refeed: () => feeds.forEach((cb) => cb(opt.feed())) };
+  return { hass, stop };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------

@@ -315,6 +315,10 @@ def needs_review(data: RoomTilesData) -> list[tuple[str, str, str]]:
     return out
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_area_lights - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts. (Apple Home: house.ts too,
+# once it comes.)
 def set_area_lights(
     data: RoomTilesData,
     area_id: str,
@@ -335,6 +339,10 @@ def set_area_lights(
     return (SECTION_AREAS,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_area_light_entity - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts. (Apple Home: house.ts too,
+# once it comes.)
 def set_area_light_entity(data: RoomTilesData, area_id: str, enabled: bool) -> tuple[str, ...]:
     """Whether Room Tiles makes its "<Area> Lights" light for the area
     (light.py). Off removes it - and so its tiles and markers."""
@@ -441,6 +449,10 @@ def referenced_entities(data: RoomTilesData) -> dict[str, list[str]]:
     return used
 
 
+# MIRRORED: frontend/src/core/house.ts catalogAdd - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts. (Apple Home: house.ts too,
+# once it comes.)
 def catalog_add(
     data: RoomTilesData,
     entity: str,
@@ -448,6 +460,7 @@ def catalog_add(
     full_name: str,
     short_name: str | None = None,
     auto: bool = False,
+    lang: str | None = None,
 ) -> tuple[tuple[str, ...], CatalogEntry]:
     """Offer an entity in the tile picker. Short name: the given one (checked),
     else suggested from its full name (review if shortened). An entity already
@@ -465,7 +478,7 @@ def catalog_add(
             raise ModelError(f"'{short}' is longer than {MAX_SHORT_NAME} characters")
         review = False
     else:
-        short, review = suggest(full_name or entity)
+        short, review = suggest(full_name or entity, lang)
     entry = CatalogEntry(entity=entity, kind=kind, short_name=short, review=review, auto=auto)
     data.catalog.entries.append(entry)
     data.catalog.hidden = [h for h in data.catalog.hidden if h != entity]

@@ -49,7 +49,7 @@ export function resolve(hass: HomeAssistant, area: Area, index: Record<string, s
   if (area.lights && (hass.entities?.[area.lights] || hass.states[area.lights])) return [area.lights];
   if (area.light_entity === false) return [];
   const excluded = new Set(area.lights_exclude);
-  return (index[area.id] ?? []).filter((e) => !excluded.has(e));
+  return (Object.hasOwn(index, area.id) ? index[area.id] : []).filter((e) => !excluded.has(e));
 }
 
 /** Every shown area's lights (the feed's `area_lights`). */

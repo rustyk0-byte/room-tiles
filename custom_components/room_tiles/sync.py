@@ -47,8 +47,40 @@ def sync_areas(
     """Bring data.areas in line with HA. `first_setup` = the config flow's
     choices ({"areas": [ids], "auto_add_areas": bool}), used only when the
     document has no areas yet. Returns True if anything changed."""
-    changed = False
     ha_areas, floors = ha_areas_and_floors(hass)
+    changed, added = sync_area_list(data, ha_areas, first_setup)
+
+    if not data.maps:
+        visible = [AreaInfo(a.id, a.name, a.floor) for a in data.areas if not a.hidden]
+        data.maps = generate_maps(visible, floors)
+        changed = True
+    else:
+        # a new visible area gets a square on its floor's generated map
+        for area in added:
+            if area.hidden:
+                continue
+            target = next(
+                (m for m in data.maps if m.generated and m.ha_floor == area.floor), None
+            )
+            if target is not None:
+                add_area_zone(target, AreaInfo(area.id, area.name, area.floor))
+    return changed
+
+
+# MIRRORED: frontend/src/core/house.ts syncAreaList - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts. (Apple Home:
+# house.ts too, once it comes.)
+def sync_area_list(
+    data: RoomTilesData,
+    ha_areas: list[AreaInfo],
+    first_setup: dict | None = None,
+    lang: str | None = None,
+) -> tuple[bool, list[Area]]:
+    """The areas in line with the home's (`ha_areas`, in area_order): removed,
+    renamed / moved, new - (anything changed, the new areas). `lang`: short
+    names' language (None: HA's)."""
+    changed = False
     by_id = {a.id: a for a in ha_areas}
 
     fresh = not data.areas
@@ -81,7 +113,7 @@ def sync_areas(
             if a.name != h.name:
                 # renamed in HA: a short name suggested from the new name -
                 # also one edited by hand (it stays until the next rename)
-                a.short_name, a.review = suggest(h.name)
+                a.short_name, a.review = suggest(h.name, lang)
             a.name, a.floor = h.name, h.floor
             changed = True
 
@@ -95,23 +127,9 @@ def sync_areas(
             visible = h.id in chosen
         else:
             visible = fresh or data.settings.auto_add_areas
-        area = Area(id=h.id, name=h.name, floor=h.floor, hidden=not visible)
+        short, review = suggest(h.name, lang)
+        area = Area(id=h.id, name=h.name, floor=h.floor, hidden=not visible, short_name=short, review=review)
         data.areas.append(area)
         added.append(area)
         changed = True
-
-    if not data.maps:
-        visible = [AreaInfo(a.id, a.name, a.floor) for a in data.areas if not a.hidden]
-        data.maps = generate_maps(visible, floors)
-        changed = True
-    else:
-        # a new visible area gets a square on its floor's generated map
-        for area in added:
-            if area.hidden:
-                continue
-            target = next(
-                (m for m in data.maps if m.generated and m.ha_floor == area.floor), None
-            )
-            if target is not None:
-                add_area_zone(target, AreaInfo(area.id, area.name, area.floor))
-    return changed
+    return changed, added

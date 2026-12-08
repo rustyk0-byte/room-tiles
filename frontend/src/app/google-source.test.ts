@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { googleSource, type GooglePlugin } from "./google-source";
 import type { GoogleHome } from "../host/google-home";
-import type { HomeAssistant } from "../types";
+import { memoryStore, parseHouse } from "../data/local-shared";
+import type { SharedDoc } from "../data/shared-data";
+import type { HomeAssistant, RoomTilesDoc } from "../types";
+
+/** Each home's house in memory (kept across connects, like the app's files). */
+function stores() {
+  const all = new Map<string, ReturnType<typeof memoryStore>>();
+  const of = (id: string) => all.get(id) ?? all.set(id, memoryStore()).get(id)!;
+  return { of, all };
+}
 
 const HOME: GoogleHome = {
   structure: { id: "s", name: "Home" },
@@ -34,7 +43,7 @@ describe("a Google home in the app", () => {
     try {
       const { plugin, fire, listeners } = fakePlugin();
       const reopen = vi.fn();
-      const home = await googleSource(plugin, "static").connect(() => {}, reopen);
+      const home = await googleSource(plugin, "static", stores().of).connect(() => {}, reopen);
       await vi.advanceTimersByTimeAsync(0);
       fire("home");
       await vi.advanceTimersByTimeAsync(1000);
@@ -62,40 +71,58 @@ const LIGHTS: GoogleHome = {
   ],
 };
 
-describe("a Google home's area lights", () => {
-  it("a light group chosen for the lights button: kept on this device, the button switches just it", async () => {
-    localStorage.clear();
+describe("a Google home's house", () => {
+  it("kept in a file per home: a light group chosen for the lights button stays, the button switches just it", async () => {
     const { plugin } = fakePlugin(LIGHTS);
+    const files = stores();
     let hass: HomeAssistant | undefined;
-    const home = await googleSource(plugin, "static").connect((h) => (hass = h));
-    const feeds: any[] = [];
-    await hass!.connection!.subscribeMessage((m: any) => feeds.push(m), { type: "room_tiles/subscribe" });
-    await new Promise((r) => setTimeout(r, 0));
-    // at first: every light in the room
-    expect(feeds.at(-1).data.area_lights.r).toEqual(["light.ceiling", "light.desk_lamp", "light.office_lights"]);
+    const home = await googleSource(plugin, "static", files.of).connect((h) => (hass = h));
+    let doc: SharedDoc | undefined;
+    let view: Partial<RoomTilesDoc> = {};
+    const sd = home.sharedData!((v) => (view = v));
+    sd.subscribe({ data: (d) => (doc = d) });
+    // at first: every light in the room; the new house is saved
+    expect(view.area_lights!.r).toEqual(["light.ceiling", "light.desk_lamp", "light.office_lights"]);
+    expect(doc!.areas[0]).toMatchObject({ id: "r", hidden: false, filled: true });
+    const saved = parseHouse(files.of("s").text!);
+    expect(saved !== "newer" && saved.home.ids).toEqual({ c: "light.ceiling", g: "light.office_lights", l: "light.desk_lamp" });
 
-    await hass!.callService("room_tiles", "set_area_lights", { area: "r", entity: "light.office_lights", exclude: [] });
-    expect(feeds.at(-1).data.area_lights.r).toEqual(["light.office_lights"]);
-    expect(feeds.at(-1).data.areas[0].lights).toBe("light.office_lights");
+    await sd.edit("set_area_lights", { area: "r", entity: "light.office_lights", exclude: [] });
+    expect(view.area_lights!.r).toEqual(["light.office_lights"]);
+    expect(doc!.areas[0].lights).toBe("light.office_lights");
 
     await hass!.callService("room_tiles", "area_lights", { area: "r", action: "toggle" });
     expect(plugin.command).toHaveBeenCalledTimes(1);
     expect(plugin.command).toHaveBeenCalledWith({ device: "g", cmd: expect.objectContaining({ trait: "onOff", on: true }) });
+    // an edit the house can't make here yet
+    await expect(sd.edit("set_tile", { area: "r", layout: "5x2", slot: 0, kind: "blank" })).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("set_area_lights", { area: "nowhere" })).rejects.toMatchObject({ code: "invalid" });
+    sd.close();
     home.close();
 
     // opened again (or the app restarted): the choice stays
-    let again: HomeAssistant | undefined;
-    const home2 = await googleSource(plugin, "static").connect((h) => (again = h));
-    const feeds2: any[] = [];
-    await again!.connection!.subscribeMessage((m: any) => feeds2.push(m), { type: "room_tiles/subscribe" });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(feeds2.at(-1).data.area_lights.r).toEqual(["light.office_lights"]);
-
+    const home2 = await googleSource(plugin, "static", files.of).connect(() => {});
+    const sd2 = home2.sharedData!((v) => (view = v));
+    expect(view.area_lights!.r).toEqual(["light.office_lights"]);
     // "None": no lights button
-    await again!.callService("room_tiles", "set_area_lights", { area: "r", entity: "", exclude: [] });
-    await again!.callService("room_tiles", "set_area_light_entity", { area: "r", enabled: false });
-    expect(feeds2.at(-1).data.area_lights.r).toEqual([]);
+    await sd2.edit("set_area_lights", { area: "r", entity: "", exclude: [] });
+    await sd2.edit("set_area_light_entity", { area: "r", enabled: false });
+    expect(view.area_lights!.r).toEqual([]);
+    sd2.close();
     home2.close();
   });
-});
 
+  it("a file from a newer Room Tiles: kept as is, the dashboard says to update", async () => {
+    const { plugin } = fakePlugin(LIGHTS);
+    const files = stores();
+    const newer = JSON.stringify({ key: "room_tiles", version: 2, minor_version: 1, data: {} });
+    files.of("s").text = newer;
+    const home = await googleSource(plugin, "static", files.of).connect(() => {});
+    const sd = home.sharedData!(() => {});
+    const seen: unknown[] = [];
+    sd.subscribe({ data: (d) => seen.push(d), status: (st) => seen.push(st) });
+    expect(seen).toEqual([expect.objectContaining({ mode: "view", why: "newer" })]);
+    expect(files.of("s").text).toBe(newer);
+    home.close();
+  });
+});

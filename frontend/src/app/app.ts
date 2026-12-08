@@ -30,7 +30,7 @@ import {
   type Connected,
   type TokenStore,
 } from "../host/ha-direct";
-import { setHost, type HostMenuRow } from "../host/host";
+import { host, setHost, type Host, type HostMenuRow } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
@@ -77,7 +77,10 @@ export interface HomeSource {
   setUp(): Promise<boolean>;
   /** the home, kept current through change; reopen: the home changed shape
    *  (rooms or devices added, removed or moved) - open it again */
-  connect(change: (hass: HomeAssistant) => void, reopen?: () => void): Promise<{ close(): void }>;
+  connect(
+    change: (hass: HomeAssistant) => void,
+    reopen?: () => void,
+  ): Promise<{ close(): void; sharedData?: Host["sharedData"] }>;
   /** the setup forgotten on this device */
   leave(): Promise<void>;
   /** the dashboard's pictures (in the app: no HA serves them) */
@@ -221,7 +224,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       : [];
   let panel: Panel | undefined;
   let connected: Connected | undefined;
-  let other: { close(): void } | undefined; // (connected to another smart home)
+  let other: Awaited<ReturnType<HomeSource["connect"]>> | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
   type ScreenId = "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root";
@@ -449,6 +452,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         () => void (unmount(), source.leave().catch(() => {}).then(chooseHome)),
       );
     }
+    // the house is where the home keeps it (before the dashboard opens it)
+    if (other.sharedData) setHost({ ...host(), sharedData: other.sharedData });
     root.append(el);
     show("app-root");
   };

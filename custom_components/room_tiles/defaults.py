@@ -518,22 +518,37 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
     sections: set[str] = {ops.SECTION_AREAS}
     for area in todo:
         first, items = _area_items(hass, data, area, ctx)
-        placed: dict[str, Item] = {}
-        photo = first_photo(data, area) is not None  # (an area shown again may have photos)
-        for layout, count in LAYOUTS.items():
-            if all(t.kind == KIND_BLANK for t in area.tiles[layout]) and not any(
-                t.area == area.id and t.layout == layout for p in data.photos for t in p.tiles
-            ):
-                area.tiles[layout] = default_board(first, items, count, photo)
-                placed.update((it[0], it) for it in board_items(first, items, count, photo))
-                sections |= place_photo(data, area, layout, first, items)
-        if placed and area.layout is None:
-            # it starts on 6x3 when 5x2 can't hold all of it
-            area.layout = start_layout(first, items, photo)
-        for eid, kind, name, _ in placed.values():
-            sections.update(ops.catalog_add(data, eid, kind, name)[0])
+        sections |= fill_area(data, area, first, items)
         sections.update(place_marker(hass, data, area))
-        area.filled = True
+    return sections
+
+
+# MIRRORED: frontend/src/core/house.ts fillArea - a change here must be made
+# there too (tests/vectors/house.json checks both; photos: not in house.ts yet
+# - it comes with Google homes' photos). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts. (Apple Home: house.ts
+# too, once it comes.)
+def fill_area(data: RoomTilesData, area: Area, first: Item | None, items: list[Item], lang: str | None = None) -> set[str]:
+    """An area's default tiles, once (`first`, `items`: what can be its tiles -
+    _area_items): each still-empty board gets the automatic one, what's placed
+    joins the catalog; the changed sections. `lang`: short names' language
+    (None: HA's)."""
+    sections: set[str] = {ops.SECTION_AREAS}
+    placed: dict[str, Item] = {}
+    photo = first_photo(data, area) is not None  # (an area shown again may have photos)
+    for layout, count in LAYOUTS.items():
+        if all(t.kind == KIND_BLANK for t in area.tiles[layout]) and not any(
+            t.area == area.id and t.layout == layout for p in data.photos for t in p.tiles
+        ):
+            area.tiles[layout] = default_board(first, items, count, photo)
+            placed.update((it[0], it) for it in board_items(first, items, count, photo))
+            sections |= place_photo(data, area, layout, first, items)
+    if placed and area.layout is None:
+        # it starts on 6x3 when 5x2 can't hold all of it
+        area.layout = start_layout(first, items, photo)
+    for eid, kind, name, _ in placed.values():
+        sections.update(ops.catalog_add(data, eid, kind, name, lang=lang)[0])
+    area.filled = True
     return sections
 
 
@@ -552,7 +567,7 @@ def catalog_new(
     reg, devices = er.async_get(hass), dr.async_get(hass)
     shown = {a.id for a in data.areas if not a.hidden}
     ctx: Ctx | None = None
-    sections: set[str] = set()
+    new: list[tuple[str, Item | None, str | None]] = []
     waiting: set[str] = set()
     for eid in sorted(entities):
         if data.catalog.get(eid) is not None or eid in data.catalog.hidden:
@@ -564,10 +579,25 @@ def catalog_new(
             waiting.add(eid)
             continue
         ctx = ctx or _ctx(hass, data, found)
-        it = run_item(hass, e) if e.domain in RUN_KINDS else tile_item(hass, data, e, *ctx)
-        if it is not None:
-            sections.update(ops.catalog_add(data, eid, it[1], it[2], auto=True)[0])
-    return sections, waiting
+        new.append((eid, run_item(hass, e) if e.domain in RUN_KINDS else tile_item(hass, data, e, *ctx), _area_of(e, devices)))
+    return catalog_new_items(data, new), waiting
+
+
+# MIRRORED: frontend/src/core/house.ts catalogNew - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts. (Apple Home:
+# house.ts too, once it comes.)
+def catalog_new_items(data: RoomTilesData, new: list[tuple[str, Item | None, str | None]], lang: str | None = None) -> set[str]:
+    """New entities into the catalog by themselves: (entity, its tile item -
+    None: can't be a tile, its area). Only one not in the catalog, not removed
+    from it by the user, in an area Room Tiles shows; the changed sections."""
+    shown = {a.id for a in data.areas if not a.hidden}
+    sections: set[str] = set()
+    for eid, it, area in sorted(new, key=lambda n: n[0]):
+        if it is None or area not in shown or data.catalog.get(eid) is not None or eid in data.catalog.hidden:
+            continue
+        sections.update(ops.catalog_add(data, eid, it[1], it[2], auto=True, lang=lang)[0])
+    return sections
 
 
 def place_marker(hass: HomeAssistant, data: RoomTilesData, area: Area, maps: set[str] | None = None) -> set[str]:

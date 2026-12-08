@@ -62,7 +62,7 @@ export function pick(items: Item[], slots: number): Item[] {
 }
 
 // Python's str.lower() and sorted() on strings (by code point - not localeCompare)
-const byCodePoint = (a: string, b: string): number => {
+export const byCodePoint = (a: string, b: string): number => {
   const x = [...a].map((c) => c.codePointAt(0)!);
   const y = [...b].map((c) => c.codePointAt(0)!);
   for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i];

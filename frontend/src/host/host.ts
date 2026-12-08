@@ -9,6 +9,9 @@
 // no such thing leaves it out, and the dashboard does nothing there.
 // (host.test.ts: nothing outside host/ talks to HA's page directly.)
 
+import type { SharedData } from "../data/shared-data";
+import type { RoomTilesDoc } from "../types";
+
 export interface Host {
   /** HA's details dialog for an entity (its "more info") */
   moreInfo?(from: HTMLElement, entityId: string): void;
@@ -44,6 +47,11 @@ export interface Host {
    *  (Home Assistant). false: a smart home whose ids the app made up from
    *  names (Google Home) - names only */
   entityIds?: boolean;
+  /** where the house's shared data is, when not in Home Assistant (an app's
+   *  Google home: kept on the device - data/local-shared.ts). `view`: the
+   *  home's view of it (resolved area lights...), as the integration's feed
+   *  brings it beside the data. Unset: Home Assistant (data/ha-shared.ts). */
+  sharedData?(view: (data: Partial<RoomTilesDoc>, full: boolean) => void): SharedData;
 }
 
 /** Features a smart home may support fully, more simply, or not at all

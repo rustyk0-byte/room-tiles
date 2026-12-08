@@ -48,6 +48,8 @@ export interface Area {
   lights: string | null; // override entity; null = all lights in the area
   lights_exclude: string[];
   tiles: Record<Layout, (Tile | null)[]>;
+  /** its default tiles were placed once (a hidden area: when it's shown) */
+  filled?: boolean;
   /** Room Tiles may make its "<Area> Lights" light for the area (off: none) */
   light_entity?: boolean;
   /** the layout a device starts the area on until it picks one (null: 5x2) */

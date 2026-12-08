@@ -655,10 +655,12 @@ export class RoomTilesPanel extends LitElement {
 
   /** The house's shared data opens with the home: the integration's feed
    *  (data/ha-shared.ts - the shared part through SharedData, the home's view
-   *  beside it); every part of the dashboard edits through it (shared()). */
+   *  beside it), or where the host keeps it (an app's Google home: a file on
+   *  the device); every part of the dashboard edits through it (shared()). */
   private _subscribe(): void {
     if (!this.hass || this._shared || !this.isConnected) return;
-    const sd = haSharedData(() => this.hass, { view: (data, full) => this._onView(data, full) });
+    const view = (data: Partial<RoomTilesDoc>, full: boolean) => this._onView(data, full);
+    const sd = host().sharedData?.(view) ?? haSharedData(() => this.hass, { view });
     this._shared = sd;
     setShared(sd);
     this._sharedStop = sd.subscribe({

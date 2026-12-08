@@ -26,6 +26,21 @@ describe("A Google home as HA", () => {
     expect(ids.has("x")).toBe(false);
   });
 
+  it("ids given earlier stay (a renamed device) - only if still an id of the device's kind (they come from a file)", () => {
+    const known = new Map([["l", "light.old_name"], ["k", "light.porch"], ["f", "fan.__proto__x"], ["c", "__proto__"]]);
+    const ids = entityIds(HOME.devices, known);
+    expect(ids.get("l")).toBe("light.old_name");
+    expect(ids.get("k")).toBe("lock.front_door"); // (a lock never passes for a light)
+    expect(ids.get("f")).toBe("fan.__proto__x");
+    expect(ids.get("c")).toBe("cover.blinds");
+  });
+
+  it("homeassistant.* never reaches a lock (as in HA): only its own lock / unlock", () => {
+    const lock = HOME.devices.find((d) => d.id === "k")!;
+    for (const service of ["toggle", "turn_on", "turn_off"]) expect(commandsFor(lock, "homeassistant", service, {}, false)).toEqual([]);
+    expect(commandsFor(lock, "lock", "unlock", {}, false)).toEqual([{ trait: "lock", locked: false }]);
+  });
+
   it("Matter's units in HA's: brightness, Kelvin, hue, cover open %, °F", () => {
     const on = { ...HOME.devices[0], traits: { ...HOME.devices[0].traits, onOff: { on: true }, level: { level: 127 } } };
     const s = stateOf(on, "light.main_light", false);
@@ -69,7 +84,7 @@ describe("A Google home as HA", () => {
   it("a tap goes to the device, and its change comes back as new states", async () => {
     const google = fakeGoogle(HOME);
     let last: HomeAssistant | undefined;
-    const { hass } = await googleHass(google, { feed: () => ({ type: "full", schema: 1, data: {} }) as any, change: (h) => (last = h) });
+    const { hass } = await googleHass(google, { change: (h) => (last = h) });
     expect(hass.areas!.r1.name).toBe("Office");
     expect(hass.devices!.l.area_id).toBe("r1");
     expect(hass.states["light.main_light"].state).toBe("off");
