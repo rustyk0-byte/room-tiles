@@ -36,6 +36,13 @@ export function hasSavedPins(entity?: string): boolean {
   return entity ? entity in all : Object.keys(all).length > 0;
 }
 
+/** PINs can be kept here: the app's secure hardware, or a browser's WebCrypto -
+ *  which browsers give secure (https) pages only: a dashboard opened over plain
+ *  http gets no Remember. */
+export function canSavePins(): boolean {
+  return !!host().sealer || (globalThis.isSecureContext !== false && !!globalThis.crypto?.subtle);
+}
+
 /** The PIN remembered for this lock, else null. */
 export async function loadPin(entity: string): Promise<string | null> {
   const sealed = read()[entity];

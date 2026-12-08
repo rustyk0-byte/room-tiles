@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import "./room-tiles-panel";
 import { IN_HA, setHost } from "./host/host";
@@ -16,6 +16,7 @@ describe("unlocking a lock that wants its PIN", () => {
   afterEach(() => {
     localStorage.clear();
     setHost(IN_HA);
+    vi.unstubAllGlobals();
   });
   const stored = () => JSON.parse(localStorage.getItem("room-tiles-lock-pins") ?? "{}");
   const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -94,6 +95,15 @@ describe("unlocking a lock that wants its PIN", () => {
     await settle();
     expect(stored()).toEqual({});
     expect([no.panel._pin.wrong, no.panel._pin.remember]).toEqual([true, true]);
+  });
+
+  it("a dashboard over plain http (no WebCrypto there): no Remember; the app's secure hardware still can", () => {
+    vi.stubGlobal("isSecureContext", false);
+    const { panel, tile, dialog } = setup(".+");
+    panel._onSwitch(tile, false);
+    expect(dialog().textContent).not.toContain("Remember on this device");
+    setHost({ ...IN_HA, sealer: { seal: async (t) => t, open: async (s) => s } });
+    expect(dialog().textContent).toContain("Remember on this device");
   });
 
   it("not ticked: nothing is kept", async () => {

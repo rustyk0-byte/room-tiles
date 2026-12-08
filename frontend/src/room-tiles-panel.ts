@@ -6,7 +6,7 @@
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { feature, featureDoc, homeName, host, staticBase } from "./host/host";
-import { forgetPins, hasSavedPins, loadPin, savePin } from "./pin-store";
+import { canSavePins, forgetPins, hasSavedPins, loadPin, savePin } from "./pin-store";
 import { haSharedData } from "./data/ha-shared";
 import { setShared, shared } from "./data/current";
 import type { SharedData, SharedDoc, SharedStatus } from "./data/shared-data";
@@ -2607,10 +2607,12 @@ export class RoomTilesPanel extends LitElement {
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && submit()}
         />
         ${ask.wrong ? html`<div class="hint warn" role="alert">${t("lock.pin_wrong")}</div>` : nothing}
-        <label class="remember">
-          <input type="checkbox" .checked=${!!ask.remember} @change=${(e: Event) => (this._pin = { ...ask, remember: (e.target as HTMLInputElement).checked })} />
-          ${t("lock.remember")}
-        </label>
+        ${canSavePins()
+          ? html`<label class="remember">
+              <input type="checkbox" .checked=${!!ask.remember} @change=${(e: Event) => (this._pin = { ...ask, remember: (e.target as HTMLInputElement).checked })} />
+              ${t("lock.remember")}
+            </label>`
+          : nothing}
         <div class="actions">
           <button class="secondary" @click=${() => this._cancelPin()}>${t("common.cancel")}</button>
           <button class="primary" ?disabled=${ask.busy} @click=${submit}>${t("lock.unlock")}</button>
