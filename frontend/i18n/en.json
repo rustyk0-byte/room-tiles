@@ -1252,6 +1252,21 @@
     "backup.err_offline": "Room Tiles can't be reached. Try again.",
     "backup.err_failed": "That didn't work. Try again.",
     "backup.other_home": "This copy is from a different home.",
-    "backup.areas_kept": "Only {n} of its {total} areas are in this home. The others are left out."
+    "backup.areas_kept": "Only {n} of its {total} areas are in this home. The others are left out.",
+    "app.sync": "Sync",
+    "app.sync_title": "Where this device keeps this home's setup",
+    "app.sync_device": "This device only",
+    "app.sync_drive": "Google Drive",
+    "app.sync_drive_hint": "Use the same Google account on every Room Tiles device.",
+    "app.sync_ok": "Synced at {time}",
+    "app.sync_offline": "Can't reach Google Drive right now.",
+    "app.sync_signed_out": "Tap Google Drive to sign in again.",
+    "app.sync_not_allowed": "Room Tiles needs permission to use Google Drive. Try again.",
+    "app.sync_failed": "That didn't work. Try again.",
+    "app.sync_ask": "Google Drive already has this home's setup. Which one should be kept?",
+    "app.sync_pull": "The one in Google Drive",
+    "app.sync_push": "This device's",
+    "app.sync_bar_offline": "Can't reach Google Drive. Changes are paused.",
+    "app.sync_bar_signed_out": "Sign in to Google Drive again (Sync) to make changes."
   }
 }

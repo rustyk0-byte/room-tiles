@@ -8,6 +8,8 @@ import type { HomeSource } from "./app";
 import { googleHass, type GoogleBridge, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
 import { deviceIds, homeView, houseHome, keepIds, syncHouse } from "../host/google-doc";
 import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
+import { DriveHouse, type DriveToken } from "../data/drive";
+import type { HouseSync, SyncTarget } from "./app";
 import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
 import { language } from "../i18n";
@@ -54,8 +56,31 @@ function fahrenheit(): boolean {
   return ["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"].includes(region);
 }
 
-/** `store`: where a home's house is kept (by the home's id). */
-export function googleSource(plugin: GooglePlugin, staticBase: string, store: (home: string) => HouseStore): HomeSource {
+/** How often a shared house is looked at for changes made elsewhere (and on coming back to the screen). */
+const SYNC_MS = 60_000;
+
+/** Where this device keeps a home's house (its own setting - each device chooses). */
+const targetKey = (structure: string) => `room-tiles:sync:google:${structure}`;
+function savedTarget(structure: string): SyncTarget {
+  try {
+    return localStorage.getItem(targetKey(structure)) === "drive" ? "drive" : "device";
+  } catch {
+    return "device";
+  }
+}
+function saveTarget(structure: string, target: SyncTarget): void {
+  try {
+    if (target === "drive") localStorage.setItem(targetKey(structure), "drive");
+    else localStorage.removeItem(targetKey(structure));
+  } catch {
+    /* private mode: this time only */
+  }
+}
+
+/** `store`: where a home's house is kept (by the home's id); `drive`: the
+ *  platform's Google Drive sign-in, where it has one (the house can be kept
+ *  in the user's Drive - data/drive.ts). */
+export function googleSource(plugin: GooglePlugin, staticBase: string, store: (home: string) => HouseStore, drive?: DriveToken): HomeSource {
   return {
     staticBase,
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
@@ -71,6 +96,10 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       });
       let house: LocalHouse | undefined;
       let homeId = ""; // (which home: homeTag - a copy from another one is told)
+      let structure: GoogleHome["structure"] | undefined;
+      let ticker: ReturnType<typeof setInterval> | undefined;
+      const onShow = () => document.visibilityState === "visible" && void house?.sync();
+      const driveHouse = () => new DriveHouse({ token: drive!, home: homeId, folderName: `Room Tiles - ${structure!.name}` });
       let added: string[] = [];
       let now: HomeAssistant | undefined; // (the latest states: the lights button reads them)
       let view: Partial<RoomTilesDoc> = {};
@@ -80,6 +109,8 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       let stopHass: (() => void) | undefined;
       const close = () => {
         clearTimeout(settle);
+        clearInterval(ticker);
+        document.removeEventListener("visibilitychange", onShow);
         void shape.then((x) => x.remove()).catch(() => {});
         unlisten?.();
         views.clear();
@@ -91,8 +122,12 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         const g = await googleHass(
           // (the house opens with the home: its devices' ids are kept in it)
           bridgeOf(plugin, async (home) => {
+            structure = home.structure;
             homeId = await homeTag(home.structure.id);
             house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: () => houseHome(now ?? hass!, language()) });
+            // kept in Google Drive on this device: Drive's house first (can't be
+            // reached: this device's last copy, looked at only, until it can)
+            if (drive && savedTarget(home.structure.id) === "drive") await house.attach(driveHouse(), "pull", true).catch(() => {});
           }),
           {
             ids: (devices: GoogleDevice[]) => {
@@ -133,8 +168,31 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
       }
       const h = house!;
       change(hass);
+      ticker = setInterval(() => void h.sync(), SYNC_MS);
+      document.addEventListener("visibilitychange", onShow);
+      const sync: HouseSync | undefined = drive
+        ? {
+            target: () => savedTarget(structure!.id),
+            status: () => h.status(),
+            async useDrive(choice) {
+              const remote = driveHouse();
+              await remote.signIn(); // (Google's screens, the first time)
+              // (on already - signed in again: Drive's house, as when the home opens)
+              if (!choice && savedTarget(structure!.id) === "drive") choice = "pull";
+              else if (!choice && (await remote.exists())) return "ask";
+              await h.attach(remote, choice ?? "pull");
+              saveTarget(structure!.id, "drive");
+              return "done";
+            },
+            useDevice() {
+              h.detach();
+              saveTarget(structure!.id, "device");
+            },
+          }
+        : undefined;
       return {
         close,
+        sync,
         sharedData(v): SharedData {
           views.add(v);
           if (!h.newer) v(view, true);

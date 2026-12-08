@@ -1249,6 +1249,21 @@
     "backup.err_offline": "Room Tiles est injoignable. Réessayez.",
     "backup.err_failed": "Cela n'a pas fonctionné. Réessayez.",
     "backup.other_home": "Cette copie provient d'une autre maison.",
-    "backup.areas_kept": "Seules {n} de ses {total} zones existent dans cette maison. Les autres sont ignorées."
+    "backup.areas_kept": "Seules {n} de ses {total} zones existent dans cette maison. Les autres sont ignorées.",
+    "app.sync": "Synchronisation",
+    "app.sync_title": "Où cet appareil conserve la configuration de cette maison",
+    "app.sync_device": "Cet appareil uniquement",
+    "app.sync_drive": "Google Drive",
+    "app.sync_drive_hint": "Utilisez le même compte Google sur chaque appareil Room Tiles.",
+    "app.sync_ok": "Synchronisé à {time}",
+    "app.sync_offline": "Google Drive est injoignable pour le moment.",
+    "app.sync_signed_out": "Appuyez sur Google Drive pour vous reconnecter.",
+    "app.sync_not_allowed": "Room Tiles a besoin de l'autorisation d'utiliser Google Drive. Réessayez.",
+    "app.sync_failed": "Cela n'a pas fonctionné. Réessayez.",
+    "app.sync_ask": "Google Drive contient déjà la configuration de cette maison. Laquelle conserver ?",
+    "app.sync_pull": "Celle de Google Drive",
+    "app.sync_push": "Celle de cet appareil",
+    "app.sync_bar_offline": "Google Drive est injoignable. Les modifications sont en pause.",
+    "app.sync_bar_signed_out": "Reconnectez-vous à Google Drive (Synchronisation) pour faire des modifications."
   }
 }

@@ -65,6 +65,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation "androidx.webkit:webkit:$androidxWebkitVersion" // (WebViewCheck)
+    implementation "com.google.android.gms:play-services-auth:$playServicesAuthVersion" // (GoogleDrivePlugin: the Drive token)
     if (homeApis) { // a Google home (src/google)
         implementation "com.google.android.gms:play-services-home:$playServicesHomeVersion"
         implementation "com.google.android.gms:play-services-home-types:$playServicesHomeVersion"

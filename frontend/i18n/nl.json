@@ -1246,6 +1246,21 @@
     "backup.err_offline": "Room Tiles is niet bereikbaar. Probeer het opnieuw.",
     "backup.err_failed": "Dat is niet gelukt. Probeer het opnieuw.",
     "backup.other_home": "Deze kopie komt uit een ander huis.",
-    "backup.areas_kept": "Slechts {n} van de {total} ruimtes bestaan in dit huis. De andere worden weggelaten."
+    "backup.areas_kept": "Slechts {n} van de {total} ruimtes bestaan in dit huis. De andere worden weggelaten.",
+    "app.sync": "Synchronisatie",
+    "app.sync_title": "Waar dit apparaat de configuratie van dit huis bewaart",
+    "app.sync_device": "Alleen dit apparaat",
+    "app.sync_drive": "Google Drive",
+    "app.sync_drive_hint": "Gebruik op elk Room Tiles-apparaat hetzelfde Google-account.",
+    "app.sync_ok": "Gesynchroniseerd om {time}",
+    "app.sync_offline": "Google Drive is nu niet bereikbaar.",
+    "app.sync_signed_out": "Tik op Google Drive om opnieuw in te loggen.",
+    "app.sync_not_allowed": "Room Tiles heeft toestemming nodig om Google Drive te gebruiken. Probeer het opnieuw.",
+    "app.sync_failed": "Dat is niet gelukt. Probeer het opnieuw.",
+    "app.sync_ask": "Google Drive heeft al de configuratie van dit huis. Welke wilt u houden?",
+    "app.sync_pull": "Die in Google Drive",
+    "app.sync_push": "Die van dit apparaat",
+    "app.sync_bar_offline": "Google Drive is niet bereikbaar. Wijzigingen zijn gepauzeerd.",
+    "app.sync_bar_signed_out": "Log opnieuw in bij Google Drive (Synchronisatie) om wijzigingen te maken."
   }
 }

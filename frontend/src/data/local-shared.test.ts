@@ -51,9 +51,10 @@ describe("the house file's format is the integration's", () => {
       text({ ignored: [{}] }),
       text({ maps: [1] }),
       text({ maps: [{ id: "m", zones: {} }] }),
-      text({ photos: [{ id: "p", area: "kitchen", tiles: "x" }] }),
-      text({ photos: [{ id: "p", area: "kitchen", tiles: [{ area: 1 }] }] }),
-      text({ photos: [{ id: "p", area: "kitchen", pins: [{}] }] }),
+      text({ photos: [{ id: "p", area: "kitchen", file: "p-0123abcd.jpg", tiles: "x" }] }),
+      text({ photos: [{ id: "p", area: "kitchen", file: "p-0123abcd.jpg", tiles: [{ area: 1 }] }] }),
+      text({ photos: [{ id: "p", area: "kitchen", file: "p-0123abcd.jpg", pins: [{}] }] }),
+      text({ photos: [{ id: "p", area: "kitchen", file: "../../houses/x.json" }] }),
       text({ areas: [{ ...AREA, tiles: { "5x2": [{ kind: "switch", entity: 5 }] } }] }),
     ];
     for (const t of bad) expect(() => parseHouse(t), t).toThrow(SharedDataError);

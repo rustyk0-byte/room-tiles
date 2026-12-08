@@ -1246,6 +1246,21 @@
     "backup.err_offline": "Room Tiles ist nicht erreichbar. Erneut versuchen.",
     "backup.err_failed": "Das hat nicht funktioniert. Erneut versuchen.",
     "backup.other_home": "Diese Kopie stammt aus einem anderen Zuhause.",
-    "backup.areas_kept": "Nur {n} ihrer {total} Bereiche gibt es in diesem Zuhause. Die übrigen werden ausgelassen."
+    "backup.areas_kept": "Nur {n} ihrer {total} Bereiche gibt es in diesem Zuhause. Die übrigen werden ausgelassen.",
+    "app.sync": "Synchronisierung",
+    "app.sync_title": "Wo dieses Gerät die Einrichtung dieses Zuhauses speichert",
+    "app.sync_device": "Nur dieses Gerät",
+    "app.sync_drive": "Google Drive",
+    "app.sync_drive_hint": "Auf jedem Room-Tiles-Gerät dasselbe Google-Konto verwenden.",
+    "app.sync_ok": "Synchronisiert um {time}",
+    "app.sync_offline": "Google Drive ist gerade nicht erreichbar.",
+    "app.sync_signed_out": "Google Drive antippen, um sich erneut anzumelden.",
+    "app.sync_not_allowed": "Room Tiles benötigt die Erlaubnis, Google Drive zu verwenden. Erneut versuchen.",
+    "app.sync_failed": "Das hat nicht funktioniert. Erneut versuchen.",
+    "app.sync_ask": "Google Drive enthält bereits die Einrichtung dieses Zuhauses. Welche soll behalten werden?",
+    "app.sync_pull": "Die in Google Drive",
+    "app.sync_push": "Die dieses Geräts",
+    "app.sync_bar_offline": "Google Drive ist nicht erreichbar. Änderungen sind pausiert.",
+    "app.sync_bar_signed_out": "Erneut bei Google Drive anmelden (Synchronisierung), um Änderungen vorzunehmen."
   }
 }

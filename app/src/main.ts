@@ -93,6 +93,10 @@ const FILES: MiniFs = {
 const houseFile = (kind: string, id: string) =>
   `houses/${kind}-${[...id].map((c) => (/[A-Za-z0-9_-]/.test(c) ? c : `.${c.codePointAt(0)!.toString(16)}.`)).join("")}.json`;
 
+/** Google Drive's sign-in (GoogleDrivePlugin.java: the narrow drive.file permission). */
+const GoogleDrive = registerPlugin<{ token(o: { interactive: boolean }): Promise<{ token: string }> }>("GoogleDrive");
+const driveToken = (interactive: boolean) => GoogleDrive.token({ interactive }).then((r) => r.token);
+
 /** A file's bytes as Filesystem.writeFile takes them. */
 const base64 = (data: Blob) =>
   new Promise<string>((ok, fail) => {
@@ -158,7 +162,7 @@ void google().then((hasGoogle) => startApp(
     leave: () => void App.minimizeApp(),
     demo: APP_DEMO || undefined,
     saveFile,
-    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id)) } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id), driveToken) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

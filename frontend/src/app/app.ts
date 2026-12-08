@@ -34,6 +34,7 @@ import { host, setHost, type Host, type HostMenuRow } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
+import type { SharedDataError, SharedStatus } from "../data/shared-data";
 
 export interface AppPlatform {
   tokens: TokenStore;
@@ -82,7 +83,7 @@ export interface HomeSource {
   connect(
     change: (hass: HomeAssistant) => void,
     reopen?: () => void,
-  ): Promise<{ close(): void; sharedData?: Host["sharedData"] }>;
+  ): Promise<{ close(): void; sharedData?: Host["sharedData"]; sync?: HouseSync }>;
   /** the setup forgotten on this device */
   leave(): Promise<void>;
   /** the dashboard's pictures (in the app: no HA serves them) */
@@ -91,6 +92,21 @@ export interface HomeSource {
   holdMs?: number;
   /** false: its entity ids are made up by the app - names only (Host.entityIds) */
   entityIds?: boolean;
+}
+
+/** Where a home's house is kept on this device: here only, or in the user's Google Drive. */
+export type SyncTarget = "device" | "drive";
+
+/** A home's Sync setting (the app's Sync screen). */
+export interface HouseSync {
+  target(): SyncTarget;
+  status(): SharedStatus;
+  /** keep the house in Drive: "ask" - Drive has this home's house already,
+   *  ask which one stays ("pull": Drive's; "push": this device's) and call
+   *  again with the answer. Refused: SharedDataError (nothing changes). */
+  useDrive(choice?: "pull" | "push"): Promise<"done" | "ask">;
+  /** keep it on this device only (Drive's copy stays where it is) */
+  useDevice(): void;
 }
 
 /** The first screen's choices on this platform: HA, then the ones it brings. */
@@ -229,7 +245,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   let other: Awaited<ReturnType<HomeSource["connect"]>> | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
-  type ScreenId = "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-root";
+  type ScreenId = "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-sync" | "app-root";
   let current: ScreenId = "app-status";
   const show = (id: ScreenId) => {
     current = id;
@@ -436,6 +452,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       entityIds: source.entityIds,
       menu: () => [
         ...screenRows(),
+        ...(other?.sync ? [{ icon: "mdi:cloud-sync-outline", label: t("app.sync"), run: () => editSync(other!.sync!) }] : []),
         {
           icon: "mdi:logout",
           label: t("app.sign_out", { home }),
@@ -460,6 +477,67 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     if (other.sharedData) setHost({ ...host(), sharedData: other.sharedData });
     root.append(el);
     show("app-root");
+  };
+
+  /** A home's Sync setting: this device only, or the user's Google Drive
+   *  (the dashboard stays open behind). Icons (index.html's - collected from
+   *  here): mdi:tablet mdi:google-drive mdi:check */
+  const sync = document.getElementById("app-sync")!;
+  const syncDevice = sync.querySelector<HTMLButtonElement>(".device")!;
+  const syncDrive = sync.querySelector<HTMLButtonElement>(".drive")!;
+  const syncState = sync.querySelector<HTMLElement>(".state")!;
+  const syncAsk = sync.querySelector<HTMLElement>(".ask")!;
+  const syncProblem = sync.querySelector<HTMLElement>(".problem")!;
+  sync.querySelector<HTMLButtonElement>(".done")!.onclick = () => show("app-root");
+  const editSync = (house: HouseSync) => {
+    const busy = (on: boolean) => [syncDevice, syncDrive, ...syncAsk.querySelectorAll("button")].forEach((b) => (b.disabled = on));
+    const draw = () => {
+      const target = house.target();
+      syncDevice.setAttribute("aria-pressed", String(target === "device"));
+      syncDrive.setAttribute("aria-pressed", String(target === "drive"));
+      const st = house.status();
+      syncState.textContent =
+        target !== "drive"
+          ? ""
+          : st.why === "signed_out"
+            ? t("app.sync_signed_out")
+            : st.sync !== "ok"
+              ? t("app.sync_offline")
+              : st.lastSync
+                ? t("app.sync_ok", { time: new Date(st.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })
+                : "";
+    };
+    const drive = async (choice?: "pull" | "push") => {
+      syncProblem.textContent = "";
+      busy(true);
+      try {
+        const got = await house.useDrive(choice);
+        syncAsk.hidden = got !== "ask";
+      } catch (e) {
+        console.warn("Room Tiles: Google Drive wasn't turned on", (e as SharedDataError)?.code, (e as Error)?.message ?? e);
+        syncAsk.hidden = true;
+        const code = (e as SharedDataError)?.code;
+        syncProblem.textContent = code === "offline" ? t("app.sync_offline") : code === "not_allowed" ? t("app.sync_not_allowed") : t("app.sync_failed");
+      } finally {
+        busy(false);
+        draw();
+      }
+    };
+    // (on already: only to sign in again)
+    syncDrive.onclick = () => (house.target() !== "drive" || house.status().why === "signed_out") && void drive();
+    syncDevice.onclick = () => {
+      house.useDevice();
+      syncAsk.hidden = true;
+      syncProblem.textContent = "";
+      draw();
+    };
+    syncAsk.querySelector<HTMLButtonElement>(".pull")!.onclick = () => void drive("pull");
+    syncAsk.querySelector<HTMLButtonElement>(".push")!.onclick = () => void drive("push");
+    syncAsk.hidden = true;
+    syncProblem.textContent = "";
+    busy(false);
+    draw();
+    show("app-sync");
   };
 
   /** HA's addresses at home and away (the dashboard stays open behind). */
@@ -509,6 +587,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   platform.onBack?.(() => {
     if (current === "app-root" && panel?.back?.()) return;
     if (current === "app-addresses") return show("app-root");
+    if (current === "app-sync") return show("app-root");
     if (current === "app-connect") return chooseHome();
     if (current === "app-status" && !giveUp.hidden) return giveUp.click();
     platform.leave?.();

@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TabletModePlugin.class); // (the app's own: before the bridge starts)
+        registerPlugin(GoogleDrivePlugin.class);
         Class<? extends Plugin> google = googleHome();
         if (google != null) registerPlugin(google);
         super.onCreate(savedInstanceState);

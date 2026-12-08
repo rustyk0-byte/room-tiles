@@ -8,7 +8,7 @@
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
 import { HouseError, HouseUnsupported, addPhoto, applyEdit, applyQuery, clientDoc, photoRefusal, type EditResult, type HouseHome } from "../core/house";
-import { validateHouse } from "../core/model";
+import { PHOTO_FILE, validateHouse } from "../core/model";
 import { fitSize } from "../core/pictures";
 import { browserCodec, memoryPhotos, newPhotoId, photoFileName, pictureOf, processPhoto, removePicture, sized, type PhotoFiles, type PictureCodec } from "./local-photos";
 import { readBackups, type HouseSide } from "../core/map-backups";
@@ -32,6 +32,32 @@ export const EXPORT_DOC = "room_tiles.json";
 const EXPORT_PHOTO = /^photos\/([a-z0-9_]+-[0-9a-f]{8}\.jpg)$/;
 /** an import's most: the file, its entries, all of them unpacked, the document */
 export const IMPORT_LIMITS = { file: 256 * 1024 * 1024, files: 1000, bytes: 256 * 1024 * 1024, doc: 16 * 1024 * 1024 };
+
+/** A picture kept with the shared house (its file name; how long ago it was put there, ms). */
+export interface RemotePicture {
+  name: string;
+  age: number;
+}
+
+/** Where the house is shared from, beside the file on this device (drive.ts:
+ *  Google Drive). The device's file is the copy shown offline; the remote's
+ *  is the house. Refusals: SharedDataError offline / not_allowed / failed. */
+export interface HouseRemote {
+  /** the house's text when it changed since last read or written here (null: unchanged, or none yet) */
+  pull(): Promise<string | null>;
+  /** the house changed here: its new text */
+  push(text: string): Promise<void>;
+  /** the pictures there */
+  pictures(): Promise<RemotePicture[]>;
+  putPicture(name: string, data: Blob): Promise<void>;
+  getPicture(name: string): Promise<Blob | null>;
+  /** one no photo has any more */
+  dropPicture(name: string): Promise<void>;
+}
+
+/** A picture this new isn't removed from the remote yet (another device may
+ *  have put it there just before saving the house that has it). */
+const PICTURE_GRACE_MS = 30 * 60_000;
 
 /** Where the house's file is kept. */
 export interface HouseStore {
@@ -125,7 +151,8 @@ function checked(data: unknown): SharedDoc {
   const objList = (v: unknown): boolean => Array.isArray(v) && v.every(isObj);
   for (const m of out.maps) if (!isStr(m.id) || !objList(m.zones ?? [])) bad("map");
   for (const p of out.photos) {
-    if (!isStr(p.id) || !isStr(p.area) || !isStr(p.file) || !objList(p.tiles ?? []) || !objList(p.pins ?? []) || !objList(p.markers ?? [])) bad("photo");
+    // (the file name becomes a path on the device: only the names photos are given)
+    if (!isStr(p.id) || !isStr(p.area) || !isStr(p.file) || !PHOTO_FILE.test(p.file) || !objList(p.tiles ?? []) || !objList(p.pins ?? []) || !objList(p.markers ?? [])) bad("photo");
     p.tiles ??= [];
     p.pins ??= [];
     for (const t of p.tiles) if (!isStr(t.area)) bad("photo tile");
@@ -244,6 +271,9 @@ export class LocalHouse {
   private listeners = new Set<SharedListener>();
   private queue: Promise<unknown> = Promise.resolve();
   private lastSync = Date.now();
+  /** shared from here as well (attach) - and how that's going */
+  private remote?: HouseRemote;
+  private remoteState: { sync: SharedStatus["sync"]; why?: "offline" | "signed_out" } = { sync: "ok" };
 
   private constructor(
     private store: HouseStore,
@@ -271,13 +301,143 @@ export class LocalHouse {
 
   status(): SharedStatus {
     if (this.newer) return { mode: "view", why: "newer", sync: "ok", canExport: false, canImport: true };
+    const r = this.remoteState;
+    // (shared, and the remote can't be reached: the last copy, looked at only)
+    if (this.remote && r.why) return { mode: "view", why: r.why, sync: r.sync, lastSync: this.lastSync, canExport: true, canImport: false };
     return { mode: "edit", sync: "ok", lastSync: this.lastSync, canExport: true, canImport: true };
+  }
+
+  /** Shares the house from `remote` from now on. "pull": the remote's house
+   *  replaces this device's (none there yet: this one goes there); "push":
+   *  this device's replaces the remote's. Refused (SharedDataError): nothing
+   *  changes - unless `keep` (the house opening: shared all the same, the
+   *  remote tried again at each sync). */
+  attach(remote: HouseRemote, first: "pull" | "push", keep = false): Promise<void> {
+    return this.run(async () => {
+      const was = this.remote;
+      this.remote = remote;
+      try {
+        if (first === "pull" && (await this.pullIn(true))) return this.synced();
+        // (nothing there yet, or this device's chosen: it goes there)
+        await remote.push(houseText(this.data, this.home));
+        await this.shareAllPictures();
+        this.synced();
+      } catch (e) {
+        // (`keep`: shared all the same - opening, Drive out of reach: tried again at the next sync)
+        if (keep) return this.failedSync(e);
+        this.remote = was;
+        throw e;
+      }
+    });
+  }
+
+  /** Stops sharing: the device's own copy from now on. */
+  detach(): void {
+    this.remote = undefined;
+    this.remoteState = { sync: "ok" };
+    this.tell();
+  }
+
+  /** Looks for changes made elsewhere (every minute, on coming back to the
+   *  screen). Never throws: how it went is in status(). */
+  sync(): Promise<void> {
+    return this.run(async () => {
+      if (!this.remote || this.newer) return;
+      await this.pullIn().then(
+        () => this.synced(),
+        () => {}, // (pullIn noted it)
+      );
+    });
+  }
+
+  private synced(): void {
+    const was = this.remoteState.why;
+    this.remoteState = { sync: "ok" };
+    this.lastSync = Date.now();
+    if (was) this.tell();
+  }
+
+  private failedSync(e: unknown): void {
+    const code = e instanceof SharedDataError ? e.code : "failed";
+    // (never sync "problem" with why "offline": that's Home Assistant's "Room Tiles isn't set up" screen)
+    const why = code === "not_allowed" ? "signed_out" : "offline";
+    const sync = code === "not_allowed" ? "problem" : "offline";
+    const changed = this.remoteState.why !== why || this.remoteState.sync !== sync;
+    this.remoteState = { sync, why };
+    if (changed) this.tell();
+  }
+
+  /** The remote's house, if it changed, replaces this device's (`first`:
+   *  says whether there was one). Pictures it has that this device hasn't
+   *  are fetched. Throws (and notes it) when the remote can't be reached. */
+  private async pullIn(first = false): Promise<boolean> {
+    const remote = this.remote!;
+    let text: string | null;
+    try {
+      text = await remote.pull();
+    } catch (e) {
+      this.failedSync(e);
+      throw e;
+    }
+    if (text == null) return false;
+    const got = parseHouse(text);
+    if (got === "newer") {
+      this.newer = true; // (saved by a newer Room Tiles: update this app - the device's copy is kept as it is)
+      this.tell();
+      return true;
+    }
+    const homeChanged = JSON.stringify(got.home) !== JSON.stringify(this.home);
+    await this.keep(got.data, got.home, this.side, true, false);
+    await this.fetchPictures();
+    // (the home's bookkeeping changed - its devices' ids: the home opens again)
+    if (homeChanged && !first) this.opts.imported?.();
+    return true;
+  }
+
+  /** The house's pictures this device hasn't, from the remote (then shown). */
+  private async fetchPictures(): Promise<void> {
+    const files = this.store.photos;
+    if (!files || !this.remote) return;
+    const have = new Set(await files.list().catch(() => []));
+    let got = false;
+    for (const p of this.data.photos ?? []) {
+      if (have.has(p.file)) continue;
+      const pic = await this.remote.getPicture(p.file).catch(() => null);
+      if (!pic) continue; // (not there (yet): shown without it, fetched next time)
+      await files.write(p.file, pic);
+      got = true;
+    }
+    if (got) {
+      const doc = clientDoc(this.data);
+      for (const l of [...this.listeners]) l.data(doc);
+    }
+  }
+
+  /** Every picture of the house's photos goes to the remote (it has none of them yet, or some). */
+  private async shareAllPictures(): Promise<void> {
+    const files = this.store.photos;
+    if (!files || !this.remote) return;
+    const there = new Set((await this.remote.pictures()).map((p) => p.name));
+    for (const p of this.data.photos ?? []) {
+      if (there.has(p.file)) continue;
+      const pic = await files.read(p.file);
+      if (pic) await this.remote.putPicture(p.file, pic);
+    }
+  }
+
+  /** Before a change here: the remote's newest house (an edit is made to
+   *  that one). Can't be reached: the change is refused. */
+  private async fresh(): Promise<void> {
+    if (!this.remote) return;
+    await this.pullIn();
+    if (this.newer) throw new SharedDataError("view_only", "newer");
   }
 
   /** A change by the house's own rules (the home changed): `fn` changes the
    *  copies it gets and says whether it did; kept and delivered if so. */
   update(fn: (data: SharedDoc, home: HomeBag) => boolean): Promise<boolean> {
     return this.run(async () => {
+      if (this.remote) await this.pullIn().catch(() => {}); // (can't be reached: made here, the remote's next change replaces it)
       if (this.newer) return false;
       const data = structuredClone(this.data);
       const home = structuredClone(this.home);
@@ -325,13 +485,15 @@ export class LocalHouse {
     return p;
   }
 
-  /** Saves, then delivers (`side` alone changed: saved, nothing to deliver). */
-  private async keep(data: SharedDoc, home: HomeBag, side = this.side, deliver = true): Promise<void> {
+  /** Saves, then delivers (`side` alone changed: saved, nothing to deliver)
+   *  - and shares it (`share`: a change made here, not one read from the remote). */
+  private async keep(data: SharedDoc, home: HomeBag, side = this.side, deliver = true, share = true): Promise<void> {
     try {
       await this.store.save(houseText(data, home, side));
     } catch (e) {
       throw new SharedDataError("failed", `can't save the house: ${String(e)}`);
     }
+    const changed = data !== this.data || home !== this.home;
     const was = this.data;
     this.data = data;
     this.home = home;
@@ -343,6 +505,26 @@ export class LocalHouse {
     }
     // the pictures of photos the house no longer has (removed, their area gone, imported over)
     if (was.photos !== data.photos) await this.dropPictures(new Set((was.photos ?? []).map((p) => p.file))).catch(() => {});
+    if (share && changed && this.remote) {
+      try {
+        await this.remote.push(houseText(data, home));
+        this.synced();
+      } catch (e) {
+        // (kept here; the remote's next change replaces it - an edit is refused while it can't be reached)
+        this.failedSync(e);
+        console.warn("Room Tiles: the change wasn't shared", e);
+        return;
+      }
+      if (was.photos !== data.photos) await this.dropRemotePictures().catch(() => {});
+    }
+  }
+
+  /** The remote's pictures no photo has (old enough: dropPictures' reason). */
+  private async dropRemotePictures(): Promise<void> {
+    const kept = new Set((this.data.photos ?? []).map((p) => p.file));
+    for (const p of await this.remote!.pictures()) {
+      if (!kept.has(p.name) && p.age > PICTURE_GRACE_MS) await this.remote!.dropPicture(p.name);
+    }
   }
 
   /** Of these pictures (and their sizes), the ones no photo has go. */
@@ -378,6 +560,13 @@ export class LocalHouse {
     }
     return this.run(async () => {
       if (this.newer) throw new SharedDataError("view_only");
+      try {
+        await this.fresh();
+        await this.remote?.putPicture(file, done.jpeg); // (there before the house that has it)
+      } catch (e) {
+        await removePicture(files, file).catch(() => {});
+        throw e;
+      }
       const house = structuredClone(this.data);
       try {
         addPhoto(house, { id: pid, name: data.name, file, size: done.size, area: data.area, crop: done.frame });
@@ -431,6 +620,7 @@ export class LocalHouse {
       if (this.newer) throw new SharedDataError("view_only");
       const needs = EDITS[name];
       if (needs && feature(needs) === "none") throw new SharedDataError("unsupported", name);
+      await this.fresh();
       const data = structuredClone(this.data);
       const side = structuredClone(this.side);
       let done: EditResult;
@@ -440,7 +630,7 @@ export class LocalHouse {
         throw refused(e);
       }
       // (nothing changed: nothing saved)
-      if (done.sections.length || done.side) await this.keep(data, this.home, side, done.sections.length > 0);
+      if (done.sections.length || done.side) await this.keep(data, this.home, side, done.sections.length > 0, done.sections.length > 0);
       return done.answer;
     });
   }
@@ -496,6 +686,9 @@ export class LocalHouse {
       if (got === "newer") throw new SharedDataError("invalid", "newer");
       // (a photo whose picture isn't in the file: kept, shown without it)
       for (const [name, bytes] of pictures) await this.store.photos!.write(name, new Blob([bytes as BlobPart], { type: "image/jpeg" }));
+      if (this.remote) await this.fresh().catch((e) => {
+        if (!(e instanceof SharedDataError && e.code === "view_only")) throw e; // (a newer house there: the import replaces it)
+      });
       const was = this.newer;
       this.newer = false;
       try {
@@ -504,6 +697,7 @@ export class LocalHouse {
         this.newer = was;
         throw e;
       }
+      await this.shareAllPictures().catch((e) => this.failedSync(e));
       if (was) this.tell();
       this.opts.imported?.();
     });

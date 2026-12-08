@@ -36,6 +36,9 @@
     .screen button.home { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 0 20px;
       border-radius: 14px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 19px;
       text-align: left; --mdc-icon-size: 36px; }
+    .screen button.home[aria-pressed="true"] { border: 2px solid #4b9ef3; }
+    .screen button.home .check { margin-left: auto; visibility: hidden; color: #4b9ef3; }
+    .screen button.home[aria-pressed="true"] .check { visibility: visible; }
   </style>
 </head>
 <body>
@@ -91,6 +94,27 @@
       <button type="submit" class="primary" data-t="common.save"></button>
     </div>
   </form>
+  <!-- a home's Sync setting: where this device keeps the home's setup -->
+  <div id="app-sync" class="screen" data-screen hidden>
+    <p class="text" data-t="app.sync_title"></p>
+    <div class="homes">
+      <button type="button" class="home device" aria-pressed="false"><ha-icon icon="mdi:tablet"></ha-icon><span data-t="app.sync_device"></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
+      <button type="button" class="home drive" aria-pressed="false"><ha-icon icon="mdi:google-drive"></ha-icon><span data-t="app.sync_drive"></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
+    </div>
+    <div class="hint" data-t="app.sync_drive_hint"></div>
+    <div class="hint state" role="status"></div>
+    <div class="ask" hidden>
+      <p class="text" data-t="app.sync_ask"></p>
+      <div class="buttons">
+        <button type="button" class="push secondary" data-t="app.sync_push"></button>
+        <button type="button" class="pull primary" data-t="app.sync_pull"></button>
+      </div>
+    </div>
+    <div class="problem" role="alert"></div>
+    <div class="buttons">
+      <button type="button" class="done primary" data-t="common.done"></button>
+    </div>
+  </div>
   <div id="app-root" data-screen hidden></div>
   <script type="module" src="app.js"></script>
 </body>

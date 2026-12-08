@@ -211,7 +211,7 @@ function items(d: Record<string, any>, key: string): Record<string, any>[] {
   return list.map((x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, any>) : err(`a ${key} entry must be a dictionary`)));
 }
 
-const PHOTO_FILE = /^[a-z0-9_]+-[0-9a-f]{8}\.jpg$/; // (photos.py names them)
+export const PHOTO_FILE = /^[a-z0-9_]+-[0-9a-f]{8}\.jpg$/; // (photos.py names them)
 const isInt = (v: unknown) => Number.isInteger(v) || typeof v === "boolean"; // (Python: a bool is an int)
 
 /** model.py Photo.from_dict + as_dict: a photo as kept, or HouseError. */

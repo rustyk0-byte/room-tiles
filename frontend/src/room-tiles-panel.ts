@@ -216,6 +216,7 @@ export class RoomTilesPanel extends LitElement {
     _reduced: { state: true },
     _menu: { state: true },
     _notice: { state: true },
+    _paused: { state: true },
     _tilesAsk: { state: true },
     _autoAsk: { state: true },
     _autoStart: { state: true },
@@ -301,6 +302,8 @@ export class RoomTilesPanel extends LitElement {
   private _reduced = false;
   private _menu = false; // the settings menu
   private _notice = false; // the one-time reduced-motion notice
+  /** the house can't be synced (an app's, kept in Google Drive): why - the bar says changes wait */
+  private _paused?: "offline" | "signed_out";
   // a device just set up whose tile wasn't added: its area's board is the user's
   private _tilesAsk?: { area: string; name: string };
   private _autoAsk?: "pick" | "all"; // "Auto configure" pressed: which boards, then (all) confirm
@@ -682,6 +685,9 @@ export class RoomTilesPanel extends LitElement {
   /** The screen for what the shared data's status says (newer / older:
    *  update; can't reach it: not running - while there's data it stays). */
   private _onStatus(st: SharedStatus): void {
+    // an app's house kept elsewhere too (Google Drive) and out of reach: the
+    // last copy shows; changes wait - the bar says so (inside HA: HA's own)
+    this._paused = st.mode === "view" && !!host().sharedData && (st.why === "offline" || st.why === "signed_out") ? st.why : undefined;
     if (st.mode === "edit") this._error = undefined;
     else if (st.why === "newer") this._error = UPDATED;
     else if (st.why === "older") this._error = HA_TOO_OLD; // (HA updated + restarted: edit again)
@@ -759,11 +765,13 @@ export class RoomTilesPanel extends LitElement {
               </div>`
           : nothing}`;
     }
-    return this._outdated
-      ? html`<div class="outdated" role="status">
-          ${t("screen.updated_bar")}
-          <button @click=${() => this._reload()}>${t("screen.reload")}</button>
-        </div>`
+    if (this._outdated)
+      return html`<div class="outdated" role="status">
+        ${t("screen.updated_bar")}
+        <button @click=${() => this._reload()}>${t("screen.reload")}</button>
+      </div>`;
+    return this._paused
+      ? html`<div class="outdated" role="status">${t(this._paused === "signed_out" ? "app.sync_bar_signed_out" : "app.sync_bar_offline")}</div>`
       : nothing;
   }
 
