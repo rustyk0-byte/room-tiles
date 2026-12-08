@@ -1245,7 +1245,7 @@
     "zoom.out": "Herauszoomen",
     "zoom.zoom": "Zoom",
     "backup.title": "Sichern und wiederherstellen",
-    "backup.intro": "Eine Kopie Ihrer Room-Tiles-Einrichtung mit den Fotos speichern. Eine Kopie laden, um Ihre Einrichtung damit zu ersetzen.",
+    "backup.intro": "Eine Kopie Ihrer Room-Tiles-Einrichtung speichern: Kurznamen, Anordnung der Kacheln, Karten, Marker, Raumfotos und Geräte. Eine gespeicherte Kopie laden, um die aktuelle Einrichtung zu ersetzen.",
     "backup.save": "Kopie speichern",
     "backup.saving": "Wird gespeichert…",
     "backup.load": "Kopie laden",

@@ -1245,7 +1245,7 @@
     "zoom.out": "Afastar",
     "zoom.zoom": "Zoom",
     "backup.title": "Backup e restauração",
-    "backup.intro": "Salve uma cópia da sua configuração do Room Tiles com as fotos. Carregue uma cópia para substituir sua configuração por ela.",
+    "backup.intro": "Salve uma cópia da sua configuração do Room Tiles: nomes curtos, disposição dos blocos, mapas, marcadores, fotos dos cômodos e eletrodomésticos. Carregue uma cópia salva para substituir a configuração atual.",
     "backup.save": "Salvar uma cópia",
     "backup.saving": "Salvando…",
     "backup.load": "Carregar uma cópia",

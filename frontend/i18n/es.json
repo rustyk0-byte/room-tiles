@@ -1246,7 +1246,7 @@
     "zoom.out": "Alejar",
     "zoom.zoom": "Zoom",
     "backup.title": "Copia de seguridad y restauración",
-    "backup.intro": "Guarde una copia de su configuración de Room Tiles con sus fotos. Cargue una copia para reemplazar su configuración por ella.",
+    "backup.intro": "Guarde una copia de su configuración de Room Tiles: nombres cortos, disposición de los mosaicos, mapas, marcadores, fotos de las habitaciones y electrodomésticos. Cargue una copia guardada para reemplazar la configuración actual.",
     "backup.save": "Guardar una copia",
     "backup.saving": "Guardando…",
     "backup.load": "Cargar una copia",

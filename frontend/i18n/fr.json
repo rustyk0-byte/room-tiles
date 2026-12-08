@@ -1248,7 +1248,7 @@
     "zoom.out": "Zoom arrière",
     "zoom.zoom": "Zoom",
     "backup.title": "Sauvegarder et restaurer",
-    "backup.intro": "Enregistrez une copie de votre configuration Room Tiles avec ses photos. Chargez une copie pour remplacer votre configuration par celle-ci.",
+    "backup.intro": "Enregistrez une copie de votre configuration Room Tiles : noms courts, disposition des tuiles, cartes, repères, photos des pièces et appareils. Chargez une copie enregistrée pour remplacer la configuration actuelle.",
     "backup.save": "Enregistrer une copie",
     "backup.saving": "Enregistrement…",
     "backup.load": "Charger une copie",

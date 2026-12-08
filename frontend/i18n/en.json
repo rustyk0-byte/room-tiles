@@ -1251,7 +1251,7 @@
     "zoom.out": "Zoom out",
     "zoom.zoom": "Zoom",
     "backup.title": "Back up and restore",
-    "backup.intro": "Save a copy of your Room Tiles setup with its photos. Load a copy to replace your setup with it.",
+    "backup.intro": "Save a copy of your Room Tiles setup: short names, tile layouts, maps, markers, room photos and appliances. Load a saved copy to replace the current setup.",
     "backup.save": "Save a copy",
     "backup.saving": "Saving…",
     "backup.load": "Load a copy",

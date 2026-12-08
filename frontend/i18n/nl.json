@@ -1245,7 +1245,7 @@
     "zoom.out": "Uitzoomen",
     "zoom.zoom": "Zoom",
     "backup.title": "Back-up en herstel",
-    "backup.intro": "Sla een kopie van uw Room Tiles-configuratie met de foto's op. Laad een kopie om uw configuratie ermee te vervangen.",
+    "backup.intro": "Sla een kopie van uw Room Tiles-configuratie op: korte namen, indeling van de tegels, kaarten, markeringen, foto's van de kamers en apparaten. Laad een opgeslagen kopie om de huidige configuratie te vervangen.",
     "backup.save": "Kopie opslaan",
     "backup.saving": "Opslaan…",
     "backup.load": "Kopie laden",
