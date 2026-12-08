@@ -1335,13 +1335,15 @@ export class RtApplianceEditor extends LitElement {
           ${this._tileCards()}
           ${views.map((ap, k) => this._appliance(ap, k, views.length))}
           ${!this.adding && original
-            ? html`<div class="group">
-                  <div class="group-head"><ha-icon icon="mdi:restore"></ha-icon>${t("appliances.start_over")}</div>
-                  <div class="setting">
-                    <span class="label">${t("appliances.again_info")}</span>
-                    <button class="plain" ?disabled=${!this._again} @click=${this._setUpAgain}>${t("appliances.again")}</button>
-                  </div>
-                </div>
+            ? html`${feature("appliances") === "full" // (a live one has nothing learned to start over from)
+                  ? html`<div class="group">
+                      <div class="group-head"><ha-icon icon="mdi:restore"></ha-icon>${t("appliances.start_over")}</div>
+                      <div class="setting">
+                        <span class="label">${t("appliances.again_info")}</span>
+                        <button class="plain" ?disabled=${!this._again} @click=${this._setUpAgain}>${t("appliances.again")}</button>
+                      </div>
+                    </div>`
+                  : nothing}
                 <div class="group">
                   <div class="group-head"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${t("common.ignore")}</div>
                   <div class="setting">

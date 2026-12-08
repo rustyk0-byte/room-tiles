@@ -336,11 +336,18 @@ describe("appliances by smart home (host.ts features)", () => {
       ed.remove();
       return { text: box.textContent!.replace(/\s+/g, " "), options: [...box.querySelectorAll("option")].map((o) => o.value) };
     };
+    const { el: liveEd } = await editor(WASHER, d);
+    expect(liveEd.shadowRoot!.textContent).not.toContain("Start over");
+    expect(liveEd.shadowRoot!.textContent).toContain("Ignore");
+    liveEd.remove();
     const liveUnit = await unitText();
     expect(liveUnit.text).not.toContain("When the cycle finishes");
     expect(liveUnit.text).not.toContain("Brand");
     expect(liveUnit.options).toEqual([]);
     setHost(IN_HA);
+    const { el: fullEd } = await editor(WASHER, d);
+    expect(fullEd.shadowRoot!.textContent).toContain("Start over");
+    fullEd.remove();
     const fullUnit = await unitText();
     expect(fullUnit.text).toContain("When the cycle finishes");
     expect(fullUnit.options).toEqual(["lg_thinq_washer", "power_washer"]);
