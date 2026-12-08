@@ -12,6 +12,7 @@ import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, s
 import type { SharedDoc } from "../data/shared-data";
 import type { HomeBag } from "../data/local-shared";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
+import { token } from "../words";
 import { entityIds, type GoogleDevice } from "./google-home";
 
 /** The entity id the app gave each Google device (device id -> entity id),
@@ -93,6 +94,7 @@ export function houseHome(hass: HomeAssistant, lang: string): HouseHome {
       return { kind: tileItem(id, attrs, name)?.[1] ?? null, name };
     },
     lang,
+    word: (key) => token(key, lang),
   };
 }
 

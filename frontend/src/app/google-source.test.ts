@@ -104,7 +104,10 @@ describe("a Google home's house", () => {
     expect(doc!.areas[0].tiles["5x2"][0]).toEqual({ kind: "onoff_light", entity: "light.ceiling" });
     expect(doc!.areas[0].edited).toEqual([]);
     // an edit this home can't make yet
-    await expect(sd.edit("add_map", { name: "x" })).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("regenerate_maps", {})).rejects.toMatchObject({ code: "unsupported" });
+    // a map: its first layer named in the app's language
+    expect(await sd.edit("add_map", { name: "Upstairs" })).toEqual({ map: "upstairs" });
+    expect((doc!.maps as { layers: { name: string }[] }[]).at(-1)!.layers[0].name).toBe("Main");
     await expect(sd.edit("set_area_lights", { area: "nowhere" })).rejects.toMatchObject({ code: "invalid" });
     sd.close();
     home.close();

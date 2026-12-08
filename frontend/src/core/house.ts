@@ -4,21 +4,22 @@
 // once, new devices into the tile list, and the edits' rules.
 //
 // MIRRORED: custom_components/room_tiles/ sync.py sync_area_list, defaults.py
-// fill_area + catalog_new_items, ops.py catalog_add + set_area_lights +
-// set_area_light_entity - a change on one side must be made on the other too
-// (tests/vectors/house.json, written from the Python, checks both).
+// fill_area + catalog_new_items, ops.py (the edits: boards, catalog, areas,
+// short names, maps and markers) + services.py schemas - a change on one side
+// must be made on the other too (tests/vectors/house.json and house_maps.json,
+// written from the Python, check both).
 import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
+import { HouseError, MAX_LAYERS, MAX_MAPS, PHOTO_LAYERS, mapFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
 /** The part of the house these rules work on. */
-export type House = Pick<RoomTilesDoc, "areas" | "catalog" | "settings"> & Partial<Pick<RoomTilesDoc, "maps" | "photos">>;
+export type House = Pick<RoomTilesDoc, "areas" | "catalog" | "settings"> & Partial<Pick<RoomTilesDoc, "maps" | "markers" | "photos">>;
 
 /** A home's room: id, name, floor (in areaOrder). */
 export type HomeArea = [string, string, string | null];
 
-/** An edit the house's rules refuse (ops.py ModelError). */
-export class HouseError extends Error {}
+export { HouseError };
 
 // const.py TILE_KINDS minus NO_ENTITY_KINDS: what a catalog entry can be
 const ENTITY_KINDS: ReadonlySet<string> = new Set([
@@ -177,6 +178,10 @@ export interface HouseHome {
   entity(entityId: string): { kind: string | null; name: string };
   /** short names' language */
   lang: string;
+  /** the house's wording in its language (e.g. "names.layer_main": a new map's layer) */
+  word(key: string): string;
+  /** a new marker's id (none: a random one - uuid4().hex) */
+  newId?(): string;
 }
 
 /** An edit's outcome: the changed sections (none: nothing changed) and its answer. */
@@ -191,8 +196,17 @@ type Check = (v: unknown) => unknown;
 const invalid = (what: string): never => {
   throw new HouseError(what);
 };
-/** cv.string: anything but None / a list / a dict, as text */
-const vStr: Check = (v) => (v == null || typeof v === "object" ? invalid("not text") : String(v));
+/** cv.string: anything but None / a list / a dict, as text (Python's str()) */
+const vStr: Check = (v) => (v == null || typeof v === "object" ? invalid("not text") : pyStr(v));
+/** vol.Any(None, cv.string) */
+const vStrOrNone: Check = (v) => (v === null ? v : vStr(v));
+/** voluptuous `object`: anything (checked by the model) */
+const vAny: Check = (v) => v;
+/** services.py _COORD: vol.Coerce(float), finite */
+const vCoord: Check = (v) => {
+  const f = pyFloat(v);
+  return f === null ? invalid("not a number") : Number.isFinite(f) ? f : invalid("must be a finite number");
+};
 /** cv.entity_id (HA's VALID_ENTITY_ID), lower-cased */
 const ENTITY_ID = /^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)$/;
 const vEntity: Check = (v) => {
@@ -218,14 +232,16 @@ const vBool: Check = (v) => {
 };
 /** vol.All(cv.ensure_list, [check]) */
 const vList = (check: Check): Check => (v) => (v == null ? [] : Array.isArray(v) ? v : [v]).map(check);
+/** [check]: a list, each item checked */
+const vListOf = (check: Check): Check => (v) => (Array.isArray(v) ? v.map(check) : invalid("expected a list"));
 /** vol.Any(None, "", cv.entity_id) */
 const vEntityOrNone: Check = (v) => (v === null || v === "" ? v : vEntity(v));
 
-/** vol.Schema: required / optional keys, nothing else */
-function schema<T extends Record<string, unknown>>(data: Record<string, unknown>, req: Record<string, Check>, opt: Record<string, Check> = {}): T {
+/** vol.Schema: required / optional keys, nothing else (`dropExtra`: vol.REMOVE_EXTRA - others dropped) */
+function schema<T extends Record<string, unknown>>(data: Record<string, unknown>, req: Record<string, Check>, opt: Record<string, Check> = {}, dropExtra = false): T {
   if (typeof data !== "object" || data === null || Array.isArray(data)) invalid("not a dictionary");
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(data)) if (!(k in req) && !(k in opt)) invalid(`extra key '${k}'`);
+  if (!dropExtra) for (const k of Object.keys(data)) if (!Object.hasOwn(req, k) && !Object.hasOwn(opt, k)) invalid(`extra key '${k}'`);
   for (const [k, check] of Object.entries(req)) {
     if (!Object.prototype.hasOwnProperty.call(data, k)) invalid(`'${k}' is required`);
     out[k] = check(data[k]);
@@ -396,12 +412,14 @@ function acceptShortNames(house: House, entities: string[] | undefined): [string
   return [sorted(sections), left];
 }
 
-/** An edit by name, then what Home Assistant does after it: a shown area not
- *  filled yet gets its tiles (__init__.py areas_changed). */
+/** An edit by name, then what Home Assistant does after it: the house's
+ *  cross-checks (refused: HouseError), a shown area not filled yet gets its
+ *  tiles (__init__.py areas_changed). */
 export function applyEdit(house: House, name: string, data: Record<string, any>, home: HouseHome): EditResult {
   const rule = Object.hasOwn(EDIT_RULES, name) ? EDIT_RULES[name] : undefined;
   if (!rule) throw new HouseUnsupported(`'${name}': not in this home yet`);
   const done = rule(house, data, home);
+  validateHouse(house); // (services.py _edit: the whole house's cross-checks)
   if (done.sections.includes("areas")) done.sections = sorted(new Set([...done.sections, ...fillShown(house, home)]));
   return done;
 }
@@ -411,6 +429,87 @@ function areaOf(house: House, id: unknown): Area {
   if (!area) throw new HouseError(`no area '${String(id)}'`);
   return area;
 }
+
+// ---- maps and markers (ops.py; the map editor) ------------------------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = Record<string, any>;
+type MapJson = Json & { id: string; layers: Json[] };
+
+/** Python's " ".join(s.split()) */
+const tidy = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+
+const mapOf = (house: House, id: unknown) => (house.maps as MapJson[] | undefined)?.find((m) => m.id === id);
+const photoOf = (house: House, id: unknown) => house.photos?.find((p) => p.id === id);
+/** data.view: a map or a photo - what markers sit on */
+function viewOf(house: House, id: unknown): { id: string; layers: Json[] } | undefined {
+  const p = mapOf(house, id) ? undefined : photoOf(house, id);
+  return mapOf(house, id) ?? (p && { id: p.id, layers: PHOTO_LAYERS });
+}
+const layerIds = (v: { layers: Json[] }) => new Set(v.layers.map((l) => l.id));
+/** the maps' markers and the photos' (each photo keeps its own) */
+const allMarkers = (house: House): Json[] => [...((house.markers ?? []) as Json[]), ...(house.photos ?? []).flatMap((p) => p.markers)];
+const newId = (home: HouseHome) => home.newId?.() ?? crypto.randomUUID().replace(/-/g, "");
+
+// MIRRORED: ops.py _set_photo_links - the photo links on a map / photo
+// (set_markers' `photos`): each linked photo's pin there, the others' pins there gone
+function setPhotoLinks(house: House, viewId: string, links: Json[]): string[] {
+  const view = viewOf(house, viewId);
+  if (!view) invalid(`no map '${viewId}'`);
+  const layers = layerIds(view!);
+  const want = new Map<string, Json>();
+  for (const item of links) {
+    const pid = item.photo || "";
+    if (!photoOf(house, pid) || pid === viewId) invalid(`no photo '${pid}' to link to`);
+    if (want.has(pid)) invalid(`photo '${pid}' is linked twice on '${viewId}'`);
+    const layer = item.layer || view!.layers[0].id;
+    if (!layers.has(layer)) invalid(`'${viewId}' has no layer '${layer}'`);
+    want.set(pid, { map: viewId, x: item.x, y: item.y, layer, label: tidy(item.label || "") });
+  }
+  const key = (pins: Json[]) => JSON.stringify(pins.map((p) => [p.map, p.x, p.y, p.layer, p.label ?? ""]));
+  let changed = false;
+  for (const p of house.photos ?? []) {
+    const pins = [...p.pins.filter((pin) => pin.map !== viewId), ...(want.has(p.id) ? [want.get(p.id) as PhotoPin] : [])];
+    if (key(pins) !== key(p.pins)) (p.pins = pins), (changed = true);
+  }
+  return changed ? ["photos"] : [];
+}
+type PhotoPin = NonNullable<House["photos"]>[number]["pins"][number];
+
+/** ops.py _fix_pin_layers: photo links on a layer the map no longer has go to its first */
+function fixPinLayers(house: House, mapId: string): boolean {
+  const m = mapOf(house, mapId);
+  if (!m) return false;
+  const layers = layerIds(m);
+  let moved = false;
+  for (const p of house.photos ?? []) {
+    for (const pin of p.pins) if (pin.map === mapId && !layers.has(pin.layer)) (pin.layer = m.layers[0].id), (moved = true);
+  }
+  return moved;
+}
+
+/** ops.py _map_id: from the name (letters and digits; the rest "_"), unique among the maps */
+function mapId(house: House, name: string): string {
+  const base = [...name.toLowerCase()].map((c) => (/^[\p{L}\p{N}]$/u.test(c) ? c : "_")).join("").replace(/^_+|_+$/g, "") || "map";
+  let id = base;
+  for (let n = 2; mapOf(house, id); n++) id = `${base}_${n}`;
+  return id;
+}
+
+/** Python's len(): a list's, a text's, a dictionary's (anything else: refused) */
+function pyLen(v: unknown): number {
+  if (typeof v === "string") return [...v].length;
+  if (Array.isArray(v)) return v.length;
+  if (v && typeof v === "object") return Object.keys(v).length;
+  return invalid("has no length");
+}
+
+// what set_map may change; id / generated / the markers are not part of it (ops.py MAP_FIELDS)
+const MAP_FIELDS = ["name", "bounds", "ha_floor", "wall_width", "walls", "windows", "openings", "shapes", "zones", "links", "layers"];
+
+const MARKER_ITEM: Check = (v) =>
+  schema(v as Json, { entity: vEntity, x: vCoord, y: vCoord }, { id: vStr, layer: vStr, show_name: vBool }, true);
+const PHOTO_LINK_ITEM: Check = (v) => schema(v as Json, { photo: vStr, x: vCoord, y: vCoord }, { layer: vStr, label: vStr }, true);
 
 /** The edits a stored house carries out itself, by their services.py name:
  *  the edit's data as the dashboard sends it (checked as the service's
@@ -551,5 +650,147 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     house.catalog.entries = house.catalog.entries.filter((e) => e.entity !== d.entity);
     if (entry.auto && !house.catalog.hidden.includes(d.entity)) house.catalog.hidden.push(d.entity);
     return { sections: ["catalog"] };
+  },
+  // MIRRORED: ops.py add_marker (+ services.py ADD_MARKER_SCHEMA) - an entity on
+  // a map layer (default: the map's first), or on a photo; answer: its id
+  add_marker(house, data, home) {
+    const d = schema<{ map: string; entity: string; x: number; y: number; layer?: string; show_name?: boolean }>(
+      data,
+      { map: vStr, entity: vEntity, x: vCoord, y: vCoord },
+      { layer: vStr, show_name: vBool },
+    );
+    const view = viewOf(house, d.map);
+    if (!view) invalid(`no map '${d.map}'`);
+    const layer = d.layer || view!.layers[0].id;
+    if (!layerIds(view!).has(layer)) invalid(`map '${d.map}' has no layer '${layer}'`);
+    const id = newId(home);
+    if (allMarkers(house).some((m) => m.id === id)) invalid(`marker '${id}' already exists`);
+    const marker = { id, map: d.map, entity: d.entity, x: d.x, y: d.y, layer, show_name: d.show_name ?? false };
+    const photo = photoOf(house, d.map);
+    if (photo) photo.markers.push(marker);
+    else house.markers = [...(house.markers ?? []), marker];
+    return { sections: [photo ? "photos" : "markers"], answer: { marker: id } };
+  },
+  // MIRRORED: ops.py update_marker - a marker's position / map / layer / name shown
+  update_marker(house, data) {
+    const { marker: id, ...changes } = schema<{ marker: string; map?: string; x?: number; y?: number; layer?: string; show_name?: boolean }>(
+      data,
+      { marker: vStr },
+      { map: vStr, x: vCoord, y: vCoord, layer: vStr, show_name: vBool },
+    );
+    const marker = allMarkers(house).find((m) => m.id === id);
+    if (!marker) invalid(`no marker '${id}'`);
+    const onPhoto = Boolean(photoOf(house, marker!.map));
+    if (onPhoto && (changes.map ?? marker!.map) !== marker!.map) invalid("a photo's marker stays on its photo");
+    if (changes.map !== undefined && !mapOf(house, changes.map) && !onPhoto) invalid(`no map '${changes.map}'`);
+    const target = viewOf(house, changes.map ?? marker!.map)!;
+    if (!layerIds(target).has(changes.layer ?? marker!.layer)) {
+      if (changes.layer !== undefined) invalid(`map '${target.id}' has no layer '${changes.layer}'`);
+      changes.layer = target.layers[0].id; // (moved to a map without that layer)
+    }
+    Object.assign(marker!, changes);
+    return { sections: [onPhoto ? "photos" : "markers"] };
+  },
+  // MIRRORED: ops.py remove_marker
+  remove_marker(house, data) {
+    const d = schema<{ marker: string }>(data, { marker: vStr });
+    const markers = (house.markers ?? []) as Json[];
+    if (markers.some((m) => m.id === d.marker)) {
+      house.markers = markers.filter((m) => m.id !== d.marker);
+      return { sections: ["markers"] };
+    }
+    for (const p of house.photos ?? []) {
+      if (p.markers.some((m) => m.id === d.marker)) {
+        p.markers = p.markers.filter((m) => m.id !== d.marker);
+        return { sections: ["photos"] };
+      }
+    }
+    return invalid(`no marker '${d.marker}'`);
+  },
+  // MIRRORED: ops.py set_markers - ALL of a map's (or photo's) markers in one
+  // step (the map editor's Save); `photos`: all the photo links on it
+  set_markers(house, data, home) {
+    const d = schema<{ map: string; markers: Json[]; photos?: Json[] }>(data, { map: vStr, markers: vListOf(MARKER_ITEM) }, { photos: vListOf(PHOTO_LINK_ITEM) });
+    const view = viewOf(house, d.map);
+    if (!view) invalid(`no map '${d.map}'`);
+    const sections = d.photos !== undefined ? setPhotoLinks(house, d.map, d.photos) : [];
+    const layers = layerIds(view!);
+    const photo = photoOf(house, d.map);
+    const others = ((house.markers ?? []) as Json[]).filter((m) => m.map !== d.map);
+    const used = new Set(allMarkers(house).filter((m) => m.map !== d.map).map((m) => m.id));
+    const fresh = d.markers.map((item) => {
+      const layer = item.layer || view!.layers[0].id;
+      if (!layers.has(layer)) invalid(`map '${d.map}' has no layer '${layer}'`);
+      let id: string = item.id || newId(home);
+      while (used.has(id)) id = newId(home);
+      used.add(id);
+      return { id, map: d.map, entity: item.entity, x: item.x, y: item.y, layer, show_name: item.show_name ?? false };
+    });
+    if (photo) {
+      photo.markers = fresh;
+      return { sections: ["photos"] };
+    }
+    house.markers = [...others, ...fresh];
+    return { sections: sorted(new Set(["markers", ...sections])) };
+  },
+  // MIRRORED: ops.py set_map - a map's drawing in one step (the map editor's
+  // Save): any of MAP_FIELDS, the rest kept. Edited: no longer `generated`
+  // (its bounds and layers alone aren't an edit of the drawing). Markers on
+  // a layer that went move to the map's first.
+  set_map(house, data, home) {
+    const { map: id, ...fields } = schema<Json>(data, { map: vStr }, Object.fromEntries(MAP_FIELDS.map((f) => [f, vAny])));
+    const old = mapOf(house, id);
+    if (!old) invalid(`no map '${id}'`);
+    const d: Json = { ...old, ...fields, id };
+    if (Object.keys(fields).some((f) => f !== "bounds" && f !== "layers")) d.generated = false;
+    if (typeof d.name === "string" ? !d.name.trim() : !pyBool(d.name)) invalid("a map needs a name");
+    if (!pyBool(d.layers)) invalid(`map '${id}' needs at least one layer`);
+    if (pyLen(d.layers) > MAX_LAYERS) invalid(`at most ${MAX_LAYERS} layers on a map`);
+    const map = mapFrom(d, home.word("names.layer_main")) as MapJson;
+    house.maps = (house.maps as Json[]).map((m) => (m.id === id ? map : m));
+    const layers = layerIds(map);
+    const sections = new Set(["maps"]);
+    for (const mk of (house.markers ?? []) as Json[]) {
+      if (mk.map === id && !layers.has(mk.layer)) (mk.layer = map.layers[0].id), sections.add("markers");
+    }
+    if (fixPinLayers(house, id)) sections.add("photos");
+    return { sections: sorted(sections) };
+  },
+  // MIRRORED: ops.py add_map - a new, empty map at the end; answer: its id
+  add_map(house, data, home) {
+    const d = schema<{ name: string; ha_floor?: string | null }>(data, { name: vStr }, { ha_floor: vStrOrNone });
+    const name = tidy(d.name);
+    if (!name) invalid("a map needs a name");
+    const maps = (house.maps ?? []) as Json[];
+    if (maps.length >= MAX_MAPS) invalid(`at most ${MAX_MAPS} maps`);
+    const id = mapId(house, name);
+    house.maps = [...maps, mapFrom({ id, name, bounds: [0, 0, 1000, 600], ha_floor: d.ha_floor || null }, home.word("names.layer_main"))];
+    return { sections: ["maps"], answer: { map: id } };
+  },
+  // MIRRORED: ops.py remove_map - a map with its markers; links to it go too.
+  // The last map can't go.
+  remove_map(house, data) {
+    const d = schema<{ map: string }>(data, { map: vStr });
+    const maps = (house.maps ?? []) as Json[];
+    if (!mapOf(house, d.map)) invalid(`no map '${d.map}'`);
+    if (maps.length === 1) invalid("the last map can't be deleted");
+    house.maps = maps.filter((m) => m.id !== d.map);
+    for (const m of house.maps as Json[]) m.links = m.links.filter((lk: Json) => lk.to !== d.map);
+    house.markers = ((house.markers ?? []) as Json[]).filter((mk) => mk.map !== d.map);
+    for (const p of house.photos ?? []) {
+      p.links = p.links.filter((lk) => lk.to !== d.map);
+      p.pins = p.pins.filter((pin) => pin.map !== d.map);
+    }
+    return { sections: ["maps", "markers", "photos"] };
+  },
+  // MIRRORED: ops.py order_maps - every map exactly once
+  order_maps(house, data) {
+    const d = schema<{ order: string[] }>(data, { order: vListOf(vStr) });
+    const maps = (house.maps ?? []) as Json[];
+    const ids = maps.map((m) => m.id as string);
+    if (JSON.stringify([...d.order].sort(byCodePoint)) !== JSON.stringify(ids.sort(byCodePoint))) invalid("the order must list every map exactly once");
+    const byId = new Map(maps.map((m) => [m.id, m]));
+    house.maps = d.order.map((i) => byId.get(i));
+    return { sections: ["maps"] };
   },
 };

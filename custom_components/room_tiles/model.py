@@ -57,6 +57,8 @@ def _req(d: dict[str, Any], key: str, typ: type | tuple[type, ...]) -> Any:
     return v
 
 
+# MIRRORED: frontend/src/core/model.ts num - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def _num(v: Any) -> float:
     """A number that is one: never NaN or infinity (the panels' JSON can't
     carry them, and HA's storage would write them as null)."""
@@ -71,6 +73,8 @@ def _num(v: Any) -> float:
     return f
 
 
+# MIRRORED: frontend/src/core/model.ts pt - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def _pt(v: Any) -> tuple[float, float]:
     if not (isinstance(v, (list, tuple)) and len(v) == 2):
         raise ModelError("a point must be [x, y]")
@@ -92,6 +96,8 @@ def _short(v: Any, what: str, required: bool = True) -> str | None:
     return v
 
 
+# MIRRORED: frontend/src/core/model.ts pts - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def _pts(v: Any, minimum: int) -> list[tuple[float, float]]:
     if not isinstance(v, list) or len(v) < minimum:
         raise ModelError(f"need at least {minimum} points")
@@ -236,6 +242,8 @@ class Area:
 # ---- maps ---------------------------------------------------------------------
 
 
+# MIRRORED: frontend/src/core/model.ts zoneFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 @dataclass
 class Zone:
     """A room or outdoor space on a map. `area` links to a panel area id.
@@ -282,6 +290,8 @@ class Zone:
         }
 
 
+# MIRRORED: frontend/src/core/model.ts vacuum - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def _vacuum(v: Any) -> str | None:
     if v in (None, ""):
         return None
@@ -290,6 +300,8 @@ def _vacuum(v: Any) -> str | None:
     return v
 
 
+# MIRRORED: frontend/src/core/model.ts shapeFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 @dataclass
 class Shape:
     """A filled polygon: floor, water (pool), grass, deck, paving."""
@@ -308,6 +320,8 @@ class Shape:
         return {"style": self.style, "points": [list(p) for p in self.points]}
 
 
+# MIRRORED: frontend/src/core/model.ts linkFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 @dataclass
 class Link:
     """A tappable spot that jumps to another map (stairs, a yard door)."""
@@ -324,6 +338,8 @@ class Link:
         return {"to": self.to, "at": list(self.at), "label": self.label}
 
 
+# MIRRORED: frontend/src/core/model.ts layerFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 @dataclass
 class Layer:
     """A marker layer of a map: a group of markers shown while the zoom (1 =
@@ -356,6 +372,8 @@ LAYER_HOUSE = "house"
 LAYER_ROOMS = "rooms"
 
 
+# MIRRORED: frontend/src/core/model.ts defaultLayers - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def default_layers() -> list[Layer]:
     """A new map starts with ONE layer (no layer choice shown until someone
     adds a second). Maps from before layers got House + Rooms in migrate.py."""
@@ -365,6 +383,8 @@ def default_layers() -> list[Layer]:
 Segment = tuple[float, float, float, float]
 
 
+# MIRRORED: frontend/src/core/model.ts segs - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 def _segs(v: Any) -> list[Segment]:
     if v is None:
         return []
@@ -378,6 +398,8 @@ def _segs(v: Any) -> list[Segment]:
     return out
 
 
+# MIRRORED: frontend/src/core/model.ts mapFrom (from_dict + as_dict) - a change here must be made
+# there too (tests/vectors/house_maps.json checks both).
 @dataclass
 class Map:
     """One floor / yard. `generated` = built from areas (squares), not drawn."""
@@ -1121,6 +1143,8 @@ class RoomTilesData:
             "photos": [p.as_dict() for p in self.photos],
         }
 
+    # MIRRORED: frontend/src/core/model.ts validateHouse (minus panels) - a change here must be
+    # made there too (tests/vectors/house_maps.json checks both).
     def validate(self) -> None:
         """Cross-checks: unique ids, references that point somewhere."""
         _unique([a.id for a in self.areas], "area")

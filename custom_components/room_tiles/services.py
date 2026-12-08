@@ -196,6 +196,8 @@ def _finite(v: float) -> float:
     return v
 
 
+# The map editor's schemas below: MIRRORED in frontend/src/core/house.ts (the
+# edit rules' schema() checks) - tests/vectors/house_maps.json checks both.
 _COORD = vol.All(vol.Coerce(float), _finite)
 ADD_MARKER_SCHEMA = vol.Schema(
     {

@@ -9,6 +9,10 @@ import { HouseError, applyEdit, catalogAdd, catalogNew, fillArea, flagShortNames
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house.json"), "utf8"));
+const MAP_CASES: Record<string, any[]> = JSON.parse(readFileSync(join(__dirname, "../../../tests/vectors/house_maps.json"), "utf8"));
+/** the integration's wording in a language (wording.py t) */
+const word = (lang: string) => (key: string) =>
+  JSON.parse(readFileSync(join(__dirname, `../../../custom_components/room_tiles/wording/${lang}.json`), "utf8")).strings[key] as string;
 
 const house = (doc: Partial<House>): House => ({
   areas: [],
@@ -28,6 +32,7 @@ function home(h: House, items: Record<string, [Item | null, Item[]]>, lang: stri
       return { kind, name };
     },
     lang,
+    word: word(lang),
   };
 }
 
@@ -48,6 +53,21 @@ describe("house rules match the integration", () => {
     expect(h.areas).toEqual(c.areas);
     expect(h.catalog).toEqual(c.catalog);
     expect(h.settings).toEqual(c.settings);
+    expect(got.answer).toEqual(c.answer);
+  });
+
+  it.each(MAP_CASES.edits.map((c, i) => [i, c.edit, c]))("map edit %i %s", (_, __, c) => {
+    // (the case's areas: by id; a section the edit left as it was: not repeated)
+    const h = house({ ...c.doc, areas: c.doc.areas.map((id: string) => ({ id })) });
+    let n = 0; // (the cases' new ids: 1, 2, 3... as uuid4().hex)
+    const run = () => applyEdit(h, c.edit, structuredClone(c.data), { ...home(h, {}, c.lang), newId: () => (++n).toString(16).padStart(32, "0") });
+    if (c.error) {
+      expect(run).toThrow(HouseError);
+      return;
+    }
+    const got = run();
+    expect([...got.sections].sort()).toEqual(c.sections);
+    for (const k of ["maps", "markers", "photos"] as const) expect(h[k]).toEqual(c[k] ?? c.doc[k]);
     expect(got.answer).toEqual(c.answer);
   });
 

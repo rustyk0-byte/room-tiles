@@ -154,6 +154,9 @@ def move_tile(
     return (SECTION_AREAS, SECTION_PHOTOS) if moved else (SECTION_AREAS,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.add_marker - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def add_marker(
     data: RoomTilesData,
     map_id: str,
@@ -195,6 +198,9 @@ def add_marker(
 _MARKER_FIELDS = ("map", "x", "y", "layer", "show_name")
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.update_marker - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def update_marker(data: RoomTilesData, marker_id: str, **changes) -> tuple[str, ...]:
     """Change a marker's position / map / flags. Unknown fields are refused."""
     marker = next((m for m in data.all_markers() if m.id == marker_id), None)
@@ -223,6 +229,9 @@ def update_marker(data: RoomTilesData, marker_id: str, **changes) -> tuple[str, 
     return (SECTION_PHOTOS if on_photo else SECTION_MARKERS,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.remove_marker - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def remove_marker(data: RoomTilesData, marker_id: str) -> tuple[str, ...]:
     before = len(data.markers)
     data.markers = [m for m in data.markers if m.id != marker_id]
@@ -642,6 +651,9 @@ def set_settings(
     return (SECTION_SETTINGS,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_markers - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_markers(
     data: RoomTilesData, map_id: str, markers: list[dict], photos: list[dict] | None = None
 ) -> tuple[str, ...]:
@@ -688,6 +700,9 @@ def set_markers(
     return (SECTION_MARKERS, *sections)
 
 
+# MIRRORED: frontend/src/core/house.ts setPhotoLinks - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def _set_photo_links(data: RoomTilesData, view_id: str, links: list[dict]) -> tuple[str, ...]:
     """The photo links on a map / photo (set_markers' `photos`): each linked
     photo's pin there, the others' pins there gone."""
@@ -716,6 +731,9 @@ def _set_photo_links(data: RoomTilesData, view_id: str, links: list[dict]) -> tu
     return (SECTION_PHOTOS,) if changed else ()
 
 
+# MIRRORED: frontend/src/core/house.ts fixPinLayers - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def _fix_pin_layers(data: RoomTilesData, map_id: str) -> bool:
     """Photo links on a layer the map no longer has go to its first."""
     m = data.map(map_id)
@@ -733,11 +751,14 @@ def _fix_pin_layers(data: RoomTilesData, map_id: str) -> bool:
 
 # ---- maps (the map editor) ------------------------------------------------------
 
-# what set_map may change; id / generated / the markers are not part of it
+# what set_map may change (MIRRORED: house.ts MAP_FIELDS); id / generated / the markers are not part of it
 MAP_FIELDS = ("name", "bounds", "ha_floor", "wall_width", "walls", "windows", "openings",
               "shapes", "zones", "links", "layers")
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_map - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_map(data: RoomTilesData, map_id: str, fields: dict) -> tuple[str, ...]:
     """Replace a map's drawing in one step (the map editor's Save): any of
     MAP_FIELDS, the rest kept. An edited map is no longer `generated` (new
@@ -776,6 +797,9 @@ def set_map(data: RoomTilesData, map_id: str, fields: dict) -> tuple[str, ...]:
     return tuple(sections)
 
 
+# MIRRORED: frontend/src/core/house.ts mapId - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def _map_id(data: RoomTilesData, name: str) -> str:
     base = "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_") or "map"
     mid, n = base, 2
@@ -853,6 +877,9 @@ def start_over_maps(
     )
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.add_map - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def add_map(data: RoomTilesData, name: str, ha_floor: str | None = None) -> tuple[tuple[str, ...], str]:
     """A new, empty map (a floor, a yard...) at the end of the list."""
     name = " ".join(str(name or "").split())
@@ -865,6 +892,9 @@ def add_map(data: RoomTilesData, name: str, ha_floor: str | None = None) -> tupl
     return (SECTION_MAPS,), mid
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.remove_map - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def remove_map(data: RoomTilesData, map_id: str) -> tuple[str, ...]:
     """Delete a map with its markers; links to it from other maps go too. The
     last map can't go (Room Tiles always has a map)."""
@@ -882,6 +912,9 @@ def remove_map(data: RoomTilesData, map_id: str) -> tuple[str, ...]:
     return (SECTION_MAPS, SECTION_MARKERS, SECTION_PHOTOS)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.order_maps - a change here must be made there
+# too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def order_maps(data: RoomTilesData, order: list[str]) -> tuple[str, ...]:
     """Put the maps in this order (the map selector's); every map exactly once."""
     if sorted(order) != sorted(m.id for m in data.maps):

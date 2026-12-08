@@ -4,6 +4,8 @@ default tiles once (defaults.py fill_area), new devices into the tile list
 (defaults.py catalog_new_items), catalog_add and the edits as the
 dashboard sends them (services.py + ops.py) - as shared test cases, tests/vectors/house.json, that the apps'
 twins (frontend/src/core/house.ts) are checked against too (house.test.ts).
+The map editor's edits (maps, markers, photo links) are in their own file,
+tests/vectors/house_maps.json.
 Home Assistant uses the Python; the app's Google Home (and Apple Home, once
 it comes) the TypeScript: the same changes give the same house.
 
@@ -40,7 +42,16 @@ from custom_components.room_tiles.services import (
     CLEAR_TILE_SCHEMA,
     MOVE_TILE_SCHEMA,
     SET_TILE_SCHEMA,
+    ADD_MARKER_SCHEMA,
+    UPDATE_MARKER_SCHEMA,
+    REMOVE_MARKER_SCHEMA,
+    SET_MARKERS_SCHEMA,
+    SET_MAP_SCHEMA,
+    ADD_MAP_SCHEMA,
+    REMOVE_MAP_SCHEMA,
+    ORDER_MAPS_SCHEMA,
 )
+from custom_components.room_tiles import wording
 import voluptuous as vol
 from custom_components.room_tiles.mapgen import AreaInfo
 from custom_components.room_tiles.model import Area, ModelError, RoomTilesData, Tile
@@ -460,6 +471,319 @@ def home_rule_cases(rng: random.Random) -> list[dict]:
             "catalog": after["catalog"],
         })
     return cases
+
+
+# ---- maps and markers (the map editor's edits: services.py + ops.py), on
+# houses with maps, markers and photos (their markers, their links on the
+# maps) - in their own file (tests/vectors/house_maps.json)
+
+MAP_FILE = Path(__file__).parent / "vectors" / "house_maps.json"
+MAP_LAYERS = [
+    {"id": "house", "name": "Main", "min_zoom": 1.0, "max_zoom": None},
+    {"id": "rooms", "name": "Rooms", "min_zoom": 2.0, "max_zoom": None},
+    {"id": "overview", "name": "Overview", "min_zoom": 1.0, "max_zoom": 3.0},
+]
+MARKER_ENTITIES = ["light.lamp", "light.ceiling", "switch.fan", "lock.front", "Light.Mixed_Case", "bad id", "light._x"]
+TRI = [[0, 0], [100, 0], [100, 80]]
+
+
+def _map_house(rng: random.Random, full: bool = False) -> RoomTilesData:
+    """A house with maps, markers, photos. `full`: every map has every layer,
+    markers on each, photos linked on them (what a map edit can move)."""
+    rooms = rng.sample(ROOMS, rng.randint(1, 3))
+    area_ids = [r[0] for r in rooms]
+    map_ids = rng.sample(["home", "upstairs", "yard"], rng.randint(2 if full else 1, 3))
+    if rng.random() < 0.1:
+        map_ids += [f"extra{i}" for i in range(8 - len(map_ids))]  # (as many as there can be)
+    maps = []
+    for mid in map_ids:
+        zones = [
+            {"id": f"z{i}", "name": f"Zone {i}", "points": TRI, "area": rng.choice([*area_ids, None]), "label": rng.choice([None, [50, 40]])}
+            for i in range(rng.randint(0, 2))
+        ]
+        links = [{"to": to, "at": [10, 20], "label": rng.choice(["", "Stairs"])} for to in map_ids if to != mid and rng.random() < 0.3]
+        maps.append({
+            "id": mid, "name": mid.title(), "bounds": [0, 0, 400, 240], "generated": rng.random() < 0.5,
+            "walls": [[0, 0, 400, 0]] if rng.random() < 0.3 else [], "zones": zones, "links": links,
+            "layers": MAP_LAYERS if full else [MAP_LAYERS[0], *rng.sample(MAP_LAYERS[1:], rng.randint(0, 2))],
+        })
+    markers = []
+    for n in range(rng.randint(6, 9) if full else rng.randint(0, 4)):
+        m = rng.choice(maps)
+        markers.append({
+            "id": f"m{n}", "map": m["id"], "entity": rng.choice(MARKER_ENTITIES[:4]), "x": rng.randint(0, 400), "y": rng.randint(0, 240),
+            "layer": rng.choice(m["layers"])["id"], "show_name": rng.random() < 0.3,
+        })
+    photos = []
+    for i in range(2 if full else rng.choice([0, 0, 1, 2])):
+        photos.append({
+            "id": f"photo_{i}", "name": f"Photo {i}", "file": f"photo_{i}-0000000{i}.jpg", "size": [800, 600], "area": rng.choice(area_ids),
+            "markers": [{"id": f"p{i}m{j}", "entity": rng.choice(MARKER_ENTITIES[:4]), "x": 5 * j, "y": 7} for j in range(rng.randint(0, 2))],
+            "links": [{"to": rng.choice(map_ids), "at": [5, 5], "label": ""}] if rng.random() < 0.4 else [],
+            "pins": [],
+        })
+    for p in photos:
+        views = [*map_ids, *(q["id"] for q in photos if q["id"] != p["id"])]
+        for v in rng.sample(views, min(3, len(views)) if full else rng.randint(0, min(2, len(views)))):
+            on = next((m for m in maps if m["id"] == v), None)
+            layer = rng.choice(on["layers"])["id"] if on else "house"
+            p["pins"].append({"map": v, "x": 10, "y": 10, "layer": layer, "label": rng.choice(["", "Door"])})
+    return RoomTilesData.from_dict({"areas": [Area(id=r[0], name=r[1], floor=r[2]).as_dict() for r in rooms], "maps": maps, "markers": markers, "photos": photos})
+
+
+def _coord(rng: random.Random, bad: float = 0.25):
+    if rng.random() < bad:
+        return rng.choice([250.5, "35", -20, True, "1e3", " 12 ", "nan", "inf", "x", None, [1]])
+    return rng.randint(0, 400)
+
+
+def _set_map_values(rng: random.Random, field: str, data: RoomTilesData, mid: str) -> list:
+    """What set_map gets for a field: good values and bad ones."""
+    other = rng.choice([m.id for m in data.maps])
+    pts = rng.choice([TRI, TRI, [[0, 0]], [[0, 0], [1, "2"], [3, 4]], "x"])
+    return {
+        "name": ["New Name", "New Name", "", "   ", 5, None],
+        "bounds": [[0, 0, 500, 300], [0, 0, 500, 300], [10, 10, 10, 50], [0, 0, "600", 400], [1, 2, 3], "x", [0, 0, "nan", 1]],
+        "ha_floor": ["ground", None, 3],
+        "wall_width": [4, "8", 2.5, "x", None],
+        "walls": [[], [[0, 0, 10, 0]], [[0, 0, 10, 0], [5, 5, 5, "9"]], [[0, 0, 10]], "x", None],
+        "windows": [[], [[0, 0, 10, 0]], [[1, 2]], None],
+        "openings": [[], [[0, 0, 10, 0]], 7],
+        "shapes": [[], [{"style": "grass", "points": pts}], [{"style": "deck", "points": [[0, 0], [1, "2"], [3, 4]]}], [{"style": "water", "points": [[0, 0]]}],
+                   [{"style": "paving", "points": "x"}], [{"style": "lava", "points": TRI}], [{"points": TRI}], None, ["x"]],
+        "zones": [
+            [],
+            [{"id": "z", "name": "Z", "points": pts, "area": rng.choice([*(a.id for a in data.areas), None, "nowhere"])}],
+            [{"id": "z", "name": "Z", "points": TRI}, {"id": "z", "name": "Y", "points": TRI}],
+            [{"id": "z", "name": "Z", "points": TRI, "vacuum": rng.choice(["light.x", "vacuum.robo", "", None]), "outdoor": rng.choice([1, 0, "", [0]]),
+              "label_vertical": rng.choice(["yes", "", 0, {}]), "label": rng.choice([[1, 2], [1, "2.5"], None, [1]])}],
+            [{"id": "z", "name": "Z", "points": TRI, "vacuum": ""}], [{"id": "z", "name": "Z", "points": TRI, "label": [3, 4]}],
+            [{"id": 5, "name": "Z", "points": TRI}],
+        ],
+        "links": [[], [{"to": other, "at": [1, 2]}], [{"to": "nowhere", "at": [1, 2]}], [{"to": mid, "at": [1, 2], "label": rng.choice([None, "Up", True, 3])}],
+                  [{"to": mid, "at": [1, 2], "label": None}], [{"to": mid, "at": [1, 2], "label": False}], [{"to": other}]],
+        "layers": [
+            [], None, [MAP_LAYERS[0]], MAP_LAYERS, MAP_LAYERS, list(reversed(MAP_LAYERS)),
+            [{"id": "rooms", "name": "Rooms", "min_zoom": 2}, {"id": "top", "name": "Top", "min_zoom": 1}],
+            [{"id": "a", "name": "A", "min_zoom": -1}], [{"id": "a", "name": "A", "min_zoom": 2, "max_zoom": 2}],
+            [{"id": "a", "name": "A", "min_zoom": "1.5", "max_zoom": "4"}], [{"id": "a", "name": "A"}, {"id": "a", "name": "B"}],
+            [{"id": f"l{i}", "name": "L"} for i in range(7)], [{"id": f"l{i}", "name": "L", "min_zoom": 6 - i} for i in range(6)],
+            [{"name": "A"}], [{"id": "a", "name": "A", "min_zoom": None}], [{"id": "a", "name": "A", "min_zoom": 0}],
+            [{"id": "house", "name": "Main", "min_zoom": True}], "abc", "abcdefgh", {"id": "x"}, 3,
+        ],
+    }[field]
+
+
+def _map_edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
+    maps = [m.id for m in data.maps]
+    views = [*maps, *(p.id for p in data.photos)]
+    markers = [m.id for m in data.all_markers()]
+    view = rng.choice(views) if rng.random() < 0.9 else "nowhere"
+    layers = [lay.id for lay in data.view(view).layers] if data.view(view) else ["house"]
+    layer = rng.choice([*layers, *layers, None, None, "", "gone"])
+    marker = rng.choice(markers) if markers and rng.random() < 0.9 else "gone"
+    d: dict = {}
+    if edit == "add_marker":
+        d = {"map": view, "entity": rng.choice(MARKER_ENTITIES[:5] if rng.random() < 0.8 else MARKER_ENTITIES), "x": _coord(rng, 0.15), "y": _coord(rng, 0.15), "layer": layer, "show_name": rng.choice([None, True, "on", "maybe"])}
+    elif edit == "update_marker":
+        d = {"marker": marker, "map": rng.choice([None, None, *views, "nowhere"]), "layer": layer}
+        for k in rng.sample(["x", "y", "show_name"], rng.randint(0, 3)):
+            d[k] = rng.choice([True, False, "no"]) if k == "show_name" else _coord(rng)
+    elif edit == "remove_marker":
+        d = {"marker": marker}
+    elif edit == "set_markers":
+        items = []
+        for _ in range(rng.randint(0, 3)):
+            item = {"id": rng.choice([None, None, marker, "m0", "", "new1"]), "entity": rng.choice(MARKER_ENTITIES[:5] if rng.random() < 0.9 else MARKER_ENTITIES),
+                    "x": _coord(rng, 0.05), "y": _coord(rng, 0.05), "layer": rng.choice([*layers, *layers, None, "", "gone"]), "show_name": rng.choice([None, True])}
+            if rng.random() < 0.2:
+                item["name"] = "dropped"  # (a key the service drops)
+            items.append({k: v for k, v in item.items() if v is not None})
+        d = {"map": view, "markers": items if rng.random() < 0.95 else "x"}
+        if rng.random() < 0.5:
+            d["photos"] = [
+                {k: v for k, v in {"photo": rng.choice([*(p.id for p in data.photos), *(p.id for p in data.photos), "photo_0", view, "nophoto"]), "x": _coord(rng, 0.05), "y": 3,
+                                   "layer": rng.choice([*layers, *layers, None, "gone"]), "label": rng.choice([None, "  A   Door ", ""])}.items() if v is not None}
+                for _ in range(rng.choice([0, 1, 1, 2]))
+            ]
+    elif edit == "set_map":
+        mid = rng.choice(maps) if rng.random() < 0.9 else "nowhere"
+        d = {"map": mid}
+        for f in rng.sample(list(ops.MAP_FIELDS), rng.choice([1, 1, 1, 2, 3])):
+            d[f] = rng.choice(_set_map_values(rng, f, data, mid))
+        return d  # (None is a value here: the drawing's own checks)
+    elif edit == "add_map":
+        d = {"name": rng.choice(["Ground Floor", "Upstairs", "Home", "Keller / Lager", "Étage", "  Back   Yard ", "", "!!!", "Yard", None]),
+             "ha_floor": rng.choice([None, "", "ground", 5])}
+    elif edit == "remove_map":
+        d = {"map": rng.choice(maps) if rng.random() < 0.9 else "nowhere"}
+    elif edit == "order_maps":
+        d = {"order": rng.choice([list(reversed(maps)), list(reversed(maps)), maps, maps[:-1], [*maps, maps[0]], [*maps, "x"], maps[0]])}
+    if rng.random() < 0.04:
+        d["extra"] = 1  # (a key the service doesn't take)
+    return {k: v for k, v in d.items() if v is not None}
+
+
+class _Ids:
+    """uuid4 for the cases: 1, 2, 3... (ops.py's new marker ids)"""
+
+    def __init__(self):
+        self.n = 0
+
+    def uuid4(self):
+        self.n += 1
+        return type("U", (), {"hex": f"{self.n:032x}"})()
+
+
+def _run_map_edit(data: RoomTilesData, edit: str, args: dict) -> dict:
+    work = RoomTilesData.from_dict(data.as_dict())
+    answer = None
+    real = ops.uuid
+    ops.uuid = _Ids()
+    try:
+        if edit == "add_marker":
+            d = ADD_MARKER_SCHEMA(args)
+            sections, mid = ops.add_marker(work, d["map"], d["entity"], d["x"], d["y"], d.get("layer"), d["show_name"])
+            answer = {"marker": mid}
+        elif edit == "update_marker":
+            d = UPDATE_MARKER_SCHEMA(args)
+            sections = ops.update_marker(work, d["marker"], **{k: v for k, v in d.items() if k != "marker"})
+        elif edit == "remove_marker":
+            sections = ops.remove_marker(work, REMOVE_MARKER_SCHEMA(args)["marker"])
+        elif edit == "set_markers":
+            d = SET_MARKERS_SCHEMA(args)
+            photos = d.get("photos")
+            sections = ops.set_markers(work, d["map"], [dict(m) for m in d["markers"]], None if photos is None else [dict(p) for p in photos])
+        elif edit == "set_map":
+            d = SET_MAP_SCHEMA(args)
+            sections = ops.set_map(work, d["map"], {k: v for k, v in d.items() if k != "map"})
+        elif edit == "add_map":
+            d = ADD_MAP_SCHEMA(args)
+            sections, mid = ops.add_map(work, d["name"], d.get("ha_floor"))
+            answer = {"map": mid}
+        elif edit == "remove_map":
+            sections = ops.remove_map(work, REMOVE_MAP_SCHEMA(args)["map"])
+        elif edit == "order_maps":
+            sections = ops.order_maps(work, list(ORDER_MAPS_SCHEMA(args)["order"]))
+        work.validate()
+    except (vol.Invalid, ModelError, TypeError, AttributeError, KeyError):
+        # (TypeError...: the drawing's own checks on odd values - HA fails the call)
+        return {"error": True}
+    finally:
+        ops.uuid = real
+    out = work.as_dict() if sections else data.as_dict()
+    return {
+        "sections": sorted(sections),
+        "maps": out["maps"],
+        "markers": out["markers"],
+        "photos": out["photos"],
+        **({"answer": answer} if answer is not None else {}),
+    }
+
+
+MAP_EDITS = [
+    "add_marker", "add_marker", "update_marker", "update_marker", "remove_marker", "set_markers", "set_markers", "set_markers",
+    "set_map", "set_map", "set_map", "set_map", "add_map", "remove_map", "order_maps",
+]
+
+
+def map_edit_cases(rng: random.Random) -> list[dict]:
+    cases = []
+    for _ in range(300):
+        lang = rng.choice(LANGS)
+        data = _map_house(rng)
+        edit = rng.choice(MAP_EDITS)
+        cases.append(_map_case(data, edit, _map_edit_args(rng, data, edit), lang))
+    return cases
+
+
+def _map_case(data: RoomTilesData, edit: str, args: dict, lang: str) -> dict:
+    before = data.as_dict()
+    wording.set_language(lang)  # (a new map's first layer: named in the house's language)
+    try:
+        done = _run_map_edit(data, edit, args)
+    finally:
+        wording.set_language("en")
+    # (smaller: the areas by id - all a map edit checks; a section left as it was: not repeated)
+    doc = {"areas": [a["id"] for a in before["areas"]], **{k: before[k] for k in ("maps", "markers", "photos")}}
+    return {"edit": edit, "data": args, "lang": lang, "doc": doc, **{k: v for k, v in done.items() if k not in doc or v != doc[k]}}
+
+
+def map_sweep_cases(rng: random.Random) -> list[dict]:
+    """Each value alone, on a house where an edit can move things: every
+    set_map value, every new map's name, orders, a marker's numbers, photo links."""
+    cases = []
+    for f in ops.MAP_FIELDS:
+        probe = _map_house(rng, full=True)
+        for i in range(len(_set_map_values(random.Random(0), f, probe, "home"))):
+            data = _map_house(rng, full=True)
+            m = rng.choice(data.maps)
+            m.generated = True
+            value = _set_map_values(rng, f, data, m.id)[i]
+            cases.append(_map_case(data, "set_map", {"map": m.id, f: value}, rng.choice(LANGS)))
+    for name in ["Ground Floor", "Home", "Keller / Lager", "Étage", "  Back   Yard ", "(Garage)", "!!!", "", "Yard 2", "_x_"]:
+        data = _map_house(rng)
+        cases.append(_map_case(data, "add_map", {"name": name, "ha_floor": rng.choice(["", "ground", None])}, rng.choice(LANGS)))
+    for pick in range(7):
+        data = _map_house(rng, full=True)
+        ids = [m.id for m in data.maps]
+        order = [list(reversed(ids)), ids[1:] + ids[:1], ids[:-1], [*ids, ids[0]], ids[:-1] + [ids[0]], [ids[0]] * len(ids), [*ids[:-1], "x"]][pick]
+        cases.append(_map_case(data, "order_maps", {"order": order}, "en"))
+    for value in [250.5, "35", -20, True, False, "1e3", " 12 ", "1_000", "nan", "inf", "-inf", "x", [1], ".5", "5."]:
+        data = _map_house(rng, full=True)
+        m = rng.choice(data.maps)
+        cases.append(_map_case(data, "add_marker", {"map": m.id, "entity": "light.lamp", "x": value, "y": 3}, "en"))
+    for links in [
+        [{"photo": "photo_0", "x": 1, "y": 2}], [{"photo": "photo_1", "x": 1, "y": 2, "label": "  A   Door "}],
+        [{"photo": "photo_0", "x": 1, "y": 2}, {"photo": "photo_0", "x": 3, "y": 4}], [{"photo": "photo_1", "x": 1, "y": 2, "layer": "gone"}],
+        [{"photo": "photo_1", "x": 1, "y": 2, "layer": "rooms"}], [{"photo": "photo_0", "x": 1, "y": 2, "layer": ""}], [],
+    ]:
+        for view in ("home", "photo_0"):
+            data = _map_house(rng, full=True)
+            view = view if data.view(view) else data.maps[0].id
+            items = [{"entity": "light.lamp", "x": 1, "y": 1}, {"id": "m0", "entity": "light.lamp", "x": 2, "y": 2, "layer": "house"}]
+            cases.append(_map_case(data, "set_markers", {"map": view, "markers": items, "photos": links}, "en"))
+    for view, layer in [("photo_0", "gone"), ("photo_0", ""), ("photo_1", "house"), ("home", "gone"), ("home", "")]:
+        data = _map_house(rng, full=True)
+        cases.append(_map_case(data, "add_marker", {"map": view, "entity": "switch.fan", "x": 1, "y": 2, "layer": layer}, "en"))
+    for items in [
+        [{"id": "a", "entity": "light.lamp", "x": 1, "y": 1}, {"id": "a", "entity": "light.lamp", "x": 2, "y": 2}],
+        [{"id": "m1", "entity": "light.lamp", "x": 1, "y": 1}, {"id": "p0m0", "entity": "light.lamp", "x": 2, "y": 2}, {"entity": "light.lamp", "x": 2, "y": 2}],
+    ]:
+        for view in ("home", "upstairs", "photo_1"):
+            data = _map_house(rng, full=True)
+            view = view if data.view(view) else data.maps[0].id
+            cases.append(_map_case(data, "set_markers", {"map": view, "markers": items}, "en"))
+    for layer in ["rooms", "gone", None]:
+        for _ in range(3):
+            data = _map_house(rng, full=True)
+            mk = rng.choice(data.all_markers())
+            to = rng.choice([m.id for m in data.maps])
+            if mk.map == to:
+                # (a map with only its first layer: a marker moved there lands on it)
+                data.maps = [m if m.id != to else type(m).from_dict({**m.as_dict(), "layers": [MAP_LAYERS[0]]}) for m in data.maps]
+                data.markers = [x for x in data.markers if x.map != to or x.layer == "house"]
+                for p in data.photos:
+                    p.pins = [x for x in p.pins if x.map != to or x.layer == "house"]
+                mk = next((x for x in data.all_markers() if x.map != to), mk)
+            cases.append(_map_case(data, "update_marker", {k: v for k, v in {"marker": mk.id, "map": to, "layer": layer}.items() if v is not None}, "en"))
+    return cases
+
+
+def build_maps() -> dict:
+    return {
+        "_about": "Generated by tests/test_house_vectors.py from ops.py, model.py, services.py - do not edit; regenerate (UPDATE_VECTORS=1).",
+        "edits": map_edit_cases(random.Random(20261209)) + map_sweep_cases(random.Random(20261210)),
+    }
+
+
+def test_shared_map_cases_are_up_to_date():
+    want = build_maps()
+    if os.environ.get("UPDATE_VECTORS"):
+        MAP_FILE.write_text(_dump(want), encoding="utf-8")
+    assert MAP_FILE.exists(), "no shared map cases yet: UPDATE_VECTORS=1"
+    have = json.loads(MAP_FILE.read_text(encoding="utf-8"))
+    assert have == json.loads(json.dumps(want)), "map rules changed: regenerate the shared cases (UPDATE_VECTORS=1) and check the TS twins"
 
 
 def build() -> dict:

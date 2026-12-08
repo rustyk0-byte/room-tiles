@@ -145,7 +145,7 @@ describe("a house kept on this device", () => {
     await expect(sd.edit("no_such" as never, {})).rejects.toMatchObject({ code: "unknown_edit" });
     await expect(sd.edit("move_tile", {})).rejects.toMatchObject({ code: "invalid" });
     await expect(sd.edit("set_tile", { area: "kitchen", layout: "5x2", slot: 0, kind: "photo", photo: "p" })).rejects.toMatchObject({ code: "unsupported" });
-    await expect(sd.edit("add_map", {})).rejects.toMatchObject({ code: "unsupported" });
+    await expect(sd.edit("backup_map", {})).rejects.toMatchObject({ code: "unsupported" });
     await expect(sd.query("map_backups", {})).rejects.toMatchObject({ code: "unsupported" });
     expect(docs).toHaveLength(2);
 
@@ -162,6 +162,20 @@ describe("a house kept on this device", () => {
     sd.close();
     await h.shared().edit("set_area_light_entity", { area: "kitchen", enabled: false });
     expect(docs).toHaveLength(2);
+  });
+
+  it("map edits: a new map's layer in the house's language, its answer; markers checked against it", async () => {
+    const store = memoryStore(text());
+    const h = await LocalHouse.open(store, { home: () => ({ items: () => [null, []], entity: (id) => ({ kind: null, name: id }), lang: "de", word: () => "Hauptebene" }) });
+    const sd = h.shared();
+    expect(await sd.edit("add_map", { name: "  Erdgeschoss " })).toEqual({ map: "erdgeschoss" });
+    expect(h.data.maps).toMatchObject([{ id: "erdgeschoss", name: "Erdgeschoss", layers: [{ id: "house", name: "Hauptebene" }] }]);
+    const { marker } = (await sd.edit("add_marker", { map: "erdgeschoss", entity: "light.lamp", x: "12", y: 3 })) as { marker: string };
+    expect(marker).toMatch(/^[0-9a-f]{32}$/);
+    expect(h.data.markers).toEqual([{ id: marker, map: "erdgeschoss", entity: "light.lamp", x: 12, y: 3, layer: "house", show_name: false }]);
+    await expect(sd.edit("add_marker", { map: "erdgeschoss", entity: "light.lamp", x: 1, y: 1, layer: "rooms" })).rejects.toMatchObject({ code: "invalid" });
+    await expect(sd.edit("remove_map", { map: "erdgeschoss" })).rejects.toMatchObject({ code: "invalid" }); // (the last map stays)
+    expect((parseHouse(store.text!) as { data: SharedDoc }).data.markers).toHaveLength(1);
   });
 
   it("edits one after another, in order", async () => {

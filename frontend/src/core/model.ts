@@ -1,0 +1,237 @@
+// The house's model checks for the apps' own houses (Google Home; Apple Home
+// once it comes): a map as the integration reads it (model.py Map.from_dict:
+// tidied numbers, defaults, refusals) and the whole house's cross-checks
+// (RoomTilesData.validate) - run after every edit, as Home Assistant does.
+//
+// MIRRORED: custom_components/room_tiles/model.py (Map, Zone, Shape, Link,
+// Layer, Marker from_dict / as_dict; RoomTilesData.validate) - a change on one
+// side must be made on the other too (tests/vectors/house.json checks both).
+// Python's own coercions are copied where they matter: float() of a number,
+// a numeric text or a bool; bool() of anything (truthiness).
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** An edit the house's rules refuse (model.py / ops.py ModelError): nothing changes. */
+export class HouseError extends Error {}
+
+const err = (m: string): never => {
+  throw new HouseError(m);
+};
+
+export const MAX_MAPS = 8; // (const.py)
+export const MAX_LAYERS = 6; // (const.py)
+export const SHAPE_STYLES = ["floor", "water", "grass", "deck", "paving"]; // (const.py)
+export const LAYER_HOUSE = "house"; // (model.py)
+export const LAYOUT_SLOTS: Record<string, number> = { "5x2": 10, "6x3": 18 }; // (const.py LAYOUTS)
+
+/** Python's truthiness (bool(v)). */
+export function pyBool(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length > 0;
+  if (v && typeof v === "object") return Object.keys(v).length > 0;
+  return Boolean(v);
+}
+
+const FLOAT_TEXT = /^\s*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?\s*$/;
+
+/** Python's float(v), or null where it raises (None, a list, bad text). */
+export function pyFloat(v: unknown): number | null {
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "number") return v;
+  if (typeof v === "string") {
+    if (FLOAT_TEXT.test(v)) return Number(v.replace(/_/g, ""));
+    if (/^\s*[+-]?(inf|infinity|nan)\s*$/i.test(v)) return NaN; // (refused as not finite)
+  }
+  return null;
+}
+
+/** model.py _num: a number that is one (never NaN / infinity). */
+export function num(v: unknown): number {
+  const f = pyFloat(v);
+  if (f === null) return err(`'${String(v)}' is not a number`);
+  if (!Number.isFinite(f)) return err(`'${String(v)}' is not a finite number`);
+  return f;
+}
+
+/** model.py _req(d, key, str) */
+function req(d: Record<string, any>, key: string): string {
+  if (!Object.hasOwn(d, key)) return err(`missing '${key}'`);
+  const v = d[key];
+  return typeof v === "string" ? v : err(`'${key}' has the wrong type`);
+}
+
+const get = (d: Record<string, any>, key: string, dflt?: unknown) => (Object.hasOwn(d, key) ? d[key] : dflt);
+
+function pt(v: unknown): [number, number] {
+  if (!(Array.isArray(v) && v.length === 2)) return err("a point must be [x, y]");
+  return [num(v[0]), num(v[1])];
+}
+
+function pts(v: unknown, minimum: number): [number, number][] {
+  if (!Array.isArray(v) || v.length < minimum) return err(`need at least ${minimum} points`);
+  return v.map(pt);
+}
+
+function segs(v: unknown): number[][] {
+  if (v == null) return [];
+  if (!Array.isArray(v)) return err("segments must be a list");
+  return v.map((s) => (Array.isArray(s) && s.length === 4 ? s.map(num) : err("a segment must be [x1, y1, x2, y2]")));
+}
+
+function objs(v: unknown, what: string): Record<string, any>[] {
+  if (!pyBool(v)) return [];
+  if (!Array.isArray(v)) return err(`${what} must be a list`);
+  return v.map((x) => (x && typeof x === "object" && !Array.isArray(x) ? x : err(`a ${what} entry must be a dictionary`)));
+}
+
+function vacuum(v: unknown): string | null {
+  if (v == null || v === "") return null;
+  if (!(typeof v === "string" && v.startsWith("vacuum."))) return err(`'${String(v)}' is not a vacuum entity`);
+  return v;
+}
+
+export function zoneFrom(d: Record<string, any>): Record<string, any> {
+  return {
+    id: req(d, "id"),
+    name: req(d, "name"),
+    points: pts(get(d, "points"), 3),
+    area: get(d, "area", null),
+    label: get(d, "label") != null ? pt(d.label) : null,
+    outdoor: pyBool(get(d, "outdoor", false)),
+    vacuum: vacuum(get(d, "vacuum")),
+    label_vertical: pyBool(get(d, "label_vertical", false)),
+  };
+}
+
+function shapeFrom(d: Record<string, any>): Record<string, any> {
+  const style = req(d, "style");
+  if (!SHAPE_STYLES.includes(style)) err(`unknown shape style '${style}'`);
+  return { style, points: pts(get(d, "points"), 3) };
+}
+
+/** Python's str() of text, None, a bool or a number (a whole float: a
+ *  JSON file can't tell 2.0 from 2 - the cases never send one). */
+export function pyStr(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v === null) return "None";
+  if (typeof v === "boolean") return v ? "True" : "False";
+  if (typeof v === "number") return String(v);
+  return err("a label must be text");
+}
+
+function linkFrom(d: Record<string, any>): Record<string, any> {
+  return { to: req(d, "to"), at: pt(get(d, "at")), label: pyStr(get(d, "label", "")) };
+}
+
+export function layerFrom(d: Record<string, any>): Record<string, any> {
+  const z = num(get(d, "min_zoom", 1.0));
+  if (z < 0) err("a layer's min_zoom can't be negative");
+  const top = get(d, "max_zoom");
+  const end = top == null ? null : num(top);
+  if (end !== null && end <= z) err("a layer's max_zoom must be above its min_zoom");
+  return { id: req(d, "id"), name: req(d, "name"), min_zoom: z, max_zoom: end };
+}
+
+/** A new map's one layer (model.py default_layers; `main`: its name in the house's language). */
+export function defaultLayers(main: string): Record<string, any>[] {
+  return [{ id: LAYER_HOUSE, name: main, min_zoom: 1, max_zoom: null }];
+}
+
+/** model.py Map.from_dict + as_dict: a map as kept, or HouseError. */
+export function mapFrom(d: Record<string, any>, main: string): Record<string, any> {
+  const b = get(d, "bounds");
+  if (!(Array.isArray(b) && b.length === 4)) err("map bounds must be [x0, y0, x1, y1]");
+  const [x0, y0, x1, y1] = (b as unknown[]).map(num);
+  if (x1 <= x0 || y1 <= y0) err("map bounds are empty");
+  const id = req(d, "id");
+  const name = req(d, "name");
+  const layers = pyBool(get(d, "layers"))
+    ? objs(d.layers, "layer")
+        .map(layerFrom)
+        .map((l, i) => [l, i] as const)
+        .sort((a, b2) => a[0].min_zoom - b2[0].min_zoom || a[1] - b2[1]) // (Python's sort: stable)
+        .map(([l]) => l)
+    : defaultLayers(main);
+  return {
+    id,
+    name,
+    bounds: [x0, y0, x1, y1],
+    ha_floor: get(d, "ha_floor", null),
+    generated: pyBool(get(d, "generated", false)),
+    wall_width: num(get(d, "wall_width", 6.0)),
+    walls: segs(get(d, "walls")),
+    windows: segs(get(d, "windows")),
+    openings: segs(get(d, "openings")),
+    shapes: objs(get(d, "shapes"), "shape").map(shapeFrom),
+    zones: objs(get(d, "zones"), "zone").map(zoneFrom),
+    links: objs(get(d, "links"), "link").map(linkFrom),
+    layers,
+  };
+}
+
+// ---- the whole house (model.py RoomTilesData.validate) -------------------------
+
+function unique(ids: unknown[], what: string): void {
+  const seen = new Set<unknown>();
+  for (const i of ids) {
+    if (seen.has(i)) err(`duplicate ${what} id '${String(i)}'`);
+    seen.add(i);
+  }
+}
+
+/** A photo as a view markers sit on: one layer (model.py Photo.layers). */
+export const PHOTO_LAYERS = [{ id: LAYER_HOUSE, name: "", min_zoom: 1, max_zoom: null }];
+
+/** Cross-checks: unique ids, references that point somewhere (HouseError). */
+export function validateHouse(h: { areas: any[]; maps?: any[]; markers?: any[]; photos?: any[]; appliances?: any[]; pools?: any[]; robots?: any[] }): void {
+  const maps = h.maps ?? [], markers = h.markers ?? [], photos = h.photos ?? [];
+  unique(h.areas.map((a) => a.id), "area");
+  unique([...maps.map((m) => m.id), ...photos.map((p) => p.id)], "map or photo");
+  unique([...markers.map((m) => m.id), ...photos.flatMap((p) => (p.markers ?? []).map((m: any) => m.id))], "marker");
+  unique((h.appliances ?? []).map((a) => a.id), "appliance");
+  unique((h.pools ?? []).map((p) => p.id), "pool");
+  unique((h.robots ?? []).map((r) => r.id), "robot vacuum");
+  for (const ap of h.appliances ?? []) {
+    const units: any[] = ap.units ?? [];
+    unique(units.map((u) => u.id), `unit in appliance '${ap.id}'`);
+    const ids = new Set(units.map((u) => u.id));
+    for (const u of units) {
+      for (const c of u.clear ?? []) {
+        if (typeof c === "string" && c.startsWith("unit:") && (!ids.has(c.slice(5)) || c.slice(5) === u.id)) err(`unit '${u.id}' is cleared by unknown unit '${c.slice(5)}'`);
+      }
+    }
+  }
+  const areaIds = new Set(h.areas.map((a) => a.id));
+  const mapIds = new Set(maps.map((m) => m.id));
+  for (const m of maps) {
+    unique(m.zones.map((z: any) => z.id), `zone in map '${m.id}'`);
+    for (const z of m.zones) if (z.area != null && !areaIds.has(z.area)) err(`zone '${z.id}' links to unknown area '${z.area}'`);
+    for (const lk of m.links) if (!mapIds.has(lk.to)) err(`link in map '${m.id}' goes to unknown map '${lk.to}'`);
+  }
+  const byId = new Map(maps.map((m) => [m.id, m]));
+  for (const m of maps) {
+    unique(m.layers.map((l: any) => l.id), `layer in map '${m.id}'`);
+    if (!m.layers.length) err(`map '${m.id}' needs at least one layer`);
+  }
+  for (const mk of markers) {
+    if (!mapIds.has(mk.map)) err(`marker '${mk.id}' is on unknown map '${mk.map}'`);
+    if (!byId.get(mk.map).layers.some((l: any) => l.id === mk.layer)) err(`marker '${mk.id}' is on unknown layer '${mk.layer}'`);
+  }
+  const views = new Set([...mapIds, ...photos.map((p) => p.id)]);
+  for (const p of photos) {
+    if (!areaIds.has(p.area)) err(`photo '${p.id}' is in unknown area '${p.area}'`);
+    for (const lk of p.links ?? []) if (!mapIds.has(lk.to)) err(`link in photo '${p.id}' goes to unknown map '${lk.to}'`);
+    unique((p.pins ?? []).map((pin: any) => pin.map), `link to photo '${p.id}' on a map or photo`);
+    for (const pin of p.pins ?? []) {
+      if (!views.has(pin.map) || pin.map === p.id) err(`link to photo '${p.id}' is on unknown map or photo '${pin.map}'`);
+      const on = byId.get(pin.map);
+      const layers = on ? on.layers.map((l: any) => l.id) : [LAYER_HOUSE];
+      if (!layers.includes(pin.layer)) err(`link to photo '${p.id}' is on unknown layer '${pin.layer}'`);
+    }
+    for (const t of p.tiles ?? []) {
+      if (!areaIds.has(t.area)) err(`photo '${p.id}' has a tile in unknown area '${t.area}'`);
+      if (t.slot >= LAYOUT_SLOTS[t.layout]) err(`photo '${p.id}' has a tile past the end of the ${t.layout} board`);
+    }
+  }
+  const places = photos.flatMap((p) => (p.tiles ?? []).map((t: any) => `${t.area}\u0000${t.layout}\u0000${t.slot}`));
+  if (places.length !== new Set(places).size) err("two photo tiles in one slot");
+}

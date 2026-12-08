@@ -15,7 +15,8 @@
 
 import { WORDING, language } from "./i18n";
 
-function token(key: string, lang: string): string {
+/** A wording token's text in a language (English where it has none yet). */
+export function token(key: string, lang: string): string {
   const base = lang.split("-")[0].toLowerCase();
   return WORDING[lang]?.[key] || WORDING[base]?.[key] || WORDING.en[key] || key;
 }

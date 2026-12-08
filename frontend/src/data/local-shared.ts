@@ -11,6 +11,7 @@ import { HouseError, HouseUnsupported, applyEdit, type EditResult, type HouseHom
 import { feature } from "../host/host";
 import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
+import { token } from "../words";
 
 /** MIRRORED: custom_components/room_tiles/const.py STORAGE_VERSION /
  *  STORAGE_MINOR_VERSION and backups.py wrap's key - the data's version this
@@ -156,7 +157,7 @@ export function houseText(data: SharedDoc, home: HomeBag): string {
 }
 
 /** A home that tells nothing (every area empty). */
-const NO_HOME: HouseHome = { items: () => [null, []], entity: (id) => ({ kind: null, name: id }), lang: "en" };
+const NO_HOME: HouseHome = { items: () => [null, []], entity: (id) => ({ kind: null, name: id }), lang: "en", word: (key) => token(key, "en") };
 
 export interface LocalHouseOptions {
   /** what the home tells the edits that depend on it (its devices by area, an
