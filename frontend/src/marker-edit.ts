@@ -27,6 +27,7 @@ import { SheetDrag } from "./sheet-drag";
 import type { ThemeName } from "./theme";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
 import { toggle, touchNote, touchNoteShown } from "./ui";
+import { shared } from "./data/current";
 
 /** What markers are placed on: a map, or a room photo. */
 export type EditView = { kind: "map"; map: MapData } | { kind: "photo"; photo: PhotoData };
@@ -410,7 +411,7 @@ export class MarkerEditor implements ReactiveController {
     this._saving = true;
     this.host.requestUpdate();
     try {
-      await hass.callService("room_tiles", "set_markers", { map: ed.view, markers, photos });
+      await shared().edit("set_markers", { map: ed.view, markers, photos });
       const after = editViewOf(this.deps.doc(), ed.view);
       if (after?.kind === "map") {
         // the whole-map view takes in every marker: refit the bounds as the
@@ -424,7 +425,7 @@ export class MarkerEditor implements ReactiveController {
         // Map settings: only the ranges changed here, into HA's layers now
         const layers = mergeLayerRanges(ed.baseLayers, ed.layers, layersOf(map));
         if (layers && JSON.stringify(layers) !== JSON.stringify(layersOf(map))) fields.layers = layers;
-        if (Object.keys(fields).length) await hass.callService("room_tiles", "set_map", { map: ed.view, ...fields });
+        if (Object.keys(fields).length) await shared().edit("set_map", { map: ed.view, ...fields });
       }
       if (stay) {
         // go on editing the saved markers: same layer, tool, view; the

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { MarkerEditor, PHOTO_LAYER, editViewOf, fitInside, savedMarkers, viewLayers, type MarkerEditDeps } from "./marker-edit";
 import type { MapData, MapMarker } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 const mk = (id: string, map: string, x = 10, layer = "house"): MapMarker => ({ id, map, entity: `light.${id}`, x, y: 20, layer, show_name: false });
 
@@ -56,6 +58,7 @@ function editor() {
   const hass = {
     callService: async (_d: string, service: string, data: Record<string, unknown>) => void calls.push({ service, data }),
   } as unknown as HomeAssistant;
+  setShared(editsVia({ hass }));
   const host = { addController: () => undefined, removeController: () => undefined, requestUpdate: () => undefined, updateComplete: Promise.resolve(true), renderRoot: document.createElement("div") };
   const deps: MarkerEditDeps = {
     hass: () => hass,

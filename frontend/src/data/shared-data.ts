@@ -51,6 +51,14 @@ export function sharedPart(doc: Partial<RoomTilesDoc>): Partial<SharedDoc> {
   return out;
 }
 
+/** The rest of a whole feed document: what the smart home works out (the
+ *  home's view - versions, resolved area lights, found devices...). */
+export function homePart(doc: Partial<RoomTilesDoc>): Partial<RoomTilesDoc> {
+  const out: Record<string, unknown> = { ...doc };
+  for (const s of SHARED_SECTIONS) delete out[s];
+  return out as Partial<RoomTilesDoc>;
+}
+
 /** Every edit of the shared data, by the integration's action name
  *  (services.py async_register_services). Only these go through SharedData -
  *  an implementation refuses any other name. The value: the feature it needs

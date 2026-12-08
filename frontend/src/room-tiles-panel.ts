@@ -5,13 +5,14 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { feature, featureDoc, haTooOld, host, staticBase } from "./host/host";
+import { feature, featureDoc, host, staticBase } from "./host/host";
+import { haSharedData } from "./data/ha-shared";
+import { setShared, shared } from "./data/current";
+import type { SharedData, SharedDoc, SharedStatus } from "./data/shared-data";
 import {
   LAYOUT_COLUMNS,
-  PAYLOAD_SCHEMA,
   type Area,
   type CatalogEntry,
-  type FeedMessage,
   type HassEntity,
   type HomeAssistant,
   type Layout,
@@ -284,13 +285,12 @@ export class RoomTilesPanel extends LitElement {
     const id = this._current?.id;
     return (id && this._layouts[id]) || this._current?.layout || "5x2";
   }
-  private _unsub?: Promise<() => Promise<void>>;
-  // a subscribe that failed (Room Tiles not loaded): tried again after a
-  // wait that grows - not on every one of HA's state updates
-  private _subscribeAt = 0;
-  private _subscribeWait = 0;
-  // timers that subscribe / look again later: cancelled when the panel goes
-  private _subscribeTimer?: number;
+  /** the house's shared data (data/shared-data.ts) and the home's view beside it */
+  private _shared?: SharedData;
+  private _sharedStop?: () => void;
+  private _sharedDoc?: SharedDoc;
+  private _home: Partial<RoomTilesDoc> = {};
+  // timers that look again later: cancelled when the panel goes
   private _versionRetryTimer?: number;
   private _picker = false; // the area picker overlay
   private _pending: Record<string, Pending> = {};
@@ -602,7 +602,6 @@ export class RoomTilesPanel extends LitElement {
     this.removeEventListener("wheel", this._onWheel);
     this.removeEventListener("touchmove", this._onTouchMove);
     window.clearInterval(this._versionTimer);
-    window.clearTimeout(this._subscribeTimer);
     window.clearTimeout(this._versionRetryTimer);
     window.removeEventListener("keydown", this._onKey);
     window.removeEventListener("beforeunload", this._onBeforeUnload);
@@ -632,7 +631,7 @@ export class RoomTilesPanel extends LitElement {
       this._barH = barH;
       this.requestUpdate();
     }
-    if (changed.has("hass") && this.hass && !this._unsub && Date.now() >= this._subscribeAt) this._subscribe();
+    if (changed.has("hass") && this.hass && !this._shared) this._subscribe();
     if (changed.has("_mapOpen") && this._mapOpen && this._mapRemember) save(STORE_LAST_MAP, this._mapOpen);
     if (changed.has("theme")) {
       this.setAttribute("style", themeCss(this.theme));
@@ -654,57 +653,56 @@ export class RoomTilesPanel extends LitElement {
 
   // ---- data feed --------------------------------------------------------------
 
+  /** The house's shared data opens with the home: the integration's feed
+   *  (data/ha-shared.ts - the shared part through SharedData, the home's view
+   *  beside it); every part of the dashboard edits through it (shared()). */
   private _subscribe(): void {
-    if (!this.hass || this._unsub || !this.isConnected) return; // (a timer's, after the panel went: nothing)
-    const sub = this.hass.connection.subscribeMessage<FeedMessage>(
-      (msg) => this._onFeed(msg),
-      { type: "room_tiles/subscribe" },
-    );
-    this._unsub = sub;
-    sub.catch((err: { message?: string }) => {
-      if (this._unsub !== sub) return; // (an older try failing: the newer one stands)
-      this._error = err?.message || "not set up"; // (the screen says it in the language)
-      this._unsub = undefined;
-      // again after 5 s, then longer (up to a minute) - HA's next state
-      // update after that wait tries
-      this._subscribeWait = Math.min(60000, this._subscribeWait ? this._subscribeWait * 2 : 5000);
-      this._subscribeAt = Date.now() + this._subscribeWait;
+    if (!this.hass || this._shared || !this.isConnected) return;
+    const sd = haSharedData(() => this.hass, { view: (data, full) => this._onView(data, full) });
+    this._shared = sd;
+    setShared(sd);
+    this._sharedStop = sd.subscribe({
+      data: (d) => ((this._sharedDoc = d), this._compose()),
+      status: (st) => this._onStatus(st),
     });
   }
 
   private _unsubscribe(): void {
-    const unsub = this._unsub;
-    this._unsub = undefined;
-    unsub?.then((fn) => fn()).catch(() => undefined);
+    const sd = this._shared;
+    if (!sd) return;
+    this._shared = undefined;
+    this._sharedStop?.();
+    sd.close();
+    if (shared() === sd) setShared(undefined);
   }
 
-  private _onFeed(msg: FeedMessage): void {
-    if (msg.type === "reset") {
-      // Room Tiles was reloaded: subscribe again
-      this._unsubscribe();
-      window.clearTimeout(this._subscribeTimer);
-      this._subscribeTimer = window.setTimeout(() => this._subscribe(), 1000);
-      return;
-    }
-    if (msg.schema > PAYLOAD_SCHEMA) {
-      this._error = UPDATED;
-      return;
-    }
-    if (msg.type === "full" ? haTooOld(msg.data) : this._error === HA_TOO_OLD) {
-      this._error = HA_TOO_OLD; // (HA updated + restarted: a new full feed clears it)
-      return;
-    }
-    this._error = undefined;
-    this._subscribeWait = 0;
-    if (msg.type === "full") {
+  /** The screen for what the shared data's status says (newer / older:
+   *  update; can't reach it: not running - while there's data it stays). */
+  private _onStatus(st: SharedStatus): void {
+    if (st.mode === "edit") this._error = undefined;
+    else if (st.why === "newer") this._error = UPDATED;
+    else if (st.why === "older") this._error = HA_TOO_OLD; // (HA updated + restarted: edit again)
+    else if (st.sync === "problem" && st.why === "offline") this._error = "not set up"; // (the screen says it in the language)
+  }
+
+  /** The home's view (versions, themes, resolved area lights...). */
+  private _onView(data: Partial<RoomTilesDoc>, full: boolean): void {
+    this._home = full ? data : { ...this._home, ...data };
+    if (full) {
       this._versionTries = 0;
       void this._checkVersion(true); // (re)connected: maybe HA was restarted / updated
     }
-    // (without what this smart home doesn't support: host.ts featureDoc)
-    this._doc = featureDoc(msg.type === "full" ? msg.data : ({ ...this._doc, ...msg.data } as RoomTilesDoc));
-    if (msg.data.themes) this._installedThemes(msg.data.themes.themes);
+    if (data.themes) this._installedThemes(data.themes.themes);
+    this._compose();
     // back after the Restart bar's restart: onto the new dashboard
-    if (msg.type === "full" && this._restarting && !this._doc?.restart_needed) location.reload();
+    if (full && this._restarting && !this._home.restart_needed) location.reload();
+  }
+
+  /** The dashboard's document: the home's view + the shared data (without
+   *  what this smart home doesn't support: host.ts featureDoc). */
+  private _compose(): void {
+    if (!this._sharedDoc) return;
+    this._doc = featureDoc({ ...this._home, ...this._sharedDoc } as RoomTilesDoc);
   }
 
   // ---- stale page check ----------------------------------------------------------
@@ -977,7 +975,7 @@ export class RoomTilesPanel extends LitElement {
     if (from !== undefined) {
       this._moveFrom = undefined;
       if (from !== slot) {
-        this.hass?.callService("room_tiles", "move_tile", { area: this._current!.id, layout: this._layout, from_slot: from, to_slot: slot });
+        void shared().edit("move_tile", { area: this._current!.id, layout: this._layout, from_slot: from, to_slot: slot });
       }
       return;
     }
@@ -1004,7 +1002,7 @@ export class RoomTilesPanel extends LitElement {
     this._autoAsk = undefined;
     if (scope !== "all" && !area) return;
     const data = scope === "board" ? { area: area!.id, layout: this._layout } : scope === "area" ? { area: area!.id } : {};
-    void this.hass?.callService("room_tiles", "auto_board", data);
+    void shared().edit("auto_board", data);
   }
 
   private _renderAsks(): TemplateResult {
@@ -2520,7 +2518,7 @@ export class RoomTilesPanel extends LitElement {
     const unit = (st?.attributes.units as { id: string; phase: string }[] | undefined)?.[index];
     if (!id || !unit || !["done", "waiting"].includes(unit.phase)) return;
     e.stopPropagation();
-    void this.hass!.callService("room_tiles", "clear_appliance", { appliance: id, unit: unit.id });
+    void shared().edit("clear_appliance", { appliance: id, unit: unit.id });
   }
 
   private _moreInfo(entity?: string): void {

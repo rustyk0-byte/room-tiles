@@ -13,6 +13,7 @@ import "./unsaved";
 import { t } from "./i18n";
 import { lightsByArea } from "./core/area-lights";
 import { host } from "./host/host";
+import { shared } from "./data/current";
 
 
 interface Row {
@@ -120,7 +121,6 @@ export class RtAreaSettings extends LitElement {
   }
 
   private async _save(): Promise<void> {
-    const hass = this.hass!;
     const now = this._current;
     const rows = this._view;
     this._busy = true;
@@ -132,7 +132,7 @@ export class RtAreaSettings extends LitElement {
         const old = now.find((o) => o.id === r.id);
         if (!old) continue;
         if (reordered || r.hidden !== old.hidden) {
-          await hass.callService("room_tiles", "set_area", {
+          await shared().edit("set_area", {
             area: r.id,
             hidden: r.hidden,
             ...(reordered ? { position: i } : {}),
@@ -140,7 +140,7 @@ export class RtAreaSettings extends LitElement {
         }
       }
       if (this._auto !== undefined && this._auto !== this.doc?.settings.auto_add_areas) {
-        await hass.callService("room_tiles", "set_settings", { auto_add_areas: this._auto });
+        await shared().edit("set_settings", { auto_add_areas: this._auto });
       }
       this._close();
     } catch (err) {
@@ -393,14 +393,14 @@ export class RtAreaLights extends LitElement {
     this._busy = true;
     this._error = "";
     try {
-      await this.hass!.callService("room_tiles", "set_area_lights", {
+      await shared().edit("set_area_lights", {
         area: a.id,
         entity: mode === "entity" ? this._entity ?? a.lights ?? "" : "",
         exclude: this._exclude ?? a.lights_exclude,
       });
       // "None": no lights button (and no Room Tiles light) for the area
       if ((mode === "none") !== (a.light_entity === false))
-        await this.hass!.callService("room_tiles", "set_area_light_entity", { area: a.id, enabled: mode !== "none" });
+        await shared().edit("set_area_light_entity", { area: a.id, enabled: mode !== "none" });
       this._close();
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? String(err);

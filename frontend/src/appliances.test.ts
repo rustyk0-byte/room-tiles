@@ -5,6 +5,8 @@ import { feedbackDevices } from "./feedback";
 import { IN_HA, featureDoc, setHost } from "./host/host";
 import "./appliances";
 import type { ApplianceProfile, ApplianceUnitProfile, RoomTilesDoc } from "./types";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 type El = HTMLElement & { updateComplete: Promise<boolean>; doc: RoomTilesDoc; hass: unknown };
 
@@ -48,6 +50,7 @@ const doc = (extra: Partial<RoomTilesDoc>): RoomTilesDoc =>
 
 async function mount(d: RoomTilesDoc, calls: unknown[][] = []): Promise<El> {
   const el = document.createElement("rt-appliances") as El;
+  setShared(editsVia(el));
   el.doc = d;
   el.hass = { states: {}, callService: async (...a: unknown[]) => void calls.push(a) };
   document.body.append(el);
@@ -66,6 +69,7 @@ interface Editor {
 
 async function editor(profile: ApplianceProfile, d: RoomTilesDoc, opts: { adding?: boolean; hass?: unknown } = {}, calls: unknown[][] = []) {
   const el = document.createElement("rt-appliance-editor") as El & { profile: ApplianceProfile; adding: boolean };
+  setShared(editsVia(el));
   el.doc = d;
   el.hass = opts.hass ?? { states: {}, callService: async (...a: unknown[]) => void calls.push(a) };
   el.profile = profile;

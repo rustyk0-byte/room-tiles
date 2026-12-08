@@ -19,6 +19,8 @@ import { DialogPin } from "./dialog-pin";
 import type { Area, HomeAssistant, Layout, PhotoData, RoomTilesDoc, Tile, TileKind } from "./types";
 import { t } from "./i18n";
 import "./photos"; // (<rt-photo-img>: the Photo tile's pictures)
+import type { EditName } from "./data/shared-data";
+import { shared } from "./data/current";
 
 
 
@@ -96,8 +98,8 @@ export class RtTileEditor extends LitElement {
     }
   }
 
-  private _call(service: string, data: Record<string, unknown>): Promise<unknown> {
-    return this.hass!.callService("room_tiles", service, data);
+  private _call(service: EditName, data: Record<string, unknown>): Promise<unknown> {
+    return shared().edit(service, data);
   }
 
   private _where(): Record<string, unknown> {

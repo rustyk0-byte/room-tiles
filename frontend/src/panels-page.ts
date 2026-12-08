@@ -12,6 +12,7 @@ import { dialogStyles, groupStyles, noSelectStyles, rowStyles, toggle, ScrollFad
 import { DEFAULT_THEME, type ThemeName } from "./theme";
 import type { HomeAssistant, PanelFirmwareRow, RoomTilesDoc } from "./types";
 import { t } from "./i18n";
+import { shared } from "./data/current";
 
 const UPLOAD_URL = "/api/room_tiles/firmware";
 
@@ -59,7 +60,7 @@ export class RtPanels extends LitElement {
   }
 
   private _setAuto(on: boolean): void {
-    void this.hass?.callService("room_tiles", "set_settings", { auto_update_panels: on });
+    void shared().edit("set_settings", { auto_update_panels: on });
   }
 
   private _install(p: PanelFirmwareRow): void {

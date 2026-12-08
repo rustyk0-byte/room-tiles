@@ -16,6 +16,9 @@ import { t } from "./i18n";
 import type { MapData } from "./map";
 import type { HomeAssistant, PhotoData, RoomTilesDoc } from "./types";
 import { dialogStyles, groupStyles, noSelectStyles } from "./ui";
+import { shared } from "./data/current";
+import type { EditName } from "./data/shared-data";
+import { SharedDataError } from "./data/shared-data";
 
 export const PHOTO_UPLOAD_URL = "/api/room_tiles/photo";
 /** a panel's photo view: the screen below its top bar (photos.py PANEL) */
@@ -221,7 +224,7 @@ export class RtPhotoImg extends LitElement {
     if (!this.hass || !this.file || key === this._for) return;
     this._for = key;
     this._src = "";
-    photoUrl(this.hass, this.file, this.size, this.crop).then(
+    shared().photoUrl(this.file, this.size, this.crop).then(
       (src) => this._for === key && (this._src = src),
       () => undefined,
     );
@@ -273,11 +276,11 @@ export class RtPhotoSettings extends LitElement {
     return this.doc?.photos?.find((p) => p.id === this.photo);
   }
 
-  private async _call(service: string, data: Record<string, unknown>): Promise<boolean> {
+  private async _call(service: EditName, data: Record<string, unknown>): Promise<boolean> {
     this._busy = true;
     this._error = "";
     try {
-      await this.hass!.callService("room_tiles", service, data);
+      await shared().edit(service, data);
       return true;
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? String(err);
@@ -519,7 +522,7 @@ export class RtPhotoCrop extends LitElement {
       this._src = URL.createObjectURL(this.file);
       this._ownSrc = true;
     } else if (this.photo && this.hass) {
-      photoUrl(this.hass, this.photo.file, fitFor({ size: this.photo.size, crop: [] })).then(
+      shared().photoUrl(this.photo.file, fitFor({ size: this.photo.size, crop: [] })).then(
         (src) => (this._src = src),
         () => (this._error = t("photos.err")),
       );
@@ -609,7 +612,7 @@ export class RtPhotoCrop extends LitElement {
     this._busy = true;
     this._error = "";
     try {
-      await this.hass.callService("room_tiles", "set_photo", { photo: p.id, crop });
+      await shared().edit("set_photo", { photo: p.id, crop });
       this._close();
     } catch (err) {
       this._error = (err as { message?: string })?.message ?? t("photos.err");
@@ -620,22 +623,16 @@ export class RtPhotoCrop extends LitElement {
 
   private async _add(): Promise<void> {
     const f = this._frame;
-    if (!f || !this.file || !this.hass?.fetchWithAuth) return;
+    if (!f || !this.file) return;
     const name = (this._name ?? this.defaultName).trim();
     this._busy = true;
     this._error = "";
     try {
-      const q = new URLSearchParams({
-        name,
-        area: this.area,
-        crop: [f.x, f.y, f.w, this._h(f.w)].map((v) => v.toFixed(5)).join(","),
-      });
-      const res = await this.hass.fetchWithAuth(`${PHOTO_UPLOAD_URL}?${q}`, { method: "POST", body: this.file });
-      const answer = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; photo?: string; error?: string; message?: string };
-      if (answer.ok) return this._close(answer.photo);
-      this._error = refusal(answer.error, this.doc);
-    } catch {
-      this._error = t("photos.err");
+      return this._close(await shared().addPhoto(this.file, { area: this.area, name, crop: [f.x, f.y, f.w, this._h(f.w)] }));
+    } catch (err) {
+      // (the rules refused it: their word - format / too_big / full / area...)
+      const e = err as SharedDataError;
+      this._error = e instanceof SharedDataError && e.code === "invalid" ? refusal(e.message, this.doc) : t("photos.err");
     } finally {
       this._busy = false;
     }

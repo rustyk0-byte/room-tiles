@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setHost } from "../host/host";
@@ -60,6 +60,19 @@ describe("the shared sections match the stored document", () => {
   it("every edit a panel may make is an edit here, by the same name", () => {
     expect(panelEdits).toEqual(["set_tile", "clear_tile", "move_tile"]);
     for (const e of panelEdits) expect(isEdit(e)).toBe(true);
+  });
+});
+
+describe("the dashboard edits only through SharedData", () => {
+  it("no part outside data/ calls an edit / query as an HA action", () => {
+    const names = [...Object.keys(EDITS), ...Object.keys(QUERIES)].join("|");
+    const direct = new RegExp(`callService\\(\\s*"room_tiles",\\s*"(${names})"|service:\\s*"(${names})"\\s*,`);
+    const src = join(__dirname, "..");
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+      (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.startsWith("data") && !f.startsWith("langs"),
+    );
+    expect(files.length).toBeGreaterThan(40);
+    expect(files.filter((f) => direct.test(readFileSync(join(src, f), "utf8")))).toEqual([]);
   });
 });
 
@@ -136,9 +149,9 @@ describe("haSharedData", () => {
   it("passes edits on, asking for an answer only where the action gives one", async () => {
     const { hass, sd } = await ready();
     await sd.edit("set_tile", { area: "a" });
-    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "set_tile", { area: "a" }, undefined, false, false);
+    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "set_tile", { area: "a" }, undefined, true, false);
     expect(await sd.edit("add_map", {})).toEqual({ id: "m1" });
-    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "add_map", {}, undefined, false, true);
+    expect(hass.callService).toHaveBeenLastCalledWith("room_tiles", "add_map", {}, undefined, true, true);
   });
 
   it("refuses names that aren't edits - nothing reaches HA", async () => {

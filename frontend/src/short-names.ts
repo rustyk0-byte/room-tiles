@@ -11,6 +11,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { DialogPin } from "./dialog-pin";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
 import { t, thn } from "./i18n";
+import { shared } from "./data/current";
 
 const MAX_SHORT = 15;
 
@@ -160,7 +161,7 @@ export class RtShortNames extends LitElement {
     const row = `${r.kind}:${r.id}`;
     this._busy = true;
     try {
-      await this.hass!.callService("room_tiles", "set_short_name", { [r.kind === "area" ? "area" : "entity"]: r.id, short_name: v });
+      await shared().edit("set_short_name", { [r.kind === "area" ? "area" : "entity"]: r.id, short_name: v });
       if (this._editing === row) this._editing = undefined; // (another row opened meanwhile stays open)
     } catch (err) {
       // e.g. too wide for a tile - the integration's own message (only
@@ -177,14 +178,8 @@ export class RtShortNames extends LitElement {
     if (!this.hass) return;
     this._busy = true;
     try {
-      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { left?: string[] } }>({
-        type: "call_service",
-        domain: "room_tiles",
-        service: "accept_short_names",
-        service_data: {},
-        return_response: true,
-      });
-      this._left = res?.response?.left ?? [];
+      const res = (await shared().edit("accept_short_names", {})) as { left?: string[] } | undefined;
+      this._left = res?.left ?? [];
     } finally {
       this._busy = false;
     }

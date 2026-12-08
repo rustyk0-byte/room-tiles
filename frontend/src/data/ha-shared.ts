@@ -10,6 +10,7 @@ import {
   EDITS,
   isEdit,
   isQuery,
+  homePart,
   sharedPart,
   SharedDataError,
   type PhotoPicture,
@@ -47,8 +48,16 @@ export const RESET_WAIT_MS = 1000;
 export const RETRY_FIRST_MS = 5000;
 export const RETRY_MAX_MS = 60000;
 
+export interface HaSharedOptions {
+  /** the rest of each feed message - the home's view (versions, themes,
+   *  resolved area lights...): the integration sends both in one feed.
+   *  `full`: the whole of it (else only what changed). Not called while the
+   *  data can't be read here (newer / older). */
+  view?(data: Partial<RoomTilesDoc>, full: boolean): void;
+}
+
 /** `hass`: the latest one (HA hands the page a new one on every change). */
-export function haSharedData(hass: () => HomeAssistant | undefined): SharedData {
+export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaSharedOptions = {}): SharedData {
   const listeners = new Set<SharedListener>();
   let doc: SharedDoc | undefined;
   let unsub: Promise<() => Promise<void>> | undefined;
@@ -89,6 +98,8 @@ export function haSharedData(hass: () => HomeAssistant | undefined): SharedData 
     if (msg.schema > PAYLOAD_SCHEMA) return blocked("newer"); // (update this app)
     if (msg.type === "full" ? haTooOld(msg.data) : status.why === "older") return blocked("older"); // (update HA's Room Tiles)
     if (msg.type === "update" && !doc) return; // (a part before the whole: wait for the whole)
+    const home = homePart(msg.data);
+    if (msg.type === "full" || Object.keys(home).length) opts.view?.(home, msg.type === "full");
     const part = sharedPart(msg.data);
     if (msg.type === "update" && !Object.keys(part).length) return; // (only the home's view changed)
     // (without what this smart home doesn't support: host.ts featureDoc)
@@ -138,7 +149,8 @@ export function haSharedData(hass: () => HomeAssistant | undefined): SharedData 
     if (!h) throw new SharedDataError("offline");
     try {
       const answers = ANSWERS.has(name);
-      const res = (await h.callService("room_tiles", name, data, undefined, false, answers)) as
+      // (HA's own error note too, as for any action - notifyOnError)
+      const res = (await h.callService("room_tiles", name, data, undefined, true, answers)) as
         | { response?: Record<string, unknown> }
         | undefined;
       return answers ? res?.response : undefined;

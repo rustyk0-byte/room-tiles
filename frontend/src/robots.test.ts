@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "./robots";
 import type { RobotProfile } from "./types";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 describe("rt-robot-editor", () => {
   it("adding stores the robot as found", async () => {
@@ -12,6 +14,7 @@ describe("rt-robot-editor", () => {
       profile: RobotProfile;
       adding: boolean;
     };
+    setShared(editsVia(el));
     el.hass = { states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: { supported_features: 29212 } } }, callService: async (...a: unknown[]) => void calls.push(a) };
     el.profile = matic;
     el.adding = true;
@@ -26,6 +29,7 @@ describe("rt-robot-editor", () => {
   it("asks the panel when the area's board was changed by the user", async () => {
     const matic: RobotProfile = { id: "matic", name: "Matic", vacuum: "vacuum.matic", error: null, preset: "matter" };
     const el = document.createElement("rt-robot-editor") as HTMLElement & { updateComplete: Promise<boolean>; hass: unknown; profile: RobotProfile; adding: boolean };
+    setShared(editsVia(el));
     el.hass = { states: {}, callService: async () => ({ response: { entity: "sensor.room_tiles_matic", ask: ["office"] } }) };
     el.profile = matic;
     el.adding = true;
@@ -46,6 +50,7 @@ describe("rt-robot-editor", () => {
       doc: unknown;
       profile: RobotProfile;
     };
+    setShared(editsVia(el));
     el.hass = {
       states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: { supported_features: 29212 } } },
       areas: { kitchen: { area_id: "kitchen", name: "Kitchen" }, hall: { area_id: "hall", name: "Hall" } },
@@ -80,6 +85,7 @@ describe("rt-robot-editor", () => {
       doc: unknown;
       profile: RobotProfile;
     };
+    setShared(editsVia(el));
     el.hass = {
       states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: { supported_features: 29212 } } },
       areas: { kitchen: { area_id: "kitchen", name: "Kitchen" } },

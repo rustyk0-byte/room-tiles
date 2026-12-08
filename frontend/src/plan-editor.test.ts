@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { render, type TemplateResult } from "lit";
 import "./plan-editor";
 import type { MapData } from "./map";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 const map = (walls: MapData["walls"]): MapData => ({
   id: "ground",
@@ -36,11 +38,12 @@ const BACKUP = { id: "b1", at: "2026-11-30T16:02:00+00:00", auto: false, layers:
 
 async function editor(onRestore: (el: Editor, data: Record<string, unknown>) => Promise<void>, backedUp = false): Promise<Editor> {
   const el = document.createElement("rt-plan-editor") as Editor;
+  setShared(editsVia(el));
   el.map = map([[0, 0, 100, 0]]);
   el.hass = {
     states: {},
-    connection: { sendMessagePromise: async () => ({ response: { backups: [BACKUP], backed_up: backedUp } }) },
     callService: async (_d: string, service: string, data: Record<string, unknown>) => {
+      if (service === "map_backups") return { response: { backups: [BACKUP], backed_up: backedUp } };
       if (service === "restore_map_backup") await onRestore(el, data);
     },
   };

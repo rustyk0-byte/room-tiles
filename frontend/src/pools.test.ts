@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "./pools";
 import type { PoolProfile, RoomTilesDoc } from "./types";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 const SHARED: PoolProfile = {
   id: "pool",
@@ -32,6 +34,7 @@ async function editor(profile: PoolProfile, adding = false, calls: unknown[][] =
     profile: PoolProfile;
     adding: boolean;
   };
+  setShared(editsVia(el));
   el.hass = { states: {}, callService: async (...a: unknown[]) => void calls.push(a) };
   el.doc = { areas: [], maps: [], markers: [], catalog: { entries: [], hidden: [] }, settings: { auto_add_areas: false }, area_lights: {} };
   el.profile = JSON.parse(JSON.stringify(profile));

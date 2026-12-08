@@ -11,6 +11,7 @@ import type { HassEntity, HomeAssistant, PoolBodyProfile, PoolLayout, PoolProfil
 import { dialogStyles, noSelectStyles, rowStyles, toggle, groupStyles, setUpDevice, ScrollFades } from "./ui";
 import "./unsaved";
 import { listOf, t } from "./i18n";
+import { shared } from "./data/current";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const EMPTY: PoolBodyProfile = { temp: null, heater: null, pump: null, pump_with_heater: true };
@@ -135,7 +136,7 @@ export class RtPoolEditor extends LitElement {
 
   private _save(): Promise<void> {
     const pool = this._payload();
-    return this._run(() => setUpDevice(this, this.hass!, "set_pool", { pool }, pool.name));
+    return this._run(() => setUpDevice(this, "set_pool", { pool }, pool.name));
   }
 
   private _remove(): void {
@@ -144,7 +145,7 @@ export class RtPoolEditor extends LitElement {
       return;
     }
     void this._run(() =>
-      this.hass!.callService("room_tiles", "ignore_device", { kind: "pool", device: this.profile!, set_up_id: this.profile!.id }),
+      shared().edit("ignore_device", { kind: "pool", device: this.profile!, set_up_id: this.profile!.id }),
     );
   }
 

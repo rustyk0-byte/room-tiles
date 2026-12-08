@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import "./area-settings";
 import "./controls";
 import type { RtAreaSettings } from "./area-settings";
+import { setShared } from "./data/current";
+import { editsVia } from "./data/testing";
 
 const doc = {
   areas: [
@@ -23,6 +25,7 @@ const hass = {
 
 async function mount(): Promise<RtAreaSettings> {
   const el = document.createElement("rt-area-settings") as RtAreaSettings;
+  setShared(editsVia(el));
   (el as any).hass = hass;
   (el as any).doc = JSON.parse(JSON.stringify(doc)); // each test its own copy
   document.body.appendChild(el);
@@ -85,6 +88,7 @@ describe("rt-area-settings", () => {
 describe("Sort A-Z", () => {
   it("orders the areas by name as a draft; Save sends every position", async () => {
     const el = document.createElement("rt-area-settings") as RtAreaSettings;
+    setShared(editsVia(el));
     const area = (id: string, name: string) => ({ ...doc.areas[0], id, name, short_name: name });
     (el as any).hass = hass;
     (el as any).doc = { ...JSON.parse(JSON.stringify(doc)), areas: [area("p", "Patio"), area("b", "bedroom"), area("k", "Kitchen")] };
@@ -111,6 +115,7 @@ describe("Sort A-Z", () => {
 describe("turning an area back on", () => {
   it("notes when no map has a room for it", async () => {
     const el = document.createElement("rt-area-settings") as RtAreaSettings;
+    setShared(editsVia(el));
     (el as any).hass = hass;
     const d = JSON.parse(JSON.stringify(doc));
     d.areas[0].hidden = true;

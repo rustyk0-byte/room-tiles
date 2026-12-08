@@ -58,6 +58,7 @@ import "./map-help";
 import "./unsaved";
 import { listOf, num, t as tr, th, tn } from "./i18n";
 import { when } from "./problem";
+import { shared } from "./data/current";
 
 /** A map backup as the list shows it (integration map_backups.summary). */
 interface MapBackup {
@@ -1312,7 +1313,7 @@ export class RtPlanEditor extends LitElement {
       }
       const bounds = fitBounds(m, this._markerPts());
       if (JSON.stringify(bounds) !== JSON.stringify(this.map?.bounds)) fields.bounds = bounds;
-      await this.hass.callService("room_tiles", "set_map", { map: m.id, ...fields });
+      await shared().edit("set_map", { map: m.id, ...fields });
       // (HA's answer to this very save came while saving - skipped then)
       if (this._draft === saving) {
         // nothing changed meanwhile: the map as HA has it now (what others
@@ -1356,16 +1357,10 @@ export class RtPlanEditor extends LitElement {
     for (let k = 2; names.has(name); k++) name = tr("editor.copy_name_n", { name: d.name, n: k });
     this._busy = true;
     try {
-      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { map?: string } }>({
-        type: "call_service",
-        domain: "room_tiles",
-        service: "add_map",
-        service_data: { name },
-        return_response: true,
-      });
-      const id = res?.response?.map;
+      const res = (await shared().edit("add_map", { name })) as { map?: string } | undefined;
+      const id = res?.map;
       if (!id) return;
-      await this.hass.callService("room_tiles", "set_map", {
+      await shared().edit("set_map", {
         map: id,
         wall_width: d.wall_width,
         bounds: d.bounds,
@@ -1380,7 +1375,7 @@ export class RtPlanEditor extends LitElement {
       const markers = ((this.doc?.markers as MapMarker[] | undefined) ?? [])
         .filter((mk) => mk.map === d.id)
         .map((mk) => ({ entity: mk.entity, x: mk.x, y: mk.y, layer: mk.layer, show_name: mk.show_name }));
-      if (markers.length) await this.hass.callService("room_tiles", "set_markers", { map: id, markers });
+      if (markers.length) await shared().edit("set_markers", { map: id, markers });
       this._dialog = undefined;
       this._emit("open-map", { map: id });
     } catch (err) {
@@ -1429,14 +1424,10 @@ export class RtPlanEditor extends LitElement {
     if (this.dirty && !(await this._save())) return;
     this._busy = true;
     try {
-      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { map?: string } }>({
-        type: "call_service",
-        domain: "room_tiles",
-        service: "add_map",
-        service_data: { name, ...(this._newFloor ? { ha_floor: this._newFloor } : {}) },
-        return_response: true,
-      });
-      const id = res?.response?.map;
+      const res = (await shared().edit("add_map", { name, ...(this._newFloor ? { ha_floor: this._newFloor } : {}) })) as
+        | { map?: string }
+        | undefined;
+      const id = res?.map;
       this._newMap = "";
       this._newFloor = "";
       this._dialog = undefined;
@@ -1455,7 +1446,7 @@ export class RtPlanEditor extends LitElement {
     }
     if (!this.hass || !this._draft) return;
     try {
-      await this.hass.callService("room_tiles", "remove_map", { map: this._draft.id });
+      await shared().edit("remove_map", { map: this._draft.id });
       void deleteTrace(this._draft.id);
       this._undo = [];
       this._dialog = undefined;
@@ -1471,13 +1462,7 @@ export class RtPlanEditor extends LitElement {
     const id = this._draft?.id;
     if (!this.hass || !id) return;
     try {
-      const res = await this.hass.connection.sendMessagePromise?.<{ response?: { backups?: MapBackup[]; backed_up?: boolean } }>({
-        type: "call_service",
-        domain: "room_tiles",
-        service: "map_backups",
-        service_data: { map: id },
-        return_response: true,
-      });
+      const res = { response: (await shared().query("map_backups", { map: id })) as { backups?: MapBackup[]; backed_up?: boolean } | undefined };
       if (this._draft?.id === id) {
         this._backups = res?.response?.backups ?? [];
         this._backedUp = res?.response?.backed_up === true;
@@ -1495,7 +1480,7 @@ export class RtPlanEditor extends LitElement {
     if (this.dirty && !(await this._save())) return;
     this._busy = true;
     try {
-      await this.hass.callService("room_tiles", "backup_map", { map: this._draft.id });
+      await shared().edit("backup_map", { map: this._draft.id });
       await this._loadBackups();
     } catch (err) {
       this._error = tr("editor.err_backup", { error: String((err as { message?: string })?.message ?? err) });
@@ -1530,7 +1515,7 @@ export class RtPlanEditor extends LitElement {
     this._busy = true;
     this._restoring = true;
     try {
-      await this.hass.callService("room_tiles", "restore_map_backup", { backup: id, backup_first: first });
+      await shared().edit("restore_map_backup", { backup: id, backup_first: first });
       // (a backup the same as the map: no update comes - stop waiting)
       window.setTimeout(() => (this._restoring = false), 5000);
       await this._loadBackups();
@@ -1581,7 +1566,7 @@ export class RtPlanEditor extends LitElement {
   private async _deleteBackup(id: string): Promise<void> {
     if (!this.hass) return;
     try {
-      await this.hass.callService("room_tiles", "delete_map_backup", { backup: id });
+      await shared().edit("delete_map_backup", { backup: id });
       await this._loadBackups();
     } catch (err) {
       this._error = tr("editor.err_backup", { error: String((err as { message?: string })?.message ?? err) });
@@ -1641,7 +1626,7 @@ export class RtPlanEditor extends LitElement {
     const j = i + by;
     if (i < 0 || j < 0 || j >= order.length) return;
     [order[i], order[j]] = [order[j], order[i]];
-    await this.hass?.callService("room_tiles", "order_maps", { order });
+    await shared().edit("order_maps", { order });
   }
 
   // ---- rendering ----------------------------------------------------------------------

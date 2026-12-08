@@ -7,6 +7,7 @@ import { staticBase } from "./host/host";
 import "./controls";
 import { assetUrl, DEFAULT_THEME, type ThemeName } from "./theme";
 import { t } from "./i18n";
+import { shared } from "./data/current";
 
 /** Dialog layers: a dialog 20/21; a dialog opened from a dialog 30/31. */
 export const dialogStyles = css`
@@ -279,13 +280,12 @@ export function toggle(
  *  user changed that area's board, the panel asks ("tiles-ask"). */
 export async function setUpDevice(
   el: HTMLElement,
-  hass: { callService(d: string, s: string, data?: Record<string, unknown>, t?: Record<string, unknown>, n?: boolean, r?: boolean): Promise<unknown> },
-  service: string,
+  service: "set_appliance" | "set_pool" | "set_robot",
   data: Record<string, unknown>,
   name: string,
 ): Promise<void> {
-  const res = (await hass.callService("room_tiles", service, data, undefined, true, true)) as { response?: { ask?: string[] } } | undefined;
-  const areas = res?.response?.ask ?? [];
+  const res = (await shared().edit(service, data)) as { ask?: string[] } | undefined;
+  const areas = res?.ask ?? [];
   if (areas.length) el.dispatchEvent(new CustomEvent("tiles-ask", { detail: { areas, name }, bubbles: true, composed: true }));
 }
 

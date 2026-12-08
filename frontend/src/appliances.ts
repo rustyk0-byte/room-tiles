@@ -29,6 +29,8 @@ import "./model-report";
 import { bodiesOf, tilesOf } from "./pools";
 import { listOf, num, t, th } from "./i18n";
 import { localText, wordText } from "./words";
+import { shared } from "./data/current";
+import type { EditName } from "./data/shared-data";
 
 const MAX_SHORT = 15;
 /** The full supported-devices page (docs/SUPPORTED.md): brands, models, features by model. */
@@ -127,7 +129,7 @@ export class RtAppliances extends LitElement {
         const p = JSON.parse(JSON.stringify(a)) as ApplianceProfile;
         const u = p.units.find((x) => x.id === q.unit)!;
         u.overrides = { ...u.overrides, [q.state.toLowerCase()]: phase };
-        void this.hass?.callService("room_tiles", "set_appliance", { appliance: p });
+        void shared().edit("set_appliance", { appliance: p });
         // then: also tell Room Tiles? (its presets learn from it)
         this._told = { appliance: a.id, unit: q.unit, state: q.state, answer: phase, name: a.name };
       };
@@ -152,7 +154,7 @@ export class RtAppliances extends LitElement {
     return qs.map((q) => {
       const answer = (said: string) => {
         const robot = { ...r, overrides: { ...(r.overrides ?? {}), [q.code]: said } };
-        void this.hass?.callService("room_tiles", "set_robot", { robot });
+        void shared().edit("set_robot", { robot });
         this._told = { robot: r.id, state: q.code, answer: said, name: r.name };
       };
       return html`<div class="question">
@@ -250,7 +252,7 @@ export class RtAppliances extends LitElement {
   /** Ignore a found device: it moves to Ignored (bottom of the page) and the
    *  dot stops counting it; Add there brings it back. */
   private _ignore(kind: "appliance" | "pool" | "robot", device: unknown): void {
-    void this.hass?.callService("room_tiles", "ignore_device", { kind, device });
+    void shared().edit("ignore_device", { kind, device });
   }
 
   private _ignoredCards() {
@@ -965,14 +967,14 @@ export class RtApplianceEditor extends LitElement {
     });
     const arr = this._arrangements.find((a) => a.key === this._key)!;
     const p = this.profile!;
-    const call = (service: string, data: Record<string, unknown>) => this.hass!.callService("room_tiles", service, data);
+    const call = (service: EditName, data: Record<string, unknown>) => shared().edit(service, data);
     return this._run(async () => {
       if (!this.adding && arr.key === "separate") await call("split_appliance", { appliance: p.id, unit: p.units[1].id });
       if (!this.adding && arr.partner) await call("combine_appliances", { appliance: p.id, with: arr.partner });
       // a tile another one waits for (a dryer) is stored first: the rule needs it
       const waitedFor = (ap: ApplianceProfile) => views.some((v) => v.units.some((u) => u.clear.includes(`appliance:${ap.id}`)));
       views.sort((x, y) => Number(waitedFor(y)) - Number(waitedFor(x)));
-      for (const ap of views) await setUpDevice(this, this.hass!, "set_appliance", { appliance: ap }, ap.name);
+      for (const ap of views) await setUpDevice(this, "set_appliance", { appliance: ap }, ap.name);
     });
   }
 
@@ -997,7 +999,7 @@ export class RtApplianceEditor extends LitElement {
       return;
     }
     void this._run(() =>
-      this.hass!.callService("room_tiles", "ignore_device", { kind: "appliance", device: this.profile!, set_up_id: this.profile!.id }),
+      shared().edit("ignore_device", { kind: "appliance", device: this.profile!, set_up_id: this.profile!.id }),
     );
   }
 

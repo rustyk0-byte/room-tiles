@@ -12,6 +12,7 @@ import "./unsaved";
 import { t } from "./i18n";
 import { host } from "./host/host";
 import { BLUEPRINT_NAMES, BLUEPRINTS_PATH, hasBlueprint, importPath, type VacuumBlueprint } from "./vacuum-links";
+import { shared } from "./data/current";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -115,7 +116,7 @@ export class RtRobotEditor extends LitElement {
   private _save(): Promise<void> {
     const p = this._view;
     const robot = { id: p.id, name: p.name.trim() || this.profile!.name, vacuum: p.vacuum, error: p.error, preset: p.preset };
-    return this._run(() => setUpDevice(this, this.hass!, "set_robot", { robot }, robot.name));
+    return this._run(() => setUpDevice(this, "set_robot", { robot }, robot.name));
   }
 
   private _remove(): void {
@@ -124,7 +125,7 @@ export class RtRobotEditor extends LitElement {
       return;
     }
     void this._run(() =>
-      this.hass!.callService("room_tiles", "ignore_device", { kind: "robot", device: this.profile!, set_up_id: this.profile!.id }),
+      shared().edit("ignore_device", { kind: "robot", device: this.profile!, set_up_id: this.profile!.id }),
     );
   }
 
