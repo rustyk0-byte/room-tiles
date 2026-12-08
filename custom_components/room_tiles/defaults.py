@@ -537,16 +537,36 @@ def _marker_entity(hass: HomeAssistant, data: RoomTilesData, area: Area) -> str 
 
 def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any]) -> set[str]:
     """Fill every area not filled yet; the changed sections."""
+    ctx: Ctx | None = None
+
+    def items_of(area: Area) -> tuple[Item | None, list[Item]]:
+        nonlocal ctx
+        ctx = ctx or _ctx(hass, data, found)
+        return _area_items(hass, data, area, ctx)
+
+    return fill_shown(data, items_of, lambda area: place_marker(hass, data, area))
+
+
+# MIRRORED: frontend/src/core/house.ts fillShown - a change here must be made
+# there too (tests/vectors/house.json checks both). Who uses each side: Home
+# Assistant - this integration; the app's Google Home - house.ts.
+def fill_shown(
+    data: RoomTilesData,
+    items_of: Callable[[Area], tuple[Item | None, list[Item]]],
+    after: Callable[[Area], set[str]] = lambda _a: set(),
+    lang: str | None = None,
+) -> set[str]:
+    """fill_defaults with each area's possible tiles from `items_of(area)`;
+    `after(area)`: more for a just-filled area (its map marker)."""
     # hidden in Room Tiles: left empty until it's shown (then it's filled)
     todo = [a for a in data.areas if not a.filled and not a.hidden]
     if not todo:
         return set()
-    ctx = _ctx(hass, data, found)
     sections: set[str] = {ops.SECTION_AREAS}
     for area in todo:
-        first, items = _area_items(hass, data, area, ctx)
-        sections |= fill_area(data, area, first, items)
-        sections.update(place_marker(hass, data, area))
+        first, items = items_of(area)
+        sections |= fill_area(data, area, first, items, lang)
+        sections.update(after(area))
     return sections
 
 

@@ -9,7 +9,7 @@
 // (tests/vectors/house.json, written from the Python, checks both).
 import type { Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { LAYOUTS, boardItems, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
-import { MAX_SHORT_NAME, suggest } from "./short-name";
+import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
 /** The part of the house these rules work on. */
 export type House = Pick<RoomTilesDoc, "areas" | "catalog" | "settings"> & Partial<Pick<RoomTilesDoc, "maps" | "photos">>;
@@ -206,6 +206,21 @@ const vSlot: Check = (v) => {
   const n = typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : typeof v === "string" && /^\s*[+-]?\d+\s*$/.test(v) ? parseInt(v, 10) : invalid("not a number");
   return (n as number) >= 0 ? n : invalid("below 0");
 };
+/** cv.boolean */
+const vBool: Check = (v) => {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "string") {
+    const t = v.toLowerCase().trim();
+    if (["1", "true", "yes", "on", "enable"].includes(t)) return true;
+    if (["0", "false", "no", "off", "disable"].includes(t)) return false;
+  } else if (typeof v === "number") return v !== 0;
+  return invalid(`invalid boolean value ${String(v)}`);
+};
+/** vol.All(cv.ensure_list, [check]) */
+const vList = (check: Check): Check => (v) => (v == null ? [] : Array.isArray(v) ? v : [v]).map(check);
+/** vol.Any(None, "", cv.entity_id) */
+const vEntityOrNone: Check = (v) => (v === null || v === "" ? v : vEntity(v));
+
 /** vol.Schema: required / optional keys, nothing else */
 function schema<T extends Record<string, unknown>>(data: Record<string, unknown>, req: Record<string, Check>, opt: Record<string, Check> = {}): T {
   if (typeof data !== "object" || data === null || Array.isArray(data)) invalid("not a dictionary");
@@ -304,6 +319,93 @@ export function fillBoard(house: House, area: Area, layout: Layout, first: Item 
 
 const sorted = (s: Iterable<string>): string[] => [...s].sort();
 
+// ---- rooms and short names ------------------------------------------------------
+
+/** Every shown area not filled yet gets its default tiles (defaults.py
+ *  fill_shown - Home Assistant runs it after every area change). */
+export function fillShown(house: House, home: HouseHome): Set<string> {
+  const todo = house.areas.filter((a) => !a.filled && !a.hidden);
+  const sections = new Set<string>();
+  if (!todo.length) return sections;
+  sections.add("areas");
+  for (const area of todo) {
+    const [first, items] = home.items(area);
+    for (const s of fillArea(house, area, first, items, home.lang)) sections.add(s);
+  }
+  return sections;
+}
+
+/** Short names too wide for a tile flagged for review (ops.py flag_short_names). */
+export function flagShortNames(house: House): boolean {
+  let changed = false;
+  for (const it of [...house.areas.filter((a) => !a.hidden), ...house.catalog.entries]) {
+    if (!it.review && !fits(it.short_name)) (it.review = true), (changed = true);
+  }
+  return changed;
+}
+
+/** Area Lights choices of lights that are gone (arealights.py prune_lights):
+ *  exclusions of lights no longer in the area, overrides whose entity is gone
+ *  - the areas whose override was dropped ("<name> (<entity>)"). */
+export function pruneLights(house: House, index: Record<string, string[]>, exists: (entity: string) => boolean): string[] {
+  const dropped: string[] = [];
+  for (const a of house.areas) {
+    const here = new Set(Object.hasOwn(index, a.id) ? index[a.id] : []);
+    const kept = a.lights_exclude.filter((e) => here.has(e));
+    if (kept.length !== a.lights_exclude.length) a.lights_exclude = kept;
+    if (a.lights && !exists(a.lights)) {
+      dropped.push(`${a.name} (${a.lights})`);
+      a.lights = null;
+    }
+  }
+  return dropped;
+}
+
+/** A renamed device: its catalog entry's short name suggested from the new
+ *  name (ops.py follow_entity_name); the changed sections. */
+export function followEntityName(house: House, entity: string, fullName: string, lang: string): string[] {
+  const entry = house.catalog.entries.find((e) => e.entity === entity);
+  if (!entry) return [];
+  const [short, review] = suggest(fullName || entity, lang);
+  if (short === entry.short_name && review === entry.review) return [];
+  entry.short_name = short;
+  entry.review = review;
+  return ["catalog"];
+}
+
+/** ops.py accept_short_names: the waiting short names confirmed as they are
+ *  (all, or just `entities`); one too wide stays waiting. */
+function acceptShortNames(house: House, entities: string[] | undefined): [string[], string[]] {
+  const left: string[] = [];
+  const sections = new Set<string>();
+  if (entities === undefined) {
+    for (const a of house.areas) {
+      if (a.review && !a.hidden) {
+        if (fits(a.short_name)) (a.review = false), sections.add("areas");
+        else left.push(a.id);
+      }
+    }
+  }
+  let changed = false;
+  for (const e of house.catalog.entries) {
+    if (!e.review || (entities !== undefined && !entities.includes(e.entity))) continue;
+    if (fits(e.short_name)) (e.review = false), (changed = true);
+    else left.push(e.entity);
+  }
+  if (changed) sections.add("catalog");
+  return [sorted(sections), left];
+}
+
+/** An edit by name, then what Home Assistant does after it: a shown area not
+ *  filled yet gets its tiles (__init__.py areas_changed). */
+export function applyEdit(house: House, name: string, data: Record<string, any>, home: HouseHome): EditResult {
+  const rule = Object.hasOwn(EDIT_RULES, name) ? EDIT_RULES[name] : undefined;
+  if (!rule) throw new HouseUnsupported(`'${name}': not in this home yet`);
+  const done = rule(house, data, home);
+  if (done.sections.includes("areas")) done.sections = sorted(new Set([...done.sections, ...fillShown(house, home)]));
+  return done;
+}
+
 function areaOf(house: House, id: unknown): Area {
   const area = typeof id === "string" ? house.areas.find((a) => a.id === id) : undefined;
   if (!area) throw new HouseError(`no area '${String(id)}'`);
@@ -318,22 +420,73 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
   // Area Lights: `entity` = one entity (e.g. a group); none = every light in
   // the area. `exclude` (absent = unchanged) replaces the exclude list.
   set_area_lights(house, data) {
-    const area = areaOf(house, data.area);
-    const entity: string | null = data.entity || null;
-    if (entity !== null && (typeof entity !== "string" || !entity.includes("."))) {
-      throw new HouseError("entity must be an entity id like light.kitchen_lights");
-    }
-    area.lights = entity;
-    if (data.exclude != null) {
-      const list: unknown[] = Array.isArray(data.exclude) ? data.exclude : [data.exclude];
-      area.lights_exclude = [...new Set(list.filter((e): e is string => typeof e === "string" && e !== ""))].sort(byCodePoint);
-    }
+    const d = schema<{ area: string; entity?: string | null; exclude?: string[] }>(data, { area: vStr }, { entity: vEntityOrNone, exclude: vList(vEntity) });
+    const area = areaOf(house, d.area);
+    area.lights = d.entity || null;
+    if (d.exclude !== undefined) area.lights_exclude = [...new Set(d.exclude.filter(Boolean))].sort(byCodePoint);
     return { sections: ["areas"] };
   },
   // whether Room Tiles makes its "<Area> Lights" light for the area
   set_area_light_entity(house, data) {
-    areaOf(house, data.area).light_entity = Boolean(data.enabled);
+    const d = schema<{ area: string; enabled: boolean }>(data, { area: vStr, enabled: vBool });
+    areaOf(house, d.area).light_entity = d.enabled;
     return { sections: ["areas"] };
+  },
+  // show / hide an area, or move it to `position` (0 = first) in the order
+  set_area(house, data) {
+    const d = schema<{ area: string; hidden?: boolean; position?: number }>(data, { area: vStr }, { hidden: vBool, position: vSlot });
+    const area = areaOf(house, d.area);
+    if (d.hidden !== undefined) area.hidden = d.hidden;
+    if (d.position !== undefined) {
+      const rest = house.areas.filter((a) => a.id !== d.area);
+      const pos = Math.max(0, Math.min(rest.length, d.position));
+      house.areas = [...rest.slice(0, pos), area, ...rest.slice(pos)];
+    }
+    return { sections: ["areas"] };
+  },
+  // set (and confirm) the short name of an area or a catalog entity
+  set_short_name(house, data) {
+    const d = schema<{ short_name: string; area?: string; entity?: string }>(data, { short_name: vStr }, { area: vStr, entity: vEntity });
+    if ((d.area === undefined) === (d.entity === undefined)) invalid("give either an area or an entity");
+    const short = d.short_name.split(/\s+/).filter(Boolean).join(" ");
+    if (!short) throw new HouseError("the short name can't be empty");
+    if ([...short].length > MAX_SHORT_NAME) throw new HouseError(`'${short}' is longer than ${MAX_SHORT_NAME} characters`);
+    if (!fits(short)) throw new HouseError(`'${short}': due to font width, this is still too wide. Try fewer or narrower characters.`);
+    if (d.area !== undefined) {
+      const area = areaOf(house, d.area);
+      area.short_name = short;
+      area.review = false;
+      return { sections: ["areas"] };
+    }
+    const entry = house.catalog.entries.find((e) => e.entity === d.entity);
+    if (!entry) throw new HouseError(`'${d.entity}' is not in the catalog`);
+    entry.short_name = short;
+    entry.review = false;
+    return { sections: ["catalog"] };
+  },
+  // catalog entities' short names back to what Room Tiles suggests from
+  // their full names - every entity's, or just `entities`
+  reset_short_names(house, data, home) {
+    const d = schema<{ entities?: string[] }>(data, {}, { entities: vList(vEntity) });
+    let changed = 0;
+    for (const e of house.catalog.entries) {
+      if (d.entities !== undefined && !d.entities.includes(e.entity)) continue;
+      const [short, review] = suggest(home.entity(e.entity).name, home.lang);
+      if (short !== e.short_name || review !== e.review) (e.short_name = short), (e.review = review), changed++;
+    }
+    return { sections: changed ? ["catalog"] : [], answer: { changed } };
+  },
+  // the waiting short names confirmed as they are; those too wide stay
+  accept_short_names(house, data) {
+    const d = schema<{ entities?: string[] }>(data, {}, { entities: vList(vEntity) });
+    const [sections, left] = acceptShortNames(house, d.entities);
+    return { sections, answer: { left } };
+  },
+  set_settings(house, data) {
+    const d = schema<{ auto_add_areas?: boolean; auto_update_panels?: boolean }>(data, {}, { auto_add_areas: vBool, auto_update_panels: vBool });
+    if (d.auto_add_areas !== undefined) house.settings.auto_add_areas = d.auto_add_areas;
+    if (d.auto_update_panels !== undefined) house.settings.auto_update_panels = d.auto_update_panels;
+    return { sections: ["settings"] };
   },
 
   // a tile in a slot: with only `entity`, the kind comes from the catalog;

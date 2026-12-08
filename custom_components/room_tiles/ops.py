@@ -7,6 +7,8 @@ Errors are ModelError with a message meant for the user.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import uuid
 from typing import Any
 
@@ -233,6 +235,9 @@ def remove_marker(data: RoomTilesData, marker_id: str) -> tuple[str, ...]:
     raise ModelError(f"no marker '{marker_id}'")
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_short_name - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_short_name(
     data: RoomTilesData,
     short_name: str,
@@ -263,6 +268,9 @@ def set_short_name(
     return (SECTION_CATALOG,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.accept_short_names - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def accept_short_names(data: RoomTilesData, entities: list[str] | None = None) -> tuple[tuple[str, ...], list[str]]:
     """Confirm the short names waiting for review as they are - every area's
     and catalog entity's (or just `entities`). One too wide for a tile stays
@@ -292,6 +300,29 @@ def accept_short_names(data: RoomTilesData, entities: list[str] | None = None) -
     return tuple(sorted(sections)), left
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.reset_short_names - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
+def reset_short_names(
+    data: RoomTilesData,
+    wanted: list[str] | None,
+    full_name: Callable[[str], str],
+    own_name: Callable[[str], str | None] = lambda _e: None,
+    lang: str | None = None,
+) -> tuple[tuple[str, ...], int]:
+    """Catalog entities' short names back to what Room Tiles suggests from
+    their full names (`full_name`; `own_name`: a fixed one - an area's
+    lights' rule) - every entity's, or just `wanted`. Returns (sections, how
+    many changed)."""
+    names: dict[str, tuple[str, bool]] = {}
+    for e in data.catalog.entries:
+        if wanted is not None and e.entity not in wanted:
+            continue
+        own = own_name(e.entity)
+        names[e.entity] = (own, False) if own is not None else suggest(full_name(e.entity), lang)
+    return set_short_names(data, names)
+
+
 def set_short_names(data: RoomTilesData, names: dict[str, tuple[str, bool]]) -> tuple[tuple[str, ...], int]:
     """Catalog entities' short names (and their review flags) set as given -
     `names`: entity -> (short name, review). Returns (sections, how many changed)."""
@@ -304,6 +335,9 @@ def set_short_names(data: RoomTilesData, names: dict[str, tuple[str, bool]]) -> 
     return ((SECTION_CATALOG,) if changed else ()), changed
 
 
+# MIRRORED: frontend/src/core/house.ts flagShortNames - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def flag_short_names(data: RoomTilesData) -> bool:
     """Flag for review short names too wide for a tile even though within 15
     characters (capitals, W, M...). Shared short names are fine: "Lamp" in
@@ -508,6 +542,9 @@ def catalog_remove(data: RoomTilesData, entity: str) -> tuple[str, ...]:
     return (SECTION_CATALOG,)
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_area - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_area(
     data: RoomTilesData,
     area_id: str,
@@ -591,6 +628,9 @@ def forget_entity(data: RoomTilesData, entity: str) -> tuple[tuple[str, ...], li
     return tuple(sorted(sections)), where
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES.set_settings - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
 def set_settings(
     data: RoomTilesData, auto_add_areas: bool | None = None, auto_update_panels: bool | None = None
 ) -> tuple[str, ...]:
@@ -1077,7 +1117,10 @@ def split_appliance(data: RoomTilesData, appliance_id: str, unit_id: str) -> tup
     return (SECTION_APPLIANCES,), new_id
 
 
-def follow_entity_name(data: RoomTilesData, entity: str, full_name: str) -> tuple[str, ...]:
+# MIRRORED: frontend/src/core/house.ts followEntityName - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
+def follow_entity_name(data: RoomTilesData, entity: str, full_name: str, lang: str | None = None) -> tuple[str, ...]:
     """An entity (or its device) was renamed in HA by the user: its catalog
     entry takes a short name suggested from the new name - also one edited
     by hand (a hand-edited short name stays until the next rename in HA).
@@ -1085,7 +1128,7 @@ def follow_entity_name(data: RoomTilesData, entity: str, full_name: str) -> tupl
     entry = data.catalog.get(entity)
     if entry is None:
         return ()
-    short, review = suggest(full_name or entity)
+    short, review = suggest(full_name or entity, lang)
     if (short, review) == (entry.short_name, entry.review):
         return ()
     entry.short_name, entry.review = short, review

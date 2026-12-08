@@ -9,6 +9,8 @@ entities) and the area's `lights_exclude`. An area with an override
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 # MIRRORED: frontend/src/core/area-lights.ts (isLightGroup,
 # isDisplayBacklight, lightsByArea, resolve, resolveAll) - a change here must
 # be made there too, and the other way round. Who uses each side: Home
@@ -89,14 +91,22 @@ def prune(hass: HomeAssistant, data: RoomTilesData, gone: frozenset[str] = froze
     gone (the area falls back to all its lights). `gone`: entities just
     removed from the registry - their state can outlive the remove event.
     Returns the areas whose override was dropped."""
-    index = lights_by_area(hass)
+    return prune_lights(data, lights_by_area(hass), lambda e: e not in gone and entity_exists(hass, e))
+
+
+# MIRRORED: frontend/src/core/house.ts pruneLights - a change here must be made there
+# too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
+# this integration; the app's Google Home - house.ts.
+def prune_lights(data: RoomTilesData, index: dict[str, list[str]], exists: Callable[[str], bool]) -> list[str]:
+    """prune with each area's lights (`index`) and whether an entity is
+    still there (`exists`)."""
     dropped: list[str] = []
     for a in data.areas:
         here = set(index.get(a.id, []))
         kept = [e for e in a.lights_exclude if e in here]
         if kept != a.lights_exclude:
             a.lights_exclude = kept
-        if a.lights and (a.lights in gone or not entity_exists(hass, a.lights)):
+        if a.lights and not exists(a.lights):
             dropped.append(f"{a.name} ({a.lights})")
             a.lights = None
     return dropped

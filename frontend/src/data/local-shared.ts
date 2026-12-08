@@ -7,7 +7,7 @@
 // the smart home's own bookkeeping the data depends on (Google: the entity id
 // it gave each device). Edits are carried out here by the integration's rules
 // ported to TS (core/house.ts EDIT_RULES).
-import { EDIT_RULES, HouseError, HouseUnsupported, type EditResult, type HouseHome } from "../core/house";
+import { HouseError, HouseUnsupported, applyEdit, type EditResult, type HouseHome } from "../core/house";
 import { feature } from "../host/host";
 import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
@@ -283,12 +283,11 @@ export class LocalHouse {
       if (!isEdit(name)) throw new SharedDataError("unknown_edit", name);
       if (this.newer) throw new SharedDataError("view_only");
       const needs = EDITS[name];
-      const rule = Object.hasOwn(EDIT_RULES, name) ? EDIT_RULES[name] : undefined;
-      if ((needs && feature(needs) === "none") || !rule) throw new SharedDataError("unsupported", name);
+      if (needs && feature(needs) === "none") throw new SharedDataError("unsupported", name);
       const data = structuredClone(this.data);
       let done: EditResult;
       try {
-        done = rule(data, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME);
+        done = applyEdit(data, name, structuredClone(args ?? {}), this.opts.home?.() ?? NO_HOME);
       } catch (e) {
         if (e instanceof HouseUnsupported) throw new SharedDataError("unsupported", e.message);
         if (e instanceof HouseError) throw new SharedDataError("invalid", e.message);

@@ -120,7 +120,7 @@ export function googleSource(plugin: GooglePlugin, staticBase: string, store: (h
         // the house in step with the home (rooms, boards, new devices)
         await house!.update((doc, bag) => {
           const kept = keepIds(bag, ids);
-          return syncHouse(doc, home, added, language()) || kept;
+          return syncHouse(doc, home, added, language(), bag) || kept;
         });
         if (!house!.newer) view = homeView(house!.data, home);
       } catch (e) {

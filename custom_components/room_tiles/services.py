@@ -630,14 +630,14 @@ async def _reset_short_names(call: ServiceCall) -> dict[str, Any]:
     their full names - as setting up suggests them (an area's lights: its
     lights rule) - every entity's, or just `entities`."""
     data = _store(call.hass).data
-    wanted = call.data.get("entities")
-    names: dict[str, tuple[str, bool]] = {}
-    for e in data.catalog.entries:
-        if wanted is not None and e.entity not in wanted:
-            continue
-        area = next((a for a in data.areas if area_light_id(a.id) == e.entity), None)
-        names[e.entity] = (defaults.short_lights(area), False) if area is not None else suggest(_full_name(call.hass, e.entity))
-    changed = _edit(call, lambda w: ops.set_short_names(w, names))
+
+    def own_name(entity: str) -> str | None:
+        area = next((a for a in data.areas if area_light_id(a.id) == entity), None)
+        return defaults.short_lights(area) if area is not None else None
+
+    changed = _edit(
+        call, lambda w: ops.reset_short_names(w, call.data.get("entities"), lambda e: _full_name(call.hass, e), own_name)
+    )
     if changed:
         # names left waiting: the review notification again, even for ones
         # that were waiting before (a reset is a fresh look at all of them)

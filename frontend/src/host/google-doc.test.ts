@@ -12,7 +12,7 @@ async function newHouse(home: GoogleHome, change: (h: HomeAssistant) => void = (
   const google = fakeGoogle(home);
   const { hass } = await googleHass(google, { ids: (d) => deviceIds(d, bag).ids, change });
   const doc = emptyHouse();
-  syncHouse(doc, hass, [], "en");
+  syncHouse(doc, hass, [], "en", bag);
   return { google, hass, doc: doc as any, bag };
 }
 
@@ -84,13 +84,16 @@ describe("a Google home's house as the home changes", () => {
     expect(got.ids.get("l")).toBe("light.main_light");
     expect(got.added).toEqual(["light.new_lamp"]);
     const { hass: h2 } = await googleHass(fakeGoogle(renamed), { ids: () => got.ids, change: () => undefined });
-    expect(syncHouse(doc, h2, got.added, "en")).toBe(true);
+    expect(doc.catalog.entries.find((e: any) => e.entity === "light.main_light").short_name).toBe("Main Light");
+    expect(syncHouse(doc, h2, got.added, "en", bag)).toBe(true);
     const office = doc.areas.find((a: any) => a.id === "office");
     expect(office.tiles["5x2"][0].entity).toBe("light.main_light");
+    // its short name follows the new name (as Home Assistant does on a rename)
+    expect(doc.catalog.entries.find((e: any) => e.entity === "light.main_light").short_name).toBe("Big Lamp");
     expect(office.tiles["5x2"].some((t: any) => t?.entity === "light.new_lamp")).toBe(false);
     expect(doc.catalog.entries.find((e: any) => e.entity === "light.new_lamp")).toMatchObject({ auto: true, short_name: "New Lamp" });
     // nothing new: nothing changes
-    expect(syncHouse(doc, h2, [], "en")).toBe(false);
+    expect(syncHouse(doc, h2, [], "en", bag)).toBe(false);
   });
 
   it("a room added later: hidden (auto add is off) and not filled until it's shown; a removed room goes", async () => {

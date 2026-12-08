@@ -6,9 +6,9 @@
 // once, new devices into the tile list. Not yet (porting plan G4): maps,
 // photos, the other edits.
 
-import { resolveAll } from "../core/area-lights";
+import { lightsByArea, resolveAll } from "../core/area-lights";
 import { areaOrder, boardOrder, tileItem, type Item } from "../core/boards";
-import { catalogNew, fillArea, syncAreaList, type HomeArea, type HouseHome } from "../core/house";
+import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type HouseHome } from "../core/house";
 import type { SharedDoc } from "../data/shared-data";
 import type { HomeBag } from "../data/local-shared";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
@@ -49,26 +49,32 @@ export function homeItems(hass: HomeAssistant): [string, Item | null, string | n
   });
 }
 
-/** The house in step with the home (the integration: sync.py sync_areas,
- *  defaults.py fill_defaults, catalog_new): `added` = entities new since
- *  the house last saw the home. A new house shows the rooms that have
- *  something Room Tiles can show (Home Assistant: the areas the user ticks
- *  at setup). True if anything changed. */
-export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[], lang: string): boolean {
+/** The house in step with the home (the integration's __init__.py
+ *  refresh: sync.py sync_areas, Area lights choices of lights gone dropped,
+ *  defaults.py fill_defaults, flag_short_names; then catalog_new and a
+ *  renamed device's short name following it): `added` = entities new since
+ *  the house last saw the home; `bag.names`: each entity's name then. A new
+ *  house shows the rooms that have something Room Tiles can show (Home
+ *  Assistant: the areas the user ticks at setup). True if anything changed. */
+export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[], lang: string, bag: HomeBag = {}): boolean {
   const items = homeItems(hass);
-  const inRoom = new Map<string, Item[]>();
-  for (const [, it, room] of items) if (it && room) inRoom.set(room, [...(inRoom.get(room) ?? []), it]);
   const rooms = homeRooms(hass);
-  const first = house.areas.length ? null : { areas: rooms.filter(([id]) => inRoom.has(id)).map(([id]) => id), auto_add_areas: false };
+  const withItems = new Set(items.filter(([, it, room]) => it && room).map(([, , room]) => room));
+  const first = house.areas.length ? null : { areas: rooms.filter(([id]) => withItems.has(id)).map(([id]) => id), auto_add_areas: false };
   let { changed } = syncAreaList(house, rooms, first, lang);
-  for (const area of house.areas) {
-    if (area.filled || area.hidden) continue;
-    // (Google Home has no "<Area> Lights" light of Room Tiles' own: no first tile)
-    fillArea(house, area, null, boardOrder(inRoom.get(area.id) ?? []), lang);
-    changed = true;
-  }
+  if (pruneLights(house, lightsByArea(hass), (e) => Boolean(hass.entities?.[e] || hass.states[e])).length) changed = true;
+  const home = houseHome(hass, lang);
+  if (fillShown(house, home).size) changed = true;
   const fresh = new Set(added);
   if (catalogNew(house, items.filter(([id]) => fresh.has(id)), lang).size) changed = true;
+  // a device renamed in the home: its short name follows (not on the first open)
+  const was = bag.names && typeof bag.names === "object" ? (bag.names as Record<string, unknown>) : null;
+  const names = Object.fromEntries(items.map(([id]) => [id, home.entity(id).name]));
+  for (const [id, name] of Object.entries(names)) {
+    if (was && Object.hasOwn(was, id) && was[id] !== name && followEntityName(house, id, name, lang).length) changed = true;
+  }
+  if (JSON.stringify(was) !== JSON.stringify(names)) (bag.names = names), (changed = true);
+  if (flagShortNames(house)) changed = true;
   return changed;
 }
 
