@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Escolha as áreas que o Room Tiles vai mostrar. Você pode mudar isso depois.",
+        "description": "Escolha os cômodos que o Room Tiles vai mostrar. Você pode mudar isso depois.",
         "data": {
-          "areas": "Áreas",
-          "auto_add_areas": "Incluir novas áreas automaticamente"
+          "areas": "Cômodos",
+          "auto_add_areas": "Incluir novos cômodos automaticamente"
         },
         "data_description": {
-          "auto_add_areas": "As áreas que você adicionar depois ao Home Assistant também aparecem no Room Tiles."
+          "auto_add_areas": "Os cômodos que você adicionar depois ao Home Assistant também aparecem no Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "O Room Tiles já está configurado."
     },
     "create_entry": {
-      "default": "O Room Tiles foi configurado para {areas} áreas, com uma página de blocos para cada uma e um mapa inicial para cada andar.\n\n**[Abrir o Room Tiles]({url})** quando quiser pela barra lateral.",
-      "found": "O Room Tiles foi configurado para {areas} áreas, com uma página de blocos para cada uma e um mapa inicial para cada andar.\n\nO Room Tiles encontrou aparelhos compatíveis; eles aparecem quando você **[concluir a configuração deles]({url}?open=appliances)**.\n\nAbra o Room Tiles quando quiser pela barra lateral."
+      "default": "O Room Tiles foi configurado para {areas} cômodos, com uma página de blocos para cada um e um mapa inicial para cada andar.\n\n**[Abrir o Room Tiles]({url})** quando quiser pela barra lateral.",
+      "found": "O Room Tiles foi configurado para {areas} cômodos, com uma página de blocos para cada um e um mapa inicial para cada andar.\n\nO Room Tiles encontrou aparelhos compatíveis; eles aparecem quando você **[concluir a configuração deles]({url}?open=appliances)**.\n\nAbra o Room Tiles quando quiser pela barra lateral."
     }
   },
   "issues": {

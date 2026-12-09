@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Kies de ruimtes die Room Tiles laat zien. U kunt dit later wijzigen.",
+        "description": "Kies de kamers die Room Tiles laat zien. U kunt dit later wijzigen.",
         "data": {
-          "areas": "Ruimtes",
-          "auto_add_areas": "Nieuwe ruimtes automatisch opnemen"
+          "areas": "Kamers",
+          "auto_add_areas": "Nieuwe kamers automatisch opnemen"
         },
         "data_description": {
-          "auto_add_areas": "Ruimtes die u later in Home Assistant toevoegt, verschijnen ook in Room Tiles."
+          "auto_add_areas": "Kamers die u later in Home Assistant toevoegt, verschijnen ook in Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles is al ingesteld."
     },
     "create_entry": {
-      "default": "Room Tiles is ingesteld voor {areas} ruimtes, met een tegelpagina voor elke ruimte en een startkaart voor elke verdieping.\n\n**[Open Room Tiles]({url})** wanneer u wilt via de zijbalk.",
-      "found": "Room Tiles is ingesteld voor {areas} ruimtes, met een tegelpagina voor elke ruimte en een startkaart voor elke verdieping.\n\nRoom Tiles heeft geschikte apparaten gevonden; ze verschijnen zodra u **[het instellen afrondt]({url}?open=appliances)**.\n\nOpen Room Tiles wanneer u wilt via de zijbalk."
+      "default": "Room Tiles is ingesteld voor {areas} kamers, met een tegelpagina voor elke kamer en een startkaart voor elke verdieping.\n\n**[Open Room Tiles]({url})** wanneer u wilt via de zijbalk.",
+      "found": "Room Tiles is ingesteld voor {areas} kamers, met een tegelpagina voor elke kamer en een startkaart voor elke verdieping.\n\nRoom Tiles heeft geschikte apparaten gevonden; ze verschijnen zodra u **[het instellen afrondt]({url}?open=appliances)**.\n\nOpen Room Tiles wanneer u wilt via de zijbalk."
     }
   },
   "issues": {

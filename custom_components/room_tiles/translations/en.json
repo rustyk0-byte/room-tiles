@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Choose the areas to show in Room Tiles. You can change this later.",
+        "description": "Choose the rooms to show in Room Tiles. You can change this later.",
         "data": {
-          "areas": "Areas",
-          "auto_add_areas": "Include new areas automatically"
+          "areas": "Rooms",
+          "auto_add_areas": "Include new rooms automatically"
         },
         "data_description": {
-          "auto_add_areas": "Areas you add to Home Assistant later show up in Room Tiles too."
+          "auto_add_areas": "Rooms you add to Home Assistant later show up in Room Tiles too."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles is already set up."
     },
     "create_entry": {
-      "default": "Room Tiles has been set up for {areas} areas, with a board of tiles for each and a starter map for each floor.\n\n**[Open Room Tiles]({url})** any time from the sidebar.",
-      "found": "Room Tiles has been set up for {areas} areas, with a board of tiles for each and a starter map for each floor.\n\nRoom Tiles found compatible appliances, but you must **[complete appliance setup]({url}?open=appliances)** before they are shown.\n\nOpen Room Tiles any time from the sidebar."
+      "default": "Room Tiles has been set up for {areas} rooms, with a board of tiles for each and a starter map for each floor.\n\n**[Open Room Tiles]({url})** any time from the sidebar.",
+      "found": "Room Tiles has been set up for {areas} rooms, with a board of tiles for each and a starter map for each floor.\n\nRoom Tiles found compatible appliances, but you must **[complete appliance setup]({url}?open=appliances)** before they are shown.\n\nOpen Room Tiles any time from the sidebar."
     }
   },
   "services": {

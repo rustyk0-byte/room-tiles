@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Elija las áreas que mostrará Room Tiles. Puede cambiarlo más tarde.",
+        "description": "Elija las habitaciones que mostrará Room Tiles. Puede cambiarlo más tarde.",
         "data": {
-          "areas": "Áreas",
-          "auto_add_areas": "Incluir las áreas nuevas automáticamente"
+          "areas": "Habitaciones",
+          "auto_add_areas": "Incluir las habitaciones nuevas automáticamente"
         },
         "data_description": {
-          "auto_add_areas": "Las áreas que añadas más tarde a Home Assistant también aparecen en Room Tiles."
+          "auto_add_areas": "Las habitaciones que añada más tarde a Home Assistant también aparecen en Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles ya está configurado."
     },
     "create_entry": {
-      "default": "Room Tiles está configurado para {areas} áreas, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\n**[Abrir Room Tiles]({url})** cuando quieras desde la barra lateral.",
-      "found": "Room Tiles está configurado para {areas} áreas, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\nRoom Tiles encontró electrodomésticos compatibles; se muestran cuando **[complete su configuración]({url}?open=appliances)**.\n\nAbra Room Tiles cuando quiera desde la barra lateral."
+      "default": "Room Tiles está configurado para {areas} habitaciones, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\n**[Abrir Room Tiles]({url})** cuando quieras desde la barra lateral.",
+      "found": "Room Tiles está configurado para {areas} habitaciones, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\nRoom Tiles encontró electrodomésticos compatibles; se muestran cuando **[complete su configuración]({url}?open=appliances)**.\n\nAbra Room Tiles cuando quiera desde la barra lateral."
     }
   },
   "issues": {

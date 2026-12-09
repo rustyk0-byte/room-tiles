@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Choisis les pièces à afficher dans Room Tiles. Tu pourras changer ça plus tard.",
+        "description": "Choisissez les pièces à afficher dans Room Tiles. Vous pourrez changer cela plus tard.",
         "data": {
           "areas": "Pièces",
           "auto_add_areas": "Ajouter les nouvelles pièces automatiquement"

@@ -158,7 +158,7 @@ describe("the most photos a home can have", () => {
   });
   it("each refusal in words, never HA's own message", () => {
     expect(refusal("full", doc(60, 60))).toContain("60");
-    expect(refusal("area", undefined)).toBe("This area isn't in Room Tiles anymore. Choose another area.");
+    expect(refusal("area", undefined)).toBe("This room isn't in Room Tiles anymore. Choose another room.");
     expect(refusal("name", undefined)).toBe("The photo couldn't be added.");
     expect(refusal("refused", undefined)).toBe("The photo couldn't be added.");
   });

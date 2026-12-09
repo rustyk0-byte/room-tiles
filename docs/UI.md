@@ -57,9 +57,17 @@ without changes, never on Cancel.
   too short to scroll) would otherwise scroll the tiles behind it.
 - **Entity** - anything from Home Assistant on a tile or marker (pickers,
   Short names, Help): HA's own word, so it matches what people see there.
-- **Device** - only the phone / tablet / computer showing Room Tiles ("This
+- **Room** - what people see: the product is Room Tiles, so every word on
+  screen says room ("Rooms" in Settings, "Room lights", "All rooms"), not
+  Home Assistant's "area" - also in a Google home (Google's own word). Only
+  text that sends people into Home Assistant's own settings says area there
+  ("give it an area in Home Assistant", "HA device area"), and a vacuum
+  area (a cleaning zone drawn on the map) is not a room. In the code it
+  stays `area`.
+- **Device** - the phone / tablet / computer showing Room Tiles ("This
   device", "on every device"), and "Supported devices" (hardware models).
-  Never for an entity.
+  The tips (tips.ts) say device for a light or a switch too - newcomers'
+  word and Google Home's; pickers, Short names and Help keep entity.
 - **Appliance** - Room Tiles' own: a washer, dryer or dishwasher set up in
   Appliances.
 

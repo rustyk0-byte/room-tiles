@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Scegliere le aree da mostrare in Room Tiles. Si possono cambiare in seguito.",
+        "description": "Scegliere le stanze da mostrare in Room Tiles. Si possono cambiare in seguito.",
         "data": {
-          "areas": "Aree",
-          "auto_add_areas": "Includi automaticamente le nuove aree"
+          "areas": "Stanze",
+          "auto_add_areas": "Includere automaticamente le nuove stanze"
         },
         "data_description": {
-          "auto_add_areas": "Le aree che aggiungi in seguito a Home Assistant compaiono anche in Room Tiles."
+          "auto_add_areas": "Le stanze aggiunte in seguito a Home Assistant compaiono anche in Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles è già configurato."
     },
     "create_entry": {
-      "default": "Room Tiles è configurato per {areas} aree, con una pagina di riquadri per ciascuna e una mappa iniziale per ogni piano.\n\n**[Aprire Room Tiles]({url})** quando si vuole dalla barra laterale.",
-      "found": "Room Tiles è configurato per {areas} aree, con una pagina di riquadri per ciascuna e una mappa iniziale per ogni piano.\n\nRoom Tiles ha trovato elettrodomestici compatibili; compaiono quando **[si completa la loro configurazione]({url}?open=appliances)**.\n\nAprire Room Tiles quando si vuole dalla barra laterale."
+      "default": "Room Tiles è configurato per {areas} stanze, con una pagina di riquadri per ciascuna e una mappa iniziale per ogni piano.\n\n**[Aprire Room Tiles]({url})** quando si vuole dalla barra laterale.",
+      "found": "Room Tiles è configurato per {areas} stanze, con una pagina di riquadri per ciascuna e una mappa iniziale per ogni piano.\n\nRoom Tiles ha trovato elettrodomestici compatibili; compaiono quando **[si completa la loro configurazione]({url}?open=appliances)**.\n\nAprire Room Tiles quando si vuole dalla barra laterale."
     }
   },
   "issues": {

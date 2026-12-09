@@ -24,7 +24,7 @@ lamp, and doorways and stairs take you into the next room.
 
 - Home Assistant **2026.11** or newer.
 - Your devices, scenes and scripts in Home Assistant **areas** - Room Tiles
-  works room by room and lists only what's in the areas it includes.
+  works room by room and lists only what's in the rooms it includes.
 
 ## Install
 
@@ -48,10 +48,10 @@ Room Tiles' Marketplace page looks right away.
 ## Set up
 
 1. Settings › **Devices & services** › **Add integration** › **Room Tiles**.
-2. Choose the areas to include, and submit.
+2. Choose the rooms to include, and submit.
 3. Follow the **Open Room Tiles** link (it's also in the sidebar).
 
-Every area gets a board of its tiles, and you get a starter map to draw over.
+Every room gets a board of its tiles, and you get a starter map to draw over.
 
 Supported appliances, pools and vacuums Room Tiles finds wait in the
 settings menu (the gear) under **Appliances** - set each one up there.
@@ -76,14 +76,14 @@ settings menu (the gear) under **Appliances** - set each one up there.
 Everything is in the settings menu (the gear):
 
 - **Tile editor** - choose what each tile shows, and move tiles around.
-- **Areas** - show, hide and order areas, and set what each lights button
+- **Rooms** - show, hide and order rooms, and set what each lights button
   switches.
 - **Short names** - everything Room Tiles lists, with the names tiles and
-  the map show. It lists only what's in an area Room Tiles includes (see
-  **Areas**). Something with no area, or in a hidden area, isn't listed,
-  so panels can't pick it (the dashboard's Tile editor still can) - give
-  it an area in Home Assistant. A device,
-  scene or script new in one of those areas joins by itself, so panels
+  the map show. It lists only what's in a room Room Tiles includes (see
+  **Rooms**). Something with no area in Home Assistant, or in a hidden
+  room, isn't listed, so panels can't pick it (the dashboard's Tile editor
+  still can) - give it an area in Home Assistant. A device,
+  scene or script new in one of those rooms joins by itself, so panels
   can pick it right away. Renaming something in Home Assistant gives it a
   new short name.
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
@@ -108,27 +108,27 @@ Everything is in the settings menu (the gear):
 
 Editing is best on a tablet or computer; each editor's **Help** (?) shows how.
 
-To start a map over from your areas, run the action **Room Tiles: Make new
+To start a map over from your rooms, run the action **Room Tiles: Make new
 starter maps** (Developer tools › Actions; administrators). Each map is
 backed up first: Map settings › **Backups** › **Before new starter maps** ›
 **Restore** brings your drawing back.
 
-### Area lights
+### Room lights
 
-Each area's **lights button** (at the top, on the dashboard and on touch
-panels) switches that area's lights together. Choose them on the
-dashboard: settings menu › **Areas** › **Area lights…** beside the area:
+Each room's **lights button** (at the top, on the dashboard and on touch
+panels) switches that room's lights together. Choose them on the
+dashboard: settings menu › **Rooms** › **Room lights…** beside the room:
 
-- **All lights in this area, except the unticked ones** (the default) -
-  every light Home Assistant has in that area. Room Tiles makes a light that
+- **All lights in this room, except the unticked ones** (the default) -
+  every light Home Assistant has in that room's area. Room Tiles makes a light that
   switches them together, "<Area> Area Lights (Room Tiles)"; untick any to
   leave it out.
 - **One entity (e.g. a light group)** - your own light or group instead.
-- **None** - no lights button for this area.
+- **None** - no lights button for this room.
 
-Area lights are set on the dashboard only. ESP32 panels use what's set
+Room lights are set on the dashboard only. ESP32 panels use what's set
 there - for their lights button, and for **Screen off when the following
-area lights are off** (see Panel settings).
+room lights are off** (see Panel settings).
 
 ### A vacuum from an NFC tag
 
@@ -196,7 +196,7 @@ map and room photos. Some things live in only one place:
 **Only on the dashboard** (phone, tablet or computer):
 - Map editor and Layer editor (and each map's **Backups**, in Map settings)
 - Photo editor - adding room photos, their markers and links
-- Areas (with each area's **Area lights**) and Short names
+- Rooms (with each room's **Room lights**) and Short names
 - Appliances - setting up washers, dryers, dishwashers, pools and vacuums,
   and **Report a problem** with one
 - A vacuum's **NFC tags** (in its settings)
@@ -324,7 +324,7 @@ Assistant**, with its name, such as **Room Tiles Panel a1b2c3**:
 3. Select **Add** (never Reconfigure) and confirm.
 
 A minute later the panel has its look and wording. If its device has no
-area in Home Assistant, the panel asks which area to show.
+area in Home Assistant, the panel asks which room to show.
 
 ### Panel settings
 
@@ -338,12 +338,12 @@ Tap the gear on the panel:
   photo), at its own **Brightness** (a new panel: the digital clock,
   dimmed). **Animations keep tiles visible**
   keeps the tiles up, dimmed, while something on them is moving - a running
-  washer, say. **Screen off when the following area lights are off**
+  washer, say. **Screen off when the following room lights are off**
   turns the screen off instead while the room the panel is in is dark -
   the area of the panel's device in Home Assistant (set on its device
-  page), whichever area it's showing - by that area's lights as set on the
-  dashboard (see Area lights). The clock comes back when they're turned
-  on. Under the switch, the panel names that area.
+  page), whichever room it's showing - by that room's lights as set on the
+  dashboard (see Room lights). The clock comes back when they're turned
+  on. Under the switch, the panel names that room.
 - **24-hour clock** - for the clock in the top bar and the digital idle
   clock.
 - **Theme**, **Language**, **Tile editor** (this room's tiles, right on the

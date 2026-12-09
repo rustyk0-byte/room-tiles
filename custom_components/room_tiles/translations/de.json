@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Die Bereiche wählen, die Room Tiles zeigen soll. Das lässt sich später ändern.",
+        "description": "Die Räume wählen, die Room Tiles zeigen soll. Das lässt sich später ändern.",
         "data": {
-          "areas": "Bereiche",
-          "auto_add_areas": "Neue Bereiche automatisch aufnehmen"
+          "areas": "Räume",
+          "auto_add_areas": "Neue Räume automatisch aufnehmen"
         },
         "data_description": {
-          "auto_add_areas": "Bereiche, die Sie später in Home Assistant anlegst, erscheinen auch in Room Tiles."
+          "auto_add_areas": "Räume, die Sie später in Home Assistant anlegen, erscheinen auch in Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles ist schon eingerichtet."
     },
     "create_entry": {
-      "default": "Room Tiles ist für {areas} Bereiche eingerichtet, mit einer Kachelseite für jeden und einer Startkarte für jede Etage.\n\n**[Room Tiles öffnen]({url})** jederzeit über die Seitenleiste.",
-      "found": "Room Tiles ist für {areas} Bereiche eingerichtet, mit einer Kachelseite für jeden und einer Startkarte für jede Etage.\n\nRoom Tiles hat passende Geräte gefunden; sie erscheinen, sobald Sie die **[Geräteeinrichtung abschließen]({url}?open=appliances)**.\n\nRoom Tiles jederzeit über die Seitenleiste öffnen."
+      "default": "Room Tiles ist für {areas} Räume eingerichtet, mit einer Kachelseite für jeden und einer Startkarte für jede Etage.\n\n**[Room Tiles öffnen]({url})** jederzeit über die Seitenleiste.",
+      "found": "Room Tiles ist für {areas} Räume eingerichtet, mit einer Kachelseite für jeden und einer Startkarte für jede Etage.\n\nRoom Tiles hat passende Geräte gefunden; sie erscheinen, sobald Sie die **[Geräteeinrichtung abschließen]({url}?open=appliances)**.\n\nRoom Tiles jederzeit über die Seitenleiste öffnen."
     }
   },
   "issues": {

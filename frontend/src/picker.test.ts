@@ -56,7 +56,7 @@ describe("area filter", () => {
   });
 
   it("choices: All, the areas with something in them by name, No area - with counts", () => {
-    expect(areaChoices(hass, undefined).map((o) => o.label)).toEqual(["All areas (4)", "Back Porch (1)", "Kitchen (2)", "No area (1)"]);
+    expect(areaChoices(hass, undefined).map((o) => o.label)).toEqual(["All rooms (4)", "Back Porch (1)", "Kitchen (2)", "No room (1)"]);
     // the current choice stays listed even when empty
     expect(areaChoices(hass, undefined, "den").map((o) => o.value)).toEqual([ALL_AREAS, "porch", "den", "kitchen", NO_AREA]);
   });
