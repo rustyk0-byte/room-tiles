@@ -611,6 +611,7 @@ async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
         for area in w.areas:
             if not area.hidden:
                 out |= defaults.place_marker(call.hass, w, area, done)
+                out |= defaults.place_room_markers(w, area, done)
         return tuple(sorted(out)), (redone, added)
 
     result = _edit(call, op)

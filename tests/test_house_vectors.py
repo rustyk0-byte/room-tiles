@@ -55,7 +55,7 @@ from custom_components.room_tiles.services import (
     ORDER_PHOTOS_SCHEMA,
 )
 from custom_components.room_tiles import wording
-from custom_components.room_tiles.defaults import place_area_marker
+from custom_components.room_tiles.defaults import place_area_marker, place_room_markers
 from custom_components.room_tiles.mapgen import FloorInfo, add_area_zone, generate_maps, grid_shape
 from custom_components.room_tiles.model import Map, Zone
 from custom_components.room_tiles.sync import sync_maps
@@ -943,6 +943,50 @@ def place_marker_cases(rng: random.Random) -> list[dict]:
     return cases
 
 
+def room_markers_cases(rng: random.Random) -> list[dict]:
+    """place_room_markers: a room's 5x2 board tiles in a ring on the Rooms layer."""
+    entities = [f"light.l{i}" for i in range(14)] + ["fan.f", "cover.c", "lock.k"]
+    cases = []
+    for k in range(40):
+        areas = _gen_areas(rng, rng.randint(1, 9), [])
+        maps = generate_maps(areas, [])
+        if rng.random() < 0.2:
+            maps.append(Map(id="drawn", name="Drawn", bounds=(0.0, 0.0, 9.0, 9.0), zones=[Zone("z", "Z", [(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)], area=areas[0].id)]))
+            maps.reverse()
+        if rng.random() < 0.2:
+            m = next(m for m in maps if m.generated)
+            m.layers = m.layers[:1]  # (a starter map from before the Rooms layer)
+        if rng.random() < 0.2:
+            m = next(m for m in maps if m.generated)
+            if m.zones:
+                m.zones[0].points = [(10.0, 10.0), (50.5, 10.0), (50.5, 33.3), (10.0, 33.3)]
+        data = RoomTilesData(areas=[Area(id=a.id, name=a.name) for a in areas], maps=maps)
+        area = rng.choice(data.areas + [Area(id="nowhere", name="Nowhere")])
+        board = [
+            Tile() if rng.random() < 0.3 else Tile(kind="switch", entity=rng.choice(entities))
+            for _ in range(LAYOUTS["5x2"])
+        ]
+        area.tiles = {"5x2": board, "6x3": [Tile(kind="switch", entity="light.only_6x3")] + [Tile() for _ in range(17)]}
+        if rng.random() < 0.3:
+            on = next((m for m in maps if m.generated), maps[0])
+            have = next((t.entity for t in board if t is not None and t.entity), "light.l0")
+            layer = "rooms" if any(lay.id == "rooms" for lay in on.layers) else "house"
+            ops.add_marker(data, on.id, have, 1, 1, layer=layer, marker_id="old")
+        only = rng.choice([None, None, {"home"}, {"drawn"}, set()])
+        before = data.as_dict()
+        real = ops.uuid
+        ops.uuid = _Ids()
+        try:
+            sections = place_room_markers(data, area, only)
+        finally:
+            ops.uuid = real
+        cases.append({
+            "maps": before["maps"], "markers": before["markers"], "area": area.as_dict(), "only": None if only is None else sorted(only),
+            "sections": sorted(sections), "after": data.as_dict()["markers"],
+        })
+    return cases
+
+
 # ---- map backups and "Start over" (services.py backup_map, map_backups,
 # restore_map_backup, delete_map_backup, remove_map, regenerate_maps - run
 # as they are, on a stand-in store): steps on a house, each step's outcome
@@ -1194,6 +1238,7 @@ def build_maps() -> dict:
         "add_zone": add_zone_cases(random.Random(20261212)),
         "sync_maps": sync_maps_cases(random.Random(20261213)),
         "place_marker": place_marker_cases(random.Random(20261214)),
+        "room_markers": room_markers_cases(random.Random(20261217)),
         "backups": backup_cases(random.Random(20261215)) + backup_sweep_cases(random.Random(20261216)),
         "grid": [[n, *grid_shape(n)] for n in range(0, 41)] + [[n, *grid_shape(n, 1.0)] for n in range(1, 21)],
     }

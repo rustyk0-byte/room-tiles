@@ -37,7 +37,8 @@ read it live and change it through the same actions.
   shows, so several show at once - e.g. "Main" always, "Rooms" adding detail
   from 3x, "Overview" (group markers) only up to 3x. A marker lives on ONE
   layer, so editing it never needs reconciling across layers. A new map has
-  one layer; the map editor (Map settings) adds (up to 6) / renames /
+  one layer (a starter map two: Main up to 2x, Rooms from 2x with each room's
+  board tiles); the map editor (Map settings) adds (up to 6) / renames /
   deletes them, the Layer Editor sets each one's range (Starts at / Ends at
   - part of its draft, saved with the markers). The Layer Editor changes
   only the edited layer; the other layers showing at that zoom are drawn
@@ -1265,7 +1266,8 @@ show and use what the integration holds; nothing about a house is compiled in.
 - **Make new starter maps** (`room_tiles.regenerate_maps`, admins only, no
   button anywhere): each map with an HA floor, and the starter Home / Other
   maps, gets the drawing a new install gets, in place - a square per area,
-  walls, doorways, a lights marker per room, `generated` again. Each is
+  walls, doorways, a lights marker per room, and a Rooms layer (from 2x)
+  with each room's 5x2 board tiles in a ring, `generated` again. Each is
   backed up first (an automatic backup, "Before new starter maps"; the ids
   returned), so Backups > Restore undoes it - in place, never removed and
   re-added, so a map keeps its backups and the links to it. Name and HA

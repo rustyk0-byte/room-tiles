@@ -13,7 +13,7 @@
 import type { ApplianceProfile, ApplianceUnitProfile, Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
 import { PRESETS } from "./appliance-states";
 import { LAYOUTS, boardItems, boardOrder, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
-import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
+import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, placeRoomMarkers, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
 import { addBackup, dropMapBackups, ofMap, same, snapshot, summary, utcStamp, type HouseSide } from "./map-backups";
 import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, applianceFrom, mapFrom, photoFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
@@ -381,6 +381,8 @@ export function fillShown(house: House, home: HouseHome): Set<string> {
     // its lights marker in its square on a generated map (defaults.py place_marker)
     const lights = home.marker?.(area);
     if (lights) for (const s of placeMarker(house, area, lights, () => newId(home))) sections.add(s);
+    // its board's tiles on a generated map's Rooms layer (defaults.py place_room_markers)
+    for (const s of placeRoomMarkers(house, area, () => newId(home))) sections.add(s);
   }
   return sections;
 }
@@ -1214,6 +1216,7 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     for (const area of house.areas) {
       const lights = area.hidden ? null : home.marker?.(area);
       if (lights) for (const s of placeMarker(house, area, lights, () => newId(home), done)) out.add(s);
+      if (!area.hidden) for (const s of placeRoomMarkers(house, area, () => newId(home), done)) out.add(s);
     }
     for (const mid of redone) addBackup(side, before.get(mid)!);
     return { sections: sorted(out), side: redone.length > 0, answer: { maps: redone.map((mid) => ({ map: mid, backup: before.get(mid)!.id })), new: added } };
@@ -1383,7 +1386,7 @@ function startOverMaps(house: House, areas: AreaInfo[], floors: FloorInfo[], onl
       mine = restTaken ? [] : rest;
       restTaken = true;
     } else continue;
-    const fresh = squareMap(m.id, m.name, mine, m.ha_floor, main);
+    const fresh = squareMap(m.id, m.name, mine, m.ha_floor, (key) => home.word(key));
     if (!mine.length) fresh.bounds = [0, 0, 400, 240];
     house.maps = (house.maps as Json[]).map((x) => (x.id === m.id ? fresh : x));
     targets.push(m.id);

@@ -384,6 +384,11 @@ settings). Nothing left.
 
 ## 6. After the first release
 
+- How-to videos (AI-generated where that works well): editing the tile
+  view, drawing a floor plan, placing markers and making layers, taking room
+  photos and placing markers on them. Short, one task each; linked from
+  Help and the website.
+
 - **Wi-Fi set up on the panel, the round panel:** a knob letter wheel for
   the password (the 7" / 10.1" have the on-screen keyboard) - only if people
   ask; the phone way works there.

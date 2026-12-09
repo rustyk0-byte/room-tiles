@@ -98,14 +98,20 @@ describe("a Google home's house as the home changes", () => {
     expect(syncHouse(doc, h2, [], "en", bag)).toBe(false);
   });
 
-  it("a starter map: one Home map, a square per shown room, a room's one light as its marker", async () => {
+  it("a starter map: one Home map, a square per shown room, a room's one light as its marker, its tiles on Rooms", async () => {
     const { doc } = await newHouse(HOME);
-    expect(doc.maps.map((m: any) => [m.id, m.name, m.generated, m.layers[0].name])).toEqual([["home", "Home", true, "Main"]]);
+    expect(doc.maps.map((m: any) => [m.id, m.name, m.generated, m.layers.map((l: any) => [l.name, l.min_zoom, l.max_zoom])])).toEqual([
+      ["home", "Home", true, [["Main", 1, 2], ["Rooms", 2, null]]],
+    ]);
     expect(doc.maps[0].zones.map((z: any) => z.area)).toEqual(["office"]); // (a hidden room: no square)
-    expect(doc.markers).toMatchObject([{ map: "home", entity: "light.main_light", layer: "house" }]);
-    // two lights in the room: no marker (which would it switch?)
+    const office = doc.areas.find((a: any) => a.id === "office");
+    const board = office.tiles["5x2"].filter((t: any) => t?.entity).map((t: any) => t.entity);
+    expect(doc.markers.filter((m: any) => m.layer === "house")).toMatchObject([{ map: "home", entity: "light.main_light" }]);
+    expect(doc.markers.filter((m: any) => m.layer === "rooms").map((m: any) => m.entity)).toEqual(board);
+    // two lights in the room: no lights marker (which would it switch?) - its tiles still on Rooms
     const two = await newHouse({ ...HOME, devices: [...HOME.devices, { id: "l2", name: "Desk Lamp", roomId: "office", type: "OnOffLight", traits: { onOff: { on: false } } }] });
-    expect(two.doc.markers).toEqual([]);
+    expect(two.doc.markers.filter((m: any) => m.layer === "house")).toEqual([]);
+    expect(two.doc.markers.filter((m: any) => m.layer === "rooms").length).toBeGreaterThan(1);
   });
 
   it("a room added later: hidden (auto add is off) and not filled until it's shown; a removed room goes", async () => {

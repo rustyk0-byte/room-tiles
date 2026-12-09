@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass
 
 from .const import MAX_MAPS
-from .model import Map, Shape, Zone
+from .model import LAYER_HOUSE, LAYER_ROOMS, Layer, Map, Shape, Zone
 from .wording import t
 
 # Map units of a generated map. A square room is CELL x CELL; rooms touch
@@ -161,7 +161,7 @@ def square_map(map_id: str, name: str, areas: list[AreaInfo], ha_floor: str | No
     indoor = [a for a in areas if outdoor_kind(a.name) is None]
     outdoor = [a for a in areas if outdoor_kind(a.name) is not None]
     cols, rows = grid_shape(len(indoor)) if indoor else (0, 0)
-    m = Map(id=map_id, name=name, bounds=(0.0, 0.0, 1.0, 1.0), ha_floor=ha_floor, generated=True)
+    m = Map(id=map_id, name=name, bounds=(0.0, 0.0, 1.0, 1.0), ha_floor=ha_floor, generated=True, layers=generated_layers())
     for i, a in enumerate(indoor):
         _add_room(m, a, MARGIN + (i % cols) * CELL, MARGIN + (i // cols) * CELL)
     height = max(rows, 2)
@@ -175,6 +175,70 @@ def square_map(map_id: str, name: str, areas: list[AreaInfo], ha_floor: str | No
     _fit_bounds(m)
     build_walls(m)
     return m
+
+
+# A starter map's two marker layers: the main one (a lights marker per room)
+# up to ROOMS_ZOOM, then "Rooms" - each room's first board tiles in a ring
+# (room_spots; defaults.py place_room_markers).
+ROOMS_ZOOM = 2.0
+# the most markers a room gets on "Rooms": a 5x2 board's tiles
+ROOM_MARKERS = 10
+# markers sized for a panel's map view at ROOMS_ZOOM (map.ts MARKER_PX; the
+# 1024x600 screen less its top bar) - smaller where a room is too small
+MARKER_PX = 40
+VIEW_W, VIEW_H = 1024, 552
+# (arrange.ts ringLayout: neighbours' centres 1.5 diameters apart)
+RING_GAP = 1.5
+
+
+def generated_layers() -> list[Layer]:
+    """A starter map's layers: main from 1x up to ROOMS_ZOOM, Rooms from it on."""
+    return [
+        Layer(LAYER_HOUSE, t("names.layer_main"), 1.0, ROOMS_ZOOM),
+        Layer(LAYER_ROOMS, t("names.layer_rooms"), ROOMS_ZOOM),
+    ]
+
+
+def ring_fits(k: int) -> int:
+    """How many markers ring k (1, 2, ...) holds: chord 2r sin(pi/m) >= gap."""
+    return max(1, math.floor(math.pi / math.asin(min(1.0, 1 / (2 * k))) + 1e-9))
+
+
+def ring_layout(n: int, cx: float, cy: float, d: float) -> list[tuple[float, float]]:
+    """`n` markers: the first on (cx, cy), the rest in rings around it -
+    ring k k * 1.5d out, as many as fit, evenly spaced from the top; the
+    last ring spaces what's left evenly (d: a marker's diameter)."""
+    out: list[tuple[float, float]] = []
+    if n <= 0:
+        return out
+    out.append((cx, cy))
+    k = 0
+    while len(out) < n:
+        k += 1
+        r = k * RING_GAP * d
+        m = min(ring_fits(k), n - len(out))
+        for i in range(m):
+            a = -math.pi / 2 + (2 * math.pi * i) / m
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def room_spots(m: Map, zone: Zone, n: int) -> list[tuple[float, float]]:
+    """Where `n` markers go in a room's square on the Rooms layer: a ring
+    about its middle, markers the size they show at ROOMS_ZOOM - smaller
+    when the ring wouldn't fit inside the room."""
+    width, height = m.bounds[2] - m.bounds[0], m.bounds[3] - m.bounds[1]
+    d = MARKER_PX / (min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM)
+    xs = [p[0] for p in zone.points]
+    ys = [p[1] for p in zone.points]
+    half = min(max(xs) - min(xs), max(ys) - min(ys)) / 2
+    rings, held = 0, 1
+    while held < n:
+        rings += 1
+        held += ring_fits(rings)
+    d = min(d, half / (RING_GAP * rings + 0.5))
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    return [(round(x, 1), round(y, 1)) for x, y in ring_layout(n, cx, cy, d)]
 
 
 def _add_room(m: Map, a: AreaInfo, x0: float, y0: float) -> None:

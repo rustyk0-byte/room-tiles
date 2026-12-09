@@ -93,7 +93,9 @@ async def test_new_home_boards_and_lights(hass: HomeAssistant) -> None:
     assert hass.states.get("light.room_tiles_cellar_area_lights") is None
 
     # the generated map: the lights marker in the kitchen's square
-    assert [(m.map, m.entity) for m in data.markers] == [(data.maps[0].id, "light.room_tiles_kitchen_area_lights")]
+    assert [(m.map, m.entity) for m in data.markers if m.layer == "house"] == [(data.maps[0].id, "light.room_tiles_kitchen_area_lights")]
+    # the board's tiles on the starter map's Rooms layer
+    assert [m.entity for m in data.markers if m.layer == "rooms"] == [t.entity for t in data.area(kitchen.id).tiles["5x2"] if t.entity]
 
     # filled once: a board the user empties stays empty
     for i in range(10):
@@ -260,7 +262,7 @@ async def test_room_with_its_own_light_group(hass: HomeAssistant) -> None:
     assert hass.states.get("light.room_tiles_kitchen_area_lights").attributes["entity_id"] == ["light.ceiling", "light.pendant"]
     board = [t.entity for t in data.area(kitchen.id).tiles["5x2"]]
     assert board[0] == "light.kitchen_lights" and "light.room_tiles_kitchen_area_lights" not in board
-    assert [m.entity for m in data.markers] == ["light.room_tiles_kitchen_area_lights"]
+    assert [m.entity for m in data.markers if m.layer == "house"] == ["light.room_tiles_kitchen_area_lights"]
 
 
 async def test_appliance_controls_stay_off_default_boards(hass: HomeAssistant) -> None:

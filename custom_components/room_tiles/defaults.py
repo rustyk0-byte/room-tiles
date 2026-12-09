@@ -62,7 +62,7 @@ from .const import (
 )
 from .kinds import infer_kind
 from .light import area_light_id, wanted
-from .model import Area, Photo, PhotoTile, RoomTilesData, Tile
+from .model import LAYER_ROOMS, Area, Photo, PhotoTile, RoomTilesData, Tile
 from .pool import switch_body, switch_keys, switch_name, switch_uid, tile_name
 from .source_device import appliance_source, pool_source, robot_source
 
@@ -573,7 +573,7 @@ def fill_defaults(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
         ctx = ctx or _ctx(hass, data, found)
         return _area_items(hass, data, area, ctx)
 
-    return fill_shown(data, items_of, lambda area: place_marker(hass, data, area))
+    return fill_shown(data, items_of, lambda area: place_marker(hass, data, area) | place_room_markers(data, area))
 
 
 # MIRRORED: frontend/src/core/house.ts fillShown - a change here must be made
@@ -707,6 +707,35 @@ def place_area_marker(
         if lights and lights[0] == eid:
             # its short name: "<Area> Lights" (not "...(Room Tiles)")
             sections.update(ops.catalog_add(data, eid, lights[1], lights[2], short_name=short_lights(area))[0])
+        return sections
+    return set()
+
+
+# MIRRORED: frontend/src/core/mapgen.ts placeRoomMarkers - a change here must
+# be made there too (tests/vectors/house_maps.json checks both).
+def place_room_markers(data: RoomTilesData, area: Area, maps: set[str] | None = None) -> set[str]:
+    """The area's first 5x2 board tiles as markers on the Rooms layer of
+    the generated map with its square (the first that has one, `maps`: only
+    these), in a ring about the room's middle (mapgen.room_spots) - those
+    not on that layer already."""
+    from .mapgen import ROOM_MARKERS, room_spots
+
+    wanted: list[str] = []
+    for tile in area.tiles.get(LAYOUT_5X2) or []:
+        if tile is not None and tile.entity and tile.entity not in wanted:
+            wanted.append(tile.entity)
+    wanted = wanted[:ROOM_MARKERS]
+    for m in data.maps:
+        if not m.generated or (maps is not None and m.id not in maps) or LAYER_ROOMS not in {lay.id for lay in m.layers}:
+            continue
+        zone = next((z for z in m.zones if z.area == area.id and not z.vacuum), None)
+        if zone is None:
+            continue
+        there = {mk.entity for mk in data.markers if mk.map == m.id and mk.layer == LAYER_ROOMS}
+        todo = [e for e in wanted if e not in there]
+        sections: set[str] = set()
+        for eid, (x, y) in zip(todo, room_spots(m, zone, len(todo))):
+            sections.update(ops.add_marker(data, m.id, eid, x, y, layer=LAYER_ROOMS)[0])
         return sections
     return set()
 

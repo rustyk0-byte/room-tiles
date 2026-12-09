@@ -5,6 +5,7 @@
 // outline box. The caller moves the items - and keeps the selection.
 
 import { t } from "./i18n";
+import { ringFits, ringLayout } from "./core/mapgen";
 
 export type ArrangeOp = "left" | "top" | "space-h" | "space-v";
 
@@ -102,37 +103,11 @@ export const pointBox = (x: number, y: number): Box => ({ x0: x, y0: y, x1: x, y
  *  the first selected - only while there's more than one. */
 export const anchorOf = (selected: string[]): string | undefined => (selected.length > 1 ? selected[0] : undefined);
 
-/** Neighbours keep half a marker's diameter between them: centres this
- *  many diameters apart. */
-const RING_GAP = 1.5;
-
-/** How many markers ring k (1, 2, ...) holds: chord 2r sin(pi/m) >= gap. */
-const ringFits = (k: number): number => Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, 1 / (2 * k))) + 1e-9));
+// (the ring itself: core/mapgen.ts - starter maps' Rooms layer places markers the same way)
+export { ringLayout };
 
 /** Most markers one Add places at once: the centre and three full rings (37). */
 export const MAX_ADD = 1 + ringFits(1) + ringFits(2) + ringFits(3);
-
-/** Where Add puts `n` markers at once: the first on (cx, cy), the rest in
- *  rings around it. `d` = a marker's diameter; neighbours keep at least half
- *  a diameter between them (centres 1.5d apart): ring k sits k * 1.5d out
- *  and holds as many as fit (6, 12, 18, 25, ...), evenly spaced from the
- *  top; the last ring spaces what's left evenly. */
-export function ringLayout(n: number, cx: number, cy: number, d: number): [number, number][] {
-  const out: [number, number][] = [];
-  if (n <= 0) return out;
-  out.push([cx, cy]);
-  const gap = RING_GAP * d;
-  for (let k = 1; out.length < n; k++) {
-    const r = k * gap;
-    const fits = ringFits(k);
-    const m = Math.min(fits, n - out.length);
-    for (let i = 0; i < m; i++) {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / m;
-      out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-    }
-  }
-  return out;
-}
 
 /** "Wall", "Wall", "Deck" -> "Wall 1", "Wall 2", "Deck": the "Here:" row's
  *  buttons can be told apart. */

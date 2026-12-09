@@ -165,11 +165,12 @@ function newMap(id: string, name: string, bounds: number[], haFloor: string | nu
 /** A starter map: the rooms edge to edge behind an outer wall (row by row in
  *  the given order, doorways between them), and the outdoor areas beside the
  *  house - open, filled with grass, decking, paving or water. */
-export function squareMap(mapId: string, name: string, areas: AreaInfo[], haFloor: string | null, main: string): Json {
+export function squareMap(mapId: string, name: string, areas: AreaInfo[], haFloor: string | null, word: (key: string) => string): Json {
   const indoor = areas.filter((a) => outdoorKind(a.name) === null);
   const outdoor = areas.filter((a) => outdoorKind(a.name) !== null);
   const [cols, rows] = indoor.length ? gridShape(indoor.length) : [0, 0];
-  const m = newMap(mapId, name, [0, 0, 1, 1], haFloor, main);
+  const m = newMap(mapId, name, [0, 0, 1, 1], haFloor, word("names.layer_main"));
+  m.layers = generatedLayers(word);
   indoor.forEach((a, i) => addRoom(m, a, MARGIN + (i % cols) * CELL, MARGIN + Math.floor(i / cols) * CELL));
   const height = Math.max(rows, 2);
   const ox = MARGIN + cols * CELL + (cols ? OUT_GAP : 0);
@@ -180,6 +181,66 @@ export function squareMap(mapId: string, name: string, areas: AreaInfo[], haFloo
   fitBounds(m);
   buildWalls(m);
   return m;
+}
+
+// A starter map's two marker layers: the main one (a lights marker per room)
+// up to ROOMS_ZOOM, then "Rooms" - each room's first board tiles in a ring
+// (roomSpots; placeRoomMarkers).
+export const ROOMS_ZOOM = 2;
+/** the most markers a room gets on "Rooms": a 5x2 board's tiles */
+export const ROOM_MARKERS = 10;
+// markers sized for a panel's map view at ROOMS_ZOOM (map.ts MARKER_PX; the
+// 1024x600 screen less its top bar) - smaller where a room is too small
+const MARKER_PX = 40;
+const VIEW_W = 1024, VIEW_H = 552;
+/** Neighbours keep half a marker's diameter between them: centres this
+ *  many diameters apart (the editor's Add too - arrange.ts). */
+const RING_GAP = 1.5;
+
+/** A starter map's layers: main from 1x up to ROOMS_ZOOM, Rooms from it on. */
+export function generatedLayers(word: (key: string) => string): Json[] {
+  return [
+    { id: "house", name: word("names.layer_main"), min_zoom: 1, max_zoom: ROOMS_ZOOM },
+    { id: "rooms", name: word("names.layer_rooms"), min_zoom: ROOMS_ZOOM, max_zoom: null },
+  ];
+}
+
+/** How many markers ring k (1, 2, ...) holds: chord 2r sin(pi/m) >= gap. */
+export const ringFits = (k: number): number => Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, 1 / (2 * k))) + 1e-9));
+
+/** Where `n` markers go: the first on (cx, cy), the rest in rings around it.
+ *  `d` = a marker's diameter; neighbours keep at least half a diameter
+ *  between them (centres 1.5d apart): ring k sits k * 1.5d out and holds as
+ *  many as fit (6, 12, 18, 25, ...), evenly spaced from the top; the last
+ *  ring spaces what's left evenly. */
+export function ringLayout(n: number, cx: number, cy: number, d: number): [number, number][] {
+  const out: [number, number][] = [];
+  if (n <= 0) return out;
+  out.push([cx, cy]);
+  for (let k = 1; out.length < n; k++) {
+    const r = k * RING_GAP * d;
+    const m = Math.min(ringFits(k), n - out.length);
+    for (let i = 0; i < m; i++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / m;
+      out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+  }
+  return out;
+}
+
+/** Where `n` markers go in a room's square on the Rooms layer: a ring about
+ *  its middle, markers the size they show at ROOMS_ZOOM - smaller when the
+ *  ring wouldn't fit inside the room. */
+export function roomSpots(m: Json, zone: Json, n: number): [number, number][] {
+  const width = m.bounds[2] - m.bounds[0], height = m.bounds[3] - m.bounds[1];
+  let d = MARKER_PX / (Math.min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM);
+  const xs = zone.points.map((p: Pt) => p[0]), ys = zone.points.map((p: Pt) => p[1]);
+  const half = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  let rings = 0, held = 1;
+  while (held < n) held += ringFits(++rings);
+  d = Math.min(d, half / (RING_GAP * rings + 0.5));
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return ringLayout(n, cx, cy, d).map(([x, y]) => [pyRound1(x), pyRound1(y)]);
 }
 
 function addRoom(m: Json, a: AreaInfo, x0: number, y0: number): void {
@@ -302,15 +363,15 @@ export function generateMaps(areas: AreaInfo[], floors: FloorInfo[], word: (key:
   const main = word("names.layer_main");
   if (!areas.length) return [newMap(HOME_MAP_ID, word("names.map_home"), [0, 0, 400, 240], null, main)];
   const floorIds = new Set(floors.map((f) => f.id));
-  if (!areas.some((a) => a.floor !== null && floorIds.has(a.floor))) return [squareMap(HOME_MAP_ID, word("names.map_home"), areas, null, main)];
+  if (!areas.some((a) => a.floor !== null && floorIds.has(a.floor))) return [squareMap(HOME_MAP_ID, word("names.map_home"), areas, null, word)];
   const ordered = [...floors].sort(floorOrder);
   const withAreas = ordered.filter((f) => areas.some((a) => a.floor === f.id));
   // MAX_MAPS: the floors past it share "Other" (always room for that one)
   const own = withAreas.length <= MAX_MAPS ? withAreas : withAreas.slice(0, MAX_MAPS - 1);
   const ownIds = new Set(own.map((f) => f.id));
-  const maps = own.map((f) => squareMap(f.id, f.name, areas.filter((a) => a.floor === f.id), f.id, main));
+  const maps = own.map((f) => squareMap(f.id, f.name, areas.filter((a) => a.floor === f.id), f.id, word));
   const rest = areas.filter((a) => a.floor === null || !ownIds.has(a.floor));
-  if (rest.length) maps.push(squareMap(OTHER_MAP_ID, word("names.map_other"), rest, null, main));
+  if (rest.length) maps.push(squareMap(OTHER_MAP_ID, word("names.map_other"), rest, null, word));
   return maps;
 }
 
@@ -415,6 +476,38 @@ export function placeMarker(
     const x = (Math.min(...xs) + Math.max(...xs)) / 2;
     const y = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * 0.68;
     house.markers = [...markers, { id: newId(), map: m.id, entity, x: pyRound1(x), y: pyRound1(y), layer: m.layers[0].id, show_name: false }];
+    return ["markers"];
+  }
+  return [];
+}
+
+// MIRRORED: defaults.py place_room_markers - a change here must be made there
+// too (tests/vectors/house_maps.json checks both).
+/** The area's first 5x2 board tiles as markers on the Rooms layer of the
+ *  generated map with its square (the first that has one; `maps`: only
+ *  these), in a ring about the room's middle (roomSpots) - those not on that
+ *  layer already. The changed sections. */
+export function placeRoomMarkers(
+  house: { maps?: unknown[]; markers?: unknown[] },
+  area: Area,
+  newId: () => string,
+  maps?: Set<string>,
+): string[] {
+  const wanted: string[] = [];
+  for (const tile of (area.tiles?.["5x2"] ?? []) as ({ entity?: string | null } | null)[]) {
+    if (tile?.entity && !wanted.includes(tile.entity)) wanted.push(tile.entity);
+  }
+  wanted.splice(ROOM_MARKERS);
+  for (const m of (house.maps ?? []) as Json[]) {
+    if (!m.generated || (maps && !maps.has(m.id)) || !(m.layers as Json[]).some((l) => l.id === "rooms")) continue;
+    const zone = (m.zones as Json[]).find((z) => z.area === area.id && !z.vacuum);
+    if (!zone) continue;
+    const markers = (house.markers ?? []) as Json[];
+    const there = new Set(markers.filter((mk) => mk.map === m.id && mk.layer === "rooms").map((mk) => mk.entity));
+    const todo = wanted.filter((e) => !there.has(e));
+    if (!todo.length) return [];
+    const spots = roomSpots(m, zone, todo.length);
+    house.markers = [...markers, ...todo.map((entity, i) => ({ id: newId(), map: m.id, entity, x: spots[i][0], y: spots[i][1], layer: "rooms", show_name: false }))];
     return ["markers"];
   }
   return [];

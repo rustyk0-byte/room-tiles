@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Area } from "../types";
 import type { Item } from "./boards";
-import { addAreaZone, generateMaps, gridShape, placeMarker, syncMaps, type AreaInfo, type FloorInfo } from "./mapgen";
+import { addAreaZone, generateMaps, gridShape, placeMarker, placeRoomMarkers, syncMaps, type AreaInfo, type FloorInfo } from "./mapgen";
 import type { HouseSide } from "./map-backups";
 import { HouseError, applyEdit, applyQuery, catalogAdd, catalogNew, fillArea, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, type HomeArea, type House, type HouseHome } from "./house";
 
@@ -161,6 +161,14 @@ describe("house rules match the integration", () => {
     const h = house({ maps: c.maps, markers: c.markers });
     let n = 0;
     const sections = placeMarker(h, { id: c.area } as Area, c.entity, () => ID(++n), c.only ? new Set(c.only) : undefined);
+    expect(sections).toEqual(c.sections);
+    expect(h.markers).toEqual(c.after);
+  });
+
+  it.each(MAP_CASES.room_markers.map((c, i) => [i, c]))("a room's board tiles on the Rooms layer %i", (_, c) => {
+    const h = house({ maps: c.maps, markers: c.markers });
+    let n = 0;
+    const sections = placeRoomMarkers(h, c.area as Area, () => ID(++n), c.only ? new Set(c.only) : undefined);
     expect(sections).toEqual(c.sections);
     expect(h.markers).toEqual(c.after);
   });
