@@ -97,10 +97,9 @@ Google Home.**
 | Also needed | The Room Tiles integration in Home Assistant | A home in the Google Home app; Google Play services up to date |
 
 **What a Google home shows:** lights, plugs and switches, fans, blinds and
-shades, locks, thermostats, washers, dryers and dishwashers, and scenes that
-another service shares with Google Home (Home Assistant or Philips Hue, for
-example). One tap turns a scene on. Routines made in the Google Home app
-can't be tiles: Google lets an app run only the routines that app made.
+shades, locks, thermostats, washers, dryers and dishwashers. Google doesn't
+give apps the scenes other services share with Google Home, and lets an app
+run only the routines that app made, so neither can be a tile.
 
 **Android (Go edition)** is a lighter Android, common on low-cost phones and
 tablets with 3 GB of memory or less (store listings may count extra
