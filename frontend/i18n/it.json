@@ -1263,6 +1263,7 @@
     "backup.err_failed": "Non ha funzionato. Riprovare.",
     "backup.other_home": "Questa copia proviene da un'altra casa.",
     "backup.areas_kept": "Solo {n} delle sue {total} stanze esistono in questa casa. Le altre vengono escluse.",
+    "app.which_home": "Quale casa aprire?",
     "app.sync": "Sincronizzazione",
     "app.sync_title": "Dove questo dispositivo conserva la configurazione di questa casa",
     "app.sync_setup_title": "Dove deve conservare Room Tiles i riquadri, le piante e le foto?",

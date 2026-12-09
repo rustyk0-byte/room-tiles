@@ -1268,6 +1268,7 @@
     "backup.err_failed": "That didn't work. Try again.",
     "backup.other_home": "This copy is from a different home.",
     "backup.areas_kept": "Only {n} of its {total} rooms are in this home. The others are left out.",
+    "app.which_home": "Which home do you want to open?",
     "app.sync": "Sync",
     "app.sync_title": "Where this device keeps this home's setup",
     "app.sync_setup_title": "Where should Room Tiles keep your tiles, maps and photos?",

@@ -25,7 +25,8 @@ function fakePlugin(home: GoogleHome = HOME) {
     available: async () => ({ available: true }),
     state: async () => ({ granted: true }),
     setUp: async () => ({ granted: true }),
-    read: async () => structuredClone(home),
+    read: vi.fn(async () => structuredClone(home)),
+    homes: async () => ({ homes: [home.structure] }),
     watch: async () => {},
     stop: async () => {},
     command: vi.fn(async () => {}),
@@ -134,6 +135,19 @@ describe("a Google home's house", () => {
     expect([sync.chosen(), sync.target()]).toEqual([true, "device"]);
     expect(localStorage.getItem("room-tiles:sync:google:s")).toBe("device");
     home.close();
+  });
+
+  it("the account shares several homes: the one picked here is read (only its rooms and devices); signing out forgets it", async () => {
+    localStorage.clear();
+    const { plugin } = fakePlugin(LIGHTS);
+    const source = googleSource(plugin, "static", stores().of);
+    expect(source.chosenHome!()).toBeUndefined();
+    source.chooseHome!("apartment");
+    const home = await source.connect(() => {});
+    expect(plugin.read).toHaveBeenCalledWith({ home: "apartment" });
+    home.close();
+    await source.leave();
+    expect(source.chosenHome!()).toBeUndefined();
   });
 
   it("a file from a newer Room Tiles: kept as is, the dashboard says to update", async () => {

@@ -88,6 +88,11 @@ export interface HomeSource {
   ): Promise<{ close(): void; sharedData?: Host["sharedData"]; sync?: HouseSync }>;
   /** the setup forgotten on this device */
   leave(): Promise<void>;
+  /** the homes it lets Room Tiles open (the user's account may have several) */
+  homes?(): Promise<{ id: string; name: string }[]>;
+  /** the one open on this device (a homes() id; undefined: none picked here yet) */
+  chosenHome?(): string | undefined;
+  chooseHome?(id: string): void;
   /** the dashboard's pictures (in the app: no HA serves them) */
   staticBase: string;
   /** its devices can take this long to answer a tap (Host.holdMs) */
@@ -251,7 +256,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   let other: Awaited<ReturnType<HomeSource["connect"]>> | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
-  type ScreenId = "app-status" | "app-choose" | "app-connect" | "app-addresses" | "app-sync" | "app-root";
+  type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-root";
   let current: ScreenId = "app-status";
   const show = (id: ScreenId) => {
     current = id;
@@ -447,10 +452,41 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       () => chooseHome(),
       { again: t("app.sign_in"), back: t("app.choose_another") },
     );
+  /** Which of the account's homes opens here: the one picked before, the
+   *  only one, else the user picks (false: they went back instead). */
+  let whichBack: (() => void) | undefined;
+  const pickHome = async (source: HomeSource): Promise<boolean> => {
+    const list = await source.homes!().catch(() => null);
+    const chosen = source.chosenHome?.();
+    if (!list?.length || list.some((h) => h.id === chosen)) return true; // (can't tell: the plugin's first)
+    if (list.length === 1) return (source.chooseHome?.(list[0].id), true);
+    return new Promise<boolean>((done) => {
+      which.querySelector(".homes")!.replaceChildren(
+        ...list.map((h) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "home";
+          const icon = document.createElement("ha-icon");
+          icon.setAttribute("icon", "mdi:home-outline");
+          const name = document.createElement("span");
+          name.textContent = h.name;
+          b.append(icon, name);
+          b.onclick = () => (source.chooseHome?.(h.id), (whichBack = undefined), done(true));
+          return b;
+        }),
+      );
+      whichBack = () => ((whichBack = undefined), done(false));
+      show("app-which");
+    });
+  };
+  const which = document.getElementById("app-which")!;
+
   const openHome = async (kind: OtherHome): Promise<void> => {
     const source = platform.homes![kind]!;
     const home = HOMES[kind].name;
     say(t("app.connecting", { home }));
+    if (source.homes && !(await pickHome(source))) return chooseHome();
+    if (current === "app-which") say(t("app.connecting", { home }));
     setHost({
       ownScreen: true,
       saveFile: platform.saveFile,
@@ -631,6 +667,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       return syncSetup && syncDone.disabled ? undefined : show("app-root");
     }
     if (current === "app-connect") return chooseHome();
+    if (current === "app-which") return whichBack?.();
     if (current === "app-status" && !giveUp.hidden) return giveUp.click();
     platform.leave?.();
   });

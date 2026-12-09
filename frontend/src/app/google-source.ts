@@ -25,8 +25,12 @@ export interface GooglePlugin {
   /** state: Google's own answer ("not_granted": never given, or taken back);
    *  an error or a timeout rejects instead */
   state(): Promise<{ granted: boolean; state?: "granted" | "not_granted" | "unavailable" }>;
-  setUp(): Promise<{ granted: boolean; problem?: string }>;
-  read(): Promise<GoogleHome>;
+  /** again: Google's screen even when a home is shared already (to share another - one per pass) */
+  setUp(o?: { again?: boolean }): Promise<{ granted: boolean; problem?: string }>;
+  /** the homes the user shared with the app (grants add up) */
+  homes(): Promise<{ homes: { id: string; name: string }[] }>;
+  /** home: which one (not given or not shared: the first) - only its rooms and devices */
+  read(o?: { home?: string }): Promise<GoogleHome>;
   watch(): Promise<void>;
   stop(): Promise<void>;
   command(o: { device: string; cmd: GoogleCommand }): Promise<void>;
@@ -39,7 +43,7 @@ export interface GooglePlugin {
 function bridgeOf(plugin: GooglePlugin, read: (home: GoogleHome) => Promise<void>): GoogleBridge {
   return {
     async home() {
-      const home = await plugin.read();
+      const home = await plugin.read({ home: chosenHome() });
       await plugin.watch();
       await read(home);
       return home;
@@ -63,6 +67,24 @@ function fahrenheit(): boolean {
 
 /** How often a shared house is looked at for changes made elsewhere (and on coming back to the screen). */
 const SYNC_MS = 60_000;
+
+/** The Google home open on this device (its structure id; the account may share several). */
+const HOME_KEY = "room-tiles:google-home";
+function chosenHome(): string | undefined {
+  try {
+    return localStorage.getItem(HOME_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function chooseHome(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(HOME_KEY, id);
+    else localStorage.removeItem(HOME_KEY);
+  } catch {
+    /* private mode: the first home */
+  }
+}
 
 /** Where this device keeps a home's house (its own setting - each device chooses). */
 const targetKey = (structure: string) => `room-tiles:sync:google:${structure}`;
@@ -123,11 +145,15 @@ export function googleSource(
         // policy) - a copy kept in their own Google Drive stays theirs
         const had = await forget?.().catch(() => true);
         forgetTargets();
+        chooseHome(null);
         if (had) forgetPins(); // (its locks' - kept by entity, so all of them)
       }
       return !!s?.granted;
     },
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
+    homes: () => plugin.homes().then((r) => r.homes),
+    chosenHome,
+    chooseHome,
     async connect(change, reopen) {
       // the home's shape changed: open it again once Google's updates settle (they come in bursts)
       let settle: ReturnType<typeof setTimeout> | undefined;
@@ -272,6 +298,6 @@ export function googleSource(
     },
     // (the permission stays with Google - the user takes it back in their
     // Google account; here the app only forgets it was set up)
-    leave: () => plugin.stop().catch(() => {}),
+    leave: () => (chooseHome(null), plugin.stop().catch(() => {})),
   };
 }

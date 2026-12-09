@@ -19,6 +19,7 @@ import com.google.home.HomeDevice
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
 import com.google.home.Room
+import com.google.home.Structure
 import com.google.home.Trait
 import com.google.home.google.ExtendedOperationalState
 import com.google.home.google.GoogleSceneDevice
@@ -104,7 +105,7 @@ class GoogleHomePlugin : Plugin() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var watching: List<Job> = emptyList()
     private val devices = mutableMapOf<String, HomeDevice>()
-    private var structureId: String? = null
+    private var structure: Structure? = null
     /** what read() handed over: the rooms, and each device with its room and name ("home" when they change) */
     private var roomsSeen: Set<String> = emptySet()
     private var devicesSeen: Set<String> = emptySet()
@@ -151,24 +152,42 @@ class GoogleHomePlugin : Plugin() {
         }
     }
 
-    /** Google's own screens: the account, then the home to share. {granted} */
+    /** Google's own screens: the account, then the home to share. {granted}
+     *  {again: true}: shown even when a home is shared already (to share another). */
     @PluginMethod
     fun setUp(call: PluginCall) {
+        val again = call.getBoolean("again") ?: false
         scope.launch {
             try {
-                val r = home().requestPermissions()
+                val r = home().requestPermissions(forceLaunch = again)
                 call.resolve(JSObject().put("granted", r.status == PermissionsResultStatus.SUCCESS).put("problem", r.errorMessage ?: ""))
             } catch (e: Throwable) { fail(call, e) }
         }
     }
 
-    /** The home: {structure, rooms, devices} (GoogleHome). */
+    /** The homes the user let the app see: {homes: [{id, name}]} (the account may have several). */
     @PluginMethod
-    fun read(call: PluginCall) {
+    fun homes(call: PluginCall) {
         scope.launch {
             try {
-                val structure = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }.first()
-                structureId = structure.id.id
+                val set = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }
+                val list = JSArray()
+                for (s in set) list.put(JSObject().put("id", s.id.id).put("name", s.name))
+                call.resolve(JSObject().put("homes", list))
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** The home: {structure, rooms, devices} (GoogleHome) - {home}: which one (its id; not
+     *  given or not shared any more: the first). Only that home's rooms and devices. */
+    @PluginMethod
+    fun read(call: PluginCall) {
+        val want = call.getString("home")
+        scope.launch {
+            try {
+                val all = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }
+                val structure = all.firstOrNull { it.id.id == want } ?: all.first()
+                this@GoogleHomePlugin.structure = structure
                 val rooms = JSArray()
                 // (the lists' first updates can come before Google has sent the home: wait a little for
                 // non-empty ones - a home really without rooms or devices only waits longer)
@@ -177,7 +196,7 @@ class GoogleHomePlugin : Plugin() {
                 roomsSeen = roomsOf(roomSet)
                 val list = JSArray()
                 devices.clear()
-                val deviceSet = withTimeoutOrNull(10_000) { home().devices().first { it.isNotEmpty() } }.orEmpty()
+                val deviceSet = withTimeoutOrNull(10_000) { structure.devices().first { it.isNotEmpty() } }.orEmpty()
                 for (d in deviceSet) {
                     devices[d.id.id] = d
                     list.put(deviceJson(d, d.types().first()))
@@ -208,14 +227,15 @@ class GoogleHomePlugin : Plugin() {
             // reads it again). The first lists can be Google's cached ones, so this also catches up.
             scope.launch {
                 try {
-                    home().devices().collect { set ->
+                    val structure = structure ?: return@launch
+                    structure.devices().collect { set ->
                         if (devicesOf(set) != devicesSeen) notifyListeners("home", JSObject())
                     }
                 } catch (_: Throwable) {}
             },
             scope.launch {
                 try {
-                    val structure = home().structures().first { it.isNotEmpty() }.firstOrNull { it.id.id == structureId } ?: return@launch
+                    val structure = structure ?: return@launch
                     structure.rooms().collect { set ->
                         if (roomsOf(set) != roomsSeen) notifyListeners("home", JSObject())
                     }

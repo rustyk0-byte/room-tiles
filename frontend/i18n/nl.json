@@ -1262,6 +1262,7 @@
     "backup.err_failed": "Dat is niet gelukt. Probeer het opnieuw.",
     "backup.other_home": "Deze kopie komt uit een ander huis.",
     "backup.areas_kept": "Slechts {n} van de {total} kamers bestaan in dit huis. De andere worden weggelaten.",
+    "app.which_home": "Welk huis wilt u openen?",
     "app.sync": "Synchronisatie",
     "app.sync_title": "Waar dit apparaat de configuratie van dit huis bewaart",
     "app.sync_setup_title": "Waar moet Room Tiles uw tegels, plattegronden en foto's bewaren?",
