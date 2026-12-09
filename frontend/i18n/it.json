@@ -1288,7 +1288,7 @@
     "menu.tips_seen": "Suggerimenti già mostrati",
     "menu.tips_again": "Mostra di nuovo",
     "tips.tiles.switch": "Usare l'interruttore per accendere o spegnere questo dispositivo. Toccare il riquadro per altri comandi.",
-    "tips.tiles.roller": "Scorrere i numeri in su o in giù per impostare un livello, come la luminosità o la temperatura.",
+    "tips.tiles.roller": "Scorrere i numeri in su o in giù per cambiare l'impostazione.",
     "tips.tiles.area": "Toccare il nome della stanza per andare in un'altra stanza.",
     "tips.tiles.lights": "Accendere o spegnere tutte le luci di questa stanza in una volta.",
     "tips.tiles.map": "Vedere la Sua casa su una mappa. Toccare un dispositivo sulla mappa per accenderlo o spegnerlo.",
@@ -1347,6 +1347,11 @@
     "help.photo_buttons.camera.text": "Scattare una foto per quest'area con la fotocamera",
     "photos.take": "Scatta foto",
     "tips.photo.take": "Scattare una foto di questa stanza con la fotocamera.",
-    "tips.markers.insert": "Toccare Inserisci qui, poi scegliere i dispositivi i cui indicatori vanno in questo punto."
+    "tips.markers.insert": "Toccare Inserisci qui, poi scegliere i dispositivi i cui indicatori vanno in questo punto.",
+    "tips.tiles.roller_light": "Scorrere i numeri in su o in giù per impostare la luminosità.",
+    "tips.tiles.roller_fan": "Scorrere i numeri in su o in giù per impostare la velocità del ventilatore.",
+    "tips.tiles.roller_cover": "Scorrere i numeri in su o in giù per aprire o chiudere in parte.",
+    "tips.tiles.roller_lock": "Scorrere per chiudere o aprire a chiave.",
+    "tips.tiles.roller_heat": "Scorrere i numeri in su o in giù per impostare la temperatura."
   }
 }

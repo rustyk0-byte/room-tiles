@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { placeBalloon, resetTipStore, tips, type Tip } from "./tips";
-import { TIP_SCREENS, deep, screenTips } from "./tip-list";
+import { ROLLER_TIPS, TIP_SCREENS, deep, screenTips } from "./tip-list";
 import en from "../i18n/en.json";
 
 const tip = (id: string, el: Element | null = document.body): Tip => ({ id, anchor: () => el });
@@ -65,6 +65,21 @@ describe("tips", () => {
     const screens = TIP_SCREENS;
     for (const s of screens)
       for (const tp of screenTips(s, document.body)) expect(strings[`tips.${tp.id}`], tp.id).toBeTruthy();
+    for (const key of Object.values(ROLLER_TIPS)) expect(strings[`tips.${key}`], key).toBeTruthy();
+  });
+
+  it("the roller tip says what the roller sets on its tile", () => {
+    const tile = (kind: string) => {
+      const el = document.createElement("div");
+      el.className = `tile kind-${kind} on`;
+      const roller = document.createElement("rt-roller");
+      el.append(roller);
+      return roller;
+    };
+    const roller = screenTips("tiles", document.body).find((tp) => tp.id === "tiles.roller")!;
+    expect(roller.text!(tile("dimmable_light"))).toBe("tiles.roller_light");
+    expect(roller.text!(tile("climate"))).toBe("tiles.roller_heat");
+    expect(roller.text!(tile("something_new"))).toBe("tiles.roller");
   });
 
   it("finds anchors inside shadow roots", () => {

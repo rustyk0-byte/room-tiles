@@ -17,6 +17,9 @@ export interface Tip {
   id: string;
   /** what the balloon points at (undefined / null: not on the screen now) */
   anchor: () => Element | null | undefined;
+  /** its words depend on what it points at (a roller on a light: brightness,
+   *  on a thermostat: temperature): "tips.<text(anchor)>" - still one tip */
+  text?: (anchor: Element) => string;
 }
 
 const STORE_OFF = "room-tiles:tips-off";
@@ -322,7 +325,7 @@ export class RtTips extends LitElement {
     const shown = this._shown;
     if (!shown) return nothing;
     return html`<div class="balloon" role="dialog" aria-live="polite" aria-label=${t("tips.title")}>
-      <div class="text">${t(`tips.${shown.tip.id}`)}</div>
+      <div class="text">${t(`tips.${shown.tip.text?.(shown.el) ?? shown.tip.id}`)}</div>
       <div class="buttons">
         <button class="off" @click=${() => this._off()}>${t("tips.off")}</button>
         <button class="ok" @click=${() => this._gotIt()}>${t("tips.got_it")}</button>

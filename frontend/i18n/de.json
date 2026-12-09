@@ -1287,7 +1287,7 @@
     "menu.tips_seen": "Bereits gezeigte Tipps",
     "menu.tips_again": "Erneut zeigen",
     "tips.tiles.switch": "Mit dem Schalter das Gerät ein- oder ausschalten. Für mehr Steuerung auf die Kachel tippen.",
-    "tips.tiles.roller": "Die Zahlen nach oben oder unten rollen, um einen Wert einzustellen, z. B. Helligkeit oder Temperatur.",
+    "tips.tiles.roller": "Die Zahlen nach oben oder unten rollen, um die Einstellung zu ändern.",
     "tips.tiles.area": "Auf den Namen des Raums tippen, um in einen anderen Raum zu wechseln.",
     "tips.tiles.lights": "Alle Lichter in diesem Raum auf einmal ein- oder ausschalten.",
     "tips.tiles.map": "Ihr Zuhause auf einer Karte sehen. Ein Gerät auf der Karte antippen, um es zu schalten.",
@@ -1346,6 +1346,11 @@
     "help.photo_buttons.camera.text": "Ein Foto für diesen Bereich mit der Kamera aufnehmen",
     "photos.take": "Foto aufnehmen",
     "tips.photo.take": "Mit der Kamera ein Foto dieses Raums aufnehmen.",
-    "tips.markers.insert": "Auf Hier einfügen tippen, dann die Geräte wählen, deren Marker an diese Stelle kommen."
+    "tips.markers.insert": "Auf Hier einfügen tippen, dann die Geräte wählen, deren Marker an diese Stelle kommen.",
+    "tips.tiles.roller_light": "Die Zahlen nach oben oder unten rollen, um die Helligkeit einzustellen.",
+    "tips.tiles.roller_fan": "Die Zahlen nach oben oder unten rollen, um die Geschwindigkeit des Ventilators einzustellen.",
+    "tips.tiles.roller_cover": "Die Zahlen nach oben oder unten rollen, um teilweise zu öffnen oder zu schließen.",
+    "tips.tiles.roller_lock": "Rollen, um abzuschließen oder aufzuschließen.",
+    "tips.tiles.roller_heat": "Die Zahlen nach oben oder unten rollen, um die Temperatur einzustellen."
   }
 }

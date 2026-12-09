@@ -1288,7 +1288,7 @@
     "menu.tips_seen": "Consejos ya mostrados",
     "menu.tips_again": "Mostrar de nuevo",
     "tips.tiles.switch": "Use el interruptor para encender o apagar este dispositivo. Toque el mosaico para ver más controles.",
-    "tips.tiles.roller": "Gire los números hacia arriba o hacia abajo para fijar un nivel, como el brillo o la temperatura.",
+    "tips.tiles.roller": "Gire los números hacia arriba o hacia abajo para cambiar el ajuste.",
     "tips.tiles.area": "Toque el nombre de la habitación para ir a otra habitación.",
     "tips.tiles.lights": "Encienda o apague todas las luces de esta habitación a la vez.",
     "tips.tiles.map": "Vea su casa en un mapa. Toque un dispositivo en el mapa para encenderlo o apagarlo.",
@@ -1347,6 +1347,11 @@
     "help.photo_buttons.camera.text": "Hacer una foto para esta zona con la cámara",
     "photos.take": "Hacer foto",
     "tips.photo.take": "Haga una foto de esta habitación con la cámara.",
-    "tips.markers.insert": "Toque Insertar aquí y luego elija los dispositivos cuyos marcadores van en este lugar."
+    "tips.markers.insert": "Toque Insertar aquí y luego elija los dispositivos cuyos marcadores van en este lugar.",
+    "tips.tiles.roller_light": "Gire los números hacia arriba o hacia abajo para fijar el brillo.",
+    "tips.tiles.roller_fan": "Gire los números hacia arriba o hacia abajo para fijar la velocidad del ventilador.",
+    "tips.tiles.roller_cover": "Gire los números hacia arriba o hacia abajo para abrir o cerrar en parte.",
+    "tips.tiles.roller_lock": "Gire para cerrar o abrir con llave.",
+    "tips.tiles.roller_heat": "Gire los números hacia arriba o hacia abajo para fijar la temperatura."
   }
 }

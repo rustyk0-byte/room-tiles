@@ -68,6 +68,24 @@ function firstShown(root: ParentNode | null | undefined, sel: string): Element |
   return null;
 }
 
+/** The roller tip's words for the tile it points at (rules.ts rollerSpec:
+ *  which kinds have a roller) - "temperature" on a light would read as its
+ *  color temperature. */
+export const ROLLER_TIPS: Record<string, string> = {
+  dimmable_light: "tiles.roller_light",
+  color_light: "tiles.roller_light",
+  fan: "tiles.roller_fan",
+  cover: "tiles.roller_cover",
+  lock: "tiles.roller_lock",
+  climate: "tiles.roller_heat",
+  water: "tiles.roller_heat",
+};
+
+function rollerText(el: Element): string {
+  const kind = [...(el.closest(".tile")?.classList ?? [])].find((c) => c.startsWith("kind-"))?.slice(5);
+  return ROLLER_TIPS[kind ?? ""] ?? "tiles.roller";
+}
+
 /** a Settings menu row, by its icon */
 const menuRow = (root: ParentNode, icon: string) => () =>
   deep(root, `.menu .nav ha-icon[icon="${icon}"]`)?.closest(".nav") ?? null;
@@ -86,7 +104,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
     case "tiles":
       return [
         { id: "tiles.switch", anchor: () => firstShown(root, ".grid .tile .sw") },
-        { id: "tiles.roller", anchor: () => firstShown(root, ".grid .tile .roller") },
+        { id: "tiles.roller", anchor: () => firstShown(root, ".grid .tile .roller"), text: rollerText },
         { id: "tiles.color", anchor: () => firstShown(root, ".grid .tile .swatch") },
         { id: "tiles.vacuum", anchor: () => firstShown(root, ".grid .tile.kind-vacuum.queue") },
         { id: "tiles.area", anchor: at(".toolbar .area-name") },

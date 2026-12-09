@@ -1293,7 +1293,7 @@
     "menu.tips_seen": "Tips already shown",
     "menu.tips_again": "Show again",
     "tips.tiles.switch": "Flip the switch to turn this device on or off. Tap the tile for more controls.",
-    "tips.tiles.roller": "Roll the numbers up or down to set a level, like brightness or temperature.",
+    "tips.tiles.roller": "Roll the numbers up or down to change the setting.",
     "tips.tiles.area": "Tap the room's name to go to another room.",
     "tips.tiles.lights": "Turn all the lights in this room on or off at once.",
     "tips.tiles.map": "See your home on a map. Tap a device on the map to switch it.",
@@ -1352,6 +1352,11 @@
     "help.photo_buttons.camera.text": "Take a photo for this area with the camera",
     "photos.take": "Take photo",
     "tips.photo.take": "Take a photo of this room with the camera.",
-    "tips.markers.insert": "Tap Insert here, then pick the devices whose markers go on this spot."
+    "tips.markers.insert": "Tap Insert here, then pick the devices whose markers go on this spot.",
+    "tips.tiles.roller_light": "Roll the numbers up or down to set the brightness.",
+    "tips.tiles.roller_fan": "Roll the numbers up or down to set the fan's speed.",
+    "tips.tiles.roller_cover": "Roll the numbers up or down to open or close part of the way.",
+    "tips.tiles.roller_lock": "Roll to lock or unlock.",
+    "tips.tiles.roller_heat": "Roll the numbers up or down to set the temperature."
   }
 }

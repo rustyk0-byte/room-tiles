@@ -1287,7 +1287,7 @@
     "menu.tips_seen": "Dicas já mostradas",
     "menu.tips_again": "Mostrar de novo",
     "tips.tiles.switch": "Use o interruptor para ligar ou desligar este dispositivo. Toque no bloco para mais controles.",
-    "tips.tiles.roller": "Role os números para cima ou para baixo para definir um nível, como o brilho ou a temperatura.",
+    "tips.tiles.roller": "Role os números para cima ou para baixo para mudar a configuração.",
     "tips.tiles.area": "Toque no nome do cômodo para ir para outro cômodo.",
     "tips.tiles.lights": "Ligue ou desligue todas as luzes deste cômodo de uma vez.",
     "tips.tiles.map": "Veja sua casa em um mapa. Toque em um dispositivo no mapa para ligá-lo ou desligá-lo.",
@@ -1346,6 +1346,11 @@
     "help.photo_buttons.camera.text": "Tirar uma foto para esta área com a câmera",
     "photos.take": "Tirar foto",
     "tips.photo.take": "Tire uma foto deste cômodo com a câmera.",
-    "tips.markers.insert": "Toque em Inserir aqui e depois escolha os dispositivos cujos marcadores vão neste local."
+    "tips.markers.insert": "Toque em Inserir aqui e depois escolha os dispositivos cujos marcadores vão neste local.",
+    "tips.tiles.roller_light": "Role os números para cima ou para baixo para definir o brilho.",
+    "tips.tiles.roller_fan": "Role os números para cima ou para baixo para definir a velocidade do ventilador.",
+    "tips.tiles.roller_cover": "Role os números para cima ou para baixo para abrir ou fechar em parte.",
+    "tips.tiles.roller_lock": "Role para trancar ou destrancar.",
+    "tips.tiles.roller_heat": "Role os números para cima ou para baixo para definir a temperatura."
   }
 }

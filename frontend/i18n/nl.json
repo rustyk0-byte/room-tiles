@@ -1287,7 +1287,7 @@
     "menu.tips_seen": "Al getoonde tips",
     "menu.tips_again": "Opnieuw tonen",
     "tips.tiles.switch": "Zet dit apparaat aan of uit met de schakelaar. Tik op de tegel voor meer bediening.",
-    "tips.tiles.roller": "Rol de getallen omhoog of omlaag om een niveau in te stellen, zoals helderheid of temperatuur.",
+    "tips.tiles.roller": "Rol de getallen omhoog of omlaag om de instelling te wijzigen.",
     "tips.tiles.area": "Tik op de naam van de kamer om naar een andere kamer te gaan.",
     "tips.tiles.lights": "Zet alle lampen in deze kamer in één keer aan of uit.",
     "tips.tiles.map": "Bekijk uw huis op een kaart. Tik op een apparaat op de kaart om het aan of uit te zetten.",
@@ -1346,6 +1346,11 @@
     "help.photo_buttons.camera.text": "Een foto voor deze ruimte maken met de camera",
     "photos.take": "Foto maken",
     "tips.photo.take": "Maak met de camera een foto van deze kamer.",
-    "tips.markers.insert": "Tik op Hier invoegen en kies dan de apparaten waarvan de markeringen op deze plek komen."
+    "tips.markers.insert": "Tik op Hier invoegen en kies dan de apparaten waarvan de markeringen op deze plek komen.",
+    "tips.tiles.roller_light": "Rol de getallen omhoog of omlaag om de helderheid in te stellen.",
+    "tips.tiles.roller_fan": "Rol de getallen omhoog of omlaag om de snelheid van de ventilator in te stellen.",
+    "tips.tiles.roller_cover": "Rol de getallen omhoog of omlaag om gedeeltelijk te openen of te sluiten.",
+    "tips.tiles.roller_lock": "Rol om te vergrendelen of te ontgrendelen.",
+    "tips.tiles.roller_heat": "Rol de getallen omhoog of omlaag om de temperatuur in te stellen."
   }
 }

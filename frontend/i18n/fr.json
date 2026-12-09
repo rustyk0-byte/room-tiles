@@ -1290,7 +1290,7 @@
     "menu.tips_seen": "Astuces déjà affichées",
     "menu.tips_again": "Afficher à nouveau",
     "tips.tiles.switch": "Utilisez l'interrupteur pour allumer ou éteindre cet appareil. Appuyez sur la tuile pour plus de commandes.",
-    "tips.tiles.roller": "Faites défiler les chiffres vers le haut ou le bas pour régler un niveau, comme la luminosité ou la température.",
+    "tips.tiles.roller": "Faites défiler les chiffres vers le haut ou le bas pour changer le réglage.",
     "tips.tiles.area": "Appuyez sur le nom de la pièce pour aller dans une autre pièce.",
     "tips.tiles.lights": "Allumez ou éteignez toutes les lumières de cette pièce en une fois.",
     "tips.tiles.map": "Voyez votre maison sur une carte. Appuyez sur un appareil sur la carte pour l'allumer ou l'éteindre.",
@@ -1349,6 +1349,11 @@
     "help.photo_buttons.camera.text": "Prendre une photo pour cette zone avec l'appareil photo",
     "photos.take": "Prendre une photo",
     "tips.photo.take": "Prenez une photo de cette pièce avec l'appareil photo.",
-    "tips.markers.insert": "Appuyez sur Insérer ici, puis choisissez les appareils dont les repères vont à cet endroit."
+    "tips.markers.insert": "Appuyez sur Insérer ici, puis choisissez les appareils dont les repères vont à cet endroit.",
+    "tips.tiles.roller_light": "Faites défiler les chiffres vers le haut ou le bas pour régler la luminosité.",
+    "tips.tiles.roller_fan": "Faites défiler les chiffres vers le haut ou le bas pour régler la vitesse du ventilateur.",
+    "tips.tiles.roller_cover": "Faites défiler les chiffres vers le haut ou le bas pour ouvrir ou fermer en partie.",
+    "tips.tiles.roller_lock": "Faites défiler pour verrouiller ou déverrouiller.",
+    "tips.tiles.roller_heat": "Faites défiler les chiffres vers le haut ou le bas pour régler la température."
   }
 }
