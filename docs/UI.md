@@ -126,6 +126,14 @@ system; Option on a Mac means "duplicate" elsewhere).
   Save is disabled until something changed. **X in an editor leaves the
   editor, not the screen it was opened from**: the map editor's and marker
   editing's X both go back to the map view; X there closes the map.
+- **Tips** (`tips.ts`, the list in `tip-list.ts`): a balloon points at one
+  button or tile at a time, the first time its screen opens - once per
+  device, Settings › Tips turns them off or shows them again. A tip says what
+  the thing does in one or two short sentences (all languages, "tips.<id>").
+  The balloon never blocks the screen (no scrim) and waits while its target
+  is covered by a dialog or a menu; tapping the target also counts as seen.
+  A new button or gesture that isn't obvious gets a tip in its screen's list.
+  Panels don't show tips.
 - **Style modules that share the panel's shadow root use prefixed class
   names** (`appl-...` in appliance.ts): the panel's `.sheet` (map editor's
   bottom sheet) once restyled the washer animation's `.sheet` image - dark

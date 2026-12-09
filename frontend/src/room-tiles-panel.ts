@@ -59,6 +59,8 @@ import type { Camera, MapData, MapLayer, MapZone, RtMap } from "./map";
 import "./map-help";
 import "./unsaved";
 import "./plan-editor";
+import { offerTips, dropTips, tips } from "./tips";
+import { screenTips, type TipScreen } from "./tip-list";
 import { MarkerEditor, type EditSession } from "./marker-edit";
 import { TapGuard, keyIntent } from "./input";
 import {
@@ -627,6 +629,8 @@ export class RoomTilesPanel extends LitElement {
     window.removeEventListener("location-changed", this._openFromUrl);
     window.removeEventListener("popstate", this._openFromUrl);
     this._unsubscribe();
+    if (this._tipsAt) dropTips(`panel:${this._tipsAt}`);
+    this._tipsAt = undefined;
   }
 
   protected willUpdate(changed: PropertyValues): void {
@@ -664,9 +668,33 @@ export class RoomTilesPanel extends LitElement {
       // the area you're in, in view (a long list scrolls)
       this.renderRoot.querySelector(".picker .pick.selected")?.scrollIntoView({ block: "nearest" });
     this._fitNav(); // (no map screen: nothing to measure)
+    this._offerTips();
     if (changed.has("_motion") || changed.has("_reduced")) {
       this.setAttribute("data-motion", this._motionOn ? "on" : "off");
     }
+  }
+
+  /** The screen on top, for its tips (tips.ts). A dialog over it, or a
+   *  screen with no tips: none offered (the balloon also never points at
+   *  anything covered). */
+  private _tipScreen(): TipScreen | undefined {
+    if (!this._doc || !this._current) return undefined;
+    if (this._menu) return "menu";
+    if (this._editSlot !== undefined) return "tile-editor";
+    if (this._dialog || this._picker || this._help || this._popup || this._colorFor || this._areaLightsFor) return undefined;
+    if (this._mapOpen) return this._planEdit || this._mapEdit || this._vacQueue ? undefined : "map";
+    if (this._photoArea) return undefined;
+    return this._editing ? "edit" : "tiles";
+  }
+
+  private _tipsAt?: TipScreen;
+
+  private _offerTips(): void {
+    const screen = this._tipScreen();
+    if (screen === this._tipsAt) return;
+    if (this._tipsAt) dropTips(`panel:${this._tipsAt}`);
+    this._tipsAt = screen;
+    if (screen) offerTips(`panel:${screen}`, screenTips(screen, this.renderRoot));
   }
 
   // ---- data feed --------------------------------------------------------------
@@ -2774,6 +2802,7 @@ export class RoomTilesPanel extends LitElement {
           : // like the panels: more tiles (5x2 <-> 6x3, lit on 6x3), then the map
             html`<button
                 class="layout head-btn ${this._layout === "6x3" ? "on" : ""} ${hasArt(this.theme, "bar_grid") ? "art" : ""}"
+                data-tip="grid"
                 title=${this._layout === "6x3" ? t("panel.fewer_tiles") : t("panel.more_tiles")}
                 @click=${() => this._setLayout(this._layout === "6x3" ? "5x2" : "6x3")}
               >
@@ -2781,14 +2810,14 @@ export class RoomTilesPanel extends LitElement {
                   ? html`<img class="bar-art" alt="" src=${this._art("bar_grid")} />`
                   : html`<ha-icon icon="mdi:grid"></ha-icon>`}
               </button>
-              <button class="layout head-btn" title=${t("help.title.view")} @click=${() => this._openMap("tile")}>
+              <button class="layout head-btn" data-tip="map" title=${t("help.title.view")} @click=${() => this._openMap("tile")}>
                 ${hasArt(this.theme, "bar_map")
                   ? html`<img class="bar-art" alt="" src=${this._art("bar_map")} />`
                   : html`<ha-icon icon="mdi:floor-plan"></ha-icon>`}
               </button>
               ${areaPhotos(this._doc, area.id).length
                 ? // the area's room photos
-                  html`<button class="layout head-btn" title=${t("photos.view")} @click=${() => this._openPhotoView()}>
+                  html`<button class="layout head-btn" data-tip="photos" title=${t("photos.view")} @click=${() => this._openPhotoView()}>
                     ${hasArt(this.theme, "bar_photos")
                       ? html`<img class="bar-art" alt="" src=${this._art("bar_photos")} />`
                       : html`<ha-icon icon="mdi:image-multiple-outline"></ha-icon>`}
@@ -2799,7 +2828,7 @@ export class RoomTilesPanel extends LitElement {
               <div class="bar-clock"><span>${this._clockText()}</span></div>`}
         <div class="tools">
           ${this._editing
-            ? html`<button class="layout" title=${t("panel.auto")} @click=${() => (this._autoAsk = "pick")}>
+            ? html`<button class="layout" data-tip="auto" title=${t("panel.auto")} @click=${() => (this._autoAsk = "pick")}>
                   <ha-icon icon="mdi:auto-fix"></ha-icon>
                 </button>
                 <button class="done" title=${t("panel.done_editing")} @click=${() => this._toggleEditing()}>
@@ -2817,7 +2846,7 @@ export class RoomTilesPanel extends LitElement {
                   : html`<ha-icon icon=${lightsOn ? "mdi:lightbulb-group" : "mdi:lightbulb-group-outline"}></ha-icon>`}
               </button>`
             : nothing}
-          <button class="layout" title=${t("help.dialog")} @click=${() => (this._help = this._editing ? "tile-edit" : "tiles")}>
+          <button class="layout" data-tip="help" title=${t("help.dialog")} @click=${() => (this._help = this._editing ? "tile-edit" : "tiles")}>
             ${this._helpIcon()}
           </button>
           ${this._settingsButton()}
@@ -2945,6 +2974,7 @@ export class RoomTilesPanel extends LitElement {
             : nothing}
         </div>
       </div>
+      <rt-tips></rt-tips>
     `;
   }
 
@@ -3104,6 +3134,16 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
+        <div class="setting">
+          <span class="label">${t("menu.tips")}</span>
+          ${toggle(tips().on, (on) => ((tips().on = on), this.requestUpdate()), t("menu.tips"), this.theme)}
+        </div>
+        ${tips().on && tips().anySeen
+          ? html`<div class="setting">
+              <span class="label">${t("menu.tips_seen")}</span>
+              <button class="pill" @click=${() => (tips().reset(), this.requestUpdate())}>${t("menu.tips_again")}</button>
+            </div>`
+          : nothing}
         ${hasSavedPins()
           ? html`<div class="setting">
               <span class="label">${t("lock.saved_pins")}</span>

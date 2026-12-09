@@ -208,6 +208,9 @@ map and room photos. Some things live in only one place:
 - Animations, full screen, and **Turn the tiles in portrait** - on a phone
   held upright, a room's tiles in two or three columns, scrolling down (on
   unless you switch it off; each browser's own)
+- **Tips** - short notes that point at buttons the first time a screen
+  opens (on unless you switch them off; Settings can show them again; each
+  browser's own)
 
 **Only on a panel** (each panel's own):
 - Screen brightness, Go idle after, When idle and the 24-hour clock

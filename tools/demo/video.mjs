@@ -48,6 +48,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: "dark" });
 await ctx.addInitScript(() => {
   localStorage.setItem("room-tiles:theme", "dark");
+  localStorage.setItem("room-tiles:tips-off", "1"); // (no tip balloons in the video)
   localStorage.setItem("room-tiles:layouts", JSON.stringify({ living_room: "5x2" }));
 });
 await ctx.addInitScript(OVERLAY);

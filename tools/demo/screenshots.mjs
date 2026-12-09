@@ -34,6 +34,7 @@ async function open({ area = "living_room", theme = "dark", viewport = DESKTOP, 
     ([a, th, lay]) => {
       localStorage.setItem("room-tiles:theme", th);
       localStorage.setItem("room-tiles:layouts", JSON.stringify({ [a]: lay }));
+      localStorage.setItem("room-tiles:tips-off", "1"); // (no tip balloons in the shots)
     },
     [area, theme, layout],
   );

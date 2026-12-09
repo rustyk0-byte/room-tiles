@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { placeBalloon, resetTipStore, tips, type Tip } from "./tips";
+import { deep, screenTips, type TipScreen } from "./tip-list";
+import en from "../i18n/en.json";
+
+const tip = (id: string, el: Element | null = document.body): Tip => ({ id, anchor: () => el });
+const all = () => true;
+
+describe("tips", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetTipStore();
+  });
+  afterEach(() => resetTipStore());
+
+  it("shows the top screen's tips first, each once on this device", () => {
+    tips().offer("tiles", [tip("tiles.a"), tip("tiles.b")]);
+    tips().offer("menu", [tip("menu.a")]);
+    expect(tips().next(all)?.tip.id).toBe("menu.a");
+    tips().markSeen("menu.a");
+    expect(tips().next(all)?.tip.id).toBe("tiles.a");
+    tips().markSeen("tiles.a");
+    // remembered: a new start (the same device) skips the seen ones
+    resetTipStore();
+    tips().offer("tiles", [tip("tiles.a"), tip("tiles.b")]);
+    expect(tips().next(all)?.tip.id).toBe("tiles.b");
+  });
+
+  it("skips a tip whose anchor isn't on the screen - without using it up", () => {
+    tips().offer("tiles", [tip("tiles.lights", null), tip("tiles.map")]);
+    expect(tips().next(all)?.tip.id).toBe("tiles.map");
+    expect(tips().seen("tiles.lights")).toBe(false);
+    // covered (a dialog over it): not shown either
+    expect(tips().next(() => false)).toBeUndefined();
+  });
+
+  it("a closed screen's tips go with it", () => {
+    tips().offer("tiles", [tip("tiles.a")]);
+    tips().offer("menu", [tip("menu.a")]);
+    tips().drop("menu");
+    expect(tips().next(all)?.tip.id).toBe("tiles.a");
+  });
+
+  it("off: none; show again: all of them, on", () => {
+    tips().offer("tiles", [tip("tiles.a")]);
+    tips().on = false;
+    expect(tips().next(all)).toBeUndefined();
+    resetTipStore();
+    expect(tips().on).toBe(false); // remembered
+    tips().markSeen("tiles.a");
+    tips().reset();
+    expect(tips().on).toBe(true);
+    expect(tips().anySeen).toBe(false);
+    tips().offer("tiles", [tip("tiles.a")]);
+    expect(tips().next(all)?.tip.id).toBe("tiles.a");
+  });
+
+  it("a broken saved list starts over", () => {
+    localStorage.setItem("room-tiles:tips-seen", "{oops");
+    expect(tips().anySeen).toBe(false);
+  });
+
+  it("every tip has its words", () => {
+    const strings = (en as { strings: Record<string, string> }).strings;
+    const screens: TipScreen[] = ["tiles", "edit", "menu", "tile-editor", "map"];
+    for (const s of screens)
+      for (const tp of screenTips(s, document.body)) expect(strings[`tips.${tp.id}`], tp.id).toBeTruthy();
+  });
+
+  it("finds anchors inside shadow roots", () => {
+    const host = document.createElement("div");
+    const outer = host.attachShadow({ mode: "open" });
+    const map = document.createElement("rt-map-x");
+    outer.append(map);
+    const inner = map.attachShadow({ mode: "open" });
+    const zoom = document.createElement("div");
+    zoom.className = "zoomwrap";
+    inner.append(zoom);
+    expect(deep(outer, "rt-map-x", ".zoomwrap")).toBe(zoom);
+    expect(deep(outer, "rt-map-x", ".nope")).toBeNull();
+  });
+});
+
+describe("where the balloon goes", () => {
+  const a = { left: 100, top: 10, width: 40, height: 40 };
+
+  it("under its anchor when there's room, the arrow at the anchor", () => {
+    const p = placeBalloon(a, 300, 120, 1280, 800);
+    expect(p.below).toBe(true);
+    expect(p.top).toBe(62);
+    expect(p.left + p.arrow).toBe(120);
+  });
+
+  it("above an anchor near the bottom", () => {
+    const p = placeBalloon({ ...a, top: 740 }, 300, 120, 1280, 800);
+    expect(p.below).toBe(false);
+    expect(p.top).toBe(740 - 12 - 120);
+  });
+
+  it("inside the window at the edges", () => {
+    const p = placeBalloon({ left: 1250, top: 10, width: 30, height: 30 }, 300, 120, 1280, 800);
+    expect(p.left).toBe(1280 - 8 - 300);
+    expect(p.arrow).toBeLessThanOrEqual(300 - 16);
+  });
+});
