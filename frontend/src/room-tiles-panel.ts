@@ -166,6 +166,12 @@ const TOOLBAR_H = 64;
 const STACK_BELOW = 560; // px wide
 const STACKED_H = TOOLBAR_H + 52;
 
+/** A touch screen (a phone, a tablet): it has a camera to take a room's
+ *  photo with (a computer's mouse-first screen: Add photo only). */
+function hasCamera(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(any-pointer: coarse)").matches;
+}
+
 function load(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -679,11 +685,18 @@ export class RoomTilesPanel extends LitElement {
    *  anything covered). */
   private _tipScreen(): TipScreen | undefined {
     if (!this._doc || !this._current) return undefined;
+    // (the one on top first: menus and dialogs over the screens)
     if (this._menu) return "menu";
+    if (this._colorFor) return "color";
+    if (this._popup) return "popup";
     if (this._editSlot !== undefined) return "tile-editor";
-    if (this._dialog || this._picker || this._help || this._popup || this._colorFor || this._areaLightsFor) return undefined;
-    if (this._mapOpen) return this._planEdit || this._mapEdit || this._vacQueue ? undefined : "map";
-    if (this._photoArea) return undefined;
+    if (this._dialog === "areas") return this._areaLightsFor ? undefined : "areas";
+    if (this._dialog === "short-names") return "short-names";
+    if (this._dialog || this._help || this._mapHelp || this._areaLightsFor) return undefined;
+    if (this._picker) return "picker";
+    if (this._photoArea) return this._photoMode === "view" ? "photo" : "photo-edit";
+    if (this._planEdit) return "plan";
+    if (this._mapOpen) return this._vacQueue ? "queue" : this._mapEdit ? "layers" : "map";
     return this._editing ? "edit" : "tiles";
   }
 
@@ -1579,16 +1592,27 @@ export class RoomTilesPanel extends LitElement {
     const me = this._me;
     const a = this._doc?.areas.find((x) => x.id === area);
     const admin = !!this.hass?.user?.is_admin; // (the picture goes to the house's data: shared().addPhoto)
-    const addLabel = (cls: string) =>
-      photosFull(this._doc)
-        ? // (as many as there can be: a note says so - before a picture is chosen)
-          html`<button class="${cls}" title=${t("photos.add")} @click=${() => (this._photosFull = true)}>
-            <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
-          </button>`
-        : html`<label class="${cls}" title=${t("photos.add")}>
-            <ha-icon icon="mdi:camera-plus"></ha-icon>${cls.includes("pill") ? t("photos.add") : nothing}
-            <input type="file" accept="image/jpeg,image/png,image/webp" @change=${(e: Event) => this._choosePhoto(e)} />
-          </label>`;
+    // Add photo: a picture from the device; Take photo (touch screens - a
+    // phone's or tablet's camera): the camera opens at once
+    const addLabel = (cls: string) => {
+      const pill = cls.includes("pill");
+      const one = (take: boolean) => {
+        const label = take ? t("photos.take") : t("photos.add");
+        const icon = take ? "mdi:camera" : "mdi:image-plus";
+        return photosFull(this._doc)
+          ? // (as many as there can be: a note says so - before a picture is chosen)
+            html`<button class="${cls}" data-tip=${take ? "take-photo" : "add-photo"} title=${label} @click=${() => (this._photosFull = true)}>
+              <ha-icon icon=${icon}></ha-icon>${pill ? label : nothing}
+            </button>`
+          : html`<label class="${cls}" data-tip=${take ? "take-photo" : "add-photo"} title=${label}>
+              <ha-icon icon=${icon}></ha-icon>${pill ? label : nothing}
+              ${take
+                ? html`<input type="file" accept="image/*" capture="environment" @change=${(e: Event) => this._choosePhoto(e)} />`
+                : html`<input type="file" accept="image/jpeg,image/png,image/webp" @change=${(e: Event) => this._choosePhoto(e)} />`}
+            </label>`;
+      };
+      return html`${one(false)}${hasCamera() ? one(true) : nothing}`;
+    };
     return html`
       <div class="mapscreen">
         <div class="toolbar">
@@ -1611,7 +1635,7 @@ export class RoomTilesPanel extends LitElement {
         ${photo && ed
           ? me.renderBar(
               { kind: "photo", photo },
-              html`<button class="pill" @click=${() => (this._photoSettings = true)}>
+              html`<button class="pill" data-tip="photo-settings" @click=${() => (this._photoSettings = true)}>
                 <ha-icon icon="mdi:image-edit-outline"></ha-icon>${t("photos.settings")}
               </button>`,
             )
@@ -1642,7 +1666,7 @@ export class RoomTilesPanel extends LitElement {
           : html`<div class="photo-empty">
               <ha-icon icon="mdi:image-off-outline"></ha-icon>
               <div>${t("photos.none_in", { area: a?.name ?? area })}</div>
-              ${admin ? addLabel("pill primary add-photo") : nothing}
+              ${admin ? html`<div class="photo-adds">${addLabel("pill primary add-photo")}</div>` : nothing}
             </div>`}
         ${ed ? me.renderSheet() : nothing}
         ${me.renderPicker()}
@@ -4208,6 +4232,12 @@ export class RoomTilesPanel extends LitElement {
     }
     .photo-empty .pill {
       --mdc-icon-size: 20px;
+    }
+    .photo-adds {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
     }
     /* a photo: shown in the panels' shape (photos.ts PHOTO_ASPECT) - bars
        around it in a window of another shape; a phone upright: the whole

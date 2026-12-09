@@ -774,6 +774,7 @@ export class MarkerEditor implements ReactiveController {
           ${MARKER_TOOLS.map(
             (tool) => html`<button
               class="mode ${this._tool === tool.id ? "on" : ""}"
+              data-tip=${`tool-${tool.id}`}
               title=${t(`layers.tool_${tool.id}`)}
               aria-pressed=${this._tool === tool.id}
               @click=${() => (this.tool = tool.id)}
@@ -796,7 +797,7 @@ export class MarkerEditor implements ReactiveController {
         })}
         <span class="grow"></span>
         <button class="pill" @click=${() => this.deps.cancel()}>${t("common.cancel")}</button>
-        <button class="pill primary" ?disabled=${!ed.undo.length || this._saving} @click=${() => this.save(true)}>${t("common.save_changes")}</button>
+        <button class="pill primary" data-tip="save" ?disabled=${!ed.undo.length || this._saving} @click=${() => this.save(true)}>${t("common.save_changes")}</button>
       </div>
       ${this._renderContext(view, ed)}
       ${this._touchNote

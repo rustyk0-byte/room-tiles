@@ -1,11 +1,47 @@
 import type { Tip } from "./tips";
 
 /** The dashboard's tips, screen by screen (tips.ts shows them). Each tip's
- *  text is the i18n string "tips.<id>"; the balloon points at the anchor, in
- *  the order listed here. A tip whose anchor isn't on the screen (no area
- *  lights, no photos, a single map) waits for a screen that has one. */
+ *  text is the i18n string "tips.<id>"; the balloon points at the anchor.
+ *  Each screen's list is in order of importance: what everyone needs first
+ *  (switching a device, finding a room), then customizing, then the rest. A
+ *  tip whose anchor isn't on the screen (no area lights, no photos, a single
+ *  map) waits for a screen that has one. A tip used on several screens (the
+ *  marker editing tools, Save changes) has one id: seen once, seen. */
 
-export type TipScreen = "tiles" | "edit" | "menu" | "tile-editor" | "map";
+export type TipScreen =
+  | "tiles"
+  | "edit"
+  | "menu"
+  | "tile-editor"
+  | "picker"
+  | "map"
+  | "popup"
+  | "color"
+  | "queue"
+  | "photo"
+  | "photo-edit"
+  | "layers"
+  | "plan"
+  | "areas"
+  | "short-names";
+
+export const TIP_SCREENS: TipScreen[] = [
+  "tiles",
+  "edit",
+  "menu",
+  "tile-editor",
+  "picker",
+  "map",
+  "popup",
+  "color",
+  "queue",
+  "photo",
+  "photo-edit",
+  "layers",
+  "plan",
+  "areas",
+  "short-names",
+];
 
 /** The first element matching each selector in turn, going into the shadow
  *  root of each match before the next one: deep(root, "rt-map", ".zoomwrap"). */
@@ -22,55 +58,125 @@ export function deep(root: ParentNode | null | undefined, ...path: string[]): El
 
 /** The first match that's inside the visible part of the window (a tile
  *  grid scrolls: the first tile with a switch may be off to the side). */
-function firstShown(root: ParentNode, sel: string): Element | null {
-  for (const el of root.querySelectorAll(sel)) {
+function firstShown(root: ParentNode | null | undefined, sel: string): Element | null {
+  for (const el of root?.querySelectorAll(sel) ?? []) {
     const r = el.getBoundingClientRect();
     if (r.width && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight) return el;
   }
   return null;
 }
 
+/** a Settings menu row, by its icon */
+const menuRow = (root: ParentNode, icon: string) => () =>
+  deep(root, `.menu .nav ha-icon[icon="${icon}"]`)?.closest(".nav") ?? null;
+
 export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
   const at = (...path: string[]) => () => deep(root, ...path);
+  // a marker on the map / photo shown (rt-map draws them in its own root)
+  const marker = (map: string) => () => firstShown(deep(root, map)?.shadowRoot, ".marker");
+  // the marker editing tools (the Layer editor and the Photo editor)
+  const markerTools = (): Tip[] => [
+    { id: "markers.add", anchor: at(".editbar [data-tip=tool-add]") },
+    { id: "markers.select", anchor: at(".editbar [data-tip=tool-select]") },
+    { id: "save", anchor: at(".editbar [data-tip=save]") },
+  ];
   switch (screen) {
     case "tiles":
       return [
         { id: "tiles.switch", anchor: () => firstShown(root, ".grid .tile .sw") },
         { id: "tiles.roller", anchor: () => firstShown(root, ".grid .tile .roller") },
+        { id: "tiles.color", anchor: () => firstShown(root, ".grid .tile .swatch") },
+        { id: "tiles.vacuum", anchor: () => firstShown(root, ".grid .tile.kind-vacuum.queue") },
         { id: "tiles.area", anchor: at(".toolbar .area-name") },
-        { id: "tiles.lights", anchor: at(".toolbar .lights") },
         { id: "tiles.map", anchor: at(".toolbar .head-btn[data-tip=map]") },
-        { id: "tiles.grid", anchor: at(".toolbar .head-btn[data-tip=grid]") },
-        { id: "tiles.photos", anchor: at(".toolbar .head-btn[data-tip=photos]") },
         { id: "tiles.settings", anchor: at(".toolbar .gear") },
+        { id: "tiles.lights", anchor: at(".toolbar .lights") },
+        { id: "tiles.photos", anchor: at(".toolbar .head-btn[data-tip=photos]") },
+        { id: "tiles.grid", anchor: at(".toolbar .head-btn[data-tip=grid]") },
         { id: "tiles.help", anchor: at(".toolbar [data-tip=help]") },
       ];
     case "edit":
       return [
         { id: "edit.tile", anchor: () => firstShown(root, ".grid .edit-overlay") },
-        { id: "edit.auto", anchor: at(".toolbar [data-tip=auto]") },
         { id: "edit.done", anchor: at(".toolbar .done") },
+        { id: "edit.auto", anchor: at(".toolbar [data-tip=auto]") },
       ];
     case "menu":
-      return [{ id: "menu.editors", anchor: at(".menu .nav") }];
+      return [
+        { id: "menu.tile_editor", anchor: menuRow(root, "mdi:view-grid-outline") },
+        { id: "menu.map_editor", anchor: menuRow(root, "mdi:pencil-ruler") },
+        { id: "menu.layer_editor", anchor: menuRow(root, "mdi:layers-edit") },
+        { id: "menu.photo_editor", anchor: menuRow(root, "mdi:image-edit-outline") },
+        { id: "menu.areas", anchor: menuRow(root, "mdi:floor-plan") },
+      ];
     case "tile-editor":
       return [
         { id: "editor.search", anchor: at("rt-tile-editor", ".search input") },
         { id: "editor.specials", anchor: at("rt-tile-editor", ".specials") },
+        { id: "editor.short_name", anchor: at("rt-tile-editor", ".group.current .link") },
       ];
+    case "picker":
+      return [{ id: "picker.map", anchor: at(".picker .pick.map") }];
     case "map":
       return [
-        {
-          id: "map.marker",
-          anchor: () => {
-            const map = deep(root, "rt-map")?.shadowRoot;
-            return map ? firstShown(map, ".marker") : null;
-          },
-        },
+        { id: "map.marker", anchor: marker(".mapscreen rt-map") },
         { id: "map.room", anchor: at(".mapscreen .map-title") },
-        { id: "map.maps", anchor: at('.mapscreen .navgroup[role=group][data-k^="maps"]') },
         { id: "map.layers", anchor: at('.mapscreen .navgroup[role=group][data-k^="layers"]') },
-        { id: "map.zoom", anchor: at("rt-map", ".zoomwrap") },
+        { id: "map.maps", anchor: at('.mapscreen .navgroup[role=group][data-k^="maps"]') },
+        { id: "map.back", anchor: at(".mapscreen .toolbar .back") },
+        { id: "map.zoom", anchor: at(".mapscreen rt-map", ".zoomwrap") },
       ];
+    case "popup":
+      return [
+        { id: "popup.tile", anchor: at(".popup") },
+        { id: "popup.groups", anchor: at(".popup .popup-tag") },
+      ];
+    case "color":
+      return [
+        { id: "color.ring", anchor: at("rt-color-picker", ".ring") },
+        { id: "color.tabs", anchor: at("rt-color-picker", ".tabs") },
+      ];
+    case "queue":
+      return [
+        { id: "queue.rooms", anchor: at(".mapscreen .queue-areas .qchips") },
+        { id: "queue.start", anchor: at(".mapscreen .queuebar .pill.primary") },
+      ];
+    case "photo":
+      return [
+        { id: "photo.marker", anchor: marker(".photo-frame rt-map") },
+        { id: "photo.arrows", anchor: at(".photo-frame .photo-arrow.next") },
+        { id: "photo.title", anchor: at(".mapscreen .map-title") },
+      ];
+    case "photo-edit":
+      return [
+        { id: "photo.take", anchor: at(".mapscreen [data-tip=take-photo]") },
+        { id: "photo.add", anchor: at(".mapscreen [data-tip=add-photo]") },
+        ...markerTools(),
+        { id: "photo.settings", anchor: at(".editbar [data-tip=photo-settings]") },
+      ];
+    case "layers":
+      return [{ id: "layers.pick", anchor: at(".editbar select") }, ...markerTools()];
+    case "plan": {
+      const plan = (sel: string) => at("rt-plan-editor", sel);
+      return [
+        { id: "plan.room", anchor: plan(".bar [data-tip=tool-zone]") },
+        { id: "plan.picture", anchor: plan(".bar [data-tip=tool-picture]") },
+        { id: "plan.select", anchor: plan(".bar [data-tip=tool-select]") },
+        { id: "plan.label", anchor: () => firstShown(deep(root, "rt-plan-editor")?.shadowRoot, ".label-handle") },
+        { id: "plan.wall", anchor: plan(".bar [data-tip=tool-wall]") },
+        { id: "save", anchor: plan(".bar [data-tip=save]") },
+        { id: "plan.undo", anchor: plan(".bar [data-tip=undo]") },
+        { id: "plan.new", anchor: plan(".top [data-tip=new]") },
+        { id: "plan.settings", anchor: plan(".top [data-tip=settings]") },
+      ];
+    }
+    case "areas":
+      return [
+        { id: "areas.show", anchor: at("rt-area-settings", ".area .show") },
+        { id: "areas.order", anchor: at("rt-area-settings", ".area .side .mini:not([disabled])") },
+        { id: "areas.lights", anchor: at("rt-area-settings", ".area .side .lights") },
+      ];
+    case "short-names":
+      return [{ id: "short.row", anchor: at("rt-short-names", "button.row") }];
   }
 }

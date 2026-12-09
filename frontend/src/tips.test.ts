@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { placeBalloon, resetTipStore, tips, type Tip } from "./tips";
-import { deep, screenTips, type TipScreen } from "./tip-list";
+import { TIP_SCREENS, deep, screenTips } from "./tip-list";
 import en from "../i18n/en.json";
 
 const tip = (id: string, el: Element | null = document.body): Tip => ({ id, anchor: () => el });
@@ -62,7 +62,7 @@ describe("tips", () => {
 
   it("every tip has its words", () => {
     const strings = (en as { strings: Record<string, string> }).strings;
-    const screens: TipScreen[] = ["tiles", "edit", "menu", "tile-editor", "map"];
+    const screens = TIP_SCREENS;
     for (const s of screens)
       for (const tp of screenTips(s, document.body)) expect(strings[`tips.${tp.id}`], tp.id).toBeTruthy();
   });

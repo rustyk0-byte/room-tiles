@@ -1651,10 +1651,10 @@ export class RtPlanEditor extends LitElement {
             · ${d.name}<ha-icon icon="mdi:menu-down"></ha-icon>
           </button>
         </div>
-        <button class="pill" title=${tr("editor.map_settings_tip")} @click=${() => (this._dialog = "settings")}>
+        <button class="pill" data-tip="settings" title=${tr("editor.map_settings_tip")} @click=${() => (this._dialog = "settings")}>
           <ha-icon icon="mdi:pencil"></ha-icon> ${tr("editor.map_settings")}
         </button>
-        <button class="pill" title=${tr("editor.new_map_tip")} @click=${() => (this._dialog = "new-map")}>
+        <button class="pill" data-tip="new" title=${tr("editor.new_map_tip")} @click=${() => (this._dialog = "new-map")}>
           <ha-icon icon="mdi:plus"></ha-icon> ${tr("editor.new_map")}
         </button>
         <button class="layout" title=${tr("help.dialog")} @click=${() => (this._dialog = "help")}><ha-icon icon="mdi:help-circle-outline"></ha-icon></button>
@@ -1667,6 +1667,7 @@ export class RtPlanEditor extends LitElement {
             const on = this._tool === t.id && !(t.id === "select" && this._boxMode);
             const btn = html`<button
               class="icon ${on ? "on" : ""}"
+              data-tip=${`tool-${t.id}`}
               title=${tr("editor.tool_tip", { name: tr(`editor.tool_${t.id}`), key: t.key.toUpperCase() })}
               aria-pressed=${on}
               @click=${() => this._setTool(t.id)}
@@ -1702,11 +1703,11 @@ export class RtPlanEditor extends LitElement {
         <button class="icon ${this._joinOn ? "on" : ""}" title=${tr("editor.join_tip")} aria-pressed=${this._joinOn} @click=${() => (this._joinOn = !this._joinOn)}>
           <ha-icon icon=${this._joinOn ? "mdi:link-variant" : "mdi:link-variant-off"}></ha-icon>
         </button>
-        <button class="icon" title=${tr("editor.undo_tip")} ?disabled=${!this._undo.length && !this._chain} @click=${() => this._undoStep()}><ha-icon icon="mdi:undo"></ha-icon></button>
+        <button class="icon" data-tip="undo" title=${tr("editor.undo_tip")} ?disabled=${!this._undo.length && !this._chain} @click=${() => this._undoStep()}><ha-icon icon="mdi:undo"></ha-icon></button>
         <button class="icon" title=${tr("editor.redo_tip")} ?disabled=${!this._redo.length} @click=${() => this._redoStep()}><ha-icon icon="mdi:redo"></ha-icon></button>
         <span class="grow"></span>
         <!-- saves and goes on editing (X / Done leave) -->
-        <button class="pill primary" ?disabled=${!this.dirty || this._busy} @click=${() => this._save()}>${tr("common.save_changes")}</button>
+        <button class="pill primary" data-tip="save" ?disabled=${!this.dirty || this._busy} @click=${() => this._save()}>${tr("common.save_changes")}</button>
       </div>
       ${this._renderContext()}
       ${this._touchNote ? touchNote(() => (this._touchNote = false)) : nothing}

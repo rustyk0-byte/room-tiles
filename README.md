@@ -94,7 +94,8 @@ Everything is in the settings menu (the gear):
 - **Map editor** - draw your home: walls, rooms, doors, windows, a yard - or
   trace a photo of your floor plan.
 - **Layer editor** - place markers on the map.
-- **Photo editor** - add photos of your rooms, then place markers on what's
+- **Photo editor** - add photos of your rooms (or take them with a phone's or
+  tablet's camera), then place markers on what's
   in them and links to other photos. A **Photo tile** puts a photo on a
   room's board.
 - **Panels** - your ESP32 panels and their updates (see below).

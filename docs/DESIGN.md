@@ -1432,7 +1432,8 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   (`rt-map` with `photo`: the picture instead of the drawing, the camera
   fixed to the window's view of the frame). By area: it opens on the area
   you're on, arrows go through the area's photos, the title picks another
-  photo of the area or another area; Add photo; Photo settings (name,
+  photo of the area or another area; Add photo; Take photo (touch screens:
+  the camera opens at once - `capture`); Photo settings (name,
   area, order, Change the frame, delete). Areas' Photos… opens it too.
   A photo's name is what its tile and pills show, so it's a short name:
   1 to 15 characters, no other photo's (any case; `ops.check_photo_name`).
