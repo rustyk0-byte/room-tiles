@@ -96,6 +96,12 @@ Google Home.**
 | Devices without Google Play (Amazon Fire tablets, for example) | ? | ✗ |
 | Also needed | The Room Tiles integration in Home Assistant | A home in the Google Home app; Google Play services up to date |
 
+**What a Google home shows:** lights, plugs and switches, fans, blinds and
+shades, locks, thermostats, washers, dryers and dishwashers, and scenes that
+another service shares with Google Home (Home Assistant or Philips Hue, for
+example). One tap turns a scene on. Routines made in the Google Home app
+can't be tiles: Google lets an app run only the routines that app made.
+
 **Android (Go edition)** is a lighter Android, common on low-cost phones and
 tablets with 3 GB of memory or less (store listings may count extra
 "virtual" memory, so check the edition, not the memory). Its Google Play
@@ -122,7 +128,7 @@ as long as its integration creates these entities.
 
 | Device | Home Assistant entity | Notes |
 |---|---|---|
-| Lights | `light` | Colour, dimmable or on/off tile, from the light's colour modes. Light groups work. |
+| Lights | `light` | Color, dimmable or on/off tile, from the light's color modes. Light groups work. |
 | Switches | `switch`, `input_boolean` | |
 | Fans | `fan` | |
 | Covers | `cover` | Blinds, shades, garage doors. |

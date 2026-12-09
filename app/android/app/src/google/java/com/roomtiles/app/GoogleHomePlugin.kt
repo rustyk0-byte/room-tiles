@@ -21,6 +21,8 @@ import com.google.home.PermissionsState
 import com.google.home.Room
 import com.google.home.Trait
 import com.google.home.google.ExtendedOperationalState
+import com.google.home.google.GoogleSceneDevice
+import com.google.home.google.Scene
 import com.google.home.matter.standard.ColorControl
 import com.google.home.matter.standard.ColorControlTrait
 import com.google.home.matter.standard.ColorTemperatureLightDevice
@@ -71,12 +73,13 @@ class GoogleHomePlugin : Plugin() {
     companion object {
         /** The device types and traits Room Tiles reads (others aren't handed over at all). */
         private val registry = FactoryRegistry(
-            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState),
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState, Scene),
             types = listOf(
                 OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
                 OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
                 FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
                 LaundryWasherDevice, LaundryDryerDevice, DishwasherDevice,
+                GoogleSceneDevice,
             ),
         )
 
@@ -276,6 +279,7 @@ class GoogleHomePlugin : Plugin() {
                         if (cmd.has("heat")) setOccupiedHeatingSetpoint(cmd.getInt("heat").toShort())
                         if (cmd.has("cool")) setOccupiedCoolingSetpoint(cmd.getInt("cool").toShort())
                     }
+                    "scene" -> traits.filterIsInstance<Scene>().first().activateScene()
                     else -> return@launch call.reject("unknown command")
                 }
                 call.resolve()
@@ -299,6 +303,7 @@ class GoogleHomePlugin : Plugin() {
         LaundryWasherDevice to "LaundryWasher",
         LaundryDryerDevice to "LaundryDryer",
         DishwasherDevice to "Dishwasher",
+        GoogleSceneDevice to "Scene",
     )
 
     private val systemModes = mapOf(

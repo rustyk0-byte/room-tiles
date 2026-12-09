@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applianceStates, commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
 import type { HomeAssistant } from "../types";
 import { inferKind } from "../core/kinds";
@@ -111,6 +111,21 @@ describe("A Google home as HA", () => {
     expect(commandsFor(k, "lock", "unlock", {}, false)).toEqual([{ trait: "lock", locked: false }]);
     expect(commandsFor(t, "climate", "set_temperature", { temperature: 72 }, true)).toEqual([{ trait: "thermostat", heat: 2222 }]);
     expect(commandsFor(l, "cover", "open_cover", {}, false)).toEqual([]); // (not its kind)
+  });
+
+  it("a scene shared with Google Home (by Home Assistant, Hue...): a Scene tile - one tap turns it on", async () => {
+    const scene = dev({ id: "s1", name: "Good Night", roomId: "r1", type: "Scene", traits: {} });
+    expect(entityIds([scene]).get("s1")).toBe("scene.good_night");
+    expect(inferKind("scene.good_night", stateOf(scene, "scene.good_night", false))).toBe("scene");
+    expect(stateOf(scene, "scene.good_night", false).state).toBe("unknown"); // (as HA's: none of its own)
+    expect(commandsFor(scene, "scene", "turn_on", {}, false)).toEqual([{ trait: "scene" }]);
+    expect(commandsFor(scene, "scene", "turn_off", {}, false)).toEqual([]);
+    expect(commandsFor(scene, "homeassistant", "toggle", {}, false)).toEqual([]);
+    const google = fakeGoogle({ ...HOME, devices: [scene] });
+    const sent = vi.spyOn(google, "command");
+    const { hass } = await googleHass(google, { change: () => {} });
+    await hass.callService("scene", "turn_on", { entity_id: "scene.good_night" });
+    expect(sent).toHaveBeenCalledWith("s1", { trait: "scene" });
   });
 
   it("a cover that doesn't say where it is (another cloud's) still opens and closes", () => {

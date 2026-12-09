@@ -48,7 +48,8 @@ export interface GoogleDevice {
   id: string;
   name: string;
   roomId?: string;
-  /** Matter device type, e.g. "DimmableLight", "Fan", "WindowCovering", "DoorLock", "Thermostat", "OnOffPlugInUnit", "LaundryWasher" */
+  /** Matter device type, e.g. "DimmableLight", "Fan", "WindowCovering", "DoorLock", "Thermostat", "OnOffPlugInUnit", "LaundryWasher";
+   *  "Scene": a scene another service shares with Google Home (Home Assistant, Hue...) - it only turns on */
   type: string;
   manufacturer?: string;
   traits: GoogleTraits;
@@ -71,7 +72,8 @@ export type GoogleCommand =
   | { trait: "fan"; percent: number }
   | { trait: "covering"; lift100ths: number }
   | { trait: "lock"; locked: boolean; pin?: string }
-  | { trait: "thermostat"; mode?: string; heat?: number; cool?: number };
+  | { trait: "thermostat"; mode?: string; heat?: number; cool?: number }
+  | { trait: "scene" };
 
 /** The app's Android plugin, as this file needs it (a fake one in tests and the browser). */
 export interface GoogleBridge {
@@ -95,6 +97,7 @@ const DOMAIN: Record<string, string> = {
   WindowCovering: "cover",
   DoorLock: "lock",
   Thermostat: "climate",
+  Scene: "scene",
   // (an appliance: a sensor with a `tile`, as Room Tiles' own in HA - appliance.ts)
   LaundryWasher: "sensor",
   LaundryDryer: "sensor",
@@ -185,6 +188,10 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       }
       break;
     }
+    case "scene":
+      // (as HA's: no state of its own - the tile lights for a moment when tapped)
+      state = "unknown";
+      break;
     case "sensor": {
       // a washer / dryer / dishwasher's status (the unit status entity an
       // appliance set up on the Appliances page reads - applianceStates)
@@ -319,6 +326,8 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
       if (service === "unlock" && typeof data.code === "string" && data.code) return [{ trait: "lock", locked: false, pin: data.code }];
       if (service === "lock" || service === "unlock") return [{ trait: "lock", locked: service === "lock" }];
       return service === "toggle" ? [{ trait: "lock", locked: isOn !== "locked" }] : [];
+    case "scene":
+      return service === "turn_on" ? [{ trait: "scene" }] : [];
     case "climate": {
       if (service === "set_hvac_mode") return [{ trait: "thermostat", mode: data.hvac_mode }];
       if (service !== "set_temperature") return [];
