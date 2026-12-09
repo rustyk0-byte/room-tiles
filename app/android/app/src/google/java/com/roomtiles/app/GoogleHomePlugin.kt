@@ -20,6 +20,7 @@ import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
 import com.google.home.Room
 import com.google.home.Structure
+import com.google.home.moveDevicesToRoom
 import com.google.home.Trait
 import com.google.home.google.ExtendedOperationalState
 import com.google.home.google.GoogleDoorDevice
@@ -182,6 +183,27 @@ class GoogleHomePlugin : Plugin() {
                 val list = JSArray()
                 for (s in set) list.put(JSObject().put("id", s.id.id).put("name", s.name))
                 call.resolve(JSObject().put("homes", list))
+            } catch (e: Throwable) { fail(call, e) }
+        }
+    }
+
+    /** Puts devices in one of the home's rooms (Google's own room list): {home, room: its id,
+     *  devices: their ids} -> {moved}. Ids it doesn't know are left out. */
+    @PluginMethod
+    fun moveToRoom(call: PluginCall) {
+        val want = call.getString("home")
+        val roomId = call.getString("room")
+        val ids = call.getArray("devices")?.toList<String>().orEmpty().toSet()
+        if (roomId == null || ids.isEmpty()) return call.reject("room and devices wanted")
+        scope.launch {
+            try {
+                val all = withTimeout(20_000) { home().structures().first { it.isNotEmpty() } }
+                val s = all.firstOrNull { it.id.id == want } ?: all.first()
+                val room = withTimeout(20_000) { s.rooms().first { it.isNotEmpty() } }.firstOrNull { it.id.id == roomId }
+                    ?: return@launch call.reject("no room $roomId")
+                val devs = withTimeout(20_000) { s.devices().first { it.isNotEmpty() } }.filter { it.id.id in ids }
+                if (devs.isNotEmpty()) s.moveDevicesToRoom(room, devs)
+                call.resolve(JSObject().put("moved", devs.size))
             } catch (e: Throwable) { fail(call, e) }
         }
     }
