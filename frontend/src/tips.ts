@@ -229,13 +229,37 @@ export function placeBalloon(
   return { left, top, below, arrow };
 }
 
+/** placeBalloon inside the screen's safe area (clear of a phone's notch,
+ *  rounded corners and home bar): view = the .safe box's rect. */
+export function placeInView(
+  a: { left: number; top: number; width: number; height: number },
+  w: number,
+  h: number,
+  view: { left: number; top: number; width: number; height: number },
+  above = false,
+): BalloonPlace {
+  const anchor = { left: a.left - view.left, top: a.top - view.top, width: a.width, height: a.height };
+  const p = placeBalloon(anchor, w, h, view.width, view.height, 8, 12, above);
+  return { ...p, left: p.left + view.left, top: p.top + view.top };
+}
+
 /** A tip's balloon, its arrow toward its anchor (also a text field's help: field-help.ts). */
 export const balloonCss = css`
+    /* the screen minus a phone's notch, rounded corners and home bar */
+    .safe {
+      position: fixed;
+      top: env(safe-area-inset-top, 0px);
+      right: env(safe-area-inset-right, 0px);
+      bottom: env(safe-area-inset-bottom, 0px);
+      left: env(safe-area-inset-left, 0px);
+      visibility: hidden;
+      pointer-events: none;
+    }
     .balloon {
       position: fixed;
       left: 0;
       top: 0;
-      width: min(300px, calc(100vw - 16px));
+      width: min(300px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
       box-sizing: border-box;
       padding: 12px 14px 10px;
       border-radius: 14px;
@@ -348,9 +372,10 @@ export class RtTips extends LitElement {
   private _track = (): void => {
     const shown = this._shown;
     const box = this.renderRoot?.querySelector<HTMLElement>(".balloon");
+    const safe = this.renderRoot?.querySelector(".safe");
     if (!shown) return;
-    if (box) {
-      const p = placeBalloon(shown.el.getBoundingClientRect(), box.offsetWidth, box.offsetHeight, innerWidth, innerHeight);
+    if (box && safe) {
+      const p = placeInView(shown.el.getBoundingClientRect(), box.offsetWidth, box.offsetHeight, safe.getBoundingClientRect());
       const was = this._place;
       if (!was || was.left !== p.left || was.top !== p.top || was.below !== p.below || was.arrow !== p.arrow) {
         this._place = p;
@@ -378,7 +403,8 @@ export class RtTips extends LitElement {
   render(): TemplateResult | typeof nothing {
     const shown = this._shown;
     if (!shown) return nothing;
-    return html`<div class="balloon" role="dialog" aria-live="polite" aria-label=${t("tips.title")}>
+    return html`<div class="safe"></div>
+      <div class="balloon" role="dialog" aria-live="polite" aria-label=${t("tips.title")}>
       <div class="text">${t(`tips.${shown.tip.text?.(shown.el) ?? shown.tip.id}`)}</div>
       <div class="buttons">
         <button class="off" @click=${() => this._off()}>${t("tips.off")}</button>
@@ -399,15 +425,15 @@ export class RtTips extends LitElement {
     .buttons {
       display: flex;
       justify-content: flex-end;
-      gap: 6px;
+      gap: 10px;
       margin-top: 8px;
     }
     button {
       font: inherit;
       color: inherit;
       cursor: pointer;
-      min-height: 40px;
-      padding: 6px 12px;
+      min-height: 48px; /* a finger's size, a small phone too */
+      padding: 6px 16px;
       border-radius: 20px;
       border: none;
       background: none;

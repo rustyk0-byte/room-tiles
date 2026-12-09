@@ -4,7 +4,7 @@
 // element's children; a tap on it leaves the focus in the field (a link in
 // it still opens).
 import { LitElement, css, html, type TemplateResult } from "lit";
-import { balloonCss, placeBalloon } from "./tips";
+import { balloonCss, placeInView } from "./tips";
 
 export class RtFieldHelp extends LitElement {
   /** the field it's about */
@@ -25,8 +25,9 @@ export class RtFieldHelp extends LitElement {
   /** follows the field every frame (the menu scrolls, the keyboard opens) */
   private _track = (): void => {
     const box = this.renderRoot?.querySelector<HTMLElement>(".balloon");
-    if (box && this.anchor?.isConnected) {
-      const p = placeBalloon(this.anchor.getBoundingClientRect(), box.offsetWidth, box.offsetHeight, innerWidth, innerHeight, 8, 12, true);
+    const safe = this.renderRoot?.querySelector(".safe");
+    if (box && safe && this.anchor?.isConnected) {
+      const p = placeInView(this.anchor.getBoundingClientRect(), box.offsetWidth, box.offsetHeight, safe.getBoundingClientRect(), true);
       const key = `${p.left},${p.top},${p.below},${p.arrow}`;
       if (key !== this._place) {
         this._place = key;
@@ -41,7 +42,8 @@ export class RtFieldHelp extends LitElement {
   };
 
   render(): TemplateResult {
-    return html`<div class="balloon" role="note" @mousedown=${(e: Event) => e.preventDefault()}><slot></slot></div>`;
+    return html`<div class="safe"></div>
+      <div class="balloon" role="note" @mousedown=${(e: Event) => e.preventDefault()}><slot></slot></div>`;
   }
 
   static styles = [

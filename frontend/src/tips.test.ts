@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { placeBalloon, resetTipStore, tips, type Tip } from "./tips";
+import { placeBalloon, placeInView, resetTipStore, tips, type Tip } from "./tips";
 import { ROLLER_TIPS, TIP_SCREENS, deep, screenTips } from "./tip-list";
 import en from "../i18n/en.json";
 
@@ -133,5 +133,16 @@ describe("where the balloon goes", () => {
     const p = placeBalloon({ left: 1250, top: 10, width: 30, height: 30 }, 300, 120, 1280, 800);
     expect(p.left).toBe(1280 - 8 - 300);
     expect(p.arrow).toBeLessThanOrEqual(300 - 16);
+  });
+
+  it("clear of a phone's notch and home bar (landscape iPhone)", () => {
+    // 932 x 430, notch on the right (59), home bar at the bottom (21)
+    const view = { left: 59, top: 0, width: 932 - 59 - 59, height: 430 - 21 };
+    const p = placeInView({ left: 880, top: 380, width: 40, height: 40 }, 300, 160, view);
+    expect(p.left + 300).toBeLessThanOrEqual(932 - 59 - 8);
+    expect(p.top + 160).toBeLessThanOrEqual(430 - 21 - 8);
+    expect(p.below).toBe(false);
+    const q = placeInView({ left: 0, top: 10, width: 40, height: 40 }, 300, 160, view);
+    expect(q.left).toBe(59 + 8);
   });
 });
