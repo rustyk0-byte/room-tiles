@@ -360,7 +360,9 @@ export async function connectHass(
       callService: (domain, service, data, target, _notifyOnError, returnResponse) =>
         callService(conn, domain, service, data, target as never, returnResponse),
       connection: {
-        subscribeMessage: (callback, msg) => conn.subscribeMessage(callback, msg as never),
+        subscribeMessage: (callback, msg, options) => conn.subscribeMessage(callback, msg as never, options),
+        addEventListener: (event, fn) => conn.addEventListener(event, fn),
+        removeEventListener: (event, fn) => conn.removeEventListener(event, fn),
         sendMessagePromise: (msg) => conn.sendMessagePromise(msg as never),
       },
       fetchWithAuth,

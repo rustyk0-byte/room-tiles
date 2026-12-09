@@ -115,11 +115,29 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     for (const l of listeners) l.data(doc);
   };
 
+  // Connected again (HA restarted): the feed starts over by itself - asked
+  // again until the integration is up (connection's own resubscribe: off -
+  // HA answers before Room Tiles is loaded, and that one try would be lost:
+  // the page never heard HA was back, e.g. the Restart bar stayed)
+  let watched: HomeAssistant["connection"] | undefined;
+  const onReady = () => {
+    stopFeed();
+    wait = 0;
+    if (listeners.size) startFeed();
+  };
+  const watch = (conn: HomeAssistant["connection"] | undefined) => {
+    if (conn === watched) return;
+    watched?.removeEventListener?.("ready", onReady);
+    watched = conn;
+    conn?.addEventListener?.("ready", onReady);
+  };
+
   const startFeed = () => {
     if (unsub || retry) return;
     const h = hass();
     if (!h) return later(RESET_WAIT_MS); // (HA hasn't handed the page its connection yet)
-    const sub = h.connection.subscribeMessage<FeedMessage>(onFeed, { type: "room_tiles/subscribe" });
+    watch(h.connection);
+    const sub = h.connection.subscribeMessage<FeedMessage>(onFeed, { type: "room_tiles/subscribe" }, { resubscribe: false });
     unsub = sub;
     sub.catch(() => {
       if (unsub !== sub) return; // (an older try failing: the newer one stands)
@@ -253,6 +271,7 @@ export function haSharedData(hass: () => HomeAssistant | undefined, opts: HaShar
     close() {
       listeners.clear();
       stopFeed();
+      watch(undefined);
     },
   };
 }

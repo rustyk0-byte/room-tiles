@@ -308,6 +308,31 @@ describe("haSharedData", () => {
     expect(sm).toHaveBeenCalledTimes(3);
   });
 
+  it("connected again (HA restarted): the feed subscribes again, until Room Tiles is up", async () => {
+    vi.useFakeTimers();
+    const { hass, unsub } = fakeHass();
+    let onReady: (() => void) | undefined;
+    const conn = hass.connection as unknown as Record<string, unknown>;
+    conn.addEventListener = vi.fn((ev: string, fn: () => void) => ev === "ready" && (onReady = fn));
+    conn.removeEventListener = vi.fn();
+    const sm = hass.connection.subscribeMessage as ReturnType<typeof vi.fn>;
+    const sd = haSharedData(() => hass);
+    sd.subscribe({ data: () => {} });
+    await tick();
+    expect(sm).toHaveBeenCalledTimes(1);
+    expect(sm.mock.calls[0][2]).toEqual({ resubscribe: false }); // (the connection's own: one try, lost)
+    sm.mockRejectedValueOnce(new Error("unknown command")); // HA is up, Room Tiles not yet
+    onReady!();
+    await tick();
+    expect(unsub).toHaveBeenCalled();
+    expect(sm).toHaveBeenCalledTimes(2);
+    expect(sd.status()).toMatchObject({ sync: "problem" });
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(sm).toHaveBeenCalledTimes(3);
+    sd.close();
+    expect(conn.removeEventListener).toHaveBeenCalledWith("ready", onReady);
+  });
+
   it("no HA connection yet: subscribes once it's there", async () => {
     vi.useFakeTimers();
     const { hass } = fakeHass();

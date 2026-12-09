@@ -255,8 +255,15 @@ export interface HomeAssistant {
     returnResponse?: boolean,
   ): Promise<unknown>;
   connection: {
-    subscribeMessage<T>(callback: (msg: T) => void, msg: Record<string, unknown>): Promise<() => Promise<void>>;
+    subscribeMessage<T>(
+      callback: (msg: T) => void,
+      msg: Record<string, unknown>,
+      options?: { resubscribe?: boolean },
+    ): Promise<() => Promise<void>>;
     sendMessagePromise?<T>(msg: Record<string, unknown>): Promise<T>;
+    /** its events - "ready": connected again (HA restarted) */
+    addEventListener?(event: "ready" | "disconnected", fn: () => void): void;
+    removeEventListener?(event: "ready" | "disconnected", fn: () => void): void;
   };
   /** a fetch with the user's sign-in (HA's frontend gives every panel one) */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
