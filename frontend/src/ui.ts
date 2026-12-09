@@ -2,7 +2,7 @@
 // the dashboard uses these, so they all look and behave the same
 // (rules: docs/UI.md). Colours only from the --rt-* theme variables.
 
-import { css, html, svg, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
+import { css, html, svg, unsafeCSS, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { staticBase } from "./host/host";
 import "./controls";
 import { assetUrl, DEFAULT_THEME, type ThemeName } from "./theme";
@@ -642,3 +642,30 @@ export const stopwatchStyles = css`
     }
   }
 `;
+
+/** A picker's search while the on-screen keyboard is up: the dialog shrinks
+ *  to what's above the keyboard, and the list of what matches can be left
+ *  no room at all. On a short screen, while the search is focused (the
+ *  dialog's `typing` class), `hide` (selectors inside .dialog) steps aside
+ *  and the list keeps some rows. */
+export function typingStyles(hide: string) {
+  const sel = hide
+    .split(",")
+    .map((h) => `.dialog.typing ${h.trim()}`)
+    .join(", ");
+  return css`
+    @media (max-height: ${unsafeCSS(TYPING_SHORT_PX)}px) {
+      ${unsafeCSS(sel)} {
+        display: none;
+      }
+    }
+    .dialog.typing .list {
+      min-height: 120px;
+    }
+  `;
+}
+/** a screen this short (CSS px) has the keyboard up - or is a phone on its side */
+const TYPING_SHORT_PX = 560;
+/** the search's "typing" stays this long after it loses focus: a tap on a
+ *  list row lands before the hidden parts come back and move the rows */
+export const TYPING_LINGER_MS = 300;

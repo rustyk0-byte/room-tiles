@@ -12,7 +12,7 @@
 // room_tiles actions); Cancel discards it; the X / backdrop ask first if it changed.
 
 import "./unsaved";
-import { dialogStyles, noSelectStyles, groupStyles, ScrollFades, saveError } from "./ui";
+import { dialogStyles, noSelectStyles, groupStyles, ScrollFades, saveError, typingStyles, TYPING_LINGER_MS } from "./ui";
 import { ALL_AREAS, areaFilter, areaName, areaOf, candidatesIn, fullName, sameNamed, telling, type Candidate } from "./picker";
 import { LitElement, css, html, nothing } from "lit";
 import { DialogPin } from "./dialog-pin";
@@ -42,6 +42,7 @@ export class RtTileEditor extends LitElement {
     slotIndex: { type: Number },
     _query: { state: true },
     _filter: { state: true },
+    _typing: { state: true },
     _busy: { state: true },
     _error: { state: true },
     _draft: { state: true },
@@ -54,6 +55,7 @@ export class RtTileEditor extends LitElement {
   slotIndex = 0;
   private _query = "";
   private _filter?: string; // the area filter, once changed (starts at the tile's area)
+  private _typing = false; // the search has the keyboard (typingStyles)
   private _busy = false;
   private _error = "";
   /** what the slot will hold once saved (undefined = unchanged); a Photo
@@ -225,7 +227,7 @@ export class RtTileEditor extends LitElement {
               : "";
     return html`
       <div class="scrim" @click=${this._scrimClick}></div>
-      <div class="dialog" role="dialog" aria-label=${t("tile_editor.dialog")}>
+      <div class="dialog ${this._typing ? "typing" : ""}" role="dialog" aria-label=${t("tile_editor.dialog")}>
         <div class="head">
           <div class="title">${t("tile_editor.title", { area: this.area?.short_name ?? "", n: this.slotIndex + 1 })}</div>
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._tryClose}><ha-icon icon="mdi:close"></ha-icon></button>
@@ -262,6 +264,8 @@ export class RtTileEditor extends LitElement {
               placeholder=${photoMode ? t("tile_editor.search_photos") : t("common.search_entities")}
               .value=${this._query}
               @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
+              @focus=${() => (this._typing = true)}
+              @blur=${() => setTimeout(() => (this._typing = false), TYPING_LINGER_MS)}
             />
             ${areaFilter(this.hass, this.doc, this._areaFilter, (v) => (this._filter = v))}
           </div>
@@ -332,6 +336,7 @@ export class RtTileEditor extends LitElement {
 
   static styles = [noSelectStyles, groupStyles, 
     dialogStyles,
+    typingStyles(".group.current, .specials"),
     css`
       :host {
         --dialog-w: 520px;

@@ -7,7 +7,7 @@ import { LitElement, css, html, type PropertyValues, type TemplateResult } from 
 import { DialogPin } from "./dialog-pin";
 import { feature } from "./host/host";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
-import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
+import { dialogStyles, noSelectStyles, ScrollFades, typingStyles, TYPING_LINGER_MS } from "./ui";
 import { t } from "./i18n";
 
 export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script"]);
@@ -267,6 +267,7 @@ export class RtEntityPicker extends LitElement {
     _hideGroups: { state: true },
     _query: { state: true },
     _filter: { state: true },
+    _typing: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -288,6 +289,7 @@ export class RtEntityPicker extends LitElement {
   private _hideGroups = readHideGroups();
   private _query = "";
   private _filter?: string; // the area filter, once changed
+  private _typing = false; // the search has the keyboard (typingStyles)
   private _opened = Date.now();
 
   private _close(): void {
@@ -390,13 +392,16 @@ export class RtEntityPicker extends LitElement {
     const allShown = found.length > 0 && found.every((c) => this._ticked.includes(c.entity));
     return html`
       <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
-      <div class="dialog" style="--z:30" role="dialog" aria-label=${this.heading || t("picker.choose")}>
+      <div class="dialog ${this._typing ? "typing" : ""}" style="--z:30" role="dialog" aria-label=${this.heading || t("picker.choose")}>
         <div class="head">
           <div class="title">${this.heading || t("picker.choose")}</div>
           <button class="x" aria-label=${t("common.cancel")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="search">
-          <input type="search" placeholder=${t("common.search_entities")} .value=${this._query} @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)} />
+          <input type="search" placeholder=${t("common.search_entities")} .value=${this._query} @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
+            @focus=${() => (this._typing = true)}
+            @blur=${() => setTimeout(() => (this._typing = false), TYPING_LINGER_MS)}
+          />
           ${areaFilter(this.hass, this.doc, filter, (v) => (this._filter = v))}
         </div>
         ${this.multiple
@@ -489,6 +494,7 @@ export class RtEntityPicker extends LitElement {
 
   static styles = [noSelectStyles, 
     dialogStyles,
+    typingStyles(".hide-groups, .tick-bar"),
     css`
       :host {
         --dialog-w: 480px;
