@@ -5,7 +5,7 @@
 // Map, editing and the map editor come next (see docs/DESIGN.md).
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { feature, featureDoc, homeName, host, staticBase } from "./host/host";
+import { feature, featureDoc, homeKey, homeName, host, staticBase } from "./host/host";
 import { canSavePins, forgetPins, hasSavedPins, loadPin, savePin } from "./pin-store";
 import { haSharedData } from "./data/ha-shared";
 import { setShared, shared } from "./data/current";
@@ -289,7 +289,7 @@ export class RoomTilesPanel extends LitElement {
   private _area?: string;
   private _layouts: Record<string, Layout> = (() => {
     try {
-      return JSON.parse(load(STORE_LAYOUTS) ?? "{}");
+      return JSON.parse(load(homeKey(STORE_LAYOUTS)) ?? "{}");
     } catch {
       return {};
     }
@@ -576,7 +576,7 @@ export class RoomTilesPanel extends LitElement {
     this._onMq();
     const params = new URLSearchParams(location.search);
     const fromUrl = params.get("area");
-    this._area = fromUrl || load(STORE_AREA) || undefined;
+    this._area = fromUrl || load(homeKey(STORE_AREA)) || undefined;
     this._openFromUrl();
     // HA's own links (a notification's) navigate without reloading - also
     // while Room Tiles is the page already open
@@ -660,7 +660,7 @@ export class RoomTilesPanel extends LitElement {
       this.requestUpdate();
     }
     if (changed.has("hass") && this.hass && !this._shared) this._subscribe();
-    if (changed.has("_mapOpen") && this._mapOpen && this._mapRemember) save(STORE_LAST_MAP, this._mapOpen);
+    if (changed.has("_mapOpen") && this._mapOpen && this._mapRemember) save(homeKey(STORE_LAST_MAP), this._mapOpen);
     if (changed.has("theme")) {
       this.setAttribute("style", themeCss(this.theme));
       this._measure(); // re-apply --rt-top (setAttribute replaced the style)
@@ -1167,7 +1167,7 @@ export class RoomTilesPanel extends LitElement {
   private _openMap(from: "picker" | "tile" = "picker"): void {
     const area = this._current;
     const maps = this._viewMaps;
-    const last = maps.find((m) => m.id === load(STORE_LAST_MAP));
+    const last = maps.find((m) => m.id === load(homeKey(STORE_LAST_MAP)));
     const roomOf = (m: MapData) => (area ? m.zones.find((z) => z.area === area.id && !z.vacuum) : undefined);
     this._mapZone = null;
     this._mapRemember = from === "picker";
@@ -1456,13 +1456,13 @@ export class RoomTilesPanel extends LitElement {
    *  placing its markers. */
   private async _showPhoto(area: string, photo?: string): Promise<void> {
     const list = areaPhotos(this._doc, area);
-    const last = load(STORE_LAST_PHOTO);
+    const last = load(homeKey(STORE_LAST_PHOTO));
     const p = list.find((x) => x.id === photo) ?? list.find((x) => x.id === last) ?? list[0];
     this._photoArea = area;
     this._photoOpen = p?.id;
     this._photoPick = false;
     if (!p) return;
-    save(STORE_LAST_PHOTO, p.id);
+    save(homeKey(STORE_LAST_PHOTO), p.id);
     if (this._photoMode !== "edit") return; // (the photo view: no editing)
     await this.updateComplete;
     this._me.start({ kind: "photo", photo: p });
@@ -2578,14 +2578,14 @@ export class RoomTilesPanel extends LitElement {
   private _selectArea(id: string): void {
     this._area = id;
     this._picker = false;
-    save(STORE_AREA, id);
+    save(homeKey(STORE_AREA), id);
   }
 
   private _setLayout(layout: Layout): void {
     const id = this._current?.id;
     if (!id) return;
     this._layouts = { ...this._layouts, [id]: layout };
-    save(STORE_LAYOUTS, JSON.stringify(this._layouts));
+    save(homeKey(STORE_LAYOUTS), JSON.stringify(this._layouts));
   }
 
   // ---- actions ----------------------------------------------------------------

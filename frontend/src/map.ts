@@ -31,7 +31,7 @@ import "./controls"; // (<rt-roller>: the viewing zoom box)
 import { ZOOM_EPS, zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
 import { LitElement, css, html, nothing, svg, unsafeCSS, type PropertyValues } from "lit";
 import { SHEET_COLS, SHEET_ROWS, markerAnimation } from "./appliance";
-import { staticBase } from "./host/host";
+import { homeKey, staticBase } from "./host/host";
 import { assetUrl, iconArt, type ThemeName } from "./theme";
 import type { HassEntity, HomeAssistant, PhotoData, RoomTilesDoc, TileKind } from "./types";
 import { EDGE_SPEED, applySelect, boxSelectMode, edgePull, selectMode, startsBox, type SelectMode } from "./input";
@@ -211,7 +211,7 @@ const CAM_OUT = 1.4;
 
 /** Where each map was left (position + zoom, so also its layer, and the room
  *  zoomed into) - this browser only, per map. */
-const VIEW_KEY = (id: string) => `room-tiles:map-view:${id}`;
+const VIEW_KEY = (id: string) => homeKey(`room-tiles:map-view:${id}`); // (each home's own maps)
 
 export interface SavedView {
   x: number;

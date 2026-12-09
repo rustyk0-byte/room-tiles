@@ -7,13 +7,13 @@
 // A PIN that can't be opened any more (the key gone: the app reinstalled,
 // the browser's data cleared) is forgotten - the dialog asks again.
 
-import { host, type Sealer } from "./host/host";
+import { homeKey, host, type Sealer } from "./host/host";
 
 const PINS = "room-tiles-lock-pins";
 
 function read(): Record<string, string> {
   try {
-    const v = JSON.parse(localStorage.getItem(PINS) ?? "{}");
+    const v = JSON.parse(localStorage.getItem(homeKey(PINS)) ?? "{}");
     return v && typeof v === "object" ? v : {};
   } catch {
     return {};
@@ -22,8 +22,8 @@ function read(): Record<string, string> {
 
 function write(all: Record<string, string>): void {
   try {
-    if (Object.keys(all).length) localStorage.setItem(PINS, JSON.stringify(all));
-    else localStorage.removeItem(PINS);
+    if (Object.keys(all).length) localStorage.setItem(homeKey(PINS), JSON.stringify(all));
+    else localStorage.removeItem(homeKey(PINS));
   } catch {
     /* private mode etc.: just not remembered */
   }
@@ -62,9 +62,16 @@ export async function savePin(entity: string, pin: string | null): Promise<void>
   write(sealed ? { ...rest, [entity]: sealed } : rest);
 }
 
-/** Forget every remembered PIN. */
-export function forgetPins(): void {
-  write({});
+/** Forget the open home's remembered PINs - or, given `homes` (a home key's
+ *  start: "google:"), every such home's (each home keeps its own: Google's
+ *  lock ids are made from names, two homes can have the same). */
+export function forgetPins(homes?: string): void {
+  if (homes === undefined) return write({});
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(`${PINS}@${homes}`)) localStorage.removeItem(key);
+  } catch {
+    /* private mode: nothing kept */
+  }
 }
 
 const sealer = (): Sealer => host().sealer ?? browserSealer();

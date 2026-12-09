@@ -30,7 +30,7 @@ import {
   type Connected,
   type TokenStore,
 } from "../host/ha-direct";
-import { host, setHost, type Host, type HostMenuRow, type Sealer } from "../host/host";
+import { homeKey, host, setHost, type Host, type HostMenuRow, type Sealer } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
@@ -93,6 +93,8 @@ export interface HomeSource {
   /** the one open on this device (a homes() id; undefined: none picked here yet) */
   chosenHome?(): string | undefined;
   chooseHome?(id: string): void;
+  /** the open home's key for this device's per-home settings (Host.homeKey) */
+  homeKey?(): string;
   /** the dashboard's pictures (in the app: no HA serves them) */
   staticBase: string;
   /** its devices can take this long to answer a tap (Host.holdMs) */
@@ -496,6 +498,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       entityIds: source.entityIds,
       features: source.features,
       homeName: home,
+      homeKey: source.homeKey?.() ?? kind,
       menu: () => [
         ...screenRows(),
         ...(other?.sync ? [{ icon: "mdi:cloud-sync-outline", label: t("app.sync"), run: () => editSync(other!.sync!) }] : []),
@@ -637,13 +640,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       saveFile: platform.saveFile,
       sealer: platform.sealer,
       staticBase: "static", // (the themes' pictures beside the page: build-app.mjs)
+      homeKey: "demo", // (its room, maps... apart from a real home's)
       menu: () => [...screenRows(), { icon: "mdi:exit-to-app", label: t("app.leave_demo"), run: () => chooseHome() }],
     });
     try {
       const data = await loadDemoHome(`${base}data/`);
       moveTimes(data.states, data.meta.made);
       try {
-        if (data.meta.start) localStorage.setItem("room-tiles:area", data.meta.start); // (the demo's own first room)
+        if (data.meta.start) localStorage.setItem(homeKey("room-tiles:area"), data.meta.start); // (the demo's own first room)
       } catch {
         /* private mode etc.: the first room */
       }

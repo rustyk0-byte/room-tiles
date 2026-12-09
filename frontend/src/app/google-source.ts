@@ -146,12 +146,13 @@ export function googleSource(
         const had = await forget?.().catch(() => true);
         forgetTargets();
         chooseHome(null);
-        if (had) forgetPins(); // (its locks' - kept by entity, so all of them)
+        if (had) forgetPins("google:"); // (every Google home's locks)
       }
       return !!s?.granted;
     },
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
     homes: () => plugin.homes().then((r) => r.homes),
+    homeKey: () => `google:${chosenHome() ?? ""}`,
     chosenHome,
     chooseHome,
     async connect(change, reopen) {

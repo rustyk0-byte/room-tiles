@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { IN_HA, haTooOld, host, setHost } from "./host";
+import { IN_HA, haTooOld, homeKey, host, setHost } from "./host";
 import { demoHass, type DemoData } from "./demo-hass";
 import type { HassEntity } from "../types";
 
@@ -28,6 +28,15 @@ function sources(dir = SRC, prefix = ""): { file: string; text: string }[] {
         : [],
   );
 }
+
+describe("each home's own settings on this device", () => {
+  afterEach(() => setHost(IN_HA));
+  it("Home Assistant: the keys as they always were; another home: its own", () => {
+    expect(homeKey("room-tiles:area")).toBe("room-tiles:area");
+    setHost({ homeKey: "google:s1" });
+    expect(homeKey("room-tiles:area")).toBe("room-tiles:area@google:s1");
+  });
+});
 
 describe("the dashboard and the page it runs in", () => {
   it("only host/ talks to HA's page", () => {

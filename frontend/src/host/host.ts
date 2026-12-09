@@ -32,6 +32,10 @@ export interface Host {
   /** where the themes' pictures are (the integration's frontend folder, as
    *  HA serves it - frontend.py STATIC_URL - or a copy beside the page) */
   staticBase?: string;
+  /** which home is open (the app: "google:<its id>", "demo"): this device's
+   *  settings for one home (the room open, the last map...) are kept apart -
+   *  homeKey() below. Unset: Home Assistant - the keys as they always were */
+  homeKey?: string;
   /** the smart home's name, as the text says it ("Found in Google Home");
    *  unset: "Home Assistant" - homeName() below */
   homeName?: string;
@@ -94,6 +98,12 @@ export function haTooOld(doc: { version?: string; dev_build?: boolean }): boolea
     if (d) return d < 0;
   }
   return false;
+}
+
+/** A setting's key on this device for the home open (Host.homeKey):
+ *  "room-tiles:area" -> "room-tiles:area@google:<id>"; Home Assistant's: as is. */
+export function homeKey(key: string): string {
+  return current.homeKey ? `${key}@${current.homeKey}` : key;
 }
 
 /** The smart home's name, for the text (Host.homeName). */

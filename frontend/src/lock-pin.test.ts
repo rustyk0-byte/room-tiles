@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import "./room-tiles-panel";
 import { IN_HA, setHost } from "./host/host";
-import { loadPin, setKeyBox } from "./pin-store";
+import { forgetPins, hasSavedPins, loadPin, savePin, setKeyBox } from "./pin-store";
 import type { HomeAssistant } from "./types";
 
 // A lock that wants its code (HA's code_format; a Google lock that needs its
@@ -104,6 +104,24 @@ describe("unlocking a lock that wants its PIN", () => {
     expect(dialog().textContent).not.toContain("Remember on this device");
     setHost({ ...IN_HA, sealer: { seal: async (t) => t, open: async (s) => s } });
     expect(dialog().textContent).toContain("Remember on this device");
+  });
+
+  it("each home keeps its own PINs (two Google homes can both have lock.front); losing Google's access forgets every Google home's", async () => {
+    const plain = { seal: async (x: string) => `s:${x}`, open: async (x: string) => x.slice(2) };
+    setHost({ sealer: plain }); // (Home Assistant: no home key)
+    await savePin("lock.front", "1111");
+    setHost({ sealer: plain, homeKey: "google:a" });
+    expect(hasSavedPins("lock.front")).toBe(false);
+    await savePin("lock.front", "2222");
+    setHost({ sealer: plain, homeKey: "google:b" });
+    await savePin("lock.front", "3333");
+    expect(await loadPin("lock.front")).toBe("3333");
+    setHost({ sealer: plain, homeKey: "google:a" });
+    expect(await loadPin("lock.front")).toBe("2222");
+    forgetPins("google:");
+    expect(hasSavedPins()).toBe(false);
+    setHost({ sealer: plain });
+    expect(await loadPin("lock.front")).toBe("1111"); // (Home Assistant's stay)
   });
 
   it("not ticked: nothing is kept", async () => {
