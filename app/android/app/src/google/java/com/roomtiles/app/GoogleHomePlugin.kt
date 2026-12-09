@@ -22,9 +22,15 @@ import com.google.home.Room
 import com.google.home.Structure
 import com.google.home.Trait
 import com.google.home.google.ExtendedOperationalState
+import com.google.home.google.GoogleDoorDevice
+import com.google.home.google.GoogleGenericSensorDevice
+import com.google.home.google.GoogleWindowDevice
 import com.google.home.google.GoogleSceneDevice
+import com.google.home.google.OpenClose
 import com.google.home.google.Scene
+import com.google.home.matter.standard.BooleanState
 import com.google.home.matter.standard.ColorControl
+import com.google.home.matter.standard.ContactSensorDevice
 import com.google.home.matter.standard.ColorControlTrait
 import com.google.home.matter.standard.ColorTemperatureLightDevice
 import com.google.home.matter.standard.DimmableLightDevice
@@ -74,13 +80,15 @@ class GoogleHomePlugin : Plugin() {
     companion object {
         /** The device types and traits Room Tiles reads (others aren't handed over at all). */
         private val registry = FactoryRegistry(
-            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState, Scene),
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState, Scene, BooleanState, OpenClose),
             types = listOf(
                 OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
                 OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
                 FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
                 LaundryWasherDevice, LaundryDryerDevice, DishwasherDevice,
                 GoogleSceneDevice,
+                // (door / window sensors: what empties a finished washer, a sensor tile)
+                ContactSensorDevice, GoogleDoorDevice, GoogleWindowDevice, GoogleGenericSensorDevice,
             ),
         )
 
@@ -324,6 +332,10 @@ class GoogleHomePlugin : Plugin() {
         LaundryDryerDevice to "LaundryDryer",
         DishwasherDevice to "Dishwasher",
         GoogleSceneDevice to "Scene",
+        ContactSensorDevice to "ContactSensor",
+        GoogleDoorDevice to "Door",
+        GoogleWindowDevice to "Window",
+        GoogleGenericSensorDevice to "GenericSensor",
     )
 
     private val systemModes = mapOf(
@@ -340,6 +352,9 @@ class GoogleHomePlugin : Plugin() {
         val t = JSObject()
         traits.filterIsInstance<OnOff>().firstOrNull()?.onOff?.let { t.put("onOff", JSObject().put("on", it)) }
         traits.filterIsInstance<LevelControl>().firstOrNull()?.currentLevel?.let { t.put("level", JSObject().put("level", it.toInt())) }
+        // a door / window sensor: Matter's contact (true = touching = closed), or Google's door (open %)
+        traits.filterIsInstance<BooleanState>().firstOrNull()?.stateValue?.let { t.put("contact", JSObject().put("open", !it)) }
+        traits.filterIsInstance<OpenClose>().firstOrNull()?.openPercent?.let { t.put("contact", JSObject().put("open", it.toDouble() > 0.0)) }
         traits.filterIsInstance<ColorControl>().firstOrNull()?.let { c ->
             val o = JSObject()
             // (the mode's name: hue/saturation, x/y or temperature - by its words, whatever the enum calls it)
@@ -396,9 +411,7 @@ class GoogleHomePlugin : Plugin() {
                     else -> "other"
                 },
             )
-            if (op.operationalState == null || op.operationalState == OperationalStateTrait.OperationalStateEnum.UnknownValue) {
-                android.util.Log.i("RoomTilesGoogle", "${d.name}: operational state ${op.operationalState}, phase ${op.currentPhase}, countdown ${op.countdownTime}")
-            }
+            android.util.Log.i("RoomTilesGoogle", "${d.name}: operational state ${op.operationalState}, phases ${op.phaseList}, phase ${op.currentPhase}, countdown ${op.countdownTime}, error ${op.operationalError?.errorStateId}, on ${traits.filterIsInstance<OnOff>().firstOrNull()?.onOff}")
             op.phaseList?.let { o.put("phases", JSArray(it)) }
             op.currentPhase?.let { o.put("phase", it.toInt()) }
             op.countdownTime?.let { o.put("countdown", it.toLong()) }

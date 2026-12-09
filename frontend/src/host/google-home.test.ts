@@ -105,6 +105,18 @@ describe("A Google home as HA", () => {
     expect(phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["done", "waiting", "idle"]);
   });
 
+  it("a door sensor (Matter contact or Google's door): HA's door binary_sensor, on = open; never a tile", () => {
+    const door = (open?: boolean, type = "ContactSensor"): GoogleDevice => ({ id: "c", name: "Kitchen Door", type, online: true, traits: open === undefined ? {} : { contact: { open } } });
+    expect(entityIds([door(true)]).get("c")).toBe("binary_sensor.kitchen_door");
+    expect(stateOf(door(true), "binary_sensor.kitchen_door", false)).toMatchObject({ state: "on", attributes: { device_class: "door" } });
+    expect(stateOf(door(false, "Door"), "binary_sensor.kitchen_door", false).state).toBe("off");
+    expect(stateOf(door(), "binary_sensor.kitchen_door", false).state).toBe("unknown");
+    expect(inferKind("binary_sensor.kitchen_door", { device_class: "door" })).toBeUndefined();
+    // Google's generic sensor: a door sensor only when it says open / closed (a thermometer isn't one)
+    expect(entityIds([door(false, "GenericSensor")]).get("c")).toBe("binary_sensor.kitchen_door");
+    expect(entityIds([door(undefined, "GenericSensor")]).get("c")).toBeUndefined();
+  });
+
   it("homeassistant.* never reaches a lock (as in HA): only its own lock / unlock", () => {
     const lock = HOME.devices.find((d) => d.id === "k")!;
     for (const service of ["toggle", "turn_on", "turn_off"]) expect(commandsFor(lock, "homeassistant", service, {}, false)).toEqual([]);

@@ -27,6 +27,8 @@ export interface GoogleTraits {
   /** WindowCovering: 0 = open .. 10000 = closed (Matter's lift, in 100ths of a percent);
    *  none: it doesn't say (a cover from another cloud may not - it still opens / closes) */
   covering?: { lift100ths?: number };
+  /** a door / window sensor (Matter's ContactSensor, Google's Door): open now */
+  contact?: { open: boolean };
   /** DoorLock */
   lock?: { state: "locked" | "unlocked" | "jammed" | "unknown"; /** wants its PIN to unlock from the app (Matter RequirePINforRemoteOperation) */ pin?: boolean };
   /** Thermostat: temperatures in 100ths of a degree C */
@@ -99,6 +101,9 @@ const DOMAIN: Record<string, string> = {
   DoorLock: "lock",
   Thermostat: "climate",
   Scene: "scene",
+  ContactSensor: "binary_sensor",
+  Door: "binary_sensor",
+  Window: "binary_sensor",
   // (an appliance: a sensor with a `tile`, as Room Tiles' own in HA - appliance.ts)
   LaundryWasher: "sensor",
   LaundryDryer: "sensor",
@@ -112,6 +117,8 @@ const APPLIANCE: Record<string, ApplianceType> = { LaundryWasher: "washer", Laun
 
 /** The HA domain a device shows as - undefined: not one Room Tiles shows. */
 export function domainOf(d: GoogleDevice): string | undefined {
+  // (Google's generic sensor: a door / window sensor only when it says open / closed)
+  if (d.type === "GenericSensor") return d.traits.contact ? "binary_sensor" : undefined;
   return DOMAIN[d.type];
 }
 
@@ -171,6 +178,11 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       state = open > 0 ? "open" : "closed";
       break;
     }
+    case "binary_sensor":
+      // (as HA's door sensor: on = open - what can empty a finished washer)
+      state = t.contact?.open === undefined ? "unknown" : t.contact.open ? "on" : "off";
+      a.device_class = "door";
+      break;
     case "lock":
       state = t.lock?.state === "locked" ? "locked" : t.lock?.state === "unlocked" ? "unlocked" : t.lock?.state === "jammed" ? "jammed" : "unknown";
       // (HA's way to say a lock wants a code: the dashboard asks for it. Any
