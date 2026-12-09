@@ -62,8 +62,10 @@ without changes, never on Cancel.
   Home Assistant's "area" - also in a Google home (Google's own word). Only
   text that sends people into Home Assistant's own settings says area there
   ("give it an area in Home Assistant", "HA device area"), and a vacuum
-  area (a cleaning zone drawn on the map) is not a room. In the code it
-  stays `area`.
+  area (a cleaning zone drawn on the map) is not a room. The light groups
+  Room Tiles adds to Home Assistant keep their names ("Kitchen Area
+  Lights"): they live among Home Assistant's own entities and voice
+  assistants already know them. In the code it stays `area`.
 - **Device** - the phone / tablet / computer showing Room Tiles ("This
   device", "on every device"), and "Supported devices" (hardware models).
   The tips (tips.ts) say device for a light or a switch too - newcomers'
