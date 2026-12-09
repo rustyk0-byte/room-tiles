@@ -137,7 +137,7 @@ export function googleSource(
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
     entityIds: false, // (made up from the names: google-home.ts entityIds)
     // (appliances: what they report now; pools, vacuums' profiles and reports need Home Assistant)
-    features: { appliances: "live", pool: "none", robots: "none", reports: "none" },
+    features: { appliances: "live", pool: "none", robots: "none", reports: "none", theme_links: "none" },
     async ready() {
       const s = await plugin.state().catch(() => null); // (an error: not ready - nothing deleted)
       if (s?.state === "not_granted") {

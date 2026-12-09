@@ -60,6 +60,7 @@ import "./map-help";
 import "./unsaved";
 import "./plan-editor";
 import { offerTips, dropTips, tips } from "./tips";
+import "./field-help";
 import { screenTips, type TipScreen } from "./tip-list";
 import { MarkerEditor, type EditSession } from "./marker-edit";
 import { TapGuard, keyIntent } from "./input";
@@ -168,6 +169,8 @@ const PORTRAIT_TILE = 165;
 // landscape: the whole board fitted, but a tile never narrower than this (~0.8 in) - a phone held
 // sideways scrolls a 6x3 board instead of shrinking its tiles past use
 const LANDSCAPE_MIN = 128;
+// the theme guide (what a theme is, making and sharing one) - the link field's help points there
+const THEMES_URL = "https://github.com/rustyk0-byte/room-tiles/blob/main/docs/THEMES.md";
 const TILE_ASPECT = 198 / 254;
 const TOOLBAR_H = 64;
 // a narrow screen held upright: the top bar in two rows - the room's name
@@ -2458,6 +2461,7 @@ export class RoomTilesPanel extends LitElement {
   }
 
   private _themeLink = "";
+  private _themeLinkField?: Element; // the link field while it has focus: its help shows
   private _themeLinkBusy = false;
   private _themeLinkMsg?: { text: string; replace?: boolean };
 
@@ -2477,6 +2481,14 @@ export class RoomTilesPanel extends LitElement {
             this._themeLinkMsg = undefined;
           }}
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && void this._addThemeLink(false)}
+          @focus=${(e: Event) => {
+            this._themeLinkField = e.target as Element;
+            this.requestUpdate();
+          }}
+          @blur=${() => {
+            this._themeLinkField = undefined;
+            this.requestUpdate();
+          }}
         />
         <button class="pill" ?disabled=${this._themeLinkBusy || !this._themeLink.trim()} @click=${() => void this._addThemeLink(false)}>
           ${t("theme.add")}
@@ -2488,6 +2500,23 @@ export class RoomTilesPanel extends LitElement {
             ${msg.replace ? html`<button class="pill" ?disabled=${this._themeLinkBusy} @click=${() => void this._addThemeLink(true)}>${t("theme.replace")}</button>` : nothing}
           </div>`
         : nothing}`;
+  }
+
+  /** What to paste in the link field - over it while it has focus, every time. */
+  private _themeLinkHelp(): TemplateResult | typeof nothing {
+    const field = this._themeLinkField;
+    if (!field?.isConnected || !this._menu) return nothing;
+    return html`<rt-field-help .anchor=${field}>
+      <div class="field-help">
+        <div class="title">${t("theme.add_link")}</div>
+        <div>${t("theme.help_paste")}</div>
+        <ul>
+          <li>${t("theme.help_zip")}</li>
+          <li>${t("theme.help_github")}</li>
+        </ul>
+        <div>${th("theme.help_more", { guide: html`<a href=${THEMES_URL} target="_blank" rel="noreferrer">${t("theme.help_guide")}</a>` })}</div>
+      </div>
+    </rt-field-help>`;
   }
 
   private async _addThemeLink(replace: boolean): Promise<void> {
@@ -3014,6 +3043,7 @@ export class RoomTilesPanel extends LitElement {
         </div>
       </div>
       <rt-tips></rt-tips>
+      ${this._themeLinkHelp()}
     `;
   }
 
@@ -3155,7 +3185,7 @@ export class RoomTilesPanel extends LitElement {
           </select>
         </div>
         ${this._themeNotes()}
-        ${this.hass?.user?.is_admin ? this._themeLinkRow() : nothing}
+        ${this.hass?.user?.is_admin && feature("theme_links") !== "none" ? this._themeLinkRow() : nothing}
         ${host().ownScreen
           ? nothing
           : html`<div class="setting">
@@ -3783,6 +3813,22 @@ export class RoomTilesPanel extends LitElement {
     .menu-title {
       font-weight: 700;
       font-size: 1.05rem;
+    }
+    /* the theme link field's help (rt-field-help) */
+    .field-help {
+      font-size: 0.95rem;
+    }
+    .field-help .title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .field-help ul {
+      margin: 4px 0 6px;
+      padding-inline-start: 20px;
+    }
+    .field-help a {
+      color: var(--rt-accent);
+      font-weight: 600;
     }
     .hint {
       font-size: 0.85rem;

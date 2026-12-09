@@ -120,6 +120,15 @@ describe("where the balloon goes", () => {
     expect(p.top).toBe(740 - 12 - 120);
   });
 
+  it("a text field's help: over the field first, under it only when there's no room above", () => {
+    const field = { left: 100, top: 400, width: 200, height: 40 };
+    const up = placeBalloon(field, 300, 120, 1280, 800, 8, 12, true);
+    expect(up.below).toBe(false);
+    expect(up.top).toBe(400 - 12 - 120);
+    const nearTop = placeBalloon({ ...field, top: 60 }, 300, 120, 1280, 800, 8, 12, true);
+    expect(nearTop.below).toBe(true);
+  });
+
   it("inside the window at the edges", () => {
     const p = placeBalloon({ left: 1250, top: 10, width: 30, height: 30 }, 300, 120, 1280, 800);
     expect(p.left).toBe(1280 - 8 - 300);

@@ -204,8 +204,9 @@ export interface BalloonPlace {
 }
 
 /** Where a balloon of w x h goes for an anchor rect, inside a view of vw x vh
- *  (margin m): under the anchor when it fits, else above, else whichever side
- *  has more room; centered on the anchor, kept inside the view. */
+ *  (margin m): under the anchor when it fits (above: over it first - a text
+ *  field's help, clear of a phone's keyboard), else the other side, else
+ *  whichever side has more room; centered on the anchor, kept inside the view. */
 export function placeBalloon(
   a: { left: number; top: number; width: number; height: number },
   w: number,
@@ -214,16 +215,60 @@ export function placeBalloon(
   vh: number,
   m = 8,
   gap = 12,
+  above = false,
 ): BalloonPlace {
   const roomBelow = vh - (a.top + a.height) - gap - m;
   const roomAbove = a.top - gap - m;
-  const below = roomBelow >= h || (roomAbove < h && roomBelow >= roomAbove);
+  const below = above
+    ? roomAbove < h && (roomBelow >= h || roomBelow > roomAbove)
+    : roomBelow >= h || (roomAbove < h && roomBelow >= roomAbove);
   const top = below ? Math.min(a.top + a.height + gap, vh - m - h) : Math.max(a.top - gap - h, m);
   const cx = a.left + a.width / 2;
   const left = Math.max(m, Math.min(cx - w / 2, vw - m - w));
   const arrow = Math.max(16, Math.min(cx - left, w - 16));
   return { left, top, below, arrow };
 }
+
+/** A tip's balloon, its arrow toward its anchor (also a text field's help: field-help.ts). */
+export const balloonCss = css`
+    .balloon {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: min(300px, calc(100vw - 16px));
+      box-sizing: border-box;
+      padding: 12px 14px 10px;
+      border-radius: 14px;
+      background: var(--rt-dialog, #222);
+      color: var(--rt-text, #fff);
+      border: 2px solid var(--rt-accent, #03a9f4);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      line-height: 1.4;
+      pointer-events: auto;
+      visibility: hidden; /* until placed (its size measured first) */
+    }
+    .balloon.placed {
+      visibility: visible;
+    }
+    /* the arrow: a square turned 45°, half under the balloon's edge */
+    .balloon::before {
+      content: "";
+      position: absolute;
+      left: calc(var(--arrow, 50%) - 8px);
+      bottom: -9px;
+      width: 14px;
+      height: 14px;
+      background: inherit;
+      border: inherit;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .balloon.below::before {
+      bottom: auto;
+      top: -9px;
+      border-width: 2px 0 0 2px;
+    }
+`;
 
 /** The balloon: drawn once by the panel, over everything. */
 export class RtTips extends LitElement {
@@ -342,49 +387,14 @@ export class RtTips extends LitElement {
     </div>`;
   }
 
-  static styles = css`
+  static styles = [
+    balloonCss,
+    css`
     :host {
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 1000; /* above every screen, dialog and menu */
-    }
-    .balloon {
-      position: fixed;
-      left: 0;
-      top: 0;
-      width: min(300px, calc(100vw - 16px));
-      box-sizing: border-box;
-      padding: 12px 14px 10px;
-      border-radius: 14px;
-      background: var(--rt-dialog, #222);
-      color: var(--rt-text, #fff);
-      border: 2px solid var(--rt-accent, #03a9f4);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-      line-height: 1.4;
-      pointer-events: auto;
-      visibility: hidden; /* until placed (its size measured first) */
-    }
-    .balloon.placed {
-      visibility: visible;
-    }
-    /* the arrow: a square turned 45°, half under the balloon's edge */
-    .balloon::before {
-      content: "";
-      position: absolute;
-      left: calc(var(--arrow, 50%) - 8px);
-      bottom: -9px;
-      width: 14px;
-      height: 14px;
-      background: inherit;
-      border: inherit;
-      border-width: 0 2px 2px 0;
-      transform: rotate(45deg);
-    }
-    .balloon.below::before {
-      bottom: auto;
-      top: -9px;
-      border-width: 2px 0 0 2px;
     }
     .buttons {
       display: flex;
@@ -411,7 +421,8 @@ export class RtTips extends LitElement {
       color: var(--rt-on-accent, #fff);
       font-weight: 600;
     }
-  `;
+  `,
+  ];
 }
 
 if (!customElements.get("rt-tips")) customElements.define("rt-tips", RtTips);

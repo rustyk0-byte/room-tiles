@@ -81,8 +81,9 @@ export interface Sealer {
  *    Waiting for the dryer or smart plugs: those need memory, something
  *    running all the time (the HA integration);
  *  - pool, robots: pool / spa systems, robot vacuum profiles;
- *  - reports: Report a problem / Report how it went (they go through HA). */
-export type Feature = "appliances" | "pool" | "robots" | "reports";
+ *  - reports: Report a problem / Report how it went (they go through HA);
+ *  - theme_links: Add a theme from a link (it's saved in HA's config folder). */
+export type Feature = "appliances" | "pool" | "robots" | "reports" | "theme_links";
 export type FeatureLevel = "full" | "live" | "none";
 
 /** HA's Room Tiles is older than this page's code works with (the "Update
