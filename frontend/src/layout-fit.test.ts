@@ -12,14 +12,23 @@ describe("landscape fit", () => {
   it("the board fits under the update / restart bar", () => {
     const el = document.createElement("room-tiles-panel") as Panel;
     el._portraitWindow = false;
-    el._box = { w: 1180, h: 600 }; // (a tablet held sideways)
+    el._box = { w: 1180, h: 820 }; // (a tablet held sideways)
     const without = el._tileWidth(6, 3);
     el._barH = 40;
     const under = el._tileWidth(6, 3);
     expect(under).toBeLessThan(without);
     // three rows of tiles + the top bar + the update bar fit the height
     const tileH = under / (198 / 254);
-    expect(3 * tileH + 2 * 12 + 64 + 16 + 40).toBeLessThanOrEqual(600 + 0.01);
+    expect(3 * tileH + 2 * 12 + 64 + 16 + 40).toBeLessThanOrEqual(820 + 0.01);
+  });
+  it("a phone held sideways: tiles never narrower than 128 px - 6x3 scrolls instead", () => {
+    const el = document.createElement("room-tiles-panel") as Panel;
+    el._portraitWindow = false;
+    el._box = { w: 932, h: 430 }; // (a large phone held sideways)
+    expect(el._tileWidth(6, 3)).toBe(128);
+    expect(el._tileWidth(5, 2)).toBeGreaterThan(128); // (5x2 still fits whole)
+    el._box = { w: 1280, h: 752 }; // (an 11" tablet held sideways: 6x3 fits whole)
+    expect(el._tileWidth(6, 3)).toBeGreaterThan(128);
   });
 });
 

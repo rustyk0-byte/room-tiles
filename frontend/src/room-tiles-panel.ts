@@ -165,6 +165,9 @@ const PORTRAIT_MAX = 260;
 // portrait: a tile's usual width (~1 in) wherever the screen has room for it - the same on a
 // small tablet and a large one; wider only when a whole 5x2 board still fits at that width
 const PORTRAIT_TILE = 165;
+// landscape: the whole board fitted, but a tile never narrower than this (~0.8 in) - a phone held
+// sideways scrolls a 6x3 board instead of shrinking its tiles past use
+const LANDSCAPE_MIN = 128;
 const TILE_ASPECT = 198 / 254;
 const TOOLBAR_H = 64;
 // a narrow screen held upright: the top bar in two rows - the room's name
@@ -970,7 +973,7 @@ export class RoomTilesPanel extends LitElement {
     }
     const byWidth = (w - 2 * PAD - (cols - 1) * GAP) / cols;
     const byHeight = ((h - this._barH - TOOLBAR_H - PAD - (rows - 1) * GAP) / rows) * TILE_ASPECT;
-    return Math.max(80, Math.min(byWidth, byHeight));
+    return Math.max(LANDSCAPE_MIN, Math.min(byWidth, byHeight));
   }
 
   private _grid = { tileW: 0, cols: 1, rows: 1 }; // from the last render
@@ -1012,10 +1015,11 @@ export class RoomTilesPanel extends LitElement {
   }
 
   private _renderIndicator(cols: number, rows: number, tileW: number): TemplateResult | typeof nothing {
-    if (!this._portrait || !tileW) return nothing;
+    if (!tileW) return nothing;
     const { w, h } = this._box;
-    const fitsX = cols * tileW + (cols - 1) * GAP + 2 * PAD <= w;
-    const fitsY = rows * (tileW / TILE_ASPECT) + (rows - 1) * GAP + (this._stacked ? STACKED_H : TOOLBAR_H) + PAD + this._barH <= h;
+    // (half a px to spare: a landscape board fitted exactly)
+    const fitsX = cols * tileW + (cols - 1) * GAP + 2 * PAD <= w + 0.5;
+    const fitsY = rows * (tileW / TILE_ASPECT) + (rows - 1) * GAP + (this._stacked ? STACKED_H : TOOLBAR_H) + PAD + this._barH <= h + 0.5;
     if (fitsX && fitsY) return nothing;
     const v = this._view;
     return html`<div class="where" style="--cols:${cols}" aria-hidden="true">
@@ -4139,8 +4143,16 @@ export class RoomTilesPanel extends LitElement {
       white-space: nowrap;
     }
     .grid-wrap.landscape {
-      display: flex;
-      justify-content: center;
+      /* a board too big for the screen (a phone held sideways): scrolling, resting on whole tiles */
+      scroll-snap-type: both proximity;
+      scroll-padding: ${GAP}px ${PAD}px;
+    }
+    .grid-wrap.landscape .grid {
+      /* in the middle; one wider than the screen starts at its left edge */
+      margin-inline: auto;
+    }
+    .grid-wrap.landscape .cell {
+      scroll-snap-align: start;
     }
     .grid {
       display: grid;
