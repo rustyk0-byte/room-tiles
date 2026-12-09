@@ -196,6 +196,12 @@ const VIEW_W = 1024, VIEW_H = 552;
 /** Neighbours keep half a marker's diameter between them: centres this
  *  many diameters apart (the editor's Add too - arrange.ts). */
 const RING_GAP = 1.5;
+// a starter room's name: near its top (map units below its top wall), so the
+// Rooms ring fits under it (plan-draw.ts LABEL_PX: the name's on-screen size)
+const LABEL_DOWN = 15;
+const LABEL_PX = 15;
+/** the ring keeps this far (map units) from the walls and under the name */
+const ROOM_PAD = 4;
 
 /** A starter map's layers: main from 1x up to ROOMS_ZOOM, Rooms from it on. */
 export function generatedLayers(word: (key: string) => string): Json[] {
@@ -228,18 +234,24 @@ export function ringLayout(n: number, cx: number, cy: number, d: number): [numbe
   return out;
 }
 
-/** Where `n` markers go in a room's square on the Rooms layer: a ring about
- *  its middle, markers the size they show at ROOMS_ZOOM - smaller when the
- *  ring wouldn't fit inside the room. */
+/** Where `n` markers go in a room's square on the Rooms layer: a ring under
+ *  the room's name, centered in the room's space below it, markers the size
+ *  they show at ROOMS_ZOOM - smaller when the ring wouldn't fit. */
 export function roomSpots(m: Json, zone: Json, n: number): [number, number][] {
   const width = m.bounds[2] - m.bounds[0], height = m.bounds[3] - m.bounds[1];
-  let d = MARKER_PX / (Math.min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM);
+  const scale = Math.min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM;
+  let d = MARKER_PX / scale;
   const xs = zone.points.map((p: Pt) => p[0]), ys = zone.points.map((p: Pt) => p[1]);
-  const half = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+  const [lx, ly] = zone.label ?? [(x0 + x1) / 2, (y0 + y1) / 2];
+  const top = Math.max(y0, ly + LABEL_PX / 2 / scale) + ROOM_PAD;
+  const bottom = y1 - ROOM_PAD;
+  const cx = Math.min(Math.max(lx, x0 + ROOM_PAD), x1 - ROOM_PAD);
+  const half = Math.min(cx - x0 - ROOM_PAD, x1 - ROOM_PAD - cx, (bottom - top) / 2);
   let rings = 0, held = 1;
   while (held < n) held += ringFits(++rings);
-  d = Math.min(d, half / (RING_GAP * rings + 0.5));
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  d = Math.max(0, Math.min(d, half / (RING_GAP * rings + 0.5)));
+  const cy = (top + bottom) / 2;
   return ringLayout(n, cx, cy, d).map(([x, y]) => [pyRound1(x), pyRound1(y)]);
 }
 
@@ -253,7 +265,7 @@ function addRoom(m: Json, a: AreaInfo, x0: number, y0: number): void {
     name: a.name,
     points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
     area: a.id,
-    label: [(x0 + x1) / 2, (y0 + y1) / 2],
+    label: [(x0 + x1) / 2, y0 + LABEL_DOWN],
     outdoor: kind !== null,
     vacuum: null,
     label_vertical: false,

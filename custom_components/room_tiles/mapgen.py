@@ -189,6 +189,12 @@ MARKER_PX = 40
 VIEW_W, VIEW_H = 1024, 552
 # (arrange.ts ringLayout: neighbours' centres 1.5 diameters apart)
 RING_GAP = 1.5
+# a starter room's name: near its top (map units below its top wall), so the
+# Rooms ring fits under it (plan-draw.ts LABEL_PX: the name's on-screen size)
+LABEL_DOWN = 15.0
+LABEL_PX = 15
+# the ring keeps this far (map units) from the walls and under the name
+ROOM_PAD = 4.0
 
 
 def generated_layers() -> list[Layer]:
@@ -225,19 +231,25 @@ def ring_layout(n: int, cx: float, cy: float, d: float) -> list[tuple[float, flo
 
 def room_spots(m: Map, zone: Zone, n: int) -> list[tuple[float, float]]:
     """Where `n` markers go in a room's square on the Rooms layer: a ring
-    about its middle, markers the size they show at ROOMS_ZOOM - smaller
-    when the ring wouldn't fit inside the room."""
+    under the room's name, centered in the room's space below it, markers
+    the size they show at ROOMS_ZOOM - smaller when the ring wouldn't fit."""
     width, height = m.bounds[2] - m.bounds[0], m.bounds[3] - m.bounds[1]
-    d = MARKER_PX / (min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM)
+    scale = min(VIEW_W / width, VIEW_H / height) * ROOMS_ZOOM
+    d = MARKER_PX / scale
     xs = [p[0] for p in zone.points]
     ys = [p[1] for p in zone.points]
-    half = min(max(xs) - min(xs), max(ys) - min(ys)) / 2
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    lx, ly = zone.label if zone.label is not None else ((x0 + x1) / 2, (y0 + y1) / 2)
+    top = max(y0, ly + LABEL_PX / 2 / scale) + ROOM_PAD
+    bottom = y1 - ROOM_PAD
+    cx = min(max(lx, x0 + ROOM_PAD), x1 - ROOM_PAD)
+    half = min(cx - x0 - ROOM_PAD, x1 - ROOM_PAD - cx, (bottom - top) / 2)
     rings, held = 0, 1
     while held < n:
         rings += 1
         held += ring_fits(rings)
-    d = min(d, half / (RING_GAP * rings + 0.5))
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    d = max(0.0, min(d, half / (RING_GAP * rings + 0.5)))
+    cy = (top + bottom) / 2
     return [(round(x, 1), round(y, 1)) for x, y in ring_layout(n, cx, cy, d)]
 
 
@@ -253,7 +265,7 @@ def _add_room(m: Map, a: AreaInfo, x0: float, y0: float) -> None:
             name=a.name,
             points=[(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
             area=a.id,
-            label=((x0 + x1) / 2, (y0 + y1) / 2),
+            label=((x0 + x1) / 2, y0 + LABEL_DOWN),
             outdoor=kind is not None,
         )
     )

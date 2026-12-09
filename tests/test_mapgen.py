@@ -104,7 +104,7 @@ def test_generated_rooms_connect_like_a_floor_plan():
     each row to the next; a front door in the outer wall."""
     m = generate_maps(_areas(5), [])[0]  # e.g. 3 + 2
     # each room's square, from its label (a room with a bay window steps out of it)
-    boxes = sorted((z.label[0] - 50, z.label[1] - 50) for z in m.zones)
+    boxes = sorted((z.label[0] - 50, z.label[1] - 15) for z in m.zones)  # (the name: 15 below the top wall)
     xs = sorted({x for x, _ in boxes})
     assert all(b - a == 100 for a, b in zip(xs, xs[1:]))  # touching, no gap
     assert m.walls and m.openings
