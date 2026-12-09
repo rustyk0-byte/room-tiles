@@ -130,13 +130,20 @@ class GoogleHomePlugin : Plugin() {
         call.resolve(JSObject().put("available", play && am?.isLowRamDevice != true))
     }
 
-    /** {granted}: the user let the app see a home already. */
+    /** {granted, state}: the user let the app see a home already. state: "granted",
+     *  "not_granted" (Google's own answer: never given, or taken back) or "unavailable"
+     *  (Google couldn't say). An error or a timeout rejects - never "not_granted". */
     @PluginMethod
     fun state(call: PluginCall) {
         scope.launch {
             try {
                 val s = withTimeout(10_000) { home().hasPermissions().first { it != PermissionsState.PERMISSIONS_STATE_UNINITIALIZED } }
-                call.resolve(JSObject().put("granted", s == PermissionsState.GRANTED))
+                val state = when (s) {
+                    PermissionsState.GRANTED -> "granted"
+                    PermissionsState.NOT_GRANTED -> "not_granted"
+                    else -> "unavailable"
+                }
+                call.resolve(JSObject().put("granted", s == PermissionsState.GRANTED).put("state", state))
             } catch (e: Throwable) { fail(call, e) }
         }
     }

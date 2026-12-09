@@ -15,13 +15,16 @@ import { toggleAreaLights } from "../core/area-lights";
 import { FEEDBACK, feedbackPreview, homeSecrets } from "../core/report";
 import manifest from "../../../custom_components/room_tiles/manifest.json";
 import { language } from "../i18n";
+import { forgetPins } from "../pin-store";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
 
 /** The native plugin, as the page sees it (GoogleHomePlugin.kt). */
 export interface GooglePlugin {
   /** this device can have a Google home (not Android Go edition: its Play services has no Home APIs) */
   available(): Promise<{ available: boolean }>;
-  state(): Promise<{ granted: boolean }>;
+  /** state: Google's own answer ("not_granted": never given, or taken back);
+   *  an error or a timeout rejects instead */
+  state(): Promise<{ granted: boolean; state?: "granted" | "not_granted" | "unavailable" }>;
   setUp(): Promise<{ granted: boolean; problem?: string }>;
   read(): Promise<GoogleHome>;
   watch(): Promise<void>;
@@ -70,6 +73,15 @@ function savedTarget(structure: string): SyncTarget {
     return "device";
   }
 }
+/** Every Google home's sync choice on this device forgotten. */
+function forgetTargets(): void {
+  try {
+    const prefix = targetKey("");
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
+  } catch {
+    /* private mode: nothing kept */
+  }
+}
 function saveTarget(structure: string, target: SyncTarget): void {
   try {
     if (target === "drive") localStorage.setItem(targetKey(structure), "drive");
@@ -81,15 +93,33 @@ function saveTarget(structure: string, target: SyncTarget): void {
 
 /** `store`: where a home's house is kept (by the home's id); `drive`: the
  *  platform's Google Drive sign-in, where it has one (the house can be kept
- *  in the user's Drive - data/drive.ts). */
-export function googleSource(plugin: GooglePlugin, staticBase: string, store: (home: string) => HouseStore, drive?: DriveToken): HomeSource {
+ *  in the user's Drive - data/drive.ts); `forget`: every Google home's house
+ *  kept on this device deleted (files and photos) - true: there was one. */
+export function googleSource(
+  plugin: GooglePlugin,
+  staticBase: string,
+  store: (home: string) => HouseStore,
+  drive?: DriveToken,
+  forget?: () => Promise<boolean>,
+): HomeSource {
   return {
     staticBase,
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
     entityIds: false, // (made up from the names: google-home.ts entityIds)
     // (appliances: what they report now; pools, vacuums' profiles and reports need Home Assistant)
     features: { appliances: "live", pool: "none", robots: "none", reports: "none" },
-    ready: () => plugin.state().then((s) => s.granted, () => false),
+    async ready() {
+      const s = await plugin.state().catch(() => null); // (an error: not ready - nothing deleted)
+      if (s?.state === "not_granted") {
+        // Google says the user took the app's access back (or never gave it):
+        // what the app kept of their Google homes goes (Google's Home APIs
+        // policy) - a copy kept in their own Google Drive stays theirs
+        const had = await forget?.().catch(() => true);
+        forgetTargets();
+        if (had) forgetPins(); // (its locks' - kept by entity, so all of them)
+      }
+      return !!s?.granted;
+    },
     setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
     async connect(change, reopen) {
       // the home's shape changed: open it again once Google's updates settle (they come in bursts)

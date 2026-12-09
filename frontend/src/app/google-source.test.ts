@@ -161,4 +161,47 @@ describe("Send feedback from a Google home (no Home Assistant to build it)", () 
     expect(p.issue.title).toBe("Bug: The Edith Lamp tile at Maplewood");
     await expect(ask("model", {})).rejects.toThrow();
   });
+
+  it("Google access taken back: this device's Google homes are deleted - an error or no answer deletes nothing", async () => {
+    const pins = await import("../pin-store");
+    const forgetPins = vi.spyOn(pins, "forgetPins").mockImplementation(() => {});
+    try {
+      const source = (state: () => Promise<unknown>, forget = vi.fn(async () => true)) => {
+        const { plugin } = fakePlugin();
+        (plugin as any).state = state;
+        return { source: googleSource(plugin, "static", stores().of, undefined, forget), forget };
+      };
+      localStorage.setItem("room-tiles:sync:google:s", "drive");
+      localStorage.setItem("room-tiles:area", "office");
+
+      // still allowed, or Google couldn't say, or no answer: everything kept
+      for (const [state, ready] of [
+        [async () => ({ granted: true, state: "granted" }), true],
+        [async () => ({ granted: false, state: "unavailable" }), false],
+        [async () => Promise.reject(new Error("timeout")), false],
+      ] as const) {
+        const { source: s, forget } = source(state);
+        expect(await s.ready()).toBe(ready);
+        expect(forget).not.toHaveBeenCalled();
+      }
+      expect(localStorage.getItem("room-tiles:sync:google:s")).toBe("drive");
+      expect(forgetPins).not.toHaveBeenCalled();
+
+      // taken back: the houses, the sync choices and the saved PINs go
+      const gone = source(async () => ({ granted: false, state: "not_granted" }));
+      expect(await gone.source.ready()).toBe(false);
+      expect(gone.forget).toHaveBeenCalledOnce();
+      expect(localStorage.getItem("room-tiles:sync:google:s")).toBeNull();
+      expect(localStorage.getItem("room-tiles:area")).toBe("office");
+      expect(forgetPins).toHaveBeenCalledOnce();
+
+      // never set up here (no house): the PINs stay (they're other homes' locks)
+      const never = source(async () => ({ granted: false, state: "not_granted" }), vi.fn(async () => false));
+      await never.source.ready();
+      expect(forgetPins).toHaveBeenCalledOnce();
+    } finally {
+      forgetPins.mockRestore();
+      localStorage.clear();
+    }
+  });
 });

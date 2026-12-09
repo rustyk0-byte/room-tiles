@@ -152,6 +152,17 @@ function photoFolder(dir: string): PhotoFiles {
     list: () => Filesystem.readdir({ path: dir, directory: Directory.Data }).then((r) => r.files.filter((f) => f.type === "file").map((f) => f.name), () => []),
   };
 }
+/** Every house of this kind deleted, its photos too (Google took the app's
+ *  access back). true: there was one. */
+async function forgetHouses(kind: string): Promise<boolean> {
+  const { files } = await Filesystem.readdir({ path: "houses", directory: Directory.Data }).catch(() => ({ files: [] }));
+  const ours = files.filter((f) => f.name.startsWith(`${kind}-`));
+  for (const f of ours) {
+    const at = { path: `houses/${f.name}`, directory: Directory.Data };
+    await (f.type === "directory" ? Filesystem.rmdir({ ...at, recursive: true }) : Filesystem.deleteFile(at)).catch(() => {});
+  }
+  return ours.length > 0;
+}
 const houseStore = (kind: string, id: string) => {
   const file = houseFile(kind, id);
   return fileStore(FILES, file, photoFolder(file.replace(/\.json$/, ".photos")));
@@ -173,7 +184,7 @@ void google().then((hasGoogle) => startApp(
     demo: APP_DEMO || undefined,
     saveFile,
     sealer: Capacitor.isPluginAvailable("SecretBox") ? sealer : undefined, // (iOS: not yet - the browser's)
-    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id), driveToken) } : undefined,
+    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id), driveToken, () => forgetHouses("google")) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)
