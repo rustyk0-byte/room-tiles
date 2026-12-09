@@ -46,6 +46,9 @@
     .screen button.home[aria-pressed="true"] .check { visibility: visible; }
     /* a choice's line under its name (Sync) */
     .screen button.home small { display: block; margin-top: 4px; color: #aaa; font-size: 14px; font-weight: 400; }
+    /* (a long line under the name: the icons keep their size, the text keeps off the edge) */
+    .screen button.home ha-icon { flex: none; }
+    .screen button.home:has(small) { padding-block: 14px; }
   </style>
 </head>
 <body>
