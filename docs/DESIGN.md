@@ -1161,7 +1161,13 @@ show and use what the integration holds; nothing about a house is compiled in.
   panels and landscape are unaffected. Switched off: tiles at the "2 wide"
   size, the panel's formation kept, panning both ways with snap to whole
   tiles, the next column peeking in. Either way a small indicator shows
-  which tiles are on screen (of the grid as drawn).
+  which tiles are on screen (of the grid as drawn). Tile size in portrait:
+  one size per screen for both layouts (switching 5x2 <-> 6x3 doesn't
+  resize the tiles) - about 165 px (~1 in: CSS px are about 1/160 in on
+  phones and tablets), wider while a whole 5x2 board still fits (an 11"
+  tablet upright shows all ten at once), never wider than two across the
+  screen (a small phone) or 260 px; 6x3 smaller only when three don't fit
+  across. The board sits in the middle when it's narrower than the screen.
 - **A narrow screen held upright** (under 560 px wide): the top bar in two
   rows - the room's name across the first (after the menu button), the
   buttons under it - a one-row bar left the name no room.

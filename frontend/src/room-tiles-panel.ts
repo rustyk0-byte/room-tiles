@@ -159,6 +159,12 @@ const STORE_QUEUE_AUTOSTART = "room-tiles:queue-autostart"; // the room queue st
 const GAP = 12;
 const PAD = 16;
 const PEEK = 28; // portrait: how much of the next column shows at the edge
+// portrait: the widest a tile gets (~1.6 in - CSS px are about 1/160 in on phones and tablets,
+// near a 10.1" panel's tile); a large tablet held upright shows more tiles instead of huge ones
+const PORTRAIT_MAX = 260;
+// portrait: a tile's usual width (~1 in) wherever the screen has room for it - the same on a
+// small tablet and a large one; wider only when a whole 5x2 board still fits at that width
+const PORTRAIT_TILE = 165;
 const TILE_ASPECT = 198 / 254;
 const TOOLBAR_H = 64;
 // a narrow screen held upright: the top bar in two rows - the room's name
@@ -948,14 +954,19 @@ export class RoomTilesPanel extends LitElement {
   private _tileWidth(cols: number, rows: number): number {
     const { w, h } = this._box;
     if (!w || !h) return 0;
-    if (this._turned) {
-      // turned: every column across the screen (2 or 3), scrolling down
-      return Math.max(80, (w - 2 * PAD - (cols - 1) * GAP) / cols);
-    }
     if (this._portrait) {
-      // the "2 wide" size, the next column peeking in when there is one
+      // one tile size for every layout (5x2 or 6x3 - switching doesn't resize the tiles):
+      // PORTRAIT_TILE, or wider while a whole 5x2 board (2 across, 5 down) still fits; never
+      // wider than two across the screen (a small phone) or PORTRAIT_MAX
+      const across = (n: number) => (w - 2 * PAD - (n - 1) * GAP) / n;
+      const top = this._stacked ? STACKED_H : TOOLBAR_H;
+      const whole = ((h - this._barH - top - PAD - 4 - 4 * GAP) / 5) * TILE_ASPECT;
+      const size = Math.min(across(2), PORTRAIT_MAX, Math.max(PORTRAIT_TILE, whole));
+      // turned: every column across the screen (2 or 3), smaller only when they don't fit across
+      if (this._turned) return Math.max(80, Math.min(size, across(cols)));
+      // kept as on the panels: the next column peeking in when there is one
       const peek = cols > 2 ? PEEK : 0;
-      return Math.max(100, (w - 2 * PAD - GAP - peek) / 2);
+      return Math.max(100, Math.min(size, (w - 2 * PAD - GAP - peek) / 2));
     }
     const byWidth = (w - 2 * PAD - (cols - 1) * GAP) / cols;
     const byHeight = ((h - this._barH - TOOLBAR_H - PAD - (rows - 1) * GAP) / rows) * TILE_ASPECT;
@@ -3943,6 +3954,10 @@ export class RoomTilesPanel extends LitElement {
       /* panning both ways, always coming to rest on whole tiles */
       scroll-snap-type: both proximity;
       scroll-padding: ${GAP}px ${PAD}px;
+    }
+    .grid-wrap.portrait .grid {
+      /* narrower than the screen (a large tablet): in the middle */
+      margin-inline: auto;
     }
     .grid-wrap.portrait .cell {
       scroll-snap-align: start;
