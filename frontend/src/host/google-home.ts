@@ -361,9 +361,23 @@ export interface GoogleHassOptions {
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
 export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void; refresh(): void }> {
-  const home = await bridge.home();
+  // listening from the start: the plugin's watch reports each device's current
+  // self as soon as it starts - fresher than the read (Google's cache: a washer
+  // read as stopped that is running) - and that can come before the home is
+  // here: kept until it is, never dropped
+  const early = new Map<string, GoogleDevice>();
+  let live: ((d: GoogleDevice) => void) | undefined;
+  const stop = bridge.onChange((d) => (live ? live(d) : early.set(d.id, d)));
+  let home: GoogleHome;
+  try {
+    home = await bridge.home();
+  } catch (e) {
+    stop();
+    throw e;
+  }
   const f = opt.fahrenheit ?? false;
   const byId = new Map(home.devices.map((d) => [d.id, d]));
+  for (const d of early.values()) if (byId.has(d.id)) byId.set(d.id, d);
   const ids = (opt.ids ?? entityIds)(home.devices);
   const device = new Map([...ids].map(([dev, ent]) => [ent, dev]));
 
@@ -441,13 +455,13 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     formatEntityState: (s: HassEntity) => s.state,
   };
 
-  const stop = bridge.onChange((d) => {
+  live = (d) => {
     const ent = ids.get(d.id);
     if (!ent) return;
     byId.set(d.id, d);
     states[ent] = stateOf(d, ent, f);
     publish();
-  });
+  };
   // (the appliances set up changed: their sensors again)
   return { hass, stop, refresh: publish };
 }

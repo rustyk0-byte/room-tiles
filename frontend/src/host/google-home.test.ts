@@ -138,6 +138,23 @@ describe("A Google home as HA", () => {
     expect(commandsFor(blinds, "cover", "set_cover_position", { position: 40 }, false)).toEqual([{ trait: "covering", lift100ths: 6000 }]);
   });
 
+  it("a change that comes while the home is still being read is kept (a washer read stopped from Google's cache, running by the time the watch starts)", async () => {
+    const google = fakeGoogle(HOME);
+    const washer: GoogleDevice = { id: "w", name: "Washer", type: "LaundryWasher", online: true, traits: { operational: { state: "stopped", phases: ["off"], phase: 0 } } };
+    let tell: (d: GoogleDevice) => void = () => {};
+    const bridge = {
+      ...google,
+      async home() {
+        const h = { ...HOME, devices: [washer] };
+        tell({ ...washer, traits: { operational: { state: "running", phases: ["washing"], phase: 0, countdown: 1980 } } });
+        return h;
+      },
+      onChange: (cb: (d: GoogleDevice) => void) => ((tell = cb), () => {}),
+    };
+    const { hass } = await googleHass(bridge, { change: () => {} });
+    expect(hass.states["sensor.washer"].state).toBe("running");
+  });
+
   it("a tap goes to the device, and its change comes back as new states", async () => {
     const google = fakeGoogle(HOME);
     let last: HomeAssistant | undefined;
