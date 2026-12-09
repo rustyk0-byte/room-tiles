@@ -1286,6 +1286,7 @@
     "menu.tips": "Dicas",
     "menu.tips_seen": "Dicas já mostradas",
     "menu.tips_again": "Mostrar de novo",
+    "tips.tiles.landscape": "O Room Tiles funciona melhor na horizontal. Gire o dispositivo.",
     "tips.tiles.switch": "Use o interruptor para ligar ou desligar este dispositivo. Toque no bloco para mais controles.",
     "tips.tiles.roller": "Role os números para cima ou para baixo para mudar a configuração.",
     "tips.tiles.area": "Toque no nome do cômodo para ir para outro cômodo.",

@@ -34,6 +34,14 @@ describe("tips", () => {
     expect(tips().next(() => false)).toBeUndefined();
   });
 
+  it("a tip with a condition waits for it (landscape: held upright only)", () => {
+    let upright = false;
+    tips().offer("tiles", [{ ...tip("tiles.landscape"), when: () => upright }, tip("tiles.switch")]);
+    expect(tips().next(all)?.tip.id).toBe("tiles.switch");
+    upright = true;
+    expect(tips().next(all)?.tip.id).toBe("tiles.landscape");
+  });
+
   it("a closed screen's tips go with it", () => {
     tips().offer("tiles", [tip("tiles.a")]);
     tips().offer("menu", [tip("menu.a")]);

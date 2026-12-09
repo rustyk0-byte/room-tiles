@@ -1287,6 +1287,7 @@
     "menu.tips": "Suggerimenti",
     "menu.tips_seen": "Suggerimenti già mostrati",
     "menu.tips_again": "Mostra di nuovo",
+    "tips.tiles.landscape": "Room Tiles funziona meglio in orizzontale. Ruotare il dispositivo.",
     "tips.tiles.switch": "Usare l'interruttore per accendere o spegnere questo dispositivo. Toccare il riquadro per altri comandi.",
     "tips.tiles.roller": "Scorrere i numeri in su o in giù per cambiare l'impostazione.",
     "tips.tiles.area": "Toccare il nome della stanza per andare in un'altra stanza.",

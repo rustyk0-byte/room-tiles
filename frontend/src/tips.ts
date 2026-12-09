@@ -20,6 +20,9 @@ export interface Tip {
   /** its words depend on what it points at (a roller on a light: brightness,
    *  on a thermostat: temperature): "tips.<text(anchor)>" - still one tip */
   text?: (anchor: Element) => string;
+  /** only while this holds (the device held upright): offered when true,
+   *  taken down when it stops - still waiting, it comes back */
+  when?: () => boolean;
 }
 
 const STORE_OFF = "room-tiles:tips-off";
@@ -119,6 +122,7 @@ export class TipStore {
   /** The tip to show now: the first waiting one whose anchor is visible. */
   next(visible: (el: Element) => boolean): { tip: Tip; el: Element } | undefined {
     for (const tip of this.waiting()) {
+      if (tip.when && !tip.when()) continue;
       const el = tip.anchor();
       if (el && el.isConnected && visible(el)) return { tip, el };
     }
@@ -266,7 +270,12 @@ export class RtTips extends LitElement {
       // still waiting, still there and uncovered: stays - unless a more
       // important tip's target just appeared (Insert here after a tap on the
       // photo): that one goes first, this one comes back later
-      if (store.waiting().includes(shown.tip) && shown.el.isConnected && anchorVisible(shown.el, this)) {
+      if (
+        store.waiting().includes(shown.tip) &&
+        (shown.tip.when?.() ?? true) &&
+        shown.el.isConnected &&
+        anchorVisible(shown.el, this)
+      ) {
         const first = store.next((el) => anchorVisible(el, this));
         if (!first || first.tip === shown.tip) return;
         this._hide();

@@ -1292,6 +1292,7 @@
     "menu.tips": "Tips",
     "menu.tips_seen": "Tips already shown",
     "menu.tips_again": "Show again",
+    "tips.tiles.landscape": "Room Tiles works best in landscape. Turn your device sideways.",
     "tips.tiles.switch": "Flip the switch to turn this device on or off. Tap the tile for more controls.",
     "tips.tiles.roller": "Roll the numbers up or down to change the setting.",
     "tips.tiles.area": "Tap the room's name to go to another room.",

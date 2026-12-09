@@ -81,6 +81,10 @@ export const ROLLER_TIPS: Record<string, string> = {
   water: "tiles.roller_heat",
 };
 
+/** a touch screen held upright: Room Tiles is laid out for landscape */
+export const portrait = (): boolean =>
+  matchMedia("(orientation: portrait) and (any-pointer: coarse)").matches;
+
 function rollerText(el: Element): string {
   const kind = [...(el.closest(".tile")?.classList ?? [])].find((c) => c.startsWith("kind-"))?.slice(5);
   return ROLLER_TIPS[kind ?? ""] ?? "tiles.roller";
@@ -103,6 +107,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
   switch (screen) {
     case "tiles":
       return [
+        { id: "tiles.landscape", anchor: at(".toolbar"), when: portrait },
         { id: "tiles.switch", anchor: () => firstShown(root, ".grid .tile .sw") },
         { id: "tiles.roller", anchor: () => firstShown(root, ".grid .tile .roller"), text: rollerText },
         { id: "tiles.color", anchor: () => firstShown(root, ".grid .tile .swatch") },
