@@ -124,6 +124,18 @@ describe("a Google home's house", () => {
     home2.close();
   });
 
+  it("Sync: not chosen on this device until the user picks (the first open asks); this device only is kept too", async () => {
+    localStorage.clear();
+    const { plugin } = fakePlugin(LIGHTS);
+    const home = await googleSource(plugin, "static", stores().of, async () => "token").connect(() => {});
+    const sync = home.sync!;
+    expect([sync.chosen(), sync.target()]).toEqual([false, "device"]);
+    sync.useDevice();
+    expect([sync.chosen(), sync.target()]).toEqual([true, "device"]);
+    expect(localStorage.getItem("room-tiles:sync:google:s")).toBe("device");
+    home.close();
+  });
+
   it("a file from a newer Room Tiles: kept as is, the dashboard says to update", async () => {
     const { plugin } = fakePlugin(LIGHTS);
     const files = stores();

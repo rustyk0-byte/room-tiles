@@ -44,6 +44,8 @@
     .ask .text { text-wrap: balance; }
     .screen button.home .check { margin-left: auto; visibility: hidden; color: #4b9ef3; }
     .screen button.home[aria-pressed="true"] .check { visibility: visible; }
+    /* a choice's line under its name (Sync) */
+    .screen button.home small { display: block; margin-top: 4px; color: #aaa; font-size: 14px; font-weight: 400; }
   </style>
 </head>
 <body>
@@ -105,12 +107,11 @@
   </form>
   <!-- a home's Sync setting: where this device keeps the home's setup -->
   <div id="app-sync" class="screen" data-screen hidden>
-    <p class="text" data-t="app.sync_title"></p>
+    <p class="text title" data-t="app.sync_title"></p>
     <div class="homes">
-      <button type="button" class="home device" aria-pressed="false"><ha-icon icon="mdi:tablet"></ha-icon><span data-t="app.sync_device"></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
-      <button type="button" class="home drive" aria-pressed="false"><ha-icon icon="mdi:google-drive"></ha-icon><span data-t="app.sync_drive"></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
+      <button type="button" class="home device" aria-pressed="false"><ha-icon icon="mdi:tablet"></ha-icon><span><span data-t="app.sync_device"></span><small data-t="app.sync_device_hint"></small></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
+      <button type="button" class="home drive" aria-pressed="false"><ha-icon icon="mdi:google-drive"></ha-icon><span><span data-t="app.sync_drive"></span><small data-t="app.sync_drive_hint"></small></span><ha-icon class="check" icon="mdi:check"></ha-icon></button>
     </div>
-    <div class="hint" data-t="app.sync_drive_hint"></div>
     <div class="hint state" role="status"></div>
     <!-- (a Yes / No question over the screen: leave Google Drive?) -->
     <div class="ask" hidden>

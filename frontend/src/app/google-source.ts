@@ -82,10 +82,17 @@ function forgetTargets(): void {
     /* private mode: nothing kept */
   }
 }
+/** Chosen on this device (not yet: the home's first open asks). */
+function targetChosen(structure: string): boolean {
+  try {
+    return localStorage.getItem(targetKey(structure)) !== null;
+  } catch {
+    return true; // (private mode: nothing kept - never asked every time)
+  }
+}
 function saveTarget(structure: string, target: SyncTarget): void {
   try {
-    if (target === "drive") localStorage.setItem(targetKey(structure), "drive");
-    else localStorage.removeItem(targetKey(structure));
+    localStorage.setItem(targetKey(structure), target);
   } catch {
     /* private mode: this time only */
   }
@@ -234,6 +241,7 @@ export function googleSource(
       const sync: HouseSync | undefined = drive
         ? {
             target: () => savedTarget(structure!.id),
+            chosen: () => targetChosen(structure!.id),
             status: () => h.status(),
             async useDrive(choice) {
               const remote = driveHouse();
