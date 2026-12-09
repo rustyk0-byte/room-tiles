@@ -1268,7 +1268,7 @@
     "app.sync_device": "Nur dieses Gerät",
     "app.sync_device_hint": "Nichts verlässt dieses Gerät.",
     "app.sync_drive": "Google Drive",
-    "app.sync_drive_hint": "Geteilt mit jedem Room-Tiles-Gerät mit demselben Google-Konto.",
+    "app.sync_drive_hint": "Geteilt mit jedem Room-Tiles-Gerät mit demselben Google-Konto. Am besten geeignet, um mehrere Room-Tiles-Installationen automatisch synchron zu halten.",
     "app.sync_ok": "Synchronisiert um {time}",
     "app.sync_found": "Ihre Kacheln, Karten und Fotos aus Google Drive sind geladen.",
     "app.sync_offline": "Google Drive ist gerade nicht erreichbar.",

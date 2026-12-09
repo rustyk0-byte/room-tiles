@@ -1268,7 +1268,7 @@
     "app.sync_device": "Alleen dit apparaat",
     "app.sync_device_hint": "Niets verlaat dit apparaat.",
     "app.sync_drive": "Google Drive",
-    "app.sync_drive_hint": "Gedeeld met elk Room Tiles-apparaat met hetzelfde Google-account.",
+    "app.sync_drive_hint": "Gedeeld met elk Room Tiles-apparaat met hetzelfde Google-account. Het beste om meerdere Room Tiles-installaties automatisch gesynchroniseerd te houden.",
     "app.sync_ok": "Gesynchroniseerd om {time}",
     "app.sync_found": "Uw tegels, plattegronden en foto's uit Google Drive zijn geladen.",
     "app.sync_offline": "Google Drive is nu niet bereikbaar.",

@@ -1271,7 +1271,7 @@
     "app.sync_device": "Cet appareil uniquement",
     "app.sync_device_hint": "Rien ne quitte cet appareil.",
     "app.sync_drive": "Google Drive",
-    "app.sync_drive_hint": "Partagé avec chaque appareil Room Tiles qui utilise le même compte Google.",
+    "app.sync_drive_hint": "Partagé avec chaque appareil Room Tiles qui utilise le même compte Google. Idéal pour garder automatiquement plusieurs installations de Room Tiles synchronisées.",
     "app.sync_ok": "Synchronisé à {time}",
     "app.sync_found": "Vos tuiles, plans et photos de Google Drive sont chargés.",
     "app.sync_offline": "Google Drive est injoignable pour le moment.",

@@ -1269,7 +1269,7 @@
     "app.sync_device": "Solo este dispositivo",
     "app.sync_device_hint": "Nada sale de este dispositivo.",
     "app.sync_drive": "Google Drive",
-    "app.sync_drive_hint": "Compartido con todos los dispositivos con Room Tiles que usan la misma cuenta de Google.",
+    "app.sync_drive_hint": "Compartido con todos los dispositivos con Room Tiles que usan la misma cuenta de Google. Ideal para mantener sincronizadas automáticamente varias instalaciones de Room Tiles.",
     "app.sync_ok": "Sincronizado a las {time}",
     "app.sync_found": "Sus mosaicos, planos y fotos de Google Drive están cargados.",
     "app.sync_offline": "No se puede conectar con Google Drive en este momento.",
