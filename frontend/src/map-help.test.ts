@@ -68,7 +68,7 @@ describe("rt-map-help", () => {
       el.remove();
       return text;
     };
-    const ROWS = ["HA Card", "Pool / spa heater", "Robot vacuum", "Full screen (when"];
+    const ROWS = ["Home Assistant card", "Pool / spa heater", "Robot vacuum", "Full screen (when"];
     setHost(IN_HA);
     const ha = await tilesHelp();
     for (const r of ROWS) expect(ha).toContain(r);

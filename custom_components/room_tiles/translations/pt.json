@@ -72,7 +72,7 @@
   "services": {
     "export_data": {
       "name": "Exportar dados",
-      "description": "Escreve toda a configuração do Room Tiles (divisões, mosaicos, catálogo, mapas, marcadores) num ficheiro JSON em room_tiles_backups/ na sua pasta de configuração.",
+      "description": "Escreve toda a configuração do Room Tiles (cômodos, blocos, catálogo, mapas, marcadores) num ficheiro JSON em room_tiles_backups/ na sua pasta de configuração.",
       "fields": {
         "file": {
           "name": "Ficheiro",
@@ -418,7 +418,7 @@
         },
         "ha_floor": {
           "name": "Piso",
-          "description": "O piso do HA que este mapa mostra, se houver."
+          "description": "O andar que este mapa mostra, se houver."
         },
         "wall_width": {
           "name": "Espessura das paredes",
@@ -456,7 +456,7 @@
     },
     "add_map": {
       "name": "Adicionar mapa",
-      "description": "Adiciona um mapa novo e vazio (um piso, um jardim...). Devolve o seu ID.",
+      "description": "Adiciona um mapa novo e vazio (um andar, um jardim...). Devolve o seu ID.",
       "fields": {
         "name": {
           "name": "Nome",
@@ -464,7 +464,7 @@
         },
         "ha_floor": {
           "name": "Piso",
-          "description": "O piso do HA que mostra, se houver."
+          "description": "O andar que mostra, se houver."
         }
       }
     },
@@ -733,8 +733,8 @@
       }
     },
     "vacuum_queue": {
-      "name": "Fila de divisões do aspirador",
-      "description": "A fila de divisões de um robô aspirador: adicionar, remover ou mover uma divisão (uma área), esvaziar a fila, iniciar, pausar, saltar para a divisão seguinte, ou parar e esvaziar.",
+      "name": "Fila de cômodos do aspirador",
+      "description": "A fila de cômodos de um robô aspirador: adicionar, remover ou mover um cômodo (uma área), esvaziar a fila, iniciar, pausar, pular para o próximo cômodo, ou parar e esvaziar.",
       "fields": {
         "robot": {
           "name": "Robô aspirador (ID do Room Tiles)",
@@ -784,11 +784,11 @@
     },
     "regenerate_maps": {
       "name": "Criar mapas iniciais novos",
-      "description": "Dá a cada mapa com um piso do HA (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por divisão. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a operação. Os mapas sem piso ficam como estão.",
+      "description": "Dá a cada mapa com um andar (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por cômodo. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a operação. Os mapas sem andar ficam como estão.",
       "fields": {
         "maps": {
           "name": "Mapas",
-          "description": "Apenas estes mapas (ids). Deixe vazio para todos; um piso sem mapa recebe então um."
+          "description": "Apenas estes mapas (ids). Deixe vazio para todos; um andar sem mapa recebe então um."
         }
       }
     },

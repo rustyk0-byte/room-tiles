@@ -418,7 +418,7 @@
         },
         "ha_floor": {
           "name": "Planta",
-          "description": "La planta de HA que muestra este mapa, si la hay."
+          "description": "La planta que muestra este mapa, si la hay."
         },
         "wall_width": {
           "name": "Grosor de pared",
@@ -464,7 +464,7 @@
         },
         "ha_floor": {
           "name": "Planta",
-          "description": "La planta de HA que muestra, si la hay."
+          "description": "La planta que muestra, si la hay."
         }
       }
     },
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Crear mapas iniciales nuevos",
-      "description": "Da a cada mapa con una planta de HA (y a los mapas iniciales Casa y Otros) un dibujo inicial nuevo: un cuadrado por área, paredes, pasos y un marcador de luces por habitación. Antes se hace una copia de cada mapa: Ajustes del mapa > Copias > Restaurar lo deshace. Los mapas sin planta no cambian.",
+      "description": "Da a cada mapa con una planta (y a los mapas iniciales Casa y Otros) un dibujo inicial nuevo: un cuadrado por área, paredes, pasos y un marcador de luces por habitación. Antes se hace una copia de cada mapa: Ajustes del mapa > Copias > Restaurar lo deshace. Los mapas sin planta no cambian.",
       "fields": {
         "maps": {
           "name": "Mapas",

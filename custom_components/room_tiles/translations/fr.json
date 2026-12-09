@@ -418,7 +418,7 @@
         },
         "ha_floor": {
           "name": "Étage",
-          "description": "L'étage HA que montre cette carte, le cas échéant."
+          "description": "L'étage que montre cette carte, le cas échéant."
         },
         "wall_width": {
           "name": "Épaisseur des murs",
@@ -464,7 +464,7 @@
         },
         "ha_floor": {
           "name": "Étage",
-          "description": "L'étage HA qu'elle montre, le cas échéant."
+          "description": "L'étage qu'elle montre, le cas échéant."
         }
       }
     },
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Créer de nouvelles cartes de départ",
-      "description": "Donne à chaque carte liée à un étage HA (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule l'opération. Les cartes sans étage restent telles quelles.",
+      "description": "Donne à chaque carte liée à un étage (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule l'opération. Les cartes sans étage restent telles quelles.",
       "fields": {
         "maps": {
           "name": "Cartes",

@@ -418,7 +418,7 @@
         },
         "ha_floor": {
           "name": "Verdieping",
-          "description": "De HA-verdieping die deze kaart toont, indien van toepassing."
+          "description": "De verdieping die deze kaart toont, indien van toepassing."
         },
         "wall_width": {
           "name": "Wanddikte",
@@ -464,7 +464,7 @@
         },
         "ha_floor": {
           "name": "Verdieping",
-          "description": "De HA-verdieping die ze toont, indien van toepassing."
+          "description": "De verdieping die ze toont, indien van toepassing."
         }
       }
     },
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Nieuwe startkaarten maken",
-      "description": "Geeft elke kaart met een HA-verdieping (en de startkaarten Thuis en Overig) een nieuwe starttekening: een vierkant per ruimte, muren, doorgangen en een lichtmarkering per kamer. Van elke kaart wordt eerst een back-up gemaakt - Kaartinstellingen > Back-ups > Terugzetten maakt het ongedaan. Kaarten zonder verdieping blijven zoals ze zijn.",
+      "description": "Geeft elke kaart met een verdieping (en de startkaarten Thuis en Overig) een nieuwe starttekening: een vierkant per ruimte, muren, doorgangen en een lichtmarkering per kamer. Van elke kaart wordt eerst een back-up gemaakt - Kaartinstellingen > Back-ups > Terugzetten maakt het ongedaan. Kaarten zonder verdieping blijven zoals ze zijn.",
       "fields": {
         "maps": {
           "name": "Kaarten",

@@ -370,7 +370,7 @@
         },
         "ha_floor": {
           "name": "Floor",
-          "description": "The HA floor this map shows, if any."
+          "description": "The floor this map shows, if any."
         },
         "wall_width": {
           "name": "Wall thickness",
@@ -416,7 +416,7 @@
         },
         "ha_floor": {
           "name": "Floor",
-          "description": "The HA floor it shows, if any."
+          "description": "The floor it shows, if any."
         }
       }
     },
@@ -736,7 +736,7 @@
     },
     "regenerate_maps": {
       "name": "Make new starter maps",
-      "description": "Gives each map with an HA floor (and the starter Home and Other maps) a new starter drawing: a square per area, walls, doorways and a lights marker per room. Each map is backed up first - Map settings > Backups > Restore undoes it. Maps without a floor stay as they are.",
+      "description": "Gives each map with a floor (and the starter Home and Other maps) a new starter drawing: a square per area, walls, doorways and a lights marker per room. Each map is backed up first - Map settings > Backups > Restore undoes it. Maps without a floor stay as they are.",
       "fields": {
         "maps": {
           "name": "Maps",

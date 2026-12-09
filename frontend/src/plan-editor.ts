@@ -2333,7 +2333,7 @@ export class RtPlanEditor extends LitElement {
         </div>
         ${this._floors().length // (a home without floors: nothing to pick)
           ? html`<div class="setting">
-              <span class="label">${tr("editor.ha_floor")}</span>
+              <span class="label">${tr("editor.floor")}</span>
               <select @change=${(e: Event) => (this._newFloor = (e.target as HTMLSelectElement).value)}>
                 <option value="" ?selected=${!this._newFloor}>${tr("common.none")}</option>
                 ${this._floors().map(
@@ -2421,7 +2421,7 @@ export class RtPlanEditor extends LitElement {
           </div>
           ${floors.length || d.ha_floor // (a home without floors: nothing to pick)
             ? html`<div class="setting">
-                <span class="label">${tr("editor.ha_floor")}</span>
+                <span class="label">${tr("editor.floor")}</span>
                 <select @change=${(e: Event) => this._change((m) => (m.ha_floor = (e.target as HTMLSelectElement).value || null))}>
                   <option value="" ?selected=${!d.ha_floor}>${tr("common.none")}</option>
                   ${floors.map((f) => html`<option value=${f.floor_id} ?selected=${f.floor_id === d.ha_floor}>${f.name}</option>`)}
