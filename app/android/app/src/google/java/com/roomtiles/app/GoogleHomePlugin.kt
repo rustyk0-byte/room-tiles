@@ -391,9 +391,14 @@ class GoogleHomePlugin : Plugin() {
                     OperationalStateTrait.OperationalStateEnum.Running -> "running"
                     OperationalStateTrait.OperationalStateEnum.Paused -> "paused"
                     OperationalStateTrait.OperationalStateEnum.Error -> "error"
-                    else -> "unknown"
+                    // (none sent, or one Google doesn't name - a maker's own: the page reads the cycle)
+                    null -> "none"
+                    else -> "other"
                 },
             )
+            if (op.operationalState == null || op.operationalState == OperationalStateTrait.OperationalStateEnum.UnknownValue) {
+                android.util.Log.i("RoomTilesGoogle", "${d.name}: operational state ${op.operationalState}, phase ${op.currentPhase}, countdown ${op.countdownTime}")
+            }
             op.phaseList?.let { o.put("phases", JSArray(it)) }
             op.currentPhase?.let { o.put("phase", it.toInt()) }
             op.countdownTime?.let { o.put("countdown", it.toLong()) }

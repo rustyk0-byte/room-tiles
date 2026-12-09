@@ -34,7 +34,7 @@ export interface GoogleTraits {
    *  names and the one it's in, seconds left (countdown: the whole cycle,
    *  phaseLeft: this phase), when it ends (doneAt: Unix time), the maker's error */
   operational?: {
-    state: "stopped" | "running" | "paused" | "error" | "unknown";
+    state: "stopped" | "running" | "paused" | "error" | "none" | "other" | "unknown";
     phases?: string[];
     phase?: number;
     countdown?: number;
@@ -103,6 +103,9 @@ const DOMAIN: Record<string, string> = {
   LaundryDryer: "sensor",
   Dishwasher: "sensor",
 };
+
+/** the cycle states Matter names (the plugin: "none" / "other" for the rest) */
+const KNOWN_OPERATIONAL = new Set(["stopped", "running", "paused", "error"]);
 
 const APPLIANCE: Record<string, ApplianceType> = { LaundryWasher: "washer", LaundryDryer: "dryer", Dishwasher: "dishwasher" };
 
@@ -199,7 +202,11 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       state = op?.state ?? "unknown";
       a.machine = APPLIANCE[d.type];
       const step = op?.phases && op.phase !== undefined ? op.phases[op.phase] : undefined;
-      if (step && !/^(off|none)?$/i.test(step.trim())) a.step = step;
+      const stepping = !!step && !/^(off|none)?$/i.test(step.trim());
+      if (stepping) a.step = step;
+      // a state Google doesn't name (none sent, or the maker's own - a GE washer
+      // mid-wash) while a cycle shows - a step, time left, on: running
+      if (!KNOWN_OPERATIONAL.has(state)) state = (stepping || (op?.countdown ?? 0) > 0) && t.onOff?.on !== false ? "running" : "unknown";
       // (the time left: the whole cycle's countdown, else when it ends)
       if (op?.countdown) a.ends = new Date(now + op.countdown * 1000).toISOString();
       else if (op?.doneAt) a.ends = new Date(op.doneAt > 1e12 ? op.doneAt : op.doneAt * 1000).toISOString();

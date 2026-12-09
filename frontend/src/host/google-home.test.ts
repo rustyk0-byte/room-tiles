@@ -44,6 +44,13 @@ describe("A Google home as HA", () => {
     expect(st.attributes).toMatchObject({ machine: "washer", step: "Rinse", ends: new Date(1790_000).toISOString() });
     expect(inferKind("sensor.washer", st.attributes)).toBeUndefined();
     const idle = stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: { operational: { state: "stopped", phases: ["off"], phase: 0 } } }), "sensor.washer", false, 0);
+    // a state Google doesn't name (a GE washer mid-wash): the cycle shows it's running
+    for (const state of ["other", "none"] as const) {
+      const mid = stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: { onOff: { on: true }, operational: { state, phases: ["washing"], phase: 0, countdown: 1020 } } }), "sensor.washer", false, 0);
+      expect(mid.state).toBe("running");
+      const off = stateOf(dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: { operational: { state, phases: ["off"], phase: 0 } } }), "sensor.washer", false, 0);
+      expect(off.state).toBe("unknown");
+    }
     expect(idle.attributes.step).toBeUndefined();
     expect(entityIds([dev({ id: "w", name: "Washer", type: "LaundryWasher", traits: {} })]).get("w")).toBe("sensor.washer");
   });
