@@ -317,7 +317,7 @@ describe("appliances by smart home (host.ts features)", () => {
     expect(feedbackDevices(full())).toEqual([]);
   });
 
-  it("live: what the appliance reports now - no brand to pick, no smart plugs, nothing about Done / emptied", async () => {
+  it("live: what the appliance reports now - no brand to pick, no smart plugs; Done / emptied as in HA (the app keeps the memory)", async () => {
     setHost({ features: { appliances: "live" } });
     const el = await mount(featureDoc(full()));
     expect(text(el)).toContain("Laundry");
@@ -341,7 +341,7 @@ describe("appliances by smart home (host.ts features)", () => {
     expect(liveEd.shadowRoot!.textContent).toContain("Ignore");
     liveEd.remove();
     const liveUnit = await unitText();
-    expect(liveUnit.text).not.toContain("When the cycle finishes");
+    expect(liveUnit.text).toContain("When the cycle finishes");
     expect(liveUnit.text).not.toContain("Brand");
     expect(liveUnit.options).toEqual([]);
     setHost(IN_HA);

@@ -5,7 +5,7 @@
 // (data/local-shared.ts) by the integration's rules (host/google-doc.ts).
 
 import type { HomeSource } from "./app";
-import { googleHass, type GoogleBridge, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
+import { ApplianceMemory, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
 import { deviceIds, homeView, houseHome, keepIds, syncHouse } from "../host/google-doc";
 import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import { DriveHouse, type DriveToken } from "../data/drive";
@@ -16,6 +16,7 @@ import { FEEDBACK, feedbackPreview, homeSecrets } from "../core/report";
 import manifest from "../../../custom_components/room_tiles/manifest.json";
 import { language } from "../i18n";
 import { forgetPins } from "../pin-store";
+import { homeKey } from "../host/host";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
 
 /** The native plugin, as the page sees it (GoogleHomePlugin.kt). */
@@ -187,6 +188,25 @@ export function googleSource(
         void plugin.stop().catch(() => {});
       };
       let unlisten: (() => void) | undefined;
+      // the appliances' memory (finished cycles), this device's, per home
+      const memoryKey = () => homeKey("room-tiles:appliance-memory");
+      let refresh = () => {}; // (the appliances' tiles again: googleHass's)
+      const memory = new ApplianceMemory({
+        load: () => {
+          try {
+            return JSON.parse(localStorage.getItem(memoryKey()) ?? "{}") as UnitMemory;
+          } catch {
+            return {};
+          }
+        },
+        save: (m: UnitMemory) => {
+          try {
+            localStorage.setItem(memoryKey(), JSON.stringify(m));
+          } catch {
+            /* private mode: this time only */
+          }
+        },
+      });
       try {
         const g = await googleHass(
           // (the house opens with the home: its devices' ids are kept in it)
@@ -210,6 +230,7 @@ export function googleSource(
             language: navigator.language.split("-")[0],
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
+            memory,
             // Room Tiles' own actions on the home
             async roomTiles(type, data) {
               if (type === "area_lights") return toggleAreaLights(now ?? hass!, view.area_lights?.[String(data.area)] ?? []);
@@ -241,6 +262,7 @@ export function googleSource(
         };
         hass = g.hass;
         stopHass = g.stop;
+        refresh = g.refresh;
         now ??= hass;
         const home = hass;
         // the home's view follows the house (before the dashboard hears of a change)
@@ -293,7 +315,15 @@ export function googleSource(
           views.add(v);
           if (!h.newer) v(view, true);
           const sd = h.shared();
-          return { ...sd, close: () => (views.delete(v), sd.close()) };
+          return {
+            ...sd,
+            // a tap on a finished unit: the memory's (this device's), not the house's
+            edit: (name, data) =>
+              name === "clear_appliance"
+                ? (memory.clear(String(data.appliance), data.unit ? String(data.unit) : undefined), refresh(), Promise.resolve(undefined))
+                : sd.edit(name, data),
+            close: () => (views.delete(v), sd.close()),
+          };
         },
       };
     },

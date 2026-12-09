@@ -13,6 +13,7 @@ import type { ApplianceProfile, HassEntity, HomeAssistant } from "../types";
 import { PRESETS, RUNNING, livePhase, statusWord, type ApplianceType, type Word } from "../core/appliance-states";
 import { wordText } from "../words";
 import { applianceEntity } from "../core/house";
+import { FINISHED, UnitLogic } from "../core/appliance-unit";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -253,7 +254,102 @@ const BASE: Record<ApplianceType, string> = { dishwasher: "plate", washer: "shir
  *  what each unit's machine reports now (core/appliance-states.ts livePhase;
  *  no Done or Waiting - those need memory). `states`: the home's, with each
  *  unit's status entity. */
-export function applianceStates(appliances: readonly ApplianceProfile[], states: Readonly<Record<string, HassEntity>>, now = Date.now()): Record<string, HassEntity> {
+/** A unit's memory as kept between starts. */
+export type UnitMemory = Record<string, { phase: string; running: boolean }>;
+
+/** MIRRORED: sensor.py (ApplianceSensor _changed / clear_for / clear) - what
+ *  turns a finished unit back to idle besides its own door. */
+const OPEN = new Set(["on", "open", "opening"]);
+
+/** The appliances' memory where no Home Assistant keeps it (a Google home -
+ *  the app): each unit's UnitLogic (core/appliance-unit.ts), kept on the device
+ *  between starts by `store` - a cycle that ended while the app was closed
+ *  still shows Done (it was running when last seen). Clears as the integration
+ *  does: another unit starting ("unit:<id>", "appliance:<id>"), a sensor the
+ *  user picked turning on / opening, a tap (clear()). */
+export class ApplianceMemory {
+  private units = new Map<string, { sig: string; logic: UnitLogic }>();
+  private sensors = new Map<string, string>(); // (the picked sensors' last states: a change ON clears)
+  private saved: UnitMemory;
+  constructor(private store?: { load(): UnitMemory; save(m: UnitMemory): void }) {
+    this.saved = store?.load() ?? {};
+  }
+
+  /** The unit's logic, made again when its settings change (keeping what it knew). */
+  logic(ap: ApplianceProfile, u: ApplianceProfile["units"][number]): UnitLogic | undefined {
+    const preset = PRESETS[u.preset];
+    if (!preset) return undefined;
+    const key = `${ap.id}/${u.id}`;
+    const sig = JSON.stringify([u.preset, u.finished, u.overrides, u.door_clears]);
+    const had = this.units.get(key);
+    if (had?.sig === sig) return had.logic;
+    const logic = new UnitLogic(preset, u.finished, { ...u.overrides }, u.door_clears);
+    const prev = had && had.logic.preset.id === u.preset ? had.logic : undefined;
+    if (prev) {
+      logic.restore(prev.phase, prev.running);
+      logic.door = prev.door;
+    } else logic.restore(this.saved[key]?.phase, !!this.saved[key]?.running);
+    if (FINISHED.has(logic.phase) && logic.phase !== u.finished) logic.phase = u.finished;
+    this.units.set(key, { sig, logic });
+    return logic;
+  }
+
+  /** The home's states now: every unit reads its own (doors, picked sensors,
+   *  units starting clear others); kept if anything changed. */
+  step(appliances: readonly ApplianceProfile[], states: Readonly<Record<string, HassEntity>>): void {
+    const started: string[] = [];
+    for (const ap of appliances)
+      for (const u of ap.units) {
+        const logic = this.logic(ap, u);
+        if (!logic) continue;
+        const was = logic.running;
+        const st = states[u.status];
+        if (st) logic.update(st.state);
+        if (logic.running && !was) started.push(`${ap.id}|unit:${u.id}`, `appliance:${ap.id}`);
+        if (u.door && states[u.door]) logic.setDoor(OPEN.has(states[u.door].state));
+      }
+    for (const ap of appliances)
+      for (const u of ap.units) {
+        const logic = this.logic(ap, u);
+        if (!logic) continue;
+        for (const rule of u.clear) {
+          if (rule.startsWith("unit:") || rule.startsWith("appliance:")) {
+            // ("unit:<id>": a unit of the same appliance; "appliance:<id>": another tile's)
+            if (started.includes(rule.startsWith("unit:") ? `${ap.id}|${rule}` : rule)) logic.clear();
+            continue;
+          }
+          const now = states[rule]?.state;
+          const before = this.sensors.get(rule);
+          if (now !== undefined && OPEN.has(now) && before !== undefined && !OPEN.has(before)) logic.clear();
+        }
+      }
+    for (const ap of appliances) for (const u of ap.units) for (const rule of u.clear) if (states[rule]) this.sensors.set(rule, states[rule].state);
+    this.keep();
+  }
+
+  /** A tap on the tile: empty the finished unit (or all of the appliance's). */
+  clear(appliance: string, unit?: string): void {
+    for (const [key, { logic }] of this.units) if (key === `${appliance}/${unit}` || (!unit && key.startsWith(`${appliance}/`))) logic.clear();
+    this.keep();
+  }
+
+  private keep(): void {
+    if (!this.store) return;
+    const now: UnitMemory = {};
+    for (const [key, { logic }] of this.units) now[key] = { phase: logic.phase, running: logic.running };
+    if (JSON.stringify(now) === JSON.stringify(this.saved)) return;
+    this.saved = now;
+    this.store.save(now);
+  }
+}
+
+export function applianceStates(
+  appliances: readonly ApplianceProfile[],
+  states: Readonly<Record<string, HassEntity>>,
+  now = Date.now(),
+  memory?: ApplianceMemory,
+): Record<string, HassEntity> {
+  memory?.step(appliances, states);
   const out: Record<string, HassEntity> = {};
   for (const ap of appliances) {
     const words: Record<string, Word> = {};
@@ -263,7 +359,9 @@ export function applianceStates(appliances: readonly ApplianceProfile[], states:
       const st = states[u.status];
       if (st && st.state !== "unavailable") gone = false;
       const raw = st?.state;
-      const phase = (p && livePhase(p, raw)) ?? "idle";
+      // (with memory: Done / Waiting after a cycle, as Home Assistant's; without: what it does now)
+      const remembered = memory?.logic(ap, u);
+      const phase = remembered ? remembered.shown : ((p && livePhase(p, raw)) ?? "idle");
       // (running: the cycle step's own name when it gives one - "Rinse" - else "Running")
       const status: Word = p ? statusWord(p, phase, RUNNING.has(phase) && st?.attributes.step ? String(st.attributes.step) : raw) : "";
       const ends = Date.parse(String(st?.attributes.ends ?? ""));
@@ -364,6 +462,8 @@ export interface GoogleHassOptions {
   language?: string;
   /** the appliances set up (the house's): each one's sensor joins the states (applianceStates) */
   appliances?(): readonly ApplianceProfile[];
+  /** their memory (finished cycles: Done / Waiting until emptied) - none: what they do now */
+  memory?: ApplianceMemory;
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
@@ -404,7 +504,7 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
   const own = new Set<string>();
   const withAppliances = (): Record<string, HassEntity> => {
     const list = opt.appliances?.() ?? [];
-    const made = applianceStates(list, states);
+    const made = applianceStates(list, states, Date.now(), opt.memory);
     for (const e of own) if (!made[e]) delete entities[e];
     own.clear();
     for (const ap of list) {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { applianceStates, commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
+import { ApplianceMemory, applianceStates, commandsFor, entityIds, fakeGoogle, googleHass, stateOf, type GoogleDevice, type GoogleHome } from "./google-home";
 import type { HomeAssistant } from "../types";
 import { inferKind } from "../core/kinds";
 import { parseUnits } from "../appliance";
@@ -76,6 +76,33 @@ describe("A Google home as HA", () => {
     out = applianceStates([laundry], { "sensor.dryer": machine("running"), "sensor.washer": machine("unavailable") }, now);
     expect(parseUnits(localTile(out["sensor.room_tiles_laundry"].attributes))[0]).toMatchObject({ state: "drying", status: "Running" });
     expect(applianceStates([laundry], {}, now)["sensor.room_tiles_laundry"].state).toBe("unavailable");
+  });
+
+  it("with memory (the app's, as Home Assistant's): a finished wash waits for the dryer - its start, a tap, or the next cycle empties it; kept between starts", () => {
+    const unit = (id: string, appliance: "washer" | "dryer" | "dishwasher", status: string, finished: "done" | "waiting" | "idle", clear: string[] = []) =>
+      ({ id, label: id, appliance, preset: `matter_${appliance}`, status, time: null, door: null, door_clears: true, finished, clear, drawer: false, overrides: {} });
+    const laundry = { id: "laundry", name: "Laundry", units: [unit("dryer", "dryer", "sensor.dryer", "done"), unit("washer", "washer", "sensor.washer", "waiting", ["unit:dryer"])] };
+    const dish = { id: "dishwasher", name: "Dishwasher", units: [unit("dishwasher", "dishwasher", "sensor.dishwasher", "done")] };
+    const m = (state: string) => ({ entity_id: "", state, attributes: {} });
+    let kept: Record<string, unknown> = {};
+    const store = { load: () => structuredClone(kept) as never, save: (x: Record<string, unknown>) => void (kept = structuredClone(x)) };
+    const phases = (mem: ApplianceMemory, st: Record<string, ReturnType<typeof m>>) => {
+      const out = applianceStates([laundry, dish], st, 0, mem);
+      return [...out["sensor.room_tiles_laundry"].attributes.units, ...out["sensor.room_tiles_dishwasher"].attributes.units].map((u: { phase: string }) => u.phase);
+    };
+    let mem = new ApplianceMemory(store);
+    expect(phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("running"), "sensor.dishwasher": m("running") })).toEqual(["idle", "washing", "washing"]);
+    expect(phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["idle", "waiting", "done"]);
+    // (a re-read keeps it; the dryer starting empties the washer)
+    expect(phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["idle", "waiting", "done"]);
+    expect(phases(mem, { "sensor.dryer": m("running"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["drying", "idle", "done"]);
+    // a tap empties the dishwasher
+    mem.clear("dishwasher", "dishwasher");
+    expect(phases(mem, { "sensor.dryer": m("running"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["drying", "idle", "idle"]);
+    // the app closed while the washer ran - opened after it stopped: waiting
+    phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("running"), "sensor.dishwasher": m("stopped") });
+    mem = new ApplianceMemory(store);
+    expect(phases(mem, { "sensor.dryer": m("stopped"), "sensor.washer": m("stopped"), "sensor.dishwasher": m("stopped") })).toEqual(["done", "waiting", "idle"]);
   });
 
   it("homeassistant.* never reaches a lock (as in HA): only its own lock / unlock", () => {

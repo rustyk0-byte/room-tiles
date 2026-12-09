@@ -1119,9 +1119,10 @@ export class RtApplianceEditor extends LitElement {
   }
 
   private _unit(ap: number, u: ApplianceUnitProfile, i: number) {
-    // "live" appliances (no memory - host.ts feature): no brand to pick (the
-    // smart home says what it is), no smart plugs, nothing about when a
-    // finished unit counts as emptied
+    // "live" appliances (a Google home - host.ts feature): no brand to pick
+    // (the smart home says what it is), no smart plugs; what a finished cycle
+    // shows and what empties it as in HA (the app keeps the memory:
+    // google-home.ts ApplianceMemory)
     const full = feature("appliances") === "full";
     const presets = (this.doc?.appliance_presets ?? []).filter((x) => x.appliance === u.appliance && (full || !x.power));
     const set = (fn: (x: ApplianceUnitProfile) => void) => this._change(ap, (d) => fn(d.units[i]));
@@ -1144,7 +1145,7 @@ export class RtApplianceEditor extends LitElement {
               ? t("appliances.reads_two", { a: friendly(this.hass, u.status), b: friendly(this.hass, u.time) })
               : t("appliances.reads", { a: friendly(this.hass, u.status) })}
           </div>`}
-      ${full ? this._whenFinished(ap, u, i) : nothing}
+      ${this._whenFinished(ap, u, i)}
     </div>`;
   }
 
@@ -1237,6 +1238,13 @@ export class RtApplianceEditor extends LitElement {
         <div class="sub-head">${t("appliances.transition", { state: finishedText(u), idle: t("appliances.finish_idle") })}</div>
         ${this._emptiedBy(ap, u, i)}
       </div>
+      ${this._sensors().length ? this._anotherSensor(u, set) : nothing}
+    `;
+  }
+
+  /** Any sensor of the home's empties it too (none to offer: not shown). */
+  private _anotherSensor(u: ApplianceUnitProfile, set: (fn: (x: ApplianceUnitProfile) => void) => void) {
+    return html`
       <div class="setting">
         <span class="label">${t("appliances.another_sensor")}</span>
         <select

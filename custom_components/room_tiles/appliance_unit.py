@@ -1,4 +1,7 @@
-"""Appliance units over time - the part of the appliance tiles that needs
+"""MIRRORED: frontend/src/core/appliance-unit.ts (UnitLogic - the apps keep
+the memory there; tests/vectors/appliance_units.json checks both).
+
+Appliance units over time - the part of the appliance tiles that needs
 MEMORY, so it runs only where something watches the appliance all the time
 (Home Assistant): a finished cycle stays Done until the unit is unloaded,
 a washer's load Waits for the dryer, a smart plug's power counts as finished
