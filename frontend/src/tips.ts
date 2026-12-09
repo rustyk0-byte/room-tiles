@@ -260,8 +260,17 @@ export class RtTips extends LitElement {
     const store = tips();
     const shown = this._shown;
     if (shown) {
-      // still waiting, still there and uncovered: stays
-      if (store.waiting().includes(shown.tip) && shown.el.isConnected && anchorVisible(shown.el, this)) return;
+      // still waiting, still there and uncovered: stays - unless a more
+      // important tip's target just appeared (Insert here after a tap on the
+      // photo): that one goes first, this one comes back later
+      if (store.waiting().includes(shown.tip) && shown.el.isConnected && anchorVisible(shown.el, this)) {
+        const first = store.next((el) => anchorVisible(el, this));
+        if (!first || first.tip === shown.tip) return;
+        this._hide();
+        this._shown = first;
+        this._track();
+        return;
+      }
       this._hide();
     }
     if (Date.now() - this._since < SETTLE_MS || !store.waiting().length) return;

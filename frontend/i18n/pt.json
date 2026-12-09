@@ -1326,7 +1326,7 @@
     "tips.photo.title": "Toque no nome para escolher outra foto ou outro cômodo.",
     "tips.photo.add": "Adicione uma foto deste cômodo a partir deste dispositivo.",
     "tips.photo.settings": "Renomeie, enquadre ou exclua esta foto.",
-    "tips.markers.add": "Toque em Adicionar e depois onde está um dispositivo para colocar o marcador dele ali.",
+    "tips.markers.add": "Toque em Adicionar e depois no local onde estão os dispositivos.",
     "tips.markers.select": "Selecione marcadores para movê-los, renomeá-los ou excluí-los.",
     "tips.save": "Nada muda até você tocar em Salvar alterações.",
     "tips.layers.pick": "Escolha a camada para editar. Cada camada aparece no seu próprio zoom.",
@@ -1345,6 +1345,7 @@
     "help.photo_buttons.image_plus.text": "Adicionar a esta área uma foto do dispositivo",
     "help.photo_buttons.camera.text": "Tirar uma foto para esta área com a câmera",
     "photos.take": "Tirar foto",
-    "tips.photo.take": "Tire uma foto deste cômodo com a câmera."
+    "tips.photo.take": "Tire uma foto deste cômodo com a câmera.",
+    "tips.markers.insert": "Toque em Inserir aqui e depois escolha os dispositivos cujos marcadores vão neste local."
   }
 }

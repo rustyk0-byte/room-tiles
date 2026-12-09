@@ -1327,7 +1327,7 @@
     "tips.photo.title": "Toque el nombre para elegir otra foto u otra habitación.",
     "tips.photo.add": "Añada una foto de esta habitación desde este dispositivo.",
     "tips.photo.settings": "Cambie el nombre, el encuadre o elimine esta foto.",
-    "tips.markers.add": "Toque Añadir y luego toque donde está un dispositivo para poner allí su marcador.",
+    "tips.markers.add": "Toque Añadir y luego toque el lugar donde están los dispositivos.",
     "tips.markers.select": "Seleccione marcadores para moverlos, cambiarles el nombre o eliminarlos.",
     "tips.save": "Nada cambia hasta que toque Guardar cambios.",
     "tips.layers.pick": "Elija la capa que quiere editar. Cada capa se muestra con su propio zoom.",
@@ -1346,6 +1346,7 @@
     "help.photo_buttons.image_plus.text": "Añadir a esta zona una foto del dispositivo",
     "help.photo_buttons.camera.text": "Hacer una foto para esta zona con la cámara",
     "photos.take": "Hacer foto",
-    "tips.photo.take": "Haga una foto de esta habitación con la cámara."
+    "tips.photo.take": "Haga una foto de esta habitación con la cámara.",
+    "tips.markers.insert": "Toque Insertar aquí y luego elija los dispositivos cuyos marcadores van en este lugar."
   }
 }

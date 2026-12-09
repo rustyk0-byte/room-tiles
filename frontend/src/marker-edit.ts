@@ -843,7 +843,7 @@ export class MarkerEditor implements ReactiveController {
         : html`<span class="hint">${tool.id === "link" && !this._linkable(ed).length ? t("layers.no_photo_to_link") : t(view.kind === "photo" && adding ? "layers.hint_add_photo" : `layers.hint_${tool.id}`)}</span>`}
       ${adding
         ? html`<span class="area-at">${area ? areaName(hass, this.deps.doc(), area) : t("layers.no_area_here")}</span>
-            <button class="pill primary" @click=${() => this._startAdd(view)}>${t("layers.insert_here")}</button>
+            <button class="pill primary" data-tip="insert" title=${t("tips.markers.insert")} @click=${() => this._startAdd(view)}>${t("layers.insert_here")}</button>
 `
         : nothing}
     </div>`;

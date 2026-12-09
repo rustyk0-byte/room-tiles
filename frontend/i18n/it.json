@@ -1327,7 +1327,7 @@
     "tips.photo.title": "Toccare il nome per scegliere un'altra foto o un'altra stanza.",
     "tips.photo.add": "Aggiungere una foto di questa stanza da questo dispositivo.",
     "tips.photo.settings": "Rinominare, inquadrare o eliminare questa foto.",
-    "tips.markers.add": "Toccare Aggiungi, poi toccare dove si trova un dispositivo per mettere lì il suo indicatore.",
+    "tips.markers.add": "Toccare Aggiungi, poi toccare il punto in cui si trovano i dispositivi.",
     "tips.markers.select": "Selezionare gli indicatori per spostarli, rinominarli o eliminarli.",
     "tips.save": "Nulla cambia finché non si tocca Salva le modifiche.",
     "tips.layers.pick": "Scegliere il livello da modificare. Ogni livello appare al proprio zoom.",
@@ -1346,6 +1346,7 @@
     "help.photo_buttons.image_plus.text": "Aggiungere a quest'area una foto dal dispositivo",
     "help.photo_buttons.camera.text": "Scattare una foto per quest'area con la fotocamera",
     "photos.take": "Scatta foto",
-    "tips.photo.take": "Scattare una foto di questa stanza con la fotocamera."
+    "tips.photo.take": "Scattare una foto di questa stanza con la fotocamera.",
+    "tips.markers.insert": "Toccare Inserisci qui, poi scegliere i dispositivi i cui indicatori vanno in questo punto."
   }
 }

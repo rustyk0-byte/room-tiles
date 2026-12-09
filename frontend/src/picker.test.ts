@@ -211,3 +211,19 @@ describe("fullName", () => {
     expect(fullName(hass, "switch.gone")).toBe("switch.gone");
   });
 });
+
+describe("Hide groups", () => {
+  const picker = (states: Record<string, unknown>) => {
+    const p = document.createElement("rt-entity-picker") as HTMLElement & Record<string, any>;
+    p.hass = { states } as unknown as HomeAssistant;
+    return p;
+  };
+
+  it("offered only when the home has groups (a Google home has none)", () => {
+    const lamp = { attributes: { friendly_name: "Lamp" } };
+    expect(picker({ "light.a": lamp })._anyGroups()).toBe(false);
+    // a scene lists its entities too - not a group
+    expect(picker({ "light.a": lamp, "scene.x": { attributes: { entity_id: ["light.a"] } } })._anyGroups()).toBe(false);
+    expect(picker({ "light.a": lamp, "light.all": { attributes: { entity_id: ["light.a"] } } })._anyGroups()).toBe(true);
+  });
+});

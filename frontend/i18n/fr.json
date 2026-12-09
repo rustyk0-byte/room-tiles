@@ -1329,7 +1329,7 @@
     "tips.photo.title": "Appuyez sur le nom pour choisir une autre photo ou une autre pièce.",
     "tips.photo.add": "Ajoutez une photo de cette pièce depuis cet appareil.",
     "tips.photo.settings": "Renommez, cadrez ou supprimez cette photo.",
-    "tips.markers.add": "Appuyez sur Ajouter, puis à l'endroit où se trouve un appareil pour y placer son repère.",
+    "tips.markers.add": "Appuyez sur Ajouter, puis sur l'endroit où se trouvent les appareils.",
     "tips.markers.select": "Sélectionnez des repères pour les déplacer, les renommer ou les supprimer.",
     "tips.save": "Rien ne change tant que vous n'appuyez pas sur Enregistrer les modifications.",
     "tips.layers.pick": "Choisissez le calque à modifier. Chaque calque s'affiche à son propre zoom.",
@@ -1348,6 +1348,7 @@
     "help.photo_buttons.image_plus.text": "Ajouter une photo de l'appareil à cette zone",
     "help.photo_buttons.camera.text": "Prendre une photo pour cette zone avec l'appareil photo",
     "photos.take": "Prendre une photo",
-    "tips.photo.take": "Prenez une photo de cette pièce avec l'appareil photo."
+    "tips.photo.take": "Prenez une photo de cette pièce avec l'appareil photo.",
+    "tips.markers.insert": "Appuyez sur Insérer ici, puis choisissez les appareils dont les repères vont à cet endroit."
   }
 }

@@ -1332,7 +1332,7 @@
     "tips.photo.title": "Tap the name to pick another photo or room.",
     "tips.photo.add": "Add a photo of this room from this device.",
     "tips.photo.settings": "Rename, frame or delete this photo.",
-    "tips.markers.add": "Tap Add, then tap where a device is to put its marker there.",
+    "tips.markers.add": "Tap Add, then tap the spot where the devices are.",
     "tips.markers.select": "Select markers to move them, or to rename or delete them.",
     "tips.save": "Nothing changes until you tap Save changes.",
     "tips.layers.pick": "Pick the layer to edit. Each layer shows at its own zoom.",
@@ -1351,6 +1351,7 @@
     "help.photo_buttons.image_plus.text": "Add a photo to this area from the device",
     "help.photo_buttons.camera.text": "Take a photo for this area with the camera",
     "photos.take": "Take photo",
-    "tips.photo.take": "Take a photo of this room with the camera."
+    "tips.photo.take": "Take a photo of this room with the camera.",
+    "tips.markers.insert": "Tap Insert here, then pick the devices whose markers go on this spot."
   }
 }

@@ -1326,7 +1326,7 @@
     "tips.photo.title": "Tik op de naam om een andere foto of kamer te kiezen.",
     "tips.photo.add": "Voeg een foto van deze kamer toe vanaf dit apparaat.",
     "tips.photo.settings": "Hernoem, kader of verwijder deze foto.",
-    "tips.markers.add": "Tik op Toevoegen en tik dan waar een apparaat staat om daar zijn markering te zetten.",
+    "tips.markers.add": "Tik op Toevoegen en tik dan op de plek waar de apparaten zijn.",
     "tips.markers.select": "Selecteer markeringen om ze te verplaatsen, te hernoemen of te verwijderen.",
     "tips.save": "Er verandert niets totdat u op Wijzigingen opslaan tikt.",
     "tips.layers.pick": "Kies de laag om te bewerken. Elke laag verschijnt bij zijn eigen zoom.",
@@ -1345,6 +1345,7 @@
     "help.photo_buttons.image_plus.text": "Een foto van het apparaat aan deze ruimte toevoegen",
     "help.photo_buttons.camera.text": "Een foto voor deze ruimte maken met de camera",
     "photos.take": "Foto maken",
-    "tips.photo.take": "Maak met de camera een foto van deze kamer."
+    "tips.photo.take": "Maak met de camera een foto van deze kamer.",
+    "tips.markers.insert": "Tik op Hier invoegen en kies dan de apparaten waarvan de markeringen op deze plek komen."
   }
 }

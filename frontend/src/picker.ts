@@ -318,6 +318,16 @@ export class RtEntityPicker extends LitElement {
 
   /** A group of entities (a light group, an HA group, an area's lights):
    *  it lists its members. (A scene lists what it sets too - not a group.) */
+  /** The home has groups at all (a Google home never does): else no "Hide
+   *  groups" - it would hide nothing. */
+  private _groupsIn?: { states: unknown; any: boolean };
+  private _anyGroups(): boolean {
+    const states = this.hass?.states;
+    if (this._groupsIn?.states !== states)
+      this._groupsIn = { states, any: Object.keys(states ?? {}).some((e) => this._isGroup(e)) };
+    return this._groupsIn!.any;
+  }
+
   private _isGroup(entity: string): boolean {
     if (entity.startsWith("scene.")) return false;
     const members = this.hass?.states[entity]?.attributes.entity_id;
@@ -381,7 +391,8 @@ export class RtEntityPicker extends LitElement {
   render() {
     const filter = this._filter ?? (this.area || ALL_AREAS);
     // "Hide groups": light groups, HA groups, area lights left out of the list
-    const found = candidatesIn(this.hass, this.doc, filter, this._query, this.forMap).filter((c) => !this._hideGroups || !this._isGroup(c.entity));
+    const hideGroups = this._hideGroups && this._anyGroups();
+    const found = candidatesIn(this.hass, this.doc, filter, this._query, this.forMap).filter((c) => !hideGroups || !this._isGroup(c.entity));
     // selected ones stay in view whatever the filter / search: pinned on top
     const all = this._ticked.length ? new Map(candidatesIn(this.hass, this.doc, ALL_AREAS, "", this.forMap).map((c) => [c.entity, c])) : undefined;
     const picked = this._ticked.map((e) => all?.get(e)).filter((c): c is Candidate => !!c);
@@ -404,7 +415,7 @@ export class RtEntityPicker extends LitElement {
           />
           ${areaFilter(this.hass, this.doc, filter, (v) => (this._filter = v))}
         </div>
-        ${this.multiple
+        ${this.multiple && this._anyGroups()
           ? html`<label class="check hide-groups">
               <input
                 type="checkbox"

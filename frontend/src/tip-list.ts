@@ -2,7 +2,9 @@ import type { Tip } from "./tips";
 
 /** The dashboard's tips, screen by screen (tips.ts shows them). Each tip's
  *  text is the i18n string "tips.<id>"; the balloon points at the anchor.
- *  Each screen's list is in order of importance: what everyone needs first
+ *  Each screen's list is in order of importance: a tip for something that
+ *  only appears after a step (Insert here) first - it's the next step, and
+ *  it takes over from a tip already shown; then what everyone needs
  *  (switching a device, finding a room), then customizing, then the rest. A
  *  tip whose anchor isn't on the screen (no area lights, no photos, a single
  *  map) waits for a screen that has one. A tip used on several screens (the
@@ -149,20 +151,28 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       ];
     case "photo-edit":
       return [
+        // (first: only there after a tap on the photo - the next step)
+        { id: "markers.insert", anchor: at("[data-tip=insert]") },
         { id: "photo.take", anchor: at(".mapscreen [data-tip=take-photo]") },
         { id: "photo.add", anchor: at(".mapscreen [data-tip=add-photo]") },
         ...markerTools(),
         { id: "photo.settings", anchor: at(".editbar [data-tip=photo-settings]") },
       ];
     case "layers":
-      return [{ id: "layers.pick", anchor: at(".editbar select") }, ...markerTools()];
+      return [
+        // (first: only there after a tap on the map - the next step)
+        { id: "markers.insert", anchor: at("[data-tip=insert]") },
+        { id: "layers.pick", anchor: at(".editbar select") },
+        ...markerTools(),
+      ];
     case "plan": {
       const plan = (sel: string) => at("rt-plan-editor", sel);
       return [
+        // (first: only there once a room is selected)
+        { id: "plan.label", anchor: () => firstShown(deep(root, "rt-plan-editor")?.shadowRoot, ".label-handle") },
         { id: "plan.room", anchor: plan(".bar [data-tip=tool-zone]") },
         { id: "plan.picture", anchor: plan(".bar [data-tip=tool-picture]") },
         { id: "plan.select", anchor: plan(".bar [data-tip=tool-select]") },
-        { id: "plan.label", anchor: () => firstShown(deep(root, "rt-plan-editor")?.shadowRoot, ".label-handle") },
         { id: "plan.wall", anchor: plan(".bar [data-tip=tool-wall]") },
         { id: "save", anchor: plan(".bar [data-tip=save]") },
         { id: "plan.undo", anchor: plan(".bar [data-tip=undo]") },

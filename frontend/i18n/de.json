@@ -1326,7 +1326,7 @@
     "tips.photo.title": "Auf den Namen tippen, um ein anderes Foto oder einen anderen Raum zu wählen.",
     "tips.photo.add": "Ein Foto dieses Raums von diesem Gerät hinzufügen.",
     "tips.photo.settings": "Dieses Foto umbenennen, zuschneiden oder löschen.",
-    "tips.markers.add": "Auf Hinzufügen tippen, dann dorthin tippen, wo ein Gerät ist, um seinen Marker dort zu setzen.",
+    "tips.markers.add": "Auf Hinzufügen tippen, dann auf die Stelle tippen, an der die Geräte sind.",
     "tips.markers.select": "Marker auswählen, um sie zu verschieben, umzubenennen oder zu löschen.",
     "tips.save": "Nichts ändert sich, bevor Sie auf Änderungen speichern tippen.",
     "tips.layers.pick": "Die Ebene zum Bearbeiten wählen. Jede Ebene erscheint bei ihrem eigenen Zoom.",
@@ -1345,6 +1345,7 @@
     "help.photo_buttons.image_plus.text": "Diesem Bereich ein Foto vom Gerät hinzufügen",
     "help.photo_buttons.camera.text": "Ein Foto für diesen Bereich mit der Kamera aufnehmen",
     "photos.take": "Foto aufnehmen",
-    "tips.photo.take": "Mit der Kamera ein Foto dieses Raums aufnehmen."
+    "tips.photo.take": "Mit der Kamera ein Foto dieses Raums aufnehmen.",
+    "tips.markers.insert": "Auf Hier einfügen tippen, dann die Geräte wählen, deren Marker an diese Stelle kommen."
   }
 }
