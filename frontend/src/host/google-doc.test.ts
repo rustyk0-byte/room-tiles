@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "lit";
 import "../room-tiles-panel";
 import { fakeGoogle, googleHass, type GoogleHome } from "./google-home";
-import { deviceIds, foundAppliances, homeView, keepIds, syncHouse } from "./google-doc";
+import { deviceIds, deviceRooms, foundAppliances, homeView, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "./google-doc";
 import { emptyHouse, type HomeBag } from "../data/local-shared";
 import { applyEdit } from "../core/house";
 import { houseHome } from "./google-doc";
@@ -232,5 +232,158 @@ describe("A Google home's appliances (the Appliances page)", () => {
     expect(again.ignored.map((f) => f.name)).toEqual(["Basement Washer"]);
     expect(again.offered.map((f) => f.id)).toEqual(["dryer", "washer_2"]);
     g.stop();
+  });
+});
+
+describe("devices moved to other rooms in Google Home (a service linked again)", () => {
+  const sum = (m: ReturnType<typeof roomMoves>) => ({ ask: m.ask, count: m.moves.length });
+  /** every device moved, by the room it goes back to */
+  const all = (m: ReturnType<typeof roomMoves>) => backByRoom(m.moves, m.moves.map((x) => x.device));
+  const rooms = [
+    { id: "kitchen", name: "Kitchen" },
+    { id: "office", name: "Office" },
+    { id: "porch", name: "Porch" },
+    { id: "shed", name: "Shed" },
+  ];
+  const lamp = (id: string, name: string, roomId?: string) => ({ id, name, roomId, type: "OnOffLight", traits: { onOff: { on: false } } });
+  /** 20 lamps: 8 in the kitchen, 8 in the office, 4 on the porch */
+  const devices = Array.from({ length: 20 }, (_, i) => lamp(`d${i}`, `Lamp ${i}`, i < 8 ? "kitchen" : i < 16 ? "office" : "porch"));
+  const HOUSE: GoogleHome = { structure: { id: "s", name: "Home" }, rooms, devices };
+  /** the home opened: its hass and ids (the bag as the house keeps it) */
+  async function open(home: GoogleHome, bag: HomeBag) {
+    const got = deviceIds(home.devices, bag);
+    const { hass } = await googleHass(fakeGoogle(home), { ids: () => got.ids, change: () => undefined });
+    return { hass, ids: got.ids };
+  }
+  /** a bag that saw HOUSE once (ids and rooms kept) */
+  async function seen(): Promise<HomeBag> {
+    const bag: HomeBag = {};
+    const { hass, ids } = await open(HOUSE, bag);
+    keepIds(bag, ids);
+    bag.rooms = deviceRooms(hass, ids);
+    bag.roomNames = roomNames(hass);
+    return bag;
+  }
+
+  it("each device's room is kept by its entity id (stays the same when Google gives the device a new id)", async () => {
+    const bag = await seen();
+    expect(bag.rooms).toMatchObject({ "light.lamp_0": "kitchen", "light.lamp_8": "office", "light.lamp_19": "porch" });
+  });
+
+  it("nothing kept yet (the first open): nothing to ask", async () => {
+    const bag: HomeBag = {};
+    const { hass, ids } = await open(HOUSE, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 0 });
+  });
+
+  it("one or two moved: the user did that - followed, no question", async () => {
+    const bag = await seen();
+    const moved = { ...HOUSE, devices: devices.map((d) => (d.id === "d0" || d.id === "d9" ? { ...d, roomId: "porch" } : d)) };
+    const { hass, ids } = await open(moved, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 2 });
+  });
+
+  it("linked again: every device back with a new id, all in one room - asked; each goes back to its own room", async () => {
+    const bag = await seen();
+    const relinked = { ...HOUSE, devices: devices.map((d) => ({ ...d, id: `new-${d.id}`, roomId: "shed" })) };
+    const { hass, ids } = await open(relinked, bag);
+    expect(ids.get("new-d0")).toBe("light.lamp_0"); // (the same entity: named alike)
+    const m = roomMoves(bag, hass, ids);
+    expect(m.ask).toBe(true);
+    expect(m.moves.length).toBe(20);
+    expect(all(m).get("kitchen")).toEqual(["new-d0", "new-d1", "new-d2", "new-d3", "new-d4", "new-d5", "new-d6", "new-d7"]);
+    expect(all(m).get("porch")).toEqual(["new-d16", "new-d17", "new-d18", "new-d19"]);
+    expect(all(m).has("shed")).toBe(false);
+  });
+
+  it("some devices linked again (new ids) land in no room: asked", async () => {
+    const bag = await seen();
+    const relinked = { ...HOUSE, devices: devices.map((d, i) => (i < 4 ? { ...d, id: `new-${d.id}`, roomId: undefined } : d)) };
+    const { hass, ids } = await open(relinked, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: true, count: 4 });
+  });
+
+  it("the user sets up a new room and moves a few lamps into it: no question", async () => {
+    const bag = await seen();
+    const den = { ...HOUSE, rooms: [...rooms, { id: "den", name: "Den" }], devices: devices.map((d, i) => (i < 5 ? { ...d, roomId: "den" } : d)) };
+    const { hass, ids } = await open(den, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 5 });
+  });
+
+  it("five moved into a room that was there before: asked; a third of the home moved: asked", async () => {
+    const bag = await seen();
+    const five = { ...HOUSE, devices: devices.map((d, i) => (i < 5 ? { ...d, roomId: "porch" } : d)) };
+    const a = await open(five, bag);
+    expect(sum(roomMoves(bag, a.hass, a.ids))).toEqual({ ask: true, count: 5 });
+    const rooms2 = [...rooms, { id: "den", name: "Den" }, { id: "hall", name: "Hall" }];
+    const spread = { ...HOUSE, rooms: rooms2, devices: devices.map((d, i) => (i < 6 ? { ...d, roomId: i % 2 ? "den" : "hall" } : d)) };
+    const b = await open(spread, bag);
+    expect(sum(roomMoves(bag, b.hass, b.ids))).toEqual({ ask: true, count: 6 });
+  });
+
+  it("a room deleted and made again with the same name (a new id): its devices go back to the new one", async () => {
+    const bag = await seen();
+    const again = {
+      ...HOUSE,
+      rooms: [...rooms.filter((r) => r.id !== "kitchen"), { id: "kitchen-2", name: "kitchen " }],
+      devices: devices.map((d) => ({ ...d, id: `new-${d.id}`, roomId: "shed" })),
+    };
+    const { hass, ids } = await open(again, bag);
+    const m = roomMoves(bag, hass, ids);
+    expect(sum(m)).toEqual({ ask: true, count: 20 });
+    expect(all(m).get("kitchen-2")).toHaveLength(8);
+    expect(all(m).has("kitchen")).toBe(false);
+    // (already in the room made again: not moved)
+    const stayed = { ...again, devices: devices.map((d) => ({ ...d, roomId: d.roomId === "kitchen" ? "kitchen-2" : d.roomId })) };
+    const b = await open(stayed, bag);
+    expect(sum(roomMoves(bag, b.hass, b.ids))).toEqual({ ask: false, count: 0 });
+  });
+
+  it("two rooms with that name now: which one is unclear - its devices aren't counted", async () => {
+    const bag = await seen();
+    const two = {
+      ...HOUSE,
+      rooms: [...rooms.filter((r) => r.id !== "kitchen"), { id: "k1", name: "Kitchen" }, { id: "k2", name: "Kitchen" }],
+      devices: devices.map((d) => (d.roomId === "kitchen" ? { ...d, roomId: "shed" } : d)),
+    };
+    const { hass, ids } = await open(two, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 0 });
+  });
+
+  it("each row: the device's name, the room it's in now and the one it goes back to - by name", async () => {
+    const bag = await seen();
+    const moved = { ...HOUSE, devices: devices.map((d) => (d.id === "d9" ? { ...d, roomId: undefined } : d.id === "d0" ? { ...d, roomId: "porch" } : d)) };
+    const { hass, ids } = await open(moved, bag);
+    expect(roomMoves(bag, hass, ids).moves).toEqual([
+      { device: "d0", entity: "light.lamp_0", name: "Lamp 0", now: "porch", back: "kitchen" },
+      { device: "d9", entity: "light.lamp_9", name: "Lamp 9", now: null, back: "office" },
+    ]);
+  });
+
+  it("after a restore: asked for even one device in another room; none: nothing asked", async () => {
+    const bag = await seen();
+    const one = { ...HOUSE, devices: devices.map((d) => (d.id === "d0" ? { ...d, roomId: "porch" } : d)) };
+    const a = await open(one, bag);
+    expect(sum(roomMoves(bag, a.hass, a.ids, { any: true }))).toEqual({ ask: true, count: 1 });
+    const b = await open(HOUSE, bag);
+    expect(sum(roomMoves(bag, b.hass, b.ids, { any: true }))).toEqual({ ask: false, count: 0 });
+  });
+
+  it("only the devices picked go back, one move per room", async () => {
+    const bag = await seen();
+    const relinked = { ...HOUSE, devices: devices.map((d) => ({ ...d, roomId: "shed" })) };
+    const { hass, ids } = await open(relinked, bag);
+    const m = roomMoves(bag, hass, ids);
+    expect([...backByRoom(m.moves, ["d0", "d1", "d9", "nope"])]).toEqual([
+      ["kitchen", ["d0", "d1"]],
+      ["office", ["d9"]],
+    ]);
+  });
+
+  it("a device whose room was removed isn't counted (there's no room to put it back in)", async () => {
+    const bag = await seen();
+    const gone = { ...HOUSE, rooms: rooms.filter((r) => r.id !== "kitchen"), devices: devices.map((d) => (d.roomId === "kitchen" ? { ...d, roomId: "shed" } : d)) };
+    const { hass, ids } = await open(gone, bag);
+    expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 0 });
   });
 });

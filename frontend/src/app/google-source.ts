@@ -6,7 +6,7 @@
 
 import type { HomeSource } from "./app";
 import { ApplianceMemory, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
-import { deviceIds, homeView, houseHome, keepIds, syncHouse } from "../host/google-doc";
+import { deviceIds, deviceRooms, homeView, houseHome, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "../host/google-doc";
 import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import { DriveHouse, type DriveToken } from "../data/drive";
 import type { HouseSync, SyncTarget } from "./app";
@@ -35,6 +35,8 @@ export interface GooglePlugin {
   watch(): Promise<void>;
   stop(): Promise<void>;
   command(o: { device: string; cmd: GoogleCommand }): Promise<void>;
+  /** puts devices (their ids) in one of the home's rooms (its id) */
+  moveToRoom(o: { home?: string; room: string; devices: string[] }): Promise<{ moved: number }>;
   addListener(event: "change", cb: (d: GoogleDevice) => void): Promise<{ remove(): Promise<void> }>;
   /** the home's rooms or devices were added, removed, renamed or moved */
   addListener(event: "home", cb: () => void): Promise<{ remove(): Promise<void> }>;
@@ -133,6 +135,7 @@ export function googleSource(
   drive?: DriveToken,
   forget?: (home?: string) => Promise<boolean>,
 ): HomeSource {
+  let restored: string | undefined; // (a copy was just restored into this home: its rooms are asked about)
   return {
     staticBase,
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
@@ -175,10 +178,12 @@ export function googleSource(
     homeKey: () => `google:${chosenHome() ?? ""}`,
     chosenHome,
     chooseHome,
-    async connect(change, reopen) {
+    async connect(change, reopen, moved) {
       // the home's shape changed: open it again once Google's updates settle (they come in bursts)
       let settle: ReturnType<typeof setTimeout> | undefined;
+      let asking = false; // (the question about moved devices is up: answered first)
       const shape = plugin.addListener("home", () => {
+        if (asking) return;
         clearTimeout(settle);
         settle = setTimeout(() => reopen?.(), RESHAPE_MS);
       });
@@ -233,7 +238,7 @@ export function googleSource(
             read = home;
             structure = home.structure;
             homeId = await homeTag(home.structure.id);
-            house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => reopen?.(), home: (data) => houseHome(now ?? hass!, language(), data) });
+            house = await LocalHouse.open(store(home.structure.id), { homeId, imported: () => ((restored = home.structure.id), reopen?.()), home: (data) => houseHome(now ?? hass!, language(), data) });
             // kept in Google Drive on this device: Drive's house first (can't be
             // reached: this device's last copy, looked at only, until it can)
             if (drive && savedTarget(home.structure.id) === "drive") await house.attach(driveHouse(), "pull", true).catch(() => {});
@@ -292,10 +297,40 @@ export function googleSource(
             g.refresh(); // (an appliance set up, changed or gone: its tile)
           },
         });
-        // the house in step with the home (rooms, boards, new devices)
+        // many devices in other rooms at once (a service linked again in
+        // Google Home brings its devices back as new, all in one room), or
+        // any after a copy was restored: asked before anything follows - the
+        // ones picked go back to their rooms in Google Home, the rest stay
+        const afterRestore = restored === structure!.id;
+        restored = undefined;
+        const moves = roomMoves(house!.home, home, ids, { any: afterRestore });
+        let picked: string[] = [];
+        if (moves.ask && moved) {
+          asking = true;
+          const roomName = (id: string) => home.areas?.[id]?.name ?? id;
+          picked = await moved
+            .ask(moves.moves.map((m) => ({ device: m.device, name: m.name, now: m.now && roomName(m.now), back: roomName(m.back) })), afterRestore)
+            .finally(() => (asking = false));
+          try {
+            for (const [room, devices] of backByRoom(moves.moves, picked)) await plugin.moveToRoom({ home: structure!.id, room, devices });
+          } catch (e) {
+            console.warn("Room Tiles: the devices weren't put back", (e as Error)?.message ?? e);
+            picked = [];
+            await moved.failed();
+          }
+        }
+        // the house in step with the home (rooms, boards, new devices) - some
+        // put back: Google tells of the moves and the home opens again, the
+        // house then (the ones left: their new rooms are kept now - not asked again)
+        const goingBack = new Map(moves.moves.filter((m) => picked.includes(m.device)).map((m) => [m.entity, m.back]));
         await house!.update((doc, bag) => {
           const kept = keepIds(bag, ids);
-          return syncHouse(doc, home, added, language(), bag) || kept;
+          const rooms = { ...deviceRooms(home, ids), ...Object.fromEntries(goingBack) };
+          const names = { ...(goingBack.size && bag.roomNames && typeof bag.roomNames === "object" ? bag.roomNames : {}), ...roomNames(home) };
+          const roomsChanged = JSON.stringify(bag.rooms) !== JSON.stringify(rooms) || JSON.stringify(bag.roomNames) !== JSON.stringify(names);
+          if (roomsChanged) (bag.rooms = rooms), (bag.roomNames = names);
+          if (goingBack.size) return kept || roomsChanged;
+          return syncHouse(doc, home, added, language(), bag) || kept || roomsChanged;
         });
         if (!house!.newer) view = homeView(house!.data, home, homeId, language());
       } catch (e) {

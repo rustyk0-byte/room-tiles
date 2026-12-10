@@ -92,6 +92,7 @@ export interface HomeSource {
   connect(
     change: (hass: HomeAssistant) => void,
     reopen?: () => void,
+    moved?: MovedQuestion,
   ): Promise<{ close(): void; sharedData?: Host["sharedData"]; sync?: HouseSync }>;
   /** the setup forgotten on this device */
   leave(): Promise<void>;
@@ -115,6 +116,22 @@ export interface HomeSource {
   features?: Host["features"];
   /** its own terms to link (Host.policies) */
   policies?: Host["policies"];
+}
+
+/** A device in another room than before (rooms by name; null: no room). */
+export interface MovedRow {
+  device: string;
+  name: string;
+  now: string | null;
+  back: string;
+}
+
+/** Many devices in other rooms at once, or any after a copy was restored
+ *  (HomeSource.connect): the user picks the ones to put back (none: all keep
+ *  their new rooms); failed: they couldn't be put back. */
+export interface MovedQuestion {
+  ask(rows: MovedRow[], restored: boolean): Promise<string[]>;
+  failed(): Promise<void>;
 }
 
 /** Where a home's house is kept on this device: here only, or in the user's Google Drive. */
@@ -372,7 +389,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const whereOf = (h: SavedHome) => homeLine(h, h.kind === "ha" ? addressLabel(book(h.id)?.home) : undefined);
   const homesRow = (): HostMenuRow => ({ icon: "mdi:home-group", label: t("app.homes"), run: () => editHomes() });
 
-  type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-homes" | "app-root";
+  type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-homes" | "app-moved" | "app-root";
   let current: ScreenId = "app-status";
   const show = (id: ScreenId) => {
     current = id;
@@ -664,6 +681,44 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     });
   const which = document.getElementById("app-which")!;
 
+  /** Devices in other rooms than before (or than in a restored copy): a row
+   *  each - ticked, its name, the room it's in now and the one it goes back
+   *  to; Select all / Deselect all; Put back (the ticked ones) or Keep the new
+   *  rooms. The ones to put back (none: keep). */
+  const moved = document.getElementById("app-moved")!;
+  const movedList = moved.querySelector<HTMLElement>(".rows")!;
+  const movedBack = moved.querySelector<HTMLButtonElement>(".put-back")!;
+  const pickMoved = (rows: MovedRow[], restored: boolean): Promise<string[]> =>
+    new Promise((done) => {
+      moved.querySelector(".title")!.textContent = t(restored ? "app.moved_restore" : "app.moved_question", { n: rows.length });
+      const boxes = rows.map((r) => {
+        const row = document.createElement("label");
+        row.className = "row";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = true;
+        box.value = r.device;
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = r.name;
+        const where = document.createElement("small");
+        where.textContent = `${r.now ?? t("common.no_area")} → ${r.back}`;
+        name.append(where);
+        row.append(box, name);
+        return box;
+      });
+      movedList.replaceChildren(...boxes.map((b) => b.parentElement!));
+      const count = () => (movedBack.disabled = !boxes.some((b) => b.checked));
+      movedList.onchange = count;
+      const all = (on: boolean) => () => (boxes.forEach((b) => (b.checked = on)), count());
+      moved.querySelector<HTMLButtonElement>(".all")!.onclick = all(true);
+      moved.querySelector<HTMLButtonElement>(".none")!.onclick = all(false);
+      count();
+      movedBack.onclick = () => done(boxes.filter((b) => b.checked).map((b) => b.value));
+      moved.querySelector<HTMLButtonElement>(".keep")!.onclick = () => done([]);
+      show("app-moved");
+    });
+
   const openHome = async (kind: OtherHome): Promise<void> => {
     unmount(); // (another home's page first - before the host changes under it)
     const source = platform.homes![kind]!;
@@ -700,6 +755,11 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       other = await source.connect(
         (hass) => ((el.hass = hass), named(hass)),
         () => void (unmount(), openHome(kind)),
+        {
+          ask: (rows, restored) =>
+            pickMoved(rows, restored).then((picked) => (say(t(picked.length ? "app.moving" : "app.connecting", { home })), picked)),
+          failed: () => new Promise((done) => say(t("app.moved_failed"), () => (say(t("app.connecting", { home })), done()), undefined, { again: t("common.continue") })),
+        },
       );
     } catch {
       return say(
@@ -1026,6 +1086,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     }
     if (current === "app-connect") return chooseHome(savedHomes().length > 0);
     if (current === "app-which") return whichBack?.();
+    if (current === "app-moved") return; // (answered first: Put back or Keep the new rooms)
     if (current === "app-homes") {
       if (!nameAsk.hidden) return void (nameAsk.hidden = true);
       return homesAsk.hidden ? backToHome() : void (homesAsk.hidden = true);

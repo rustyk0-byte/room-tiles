@@ -142,3 +142,13 @@ Google account must have a home in the Google Home app.
 
 A Google home's Room Tiles setup (rooms, boards, tile list, lights
 buttons) is kept on the device, in a file in the app's private folder.
+
+When many devices are in other rooms at once - what linking a service again
+in the Google Home app does (its devices come back as new, all in one room) -
+the app lists them before it opens the home, each with the room it's in now
+and the room it was in: **Put back** moves the checked ones to their rooms in
+Google Home again; **Keep the new rooms** leaves them all. One or two moved
+devices are taken as moved on purpose. A copy from **Back up and restore**
+keeps each device's room too: after restoring it, the list shows every device
+that's in another room than in the copy (a room deleted and made again with
+the same name counts as the same room).

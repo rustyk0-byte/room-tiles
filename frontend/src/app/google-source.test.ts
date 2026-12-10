@@ -30,6 +30,7 @@ function fakePlugin(home: GoogleHome = HOME) {
     watch: async () => {},
     stop: async () => {},
     command: vi.fn(async () => {}),
+    moveToRoom: vi.fn(async (o: { devices: string[] }) => ({ moved: o.devices.length })),
     addListener: async (event: string, cb: (x?: any) => void) => {
       listeners[event].add(cb);
       return { remove: async () => void listeners[event].delete(cb) };
@@ -267,5 +268,106 @@ describe("Send feedback from a Google home (no Home Assistant to build it)", () 
     let hass: HomeAssistant | undefined;
     await googleSource(fakePlugin().plugin, "static", stores().of).connect((h) => (hass = h));
     expect(hass?.config?.location_name).toBe("Home");
+  });
+});
+
+describe("many devices in other rooms at once (a service linked again in Google Home)", () => {
+  const rooms = [
+    { id: "kitchen", name: "Kitchen" },
+    { id: "office", name: "Office" },
+    { id: "shed", name: "Shed" },
+  ];
+  const lamps = Array.from({ length: 6 }, (_, i) => ({ id: `d${i}`, name: `Lamp ${i}`, roomId: i < 3 ? "kitchen" : "office", type: "OnOffLight", traits: { onOff: { on: false } } }));
+  const BEFORE: GoogleHome = { structure: { id: "s", name: "Home" }, rooms, devices: lamps };
+  const RELINKED: GoogleHome = { ...BEFORE, devices: lamps.map((d) => ({ ...d, id: `new-${d.id}`, roomId: "shed" })) };
+  type Row = { device: string; name: string; now: string | null; back: string };
+
+  /** opens each home in turn with one house; pick: the devices the user ticks */
+  async function opens(homes: GoogleHome[], pick: (rows: Row[]) => string[]) {
+    const { plugin } = fakePlugin();
+    const read = plugin.read as unknown as ReturnType<typeof vi.fn>;
+    const ask = vi.fn(async (rows: Row[], _restored: boolean) => pick(rows));
+    const failed = vi.fn(async () => {});
+    const of = stores().of;
+    for (const h of homes) {
+      read.mockResolvedValueOnce(structuredClone(h));
+      (await googleSource(plugin, "static", of).connect(() => {}, () => {}, { ask, failed })).close();
+    }
+    return { plugin, ask, failed, of, read };
+  }
+  const every = (rows: Row[]) => rows.map((r) => r.device);
+
+  it("asked once with a row a device (its room now and the room it goes back to); Put back moves them", async () => {
+    const { plugin, ask } = await opens([BEFORE, RELINKED], every);
+    expect(ask).toHaveBeenCalledTimes(1);
+    const [rows, restored] = ask.mock.calls[0];
+    expect(restored).toBe(false);
+    expect(rows[0]).toEqual({ device: "new-d0", name: "Lamp 0", now: "Shed", back: "Kitchen" });
+    expect(rows).toHaveLength(6);
+    expect(plugin.moveToRoom).toHaveBeenCalledWith({ home: "s", room: "kitchen", devices: ["new-d0", "new-d1", "new-d2"] });
+    expect(plugin.moveToRoom).toHaveBeenCalledWith({ home: "s", room: "office", devices: ["new-d3", "new-d4", "new-d5"] });
+  });
+
+  it("only the ticked ones go back; the others keep their new rooms - not asked about again", async () => {
+    // (Google moved the two back; the rest stay in the shed)
+    const after: GoogleHome = { ...RELINKED, devices: RELINKED.devices.map((d) => (d.id === "new-d0" ? { ...d, roomId: "kitchen" } : d.id === "new-d3" ? { ...d, roomId: "office" } : d)) };
+    const { plugin, ask } = await opens([BEFORE, RELINKED, after], () => ["new-d0", "new-d3"]);
+    expect(plugin.moveToRoom).toHaveBeenCalledTimes(2);
+    expect(plugin.moveToRoom).toHaveBeenCalledWith({ home: "s", room: "kitchen", devices: ["new-d0"] });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("Keep the new rooms: nothing moved, and the new rooms are what's kept (not asked again)", async () => {
+    const { plugin, ask } = await opens([BEFORE, RELINKED, RELINKED], () => []);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(plugin.moveToRoom).not.toHaveBeenCalled();
+  });
+
+  it("the move failed: said so, and the home opens", async () => {
+    const { plugin } = fakePlugin();
+    (plugin.moveToRoom as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("no permission"));
+    const read = plugin.read as unknown as ReturnType<typeof vi.fn>;
+    const failed = vi.fn(async () => {});
+    const of = stores().of;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const h of [BEFORE, RELINKED]) {
+      read.mockResolvedValueOnce(structuredClone(h));
+      (await googleSource(plugin, "static", of).connect(() => {}, () => {}, { ask: async (rows) => rows.map((r) => r.device), failed })).close();
+    }
+    warn.mockRestore();
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+
+  it("a copy restored: asked about even one device in another room than in the copy", async () => {
+    const { plugin } = fakePlugin();
+    const read = plugin.read as unknown as ReturnType<typeof vi.fn>;
+    const ask = vi.fn(async (rows: Row[], _restored: boolean) => rows.map((r) => r.device));
+    const of = stores().of;
+    const source = googleSource(plugin, "static", of);
+    const view = () => {};
+    // the copy: made while the lamps were in their rooms
+    read.mockResolvedValueOnce(structuredClone(BEFORE));
+    let home = await source.connect(() => {}, () => {}, { ask, failed: async () => {} });
+    const copy = await home.sharedData!(view).exportFile();
+    home.close();
+    // one lamp moved by hand later (one: not asked on an everyday open)
+    const one: GoogleHome = { ...BEFORE, devices: lamps.map((d) => (d.id === "d1" ? { ...d, roomId: "office" } : d)) };
+    read.mockResolvedValueOnce(structuredClone(one));
+    home = await source.connect(() => {}, () => {}, { ask, failed: async () => {} });
+    expect(ask).not.toHaveBeenCalled();
+    // the copy restored: the home opens again and asks
+    const reopened = new Promise<void>((done) => {
+      read.mockResolvedValueOnce(structuredClone(one));
+      void home.sharedData!(view).importFile(copy).then(async () => {
+        home.close();
+        (await source.connect(() => {}, () => {}, { ask, failed: async () => {} })).close();
+        done();
+      });
+    });
+    await reopened;
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0][1]).toBe(true);
+    expect(ask.mock.calls[0][0]).toEqual([{ device: "d1", name: "Lamp 1", now: "Office", back: "Kitchen" }]);
+    expect(plugin.moveToRoom).toHaveBeenCalledWith({ home: "s", room: "kitchen", devices: ["d1"] });
   });
 });

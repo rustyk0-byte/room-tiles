@@ -38,6 +38,103 @@ export function keepIds(home: HomeBag, ids: Map<string, string>): boolean {
   return true;
 }
 
+/** Each device's room in the home now: entity id -> Google's room id (the
+ *  devices in no room left out) - kept with the house as `bag.rooms`, so
+ *  the next open can tell what moved (roomMoves). */
+export function deviceRooms(hass: HomeAssistant, ids: Map<string, string>): Record<string, string> {
+  const out: [string, string][] = [];
+  for (const [dev, ent] of ids) {
+    const room = hass.devices?.[dev]?.area_id;
+    if (room) out.push([ent, room]);
+  }
+  return Object.fromEntries(out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** The home's rooms now: Google's room id -> its name - kept with the house
+ *  as `bag.roomNames`, so a room deleted and made again with the same name
+ *  (a new id) is still the room its devices go back to (roomMoves). */
+export function roomNames(hass: HomeAssistant): Record<string, string> {
+  return Object.fromEntries(
+    Object.values(hass.areas ?? {})
+      .map((a) => [a.area_id, a.name] as [string, string])
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
+/** Rooms changed by many devices at once - what relinking a service in
+ *  Google Home does (its devices come back as new, all in one room): at
+ *  least MOVED_MIN moved from a room that's still there, and most of them
+ *  came back with new Google ids, or they're MOVED_SHARE of the devices, or
+ *  INTO_ONE went into one room that was there before. One or two moved: the
+ *  user did that - just followed. */
+export const MOVED_MIN = 3;
+export const MOVED_SHARE = 0.3;
+export const INTO_ONE = 5;
+
+/** A device in another room than the one it goes back to. */
+export interface RoomMove {
+  /** its Google id, its entity id and name */
+  device: string;
+  entity: string;
+  name: string;
+  /** the room it's in now (null: no room) and the room it goes back to (ids) */
+  now: string | null;
+  back: string;
+}
+
+export interface RoomMoves {
+  /** ask the user: put them back, or keep the new rooms */
+  ask: boolean;
+  /** the devices in other rooms (by name) */
+  moves: RoomMove[];
+}
+
+/** What moved since the house last saw the home (bag.rooms, bag.roomNames,
+ *  bag.ids as they were - before keepIds). `ids`: the devices now (device id
+ *  -> entity id). A room that's gone: the room with its name now, if one has
+ *  (made again), else its devices aren't counted - nor a device that's gone.
+ *  `any`: asked for even one (a copy restored: the user wants that one back). */
+export function roomMoves(bag: HomeBag, hass: HomeAssistant, ids: Map<string, string>, opt: { any?: boolean } = {}): RoomMoves {
+  const was = bag.rooms && typeof bag.rooms === "object" ? (bag.rooms as Record<string, unknown>) : null;
+  if (!was) return { ask: false, moves: [] }; // (the first open with rooms kept: nothing to compare)
+  const oldIds = new Set(bag.ids && typeof bag.ids === "object" ? Object.keys(bag.ids as object) : []);
+  const rooms = new Set(Object.keys(hass.areas ?? {}));
+  // (a gone room's name -> the room with that name now, if just one has it)
+  const named = bag.roomNames && typeof bag.roomNames === "object" ? (bag.roomNames as Record<string, unknown>) : {};
+  const key = (name: unknown) => (typeof name === "string" ? name.trim().toLocaleLowerCase() : "");
+  const byName = new Map<string, string | null>();
+  for (const a of Object.values(hass.areas ?? {})) byName.set(key(a.name), byName.has(key(a.name)) ? null : a.area_id);
+  const room = (id: string): string | undefined => (rooms.has(id) ? id : (byName.get(key(named[id])) ?? undefined));
+  const known = new Set(Object.values(was).flatMap((r) => (typeof r === "string" && room(r) ? [room(r)!] : [])));
+  const moves: RoomMove[] = [];
+  const into = new Map<string, number>();
+  let compared = 0;
+  let newIds = 0;
+  for (const [dev, ent] of ids) {
+    const back = typeof was[ent] === "string" ? room(was[ent] as string) : undefined;
+    if (!back) continue; // (new, or its room is gone)
+    compared++;
+    const now = hass.devices?.[dev]?.area_id ?? null;
+    if (now === back) continue;
+    if (!oldIds.has(dev)) newIds++;
+    const name = String(hass.states[ent]?.attributes?.friendly_name ?? ent);
+    moves.push({ device: dev, entity: ent, name, now, back });
+    if (now && known.has(now)) into.set(now, (into.get(now) ?? 0) + 1);
+  }
+  moves.sort((a, b) => a.name.localeCompare(b.name));
+  const n = moves.length;
+  const many = n >= MOVED_MIN && (newIds * 2 > n || n >= compared * MOVED_SHARE || Math.max(0, ...into.values()) >= INTO_ONE);
+  return { ask: opt.any ? n > 0 : many, moves };
+}
+
+/** The devices picked to go back, by the room each goes back to (one move per room). */
+export function backByRoom(moves: RoomMove[], picked: Iterable<string>): Map<string, string[]> {
+  const want = new Set(picked);
+  const out = new Map<string, string[]>();
+  for (const m of moves) if (want.has(m.device)) out.set(m.back, [...(out.get(m.back) ?? []), m.device]);
+  return out;
+}
+
 /** The home's rooms, in Room Tiles' order. */
 export function homeRooms(hass: HomeAssistant): HomeArea[] {
   const rooms = Object.values(hass.areas ?? {}).map((a) => ({ id: a.area_id, name: a.name, floor: (a as { floor_id?: string | null }).floor_id ?? null }));
