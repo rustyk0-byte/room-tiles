@@ -706,20 +706,23 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
 
   /** A home's Sync setting: this device only, or the user's Google Drive
    *  (the dashboard stays open behind). `setup`: the home's first open on this
-   *  device - nothing chosen yet; Continue once a choice is made. Icons
+   *  device - nothing chosen yet: Google Drive is picked, Continue turns the
+   *  pick on (This device only: tap it first). Icons
    *  (index.html's - collected from here): mdi:tablet mdi:google-drive mdi:check */
   const sync = document.getElementById("app-sync")!;
   const syncTitle = sync.querySelector<HTMLElement>(".title")!;
   const syncDone = sync.querySelector<HTMLButtonElement>(".done")!;
   let syncSetup = false;
+  let syncChosen = () => true;
   const syncDevice = sync.querySelector<HTMLButtonElement>(".device")!;
   const syncDrive = sync.querySelector<HTMLButtonElement>(".drive")!;
   const syncState = sync.querySelector<HTMLElement>(".state")!;
   const syncAsk = sync.querySelector<HTMLElement>(".ask")!;
   const syncProblem = sync.querySelector<HTMLElement>(".problem")!;
-  syncDone.onclick = () => show("app-root");
   const editSync = (house: HouseSync, setup = false) => {
     syncSetup = setup;
+    syncChosen = () => house.chosen();
+    let pick: SyncTarget = "drive"; // (the first setup: what Continue turns on)
     syncTitle.textContent = t(setup ? "app.sync_setup_title" : "app.sync_title");
     syncDone.textContent = t(setup ? "common.continue" : "common.done");
     let found = false; // (Drive had this home's house: it was loaded)
@@ -728,9 +731,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const draw = () => {
       const chosen = house.chosen();
       const target = house.target();
-      syncDevice.setAttribute("aria-pressed", String(chosen && target === "device"));
-      syncDrive.setAttribute("aria-pressed", String(chosen && target === "drive"));
-      syncDone.disabled = !chosen;
+      const on = chosen ? target : setup ? pick : undefined;
+      syncDevice.setAttribute("aria-pressed", String(on === "device"));
+      syncDrive.setAttribute("aria-pressed", String(on === "drive"));
+      syncDone.disabled = !chosen && !setup;
       const st = house.status();
       syncState.textContent =
         target !== "drive"
@@ -771,9 +775,20 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         draw();
       }
     };
+    // (the first setup: a pick, Continue turns it on)
+    const choose = (target: SyncTarget) => void ((pick = target), (syncProblem.textContent = ""), draw());
+    syncDone.onclick = () => {
+      if (!setup || house.chosen()) return show("app-root");
+      if (pick === "device") return void (house.useDevice(), show("app-root"));
+      void drive().then(() => house.chosen() && show("app-root"));
+    };
     // (on already: only to sign in again)
-    syncDrive.onclick = () => (house.target() !== "drive" || house.status().why === "signed_out") && void drive();
+    syncDrive.onclick = () => {
+      if (setup && !house.chosen()) return choose("drive");
+      if (house.target() !== "drive" || house.status().why === "signed_out") void drive();
+    };
     syncDevice.onclick = () => {
+      if (setup && !house.chosen()) return choose("device");
       if (!house.chosen()) return void (house.useDevice(), draw());
       if (house.target() !== "drive") return;
       ask("app.sync_leave", () => {
@@ -994,7 +1009,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     if (current === "app-sync") {
       if (!syncAsk.hidden) return void (syncAsk.hidden = true);
       // (the first setup: only once a choice is made)
-      return syncSetup && syncDone.disabled ? undefined : show("app-root");
+      return syncSetup && !syncChosen() ? undefined : show("app-root");
     }
     if (current === "app-connect") return chooseHome(savedHomes().length > 0);
     if (current === "app-which") return whichBack?.();
