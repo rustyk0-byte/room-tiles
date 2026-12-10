@@ -794,10 +794,25 @@ async def test_panel_taps_reach_ha(hass: HomeAssistant, hass_client_no_auth, cap
 
     hass.services.async_register("lock", "unlock", unlock)
     caplog.clear()
-    raw, q = post({"service": "lock.unlock", "entity": "lock.front", "data": {"code": "1111"}}, int(time.time()) - 7)
+
+    def sealed(code: str, service: str = "lock.unlock", entity: str = "lock.front", key: bytes = KEY) -> dict:
+        return {"service": service, "entity": entity, "data": {"sealed_code": seal_code(key, service, entity, code)}}
+
+    raw, q = post(sealed("1111"), int(time.time()) - 7)
     assert (await client.post(ACTION_URL, params=q, data=raw)).status == 400
-    raw, q = post({"service": "lock.unlock", "entity": "lock.front", "data": {"code": "4321"}}, int(time.time()) - 8)
+    raw, q = post(sealed("4321"), int(time.time()) - 8)
     assert (await client.post(ACTION_URL, params=q, data=raw)).status == 200
+    assert unlocked == ["lock.front"]
+    # a code only ever comes sealed - a readable one is refused, even the right one
+    raw, q = post({"service": "lock.unlock", "entity": "lock.front", "data": {"code": "4321"}}, int(time.time()) - 9)
+    assert (await client.post(ACTION_URL, params=q, data=raw)).status == 400
+    # sealed with another key, or for another call: refused
+    raw, q = post(sealed("4321", key=b"\x02" * 32), int(time.time()) - 10)
+    assert (await client.post(ACTION_URL, params=q, data=raw)).status == 400
+    other = sealed("4321", entity="lock.back")
+    other["entity"] = "lock.front"
+    raw, q = post(other, int(time.time()) - 11)
+    assert (await client.post(ACTION_URL, params=q, data=raw)).status == 400
     assert unlocked == ["lock.front"]
     assert "1111" not in caplog.text and "4321" not in caplog.text
 
@@ -1275,3 +1290,42 @@ async def test_a_panel_places_a_device_the_catalog_doesnt_have(hass: HomeAssista
     assert r.status == 200, await r.text()
     assert store.data.catalog.get(lock).kind == "lock"
     assert store.data.areas[0].tiles["5x2"][3].entity == lock
+
+
+def seal_code(key: bytes, service: str, entity: str, code: str, nonce: bytes | None = None) -> str:
+    """The panel's side of panels.open_code (firmware signing.cpp seal_code)."""
+    import hashlib
+    import hmac
+    import os
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    nonce = nonce or os.urandom(12)
+    code_key = hmac.new(key, b"RT2-CODE-KEY", hashlib.sha256).digest()
+    return (nonce + AESGCM(code_key).encrypt(nonce, code.encode(), f"RT2-CODE\n{service}\n{entity}".encode())).hex()
+
+
+# (a fixed case: what firmware signing.cpp seal_code makes of it must open the same way)
+SEAL_CASE = {
+    "key": "07" * 32,
+    "service": "lock.unlock",
+    "entity": "lock.front_door",
+    "code": "4321",
+    "nonce": "000102030405060708090a0b",
+}
+
+
+def test_a_sealed_code_opens_only_for_its_call() -> None:
+    from custom_components.room_tiles.panels import open_code
+
+    key = bytes.fromhex(SEAL_CASE["key"])
+    s = seal_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], SEAL_CASE["code"], bytes.fromhex(SEAL_CASE["nonce"]))
+    assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], s) == "4321"
+    assert open_code(key, "lock.lock", SEAL_CASE["entity"], s) is None
+    assert open_code(key, SEAL_CASE["service"], "lock.back", s) is None
+    assert open_code(b"\x08" * 32, SEAL_CASE["service"], SEAL_CASE["entity"], s) is None
+    assert open_code(None, SEAL_CASE["service"], SEAL_CASE["entity"], s) is None
+    assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], s[:-2] + ("00" if s[-2:] != "00" else "01")) is None
+    assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], "zz") is None
+    assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], 1234) is None
+    print("sealed:", s)

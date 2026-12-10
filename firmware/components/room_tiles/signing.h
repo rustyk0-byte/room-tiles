@@ -13,7 +13,7 @@ namespace esphome::room_tiles {
 // The panels' format (payload, packs, taps, screenshots): bump both on any
 // change the other side can't read. Every request says it (&schema=); HA
 // answers another number with 426 and its own number as the body.
-static constexpr int PANEL_SCHEMA = 5;  // (5: the panel's own Room Tiles key - set_key)
+static constexpr int PANEL_SCHEMA = 6;  // (5: the panel's own Room Tiles key - set_key; 6: a lock's code sealed - seal_code)
 
 enum class SignResult { OK, NO_TIME, NO_KEY };
 
@@ -35,6 +35,13 @@ inline SignResult sign_request(const char *method, const char *path, const std::
 /// "RT2-ANSWER\n<the request's sig>\n<status>\n<sha256 of the body, hex>"). Nothing HA
 /// answers (data, an update offer, a pack, an image) is taken without it.
 bool answer_ok(const std::string &request_sig, int status, const uint8_t *body, size_t size, const char *answer_sig);
+
+// MIRRORED: custom_components/room_tiles/panels.py open_code - a change here must be made there too.
+/// A lock's code (the number pad's PIN), sealed for Room Tiles: AES-256-GCM with a key made from the
+/// panel's own key (HMAC-SHA256(key, "RT2-CODE-KEY")), a random 12-byte nonce, and the call it goes
+/// with as associated data ("RT2-CODE\n<service>\n<entity>") - `out`: hex of nonce + ciphertext + tag.
+/// The code never crosses the network readable. false: no key yet. Any thread.
+bool seal_code(const std::string &service, const std::string &entity, const std::string &code, std::string &out);
 
 /// The panel has its API key (HA sets it when it adds the panel).
 bool has_api_key();

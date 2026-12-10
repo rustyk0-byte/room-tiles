@@ -10,6 +10,7 @@
 #include "picker.h"
 #include "esphome/core/log.h"
 #include "room_tiles.h"
+#include "signing.h"
 
 namespace esphome::room_tiles {
 
@@ -1368,10 +1369,17 @@ void Board::toggle_(TileView &tv) {
 // MIRRORED: frontend/src/room-tiles-panel.ts _sendWithPin - a change here must be made there too.
 // The number pad's Lock / Unlock: the code goes with the call (its answer
 // comes back - a refusal asks again); the lock's tiles show it meanwhile.
-// The code is never kept past the dialog, never logged (call_answered).
+// The code is never kept past the dialog, never logged (call_answered), and
+// only ever sent sealed (signing.h seal_code).
 void Board::pin_send_() {
   if (this->pin_entity_.empty() || this->pin_code_.empty() || this->pin_tag_ != 0)
     return;
+  const char *service = this->pin_lock_ ? "lock.lock" : "lock.unlock";
+  std::string sealed;
+  if (!seal_code(service, this->pin_entity_, this->pin_code_, sealed)) {
+    this->pin_answer_(0);  // (no key from Room Tiles yet: as if it didn't get there)
+    return;
+  }
   static int last_tag = 0;
   this->pin_tag_ = ++last_tag == 0 ? ++last_tag : last_tag;
   const uint32_t now = millis();
@@ -1387,8 +1395,7 @@ void Board::pin_send_() {
     hold(tv);
   for (auto &tv : this->popups_)
     hold(tv);
-  this->rt_->actions().call_answered(this->pin_lock_ ? "lock.lock" : "lock.unlock", this->pin_entity_, "{\"code\":\"" + this->pin_code_ + "\"}",
-                                     this->pin_tag_);
+  this->rt_->actions().call_answered(service, this->pin_entity_, "{\"sealed_code\":\"" + sealed + "\"}", this->pin_tag_);
   this->pin_paint_();
 }
 

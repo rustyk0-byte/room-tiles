@@ -121,9 +121,12 @@ class GoogleHomePlugin : Plugin() {
 
     private fun home() = client(context)
 
-    private fun fail(call: PluginCall, e: Throwable) {
-        android.util.Log.w("RoomTilesGoogle", "${call.methodName} failed: ${e.javaClass.name}: ${e.message}")
-        call.reject(e.message ?: e.javaClass.simpleName)
+    /** `secret`: the call carried a lock's PIN - only the error's kind is
+     *  logged and handed back, never its message (it might quote the call) */
+    private fun fail(call: PluginCall, e: Throwable, secret: Boolean = false) {
+        val said = if (secret) null else e.message
+        android.util.Log.w("RoomTilesGoogle", "${call.methodName} failed: ${e.javaClass.name}" + (said?.let { ": $it" } ?: ""))
+        call.reject(said ?: e.javaClass.simpleName)
     }
 
     /** {available}: Google Home can work here: Google Play services is on
@@ -333,7 +336,7 @@ class GoogleHomePlugin : Plugin() {
                     else -> return@launch call.reject("unknown command")
                 }
                 call.resolve()
-            } catch (e: Throwable) { fail(call, e) }
+            } catch (e: Throwable) { fail(call, e, secret = cmd.has("pin")) }
         }
     }
 

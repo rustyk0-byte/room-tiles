@@ -470,6 +470,31 @@ def board_entities(data: RoomTilesData) -> set[str]:
     return out
 
 
+# MIRRORED: firmware/components/room_tiles/signing.cpp seal_code - a change here must be made there too.
+def open_code(key: bytes | None, service: str, entity: str, sealed: Any) -> str | None:
+    """A lock's code as the panel sealed it (hex of a 12-byte nonce, the
+    AES-256-GCM ciphertext and its 16-byte tag; the key HMAC-SHA256(the
+    panel's key, "RT2-CODE-KEY"); the call it goes with as associated data)
+    -> the code, or None (not sealed for this call by this panel)."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    if key is None or not isinstance(sealed, str) or len(sealed) > 2 * (12 + 64 + 16):
+        return None
+    try:
+        raw = bytes.fromhex(sealed)
+    except ValueError:
+        return None
+    if len(raw) < 12 + 16:
+        return None
+    code_key = hmac.new(key, b"RT2-CODE-KEY", hashlib.sha256).digest()
+    try:
+        plain = AESGCM(code_key).decrypt(raw[:12], raw[12:], f"RT2-CODE\n{service}\n{entity}".encode())
+        return plain.decode()
+    except (InvalidTag, UnicodeDecodeError):
+        return None
+
+
 def check_action(
     data: RoomTilesData,
     body: Any,
@@ -1367,6 +1392,17 @@ class PanelActionView(_PanelRequest):
         if isinstance(checked, str):
             return self._signed(request, dev, web.Response(status=403, text=checked))
         domain, service, entity, data = checked
+        if domain == "lock":
+            # a lock's code (the number pad's PIN) only ever comes sealed with
+            # this panel's key - never readable on the network (open_code)
+            if "code" in data:
+                return self._signed(request, dev, web.Response(status=400, text="a code only comes sealed"))
+            if "sealed_code" in data:
+                code = open_code(dev.key, f"{domain}.{service}", entity, data.pop("sealed_code"))
+                if code is None:
+                    _LOGGER.info("A panel's %s.%s on %s had a code that didn't open (panel %s)", domain, service, entity, panel.id)
+                    return self._signed(request, dev, web.Response(status=400, text="refused"))
+                data["code"] = code
         if domain == "room_tiles" and service in EDIT_SERVICES:
             # a board edit: done now, so a refusal (not in the catalog...) can
             # be answered; the new board reaches the panel as a new revision

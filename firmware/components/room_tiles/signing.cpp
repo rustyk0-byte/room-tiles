@@ -8,6 +8,8 @@
 #include <cstring>
 #include <ctime>
 
+#include <esp_random.h>
+#include <mbedtls/gcm.h>
 #include <mbedtls/md.h>
 #include <mbedtls/sha256.h>
 
@@ -72,6 +74,40 @@ bool answer_ok(const std::string &request_sig, int status, const uint8_t *body, 
   for (int i = 0; i < 64; i++)
     diff |= (uint8_t) (want[i] ^ (char) tolower((unsigned char) answer_sig[i]));
   return diff == 0;
+}
+
+bool seal_code(const std::string &service, const std::string &entity, const std::string &code, std::string &out) {
+  std::array<uint8_t, 32> key;
+  if (!get_key(key))
+    return false;
+  static const char LABEL[] = "RT2-CODE-KEY";
+  uint8_t code_key[32];
+  if (mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), key.data(), key.size(),
+                      reinterpret_cast<const unsigned char *>(LABEL), sizeof(LABEL) - 1, code_key) != 0)
+    return false;
+  const std::string aad = "RT2-CODE\n" + service + "\n" + entity;
+  uint8_t nonce[12];
+  esp_fill_random(nonce, sizeof(nonce));
+  std::string sealed(code.size(), '\0');
+  uint8_t tag[16];
+  mbedtls_gcm_context gcm;
+  mbedtls_gcm_init(&gcm);
+  bool ok = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, code_key, 256) == 0 &&
+            mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, code.size(), nonce, sizeof(nonce),
+                                      reinterpret_cast<const unsigned char *>(aad.data()), aad.size(),
+                                      reinterpret_cast<const unsigned char *>(code.data()),
+                                      reinterpret_cast<unsigned char *>(&sealed[0]), sizeof(tag), tag) == 0;
+  mbedtls_gcm_free(&gcm);
+  memset(code_key, 0, sizeof(code_key));
+  if (!ok)
+    return false;
+  std::string hex_out((sizeof(nonce) + sealed.size() + sizeof(tag)) * 2 + 1, '\0');
+  hex(nonce, sizeof(nonce), &hex_out[0]);
+  hex(reinterpret_cast<const uint8_t *>(sealed.data()), sealed.size(), &hex_out[sizeof(nonce) * 2]);
+  hex(tag, sizeof(tag), &hex_out[(sizeof(nonce) + sealed.size()) * 2]);
+  hex_out.pop_back();  // (hex()'s last terminator)
+  out = std::move(hex_out);
+  return true;
 }
 
 bool has_api_key() {

@@ -126,4 +126,4 @@ SHAPE_STYLES: tuple[str, ...] = ("floor", "water", "grass", "deck", "paving")
 # any change the other side can't read. Every panel request says its number
 # (?schema=); HA answers another number with 426 and its own in the body - the
 # panel then says which side needs an update, and HA lists it in Repairs.
-PANEL_SCHEMA = 5  # (5: each panel's own Room Tiles key - panels.py KEYED_FROM)
+PANEL_SCHEMA = 6  # (5: each panel's own Room Tiles key - panels.py KEYED_FROM; 6: a lock's code sealed - panels.py open_code)
