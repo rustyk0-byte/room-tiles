@@ -131,7 +131,7 @@ as long as its integration creates these entities.
 | Switches | `switch`, `input_boolean` | |
 | Fans | `fan` | |
 | Covers | `cover` | Blinds, shades, garage doors. |
-| Locks | `lock` | A lock that needs a code asks for its PIN, to lock and to unlock. |
+| Locks | `lock` | A lock set up to need a PIN asks for it - to lock, to unlock or both, depending on the lock's settings. |
 | Thermostats | `climate` | |
 | Scenes | `scene` | One tap turns the scene on. |
 | Scripts | `script` | One tap runs it; lit while it runs. Scripts that ask for inputs can't be tiles. |

@@ -66,7 +66,8 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - The **Photos** button (beside the map's) shows the room's photos: tap a
   marker on a lamp to switch it, swipe for the next photo, and tap a photo
   link to step into the next room.
-- A lock that needs a PIN asks for it, to lock and to unlock.
+- A lock set up to need a PIN asks for it - to lock, to unlock or both,
+  depending on the lock's settings.
 - A tile that says **Disabled** is disabled in Home Assistant. One that
   says **Needs input** is a script that asks for something first, so one
   tap can't run it. One that says **Unavailable** or **Not found** has
