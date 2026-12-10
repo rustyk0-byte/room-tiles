@@ -38,6 +38,27 @@ Listener = Callable[[tuple[str, ...]], None]
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def marker_counts(data: RoomTilesData) -> dict[str, int]:
+    """Markers per map id, and per photo id ("photo:<id>") - what a change
+    to the maps is logged by (_log_marker_change). MIRRORED:
+    frontend/src/data/change-log.ts markerCounts."""
+    out = {m.id: 0 for m in data.maps}
+    for mk in data.markers:
+        out[mk.map] = out.get(mk.map, 0) + 1
+    for p in data.photos:
+        if p.markers:
+            out[f"photo:{p.id}"] = len(p.markers)
+    return out
+
+
+def big_drop(before: int, after: int) -> bool:
+    """A map lost most of its markers at once: at least 5 and at least half,
+    or every one of 3 or more (logged as a warning). MIRRORED:
+    frontend/src/data/change-log.ts bigDrop."""
+    lost = before - after
+    return (lost >= 5 and lost * 2 >= before) or (before >= 3 and after == 0)
+
 SAVE_DELAY = 2  # seconds: coalesce bursts of edits into one write
 
 
@@ -169,6 +190,7 @@ class RoomTilesStore:
     async def async_load(self) -> None:
         raw = await self._store.async_load()
         self.data = RoomTilesData.from_dict(raw)
+        self._marker_counts = marker_counts(self.data)
         await self.map_backups.async_load()
         keys = await self._keys_store.async_load() or {}
         self.panel_keys = {
@@ -218,13 +240,40 @@ class RoomTilesStore:
             return self.panel_packs
         return {**self.panel_packs, **self.user_themes.packs()}
 
-    def async_changed(self, sections: tuple[str, ...] = ALL_SECTIONS) -> None:
+    def async_changed(self, sections: tuple[str, ...] = ALL_SECTIONS, why: str | None = None) -> None:
         """Call after changing self.data: validates, schedules a save and
-        tells listeners which document sections changed."""
+        tells listeners which document sections changed. `why` (an action's
+        name, "import"): logged when maps or markers changed."""
         self.data.validate()
+        if {"maps", "markers", "photos"} & set(sections):
+            self._log_marker_change(why)
         self._store.async_delay_save(self.data.as_dict, SAVE_DELAY)
         for listener in list(self._listeners):
             listener(sections)
+
+    def _log_marker_change(self, why: str | None) -> None:
+        """Maps added / removed and markers per map changed: logged (info; a
+        map that lost most of its markers at once: a warning), so a map that
+        lost its markers can be traced afterwards."""
+        was = getattr(self, "_marker_counts", None)
+        now = marker_counts(self.data)
+        self._marker_counts = now
+        if was is None:
+            return
+        changed = {k: (was.get(k, 0), now.get(k, 0)) for k in was.keys() | now.keys() if was.get(k, 0) != now.get(k, 0)}
+        added = sorted(k for k in now.keys() - was.keys() if not k.startswith("photo:"))
+        removed = sorted(k for k in was.keys() - now.keys() if not k.startswith("photo:"))
+        if not changed and not added and not removed:
+            return
+        what = "; ".join(
+            [f"{k}: {a} -> {b} markers" for k, (a, b) in sorted(changed.items())]
+            + [f"map added: {k}" for k in added]
+            + [f"map removed: {k}" for k in removed]
+        )
+        lost = any(big_drop(a, b) for a, b in changed.values())
+        (_LOGGER.warning if lost else _LOGGER.info)(
+            "Maps changed (%s): %s", why or "Room Tiles' own rules", what
+        )
 
     @callback
     def async_notify(self, sections: tuple[str, ...]) -> None:

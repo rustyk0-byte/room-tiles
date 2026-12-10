@@ -12,6 +12,7 @@ import { PHOTO_FILE, validateHouse } from "../core/model";
 import { fitSize } from "../core/pictures";
 import { browserCodec, memoryPhotos, newPhotoId, photoFileName, pictureOf, processPhoto, removePicture, sized, type PhotoFiles, type PictureCodec } from "./local-photos";
 import { readBackups, type HouseSide } from "../core/map-backups";
+import { bigDrop, changeEntry, deviceLabel, readLog, withEntry, type ChangeLogEntry } from "./change-log";
 import { feature } from "../host/host";
 import { EDITS, SHARED_SECTIONS, SharedDataError, isEdit, isQuery, type EditName, type PhotoPicture, type SharedData, type SharedDoc, type SharedListener, type SharedStatus } from "./shared-data";
 import { ZipError, makeZip, readZip } from "./zip";
@@ -69,12 +70,19 @@ const TRIES = 5;
 interface Work {
   data: SharedDoc;
   home: HomeBag;
-  side: HouseSide;
+  side: Side;
   /** the shared data changed (saved here and shared) */
   shared: boolean;
   /** only what's kept beside it (saved here) */
   local: boolean;
+  /** the edits made (the change log's why) */
+  edits: string[];
+  /** why, when not edits (an import) */
+  why?: string;
 }
+
+/** What a house keeps beside its data here: its map backups and its change log. */
+export type Side = HouseSide & { change_log?: ChangeLogEntry[] };
 
 /** Where the house's file is kept. */
 export interface HouseStore {
@@ -193,7 +201,7 @@ function checked(data: unknown): SharedDoc {
 /** A house file's text -> its data + home bookkeeping + what it keeps beside
  *  them (map backups; an export has none); `newer`: from a newer Room Tiles
  *  (not read). Throws invalid. */
-export function parseHouse(text: string): { data: SharedDoc; home: HomeBag; side: HouseSide } | "newer" {
+export function parseHouse(text: string): { data: SharedDoc; home: HomeBag; side: Side; savedOn?: string } | "newer" {
   let f: unknown;
   try {
     f = JSON.parse(text);
@@ -204,12 +212,15 @@ export function parseHouse(text: string): { data: SharedDoc; home: HomeBag; side
   const minor = Number.isInteger(f.minor_version) ? f.minor_version : 0;
   if (f.version > STORE_VERSION || (f.version === STORE_VERSION && minor > STORE_MINOR)) return "newer";
   if (f.version < STORE_VERSION) throw new SharedDataError("invalid", "too old");
-  return { data: checked(f.data), home: isObj(f.home) ? f.home : {}, side: { map_backups: readBackups(f.map_backups) } };
+  const log = readLog(f.change_log);
+  const side: Side = { map_backups: readBackups(f.map_backups), ...(log.length ? { change_log: log } : {}) };
+  return { data: checked(f.data), home: isObj(f.home) ? f.home : {}, side, ...(isStr(f.saved_on) ? { savedOn: f.saved_on } : {}) };
 }
 
 /** The file's text for a house (`side`: kept beside the data - not in an
- *  export; `homeId`: the home it's from - an export's, homeTag). */
-export function houseText(data: SharedDoc, home: HomeBag, side?: HouseSide, homeId?: string): string {
+ *  export; `homeId`: the home it's from - an export's, homeTag; `savedOn`:
+ *  the device that saved a shared copy - the change log's "pulled"). */
+export function houseText(data: SharedDoc, home: HomeBag, side?: Side, homeId?: string, savedOn?: string): string {
   return JSON.stringify({
     version: STORE_VERSION,
     minor_version: STORE_MINOR,
@@ -217,7 +228,9 @@ export function houseText(data: SharedDoc, home: HomeBag, side?: HouseSide, home
     data,
     home,
     ...(side ? { map_backups: side.map_backups } : {}),
+    ...(side?.change_log?.length ? { change_log: side.change_log } : {}),
     ...(homeId ? { home_id: homeId } : {}),
+    ...(savedOn ? { saved_on: savedOn } : {}),
   });
 }
 
@@ -281,8 +294,8 @@ export class LocalHouse {
   /** the shared data now (replaced on every change, never changed in place) */
   data: SharedDoc = emptyHouse();
   home: HomeBag = {};
-  /** kept beside the data: the map backups (Home Assistant: their own file) */
-  side: HouseSide = { map_backups: [] };
+  /** kept beside the data: the map backups (Home Assistant: their own file), the change log */
+  side: Side = { map_backups: [] };
   /** the file is from a newer Room Tiles: shown and kept as is, nothing read */
   newer = false;
   private listeners = new Set<SharedListener>();
@@ -310,6 +323,8 @@ export class LocalHouse {
     } catch (e) {
       console.warn("Room Tiles: the house file can't be read - kept aside, starting over", e);
       await store.aside?.().catch(() => {});
+      // (saved with the next change)
+      h.side.change_log = [{ at: new Date().toISOString(), why: `start over (the house file couldn't be read: ${String(e)})` }];
     }
     // (pictures no photo has - left by a stop between saving and deleting)
     if (!h.newer) await h.dropPictures(new Set((await store.photos?.list().catch(() => [])) ?? [])).catch(() => {});
@@ -410,7 +425,7 @@ export class LocalHouse {
       return true;
     }
     const homeChanged = JSON.stringify(got.home) !== JSON.stringify(this.home);
-    await this.keep(got.data, got.home, this.side);
+    await this.keep(got.data, got.home, this.side, true, `pulled${first ? " (sharing started)" : ""} - saved on ${got.savedOn ?? "?"}`);
     await this.fetchPictures();
     // (the home's bookkeeping changed - its devices' ids: the home opens again)
     if (homeChanged && !first) this.opts.imported?.();
@@ -462,7 +477,7 @@ export class LocalHouse {
   private async share(data: SharedDoc, home: HomeBag): Promise<boolean> {
     let saved: boolean;
     try {
-      saved = await this.remote!.commit(houseText(data, home));
+      saved = await this.remote!.commit(houseText(data, home, undefined, undefined, deviceLabel()));
     } catch (e) {
       // (full: it still reads fine - only this change is refused)
       if (!(e instanceof SharedDataError && e.code === "full")) this.failedSync(e);
@@ -478,7 +493,7 @@ export class LocalHouse {
   private async save<T>(change: (w: Work) => Promise<T>, over = false): Promise<T> {
     for (let tries = 1; ; tries++) {
       await this.fresh(over);
-      const w: Work = { data: structuredClone(this.data), home: structuredClone(this.home), side: structuredClone(this.side), shared: false, local: false };
+      const w: Work = { data: structuredClone(this.data), home: structuredClone(this.home), side: structuredClone(this.side), shared: false, local: false, edits: [] };
       const answer = await change(w);
       if (!w.shared && !w.local) return answer; // (nothing changed: nothing saved)
       if (w.shared && this.remote && !(await this.share(w.data, w.home))) {
@@ -488,8 +503,9 @@ export class LocalHouse {
       const pictures = new Set((w.data.photos ?? []).map((p) => p.file));
       const dropped = (this.data.photos ?? []).some((p) => !pictures.has(p.file));
       // (only what's kept beside the data changed: the data stays as it is)
-      if (w.shared) await this.keep(w.data, w.home, w.side);
-      else await this.keep(this.data, this.home, w.side, false);
+      const why = w.why ?? w.edits.join(", ");
+      if (w.shared) await this.keep(w.data, w.home, w.side, true, why);
+      else await this.keep(this.data, this.home, w.side, false, why);
       // (a photo gone: its picture leaves the remote too, once old enough)
       if (w.shared && this.remote && dropped) await this.dropRemotePictures().catch(() => {});
       return answer;
@@ -499,6 +515,7 @@ export class LocalHouse {
   /** One edit on a change's copies (the house's rules). */
   private apply(w: Work, name: string, args: Record<string, unknown>): Record<string, unknown> | undefined {
     if (!isEdit(name)) throw new SharedDataError("unknown_edit", name);
+    w.edits.push(name);
     const needs = EDITS[name];
     if (needs && feature(needs) === "none") throw new SharedDataError("unsupported", name);
     let done: EditResult;
@@ -525,7 +542,7 @@ export class LocalHouse {
         const home = structuredClone(this.home);
         if (!fn(data, home)) return false;
         if (reached && !(await this.share(data, home).catch(() => true)) && tries < TRIES) continue;
-        await this.keep(data, home);
+        await this.keep(data, home, this.side, true, "home");
         return true;
       }
     });
@@ -570,8 +587,16 @@ export class LocalHouse {
     return p;
   }
 
-  /** Saves here, then delivers (`side` alone changed: saved, nothing to deliver). */
-  private async keep(data: SharedDoc, home: HomeBag, side = this.side, deliver = true): Promise<void> {
+  /** Saves here, then delivers (`side` alone changed: saved, nothing to deliver).
+   *  `why`: noted in the change log when maps or markers changed. */
+  private async keep(data: SharedDoc, home: HomeBag, side: Side = this.side, deliver = true, why?: string): Promise<void> {
+    const entry = why == null ? null : changeEntry(why, this.data, data);
+    if (entry) {
+      side = { ...side, change_log: withEntry(side.change_log, entry) };
+      const lost = Object.entries(entry.markers ?? {}).filter(([, n]) => bigDrop(n));
+      if (lost.length) console.warn("Room Tiles: markers lost", JSON.stringify(entry));
+      else console.info("Room Tiles: maps changed", JSON.stringify(entry));
+    }
     try {
       await this.store.save(houseText(data, home, side));
     } catch (e) {
@@ -758,6 +783,7 @@ export class LocalHouse {
         w.data = got.data;
         w.home = got.home;
         w.shared = true;
+        w.why = "import";
       }, true);
       this.newer = false;
       if (was) this.tell();

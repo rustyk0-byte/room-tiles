@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,8 @@ DEFAULT_FILE = "room_tiles_export.json"
 _SCHEMA = vol.Schema(
     {vol.Optional("file", default=DEFAULT_FILE): vol.All(cv.string, str.strip, vol.Length(min=1))}
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _config_file(hass: HomeAssistant, name: str) -> Path:
@@ -140,7 +143,7 @@ async def replace_setup(hass: HomeAssistant, store: Any, data: RoomTilesData) ->
     panels.sync_panels(data, panels.find_panels(hass))
     ops.flag_short_names(data)
     store.data = data
-    store.async_changed()
+    store.async_changed(why="import")
     from .arealights import resolve_all
 
     store.area_lights = resolve_all(hass, data)  # the imported areas' light sets
@@ -172,7 +175,7 @@ def _edit(call: ServiceCall, op) -> Any:
     if not sections:
         return None  # nothing changed
     store.data = work
-    store.async_changed(sections)
+    store.async_changed(sections, why=getattr(call, "service", None))
     return result
 
 
@@ -530,6 +533,7 @@ async def _backup_map(call: ServiceCall) -> dict[str, Any]:
     except ModelError as err:
         raise ServiceValidationError(str(err)) from err
     store.map_backups.add(b)
+    _LOGGER.info("Map %s backed up (backup %s, %d markers)", b["map"], b["id"], len(b.get("markers") or []))
     return {"backup": b["id"]}
 
 
@@ -572,6 +576,7 @@ async def _restore_map_backup(call: ServiceCall) -> dict[str, Any]:
     keep = call.data["backup_first"] and not any(
         map_backups.same(before, old) for old in store.map_backups.of_map(b["map"])
     )
+    _LOGGER.info("Map %s: restoring backup %s (from %s, %d markers)", b["map"], b.get("id"), b.get("at"), len(b.get("markers") or []))
     _edit(call, lambda w: map_backups.restore(w, b))
     if not keep:
         return {"before": None}
@@ -627,8 +632,9 @@ async def _regenerate_maps(call: ServiceCall) -> dict[str, Any]:
 # too (tests/vectors/house_maps.json checks both). Who uses each side: Home Assistant -
 # this integration; the app's Google Home - house.ts.
 async def _delete_map_backup(call: ServiceCall) -> None:
-    _backup(call)
+    b = _backup(call)
     _store(call.hass).map_backups.remove(call.data["backup"])
+    _LOGGER.info("Map %s: backup %s (from %s) deleted", b["map"], b.get("id"), b.get("at"))
 
 
 async def _order_maps(call: ServiceCall) -> None:

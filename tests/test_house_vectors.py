@@ -1009,7 +1009,7 @@ class _FakeStore:
             map_backups.Store = real
         self.map_backups.items = backups
 
-    def async_changed(self, sections):
+    def async_changed(self, sections, why=None):
         pass
 
 
@@ -1704,7 +1704,7 @@ class _ChangeStore(_FakeStore):
         super().__init__(data, [])
         self.changed: tuple[str, ...] = ()
 
-    def async_changed(self, sections):
+    def async_changed(self, sections, why=None):
         self.changed = tuple(sections)
 
 
