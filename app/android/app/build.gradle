@@ -6,6 +6,20 @@ def homeApisDir = file(System.getenv("HOME_APIS_SDK") ?: "${rootDir}/../home-api
 ext.homeApis = new File(homeApisDir, "com/google/android/gms/play-services-home").isDirectory()
 if (homeApis) repositories { maven { url = homeApisDir.toURI() } }
 
+// the app's version: Room Tiles' own (frontend/package.json - the integration
+// and the panels have the same one) and a build number that grows with every
+// commit (git's count of them; 1 without the history)
+def rtVersion = new groovy.json.JsonSlurper().parse(file("${rootDir}/../../frontend/package.json")).version
+def rtBuild = 1
+try {
+    def count = providers.exec {
+        commandLine "git", "rev-list", "--count", "HEAD"
+        ignoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    if (count.isInteger()) rtBuild = count.toInteger()
+} catch (ignored) {
+}
+
 android {
     namespace = "com.roomtiles.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -13,8 +27,8 @@ android {
         applicationId "com.roomtiles.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode rtBuild
+        versionName rtVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
