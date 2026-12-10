@@ -16,7 +16,7 @@
 import { fullName } from "./picker";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
-import { EDGE_SPEED, applySelect, boxSelectMode, edgePull, keyIntent, selectMode, startsBox, typingIn, type SelectMode } from "./input";
+import { EDGE_SPEED, LONG_PRESS_MS, applySelect, boxSelectMode, edgePull, isTouch, keyIntent, selectMode, startsBox, typingIn, type SelectMode } from "./input";
 import { bbox, cutWalls, dist, nearestOnSeg, pointIn, polyArea, snap, type Pt, type Seg, type SnapResult } from "./geom";
 import { ARRANGE_OPS, anchorOf, arrange, numbered, type ArrangeOp } from "./arrange";
 import { SheetDrag } from "./sheet-drag";
@@ -120,6 +120,7 @@ interface Press {
   inserted?: boolean; // a mid-edge dot: a new corner
   pic?: TracePicture; // the picture before this drag
   picHandle?: PicHandle;
+  timer?: number; // a long press on an item (touch): adds / removes it
 }
 
 const DRAG_PX = 6;
@@ -179,6 +180,9 @@ export class RtPlanEditor extends LitElement {
     _newFloor: { state: true },
     _vacuum: { state: true },
     _corner: { state: true },
+    _more: { state: true },
+    _label: { state: true },
+    _labelGuides: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -251,6 +255,16 @@ export class RtPlanEditor extends LitElement {
   private _newMap = "";
   /** a room / shape corner picked by tapping its dot (Delete corner) */
   private _corner?: { ref: string; vi: number };
+  /** the selection box's "Select more": a tap adds / removes an item (off
+   *  again once nothing is selected) */
+  private _more = false;
+  private _longAt = 0; // the last long press that added / removed an item
+  /** the room whose name is picked (a tap on the bar under it): Nudge moves
+   *  the name alone */
+  private _label?: string;
+  /** a dragged name lined up with another room's name / its room's center:
+   *  the guide lines drawn, each from what it lined up with */
+  private _labelGuides?: [Pt, Pt][];
   /** the vacuum view: this vacuum's zones show, rooms it can't clean grey out */
   private _vacuum?: string;
 
@@ -285,6 +299,7 @@ export class RtPlanEditor extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("_sel") && !this._sel.length) this._more = false;
     // the "Here:" row shows any selection: one it doesn't cover (Shift-click,
     // Select all...) becomes the row
     if (changed.has("_sel") && this._sel.length && !(this._stack && this._sel.every((r) => this._stack!.includes(r))))
@@ -553,6 +568,22 @@ export class RtPlanEditor extends LitElement {
   /** A tap on an item (Select or Box select): touch or mouse alike, the one
    *  beneath replaces the selected one; the first tap after a drag starts a
    *  new selection (touch adds otherwise); the "Here:" row lists what's there. */
+  /** A long press / right-click on an item: in the selection or out of it. */
+  private _toggleSel(ref: string): void {
+    this._sel = applySelect(this._sel, [ref], "toggle");
+    this._afterDrag = false;
+    this._stack = undefined;
+  }
+
+  /** a right-click on an item: as a long press */
+  private _onContext(e: MouseEvent): void {
+    e.preventDefault();
+    // (touch: the long press timer did it - a browser may still send this)
+    if (isTouch(e) || Date.now() - this._longAt < 1000 || this._tool !== "select") return;
+    const hit = this._itemAt(this._toMap(e.clientX, e.clientY), false);
+    if (hit) this._toggleSel(hit);
+  }
+
   private _tapSelect(p: Press): void {
     const next = this._tapPick(p);
     const mode = this._afterDrag ? "replace" : p.mode;
@@ -591,6 +622,7 @@ export class RtPlanEditor extends LitElement {
       // a second finger: pinch / two-finger pan; whatever the first one started is dropped
       const p = this._press;
       if (p?.base && (p.act === "move" || p.act === "corner" || p.act === "label")) this._draft = p.base;
+      this._labelGuides = undefined;
       if (p?.pic) this._trace = p.pic;
       this._press = undefined;
       this._drawPreview = undefined;
@@ -601,7 +633,7 @@ export class RtPlanEditor extends LitElement {
     }
     const touch = e.pointerType === "touch";
     const p = this._toMap(e.clientX, e.clientY);
-    const press: Press = { id: e.pointerId, x: e.clientX, y: e.clientY, start: p, moved: false, touch, act: "pan", mode: selectMode(e) };
+    const press: Press = { id: e.pointerId, x: e.clientX, y: e.clientY, start: p, moved: false, touch, act: "pan", mode: selectMode(e, this._more) };
     this._press = press;
     if (e.button === 1) return; // middle button: pan
     const tool = this._tool;
@@ -643,11 +675,18 @@ export class RtPlanEditor extends LitElement {
       if (startsBox(e, this._boxMode)) {
         press.act = "box";
         press.hit = hit;
-        return;
-      }
-      if (hit) {
+      } else if (hit) {
         press.act = "move";
         press.hit = hit;
+      }
+      if (hit && isTouch(e)) {
+        // a long press: adds the item to the selection or takes it out
+        press.timer = window.setTimeout(() => {
+          if (this._press !== press || press.moved) return;
+          this._toggleSel(hit);
+          this._longAt = Date.now();
+          press.act = "none";
+        }, LONG_PRESS_MS);
       }
       return;
     }
@@ -754,7 +793,10 @@ export class RtPlanEditor extends LitElement {
       }
       case "label": {
         const work = cloneMap(p.base!);
-        work.zones[parseRef(this._sel[0]).i].label = [Math.round(at[0]), Math.round(at[1] - LABEL_HANDLE_DY * this._scaleOf())];
+        const i = parseRef(this._sel[0]).i;
+        const sn = this._labelSnap(work, i, [at[0], at[1] - LABEL_HANDLE_DY * this._scaleOf()], p.touch);
+        work.zones[i].label = sn.pt;
+        this._labelGuides = sn.guides.length ? sn.guides : undefined;
         this._draft = work;
         return;
       }
@@ -780,6 +822,7 @@ export class RtPlanEditor extends LitElement {
     if (this._pointers.size < 2) this._pinch = undefined;
     const p = this._press;
     if (!p || p.id !== e.pointerId) return;
+    clearTimeout(p.timer);
     this._press = undefined;
     if (this._edgeAnim) cancelAnimationFrame(this._edgeAnim);
     this._edgeAnim = undefined;
@@ -832,16 +875,25 @@ export class RtPlanEditor extends LitElement {
       case "corner":
       case "label":
         this._hover = undefined;
+        this._labelGuides = undefined;
         if (cancel || !p.moved) {
           this._draft = p.base;
+          if (!cancel && p.act === "label") {
+            // a tap on the name's bar picks the name (Nudge moves it alone); again: unpick
+            const ref = this._sel[0];
+            this._label = this._label === ref ? undefined : ref;
+            this._corner = undefined;
+          }
           if (!cancel && p.act === "corner" && !p.inserted) {
             // a tap on a corner / end dot picks it (nudge it; a room's /
             // shape's: Delete corner); again: unpick
             const ref = this._sel[0];
             const vi = p.corners?.find(([r]) => r === ref)?.[1];
             const { kind } = parseRef(ref ?? "x:0");
-            if (vi !== undefined && kind !== "link")
+            if (vi !== undefined && kind !== "link") {
               this._corner = this._corner?.ref === ref && this._corner.vi === vi ? undefined : { ref, vi };
+              this._label = undefined;
+            }
           }
           return;
         }
@@ -1053,6 +1105,53 @@ export class RtPlanEditor extends LitElement {
     return c.vi < getPts(d, c.ref).length ? c : undefined;
   }
 
+  /** the picked name's room (zones index), if it's still the (single) selection */
+  private _activeLabel(): number | undefined {
+    const ref = this._label;
+    const d = this._draft;
+    if (!ref || !d || this._sel.length !== 1 || this._sel[0] !== ref || !exists(d, ref)) return undefined;
+    const { kind, i } = parseRef(ref);
+    return kind === "zone" && d.zones[i].name.trim() ? i : undefined;
+  }
+
+  /** A dragged name (room `i`, at p): on the 0.5-unit grid; with Snap on,
+   *  lined up with another room's name (same height / same left-right) or
+   *  its own room's center when within the snap distance - each way on its
+   *  own. The guides: from what it lined up with to where it is. */
+  private _labelSnap(m: MapData, i: number, p: Pt, touch: boolean): { pt: Pt; guides: [Pt, Pt][] } {
+    const pt: Pt = [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2];
+    if (!this._snapOn) return { pt, guides: [] };
+    const b = bbox(m.zones[i].points);
+    const targets: Pt[] = [[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]];
+    m.zones.forEach((z, k) => {
+      if (k !== i && z.name.trim() && this._shown(`zone:${k}`)) targets.push(labelAt(z));
+    });
+    let tx: Pt | undefined;
+    let ty: Pt | undefined;
+    let ex = this._tol(touch);
+    let ey = ex;
+    for (const t of targets) {
+      const dx = Math.abs(t[0] - p[0]);
+      const dy = Math.abs(t[1] - p[1]);
+      if (dx <= ex) [ex, tx] = [dx, t];
+      if (dy <= ey) [ey, ty] = [dy, t];
+    }
+    if (tx) pt[0] = tx[0];
+    if (ty) pt[1] = ty[1];
+    const guides: [Pt, Pt][] = [];
+    if (tx) guides.push([tx, [tx[0], pt[1]]]);
+    if (ty) guides.push([ty, [pt[0], ty[1]]]);
+    return { pt, guides };
+  }
+
+  /** The picked name back in the middle of its room (where a name sits
+   *  until it's moved). */
+  private _centerLabel(): void {
+    const i = this._activeLabel();
+    if (i === undefined || !this._draft?.zones[i].label) return;
+    this._change((m) => (m.zones[i].label = null));
+  }
+
   private _deleteCorner(): void {
     const c = this._activeCorner();
     if (!c) return;
@@ -1070,9 +1169,13 @@ export class RtPlanEditor extends LitElement {
     const step = NUDGE * (big ? 10 : 1) * times;
     const refs = this._sel;
     const c = this._activeCorner();
+    const li = this._activeLabel();
     const grid = (v: number) => Math.round(v * 2) / 2;
     const apply = (m: MapData) => {
-      if (c) {
+      if (li !== undefined) {
+        const [x, y] = labelAt(m.zones[li]);
+        m.zones[li].label = [grid(x + dx * step), grid(y + dy * step)];
+      } else if (c) {
         const q = getPts(m, c.ref)[c.vi];
         moveCorners(m, this._cornersOf(m, c.ref, c.vi), [grid(q[0] + dx * step), grid(q[1] + dy * step)]);
       } else translate(m, refs, dx * step, dy * step);
@@ -1109,6 +1212,7 @@ export class RtPlanEditor extends LitElement {
 
   private _renderNudge(): TemplateResult {
     const c = this._activeCorner();
+    const li = this._activeLabel();
     const arrow = (dx: number, dy: number, icon: string, label: string) =>
       html`<button
         class="icon nudge"
@@ -1126,10 +1230,15 @@ export class RtPlanEditor extends LitElement {
         <ha-icon icon=${icon}></ha-icon>
       </button>`;
     return html`<div class="setting nudge-row">
-      <span class="label">${c ? tr("editor.nudge_corner") : tr("editor.nudge")}</span>
+      <span class="label">${li !== undefined ? tr("editor.nudge_name") : c ? tr("editor.nudge_corner") : tr("editor.nudge")}</span>
       <span class="nudges">
         ${arrow(-1, 0, "mdi:arrow-left", tr("editor.left"))}${arrow(0, -1, "mdi:arrow-up", tr("editor.up"))}${arrow(0, 1, "mdi:arrow-down", tr("editor.down"))}${arrow(1, 0, "mdi:arrow-right", tr("editor.right"))}
       </span>
+      ${li !== undefined
+        ? html`<button class="pill" data-tip="name-center" title=${tr("editor.name_center_tip")} ?disabled=${!this._draft?.zones[li].label} @click=${() => this._centerLabel()}>
+            ${tr("editor.name_center")}
+          </button>`
+        : nothing}
     </div>`;
   }
 
@@ -1687,16 +1796,20 @@ export class RtPlanEditor extends LitElement {
                   </button>`;
           })}
         </div>
-        ${this._vacuums().length
-          ? html`<button
-              class="icon ${this._vacuum ? "on" : ""}"
-              title=${tr("editor.vacuum_tip")}
-              aria-pressed=${!!this._vacuum}
-              @click=${() => this._toggleVacuum()}
-            >
-              <ha-icon icon="mdi:robot-vacuum"></ha-icon>
-            </button>`
-          : nothing}
+        ${(() => {
+          // (always there, as in Help and the tips: no vacuum to show - off)
+          const none = !this._vacuums().length;
+          return html`<button
+            class="icon ${this._vacuum ? "on" : ""}"
+            data-tip="vacuum"
+            title=${tr(none ? "editor.vacuum_none" : "editor.vacuum_tip")}
+            aria-pressed=${!!this._vacuum}
+            ?disabled=${none}
+            @click=${() => this._toggleVacuum()}
+          >
+            <ha-icon icon="mdi:robot-vacuum"></ha-icon>
+          </button>`;
+        })()}
         <button class="icon ${this._snapOn ? "on" : ""}" title=${tr("editor.snap_tip")} aria-pressed=${this._snapOn} @click=${() => (this._snapOn = !this._snapOn)}>
           <ha-icon icon="mdi:magnet"></ha-icon>
         </button>
@@ -1724,7 +1837,7 @@ export class RtPlanEditor extends LitElement {
           @pointercancel=${this._up}
           @pointerleave=${() => !this._press && (this._hover = undefined)}
           @lostpointercapture=${(e: PointerEvent) => this._pointers.delete(e.pointerId)}
-          @contextmenu=${(e: Event) => e.preventDefault()}
+          @contextmenu=${(e: MouseEvent) => this._onContext(e)}
         >
           ${svg`
             <rect class="ground" x=${c.x - c.w} y=${c.y - c.h} width=${c.w * 3} height=${c.h * 3}></rect>
@@ -1778,7 +1891,7 @@ export class RtPlanEditor extends LitElement {
     const tool = TOOLS.find((x) => x.id === t)!;
     const vacZone = !!this._vacuum && t === "zone";
     return html`<div class="context">
-      <span class="tool-name">
+      <span class="tool-name" data-tip=${vacZone ? "vacuum-area" : nothing}>
         <ha-icon icon=${vacZone ? "mdi:robot-vacuum" : this._boxMode ? "mdi:selection-drag" : tool.icon}></ha-icon>
         ${vacZone ? tr("editor.vacuum_area") : this._boxMode ? tr("editor.box") : tr(`editor.tool_${tool.id}_short`)}
       </span>
@@ -2050,7 +2163,7 @@ export class RtPlanEditor extends LitElement {
         const on = this._activeCorner()?.vi === vi;
         return svg`<circle class="handle ${on ? "active" : ""}" cx=${p[0]} cy=${p[1]} r=${on ? r * 1.35 : r}></circle>`;
       })}
-      ${label ? svg`<rect class="label-handle" x=${label[0] - r} y=${label[1] + LABEL_HANDLE_DY * s - r * 0.6} width=${r * 2} height=${r * 1.2} rx=${r * 0.4}></rect>` : nothing}
+      ${label ? svg`<rect class="label-handle ${this._activeLabel() === i ? "active" : ""}" x=${label[0] - r} y=${label[1] + LABEL_HANDLE_DY * s - r * 0.6} width=${r * 2} height=${r * 1.2} rx=${r * 0.4}></rect>` : nothing}
     `;
   }
 
@@ -2082,6 +2195,7 @@ export class RtPlanEditor extends LitElement {
       ${h && (this._isDrawTool() || h.to)
         ? svg`<circle class="snap ${h.to ?? "free"}" cx=${h.pt[0]} cy=${h.pt[1]} r=${(h.to === "point" ? 8 : 5) * s}></circle>`
         : nothing}
+      ${this._labelGuides?.map(([a, b]) => svg`<line class="guide" x1=${a[0]} y1=${a[1]} x2=${b[0]} y2=${b[1]}></line>`)}
       ${box
         ? svg`<rect class="selbox" x=${Math.min(box.x0, box.x1)} y=${Math.min(box.y0, box.y1)} width=${Math.abs(box.x1 - box.x0)} height=${Math.abs(box.y1 - box.y0)}></rect>`
         : nothing}
@@ -2183,6 +2297,15 @@ export class RtPlanEditor extends LitElement {
         <div class="sheet-foot">
           <button class="danger" @click=${() => this._deleteSel()}>
             <ha-icon icon="mdi:delete"></ha-icon> ${sel.length > 1 ? tr("editor.delete_n", { n: sel.length }) : tr("editor.delete")}
+          </button>
+          <button
+            class="pill ${this._more ? "on" : ""}"
+            data-tip="select-more"
+            title=${tr("editor.select_more_tip")}
+            aria-pressed=${this._more}
+            @click=${() => (this._more = !this._more)}
+          >
+            <ha-icon icon="mdi:selection-multiple"></ha-icon> ${tr("editor.select_more")}
           </button>
           <button class="pill primary" title=${tr("editor.done_selection")} @click=${() => (this._sel = [])}>${tr("common.done")}</button>
         </div>
@@ -2788,7 +2911,8 @@ export class RtPlanEditor extends LitElement {
         color: var(--rt-text-secondary);
         font-size: 0.9rem;
       }
-      .stack .pill.on {
+      .stack .pill.on,
+      .sheet-foot .pill.on {
         border-color: var(--rt-accent);
         color: var(--rt-accent);
       }
@@ -2887,7 +3011,8 @@ export class RtPlanEditor extends LitElement {
         fill: var(--rt-accent);
         opacity: 0.6;
       }
-      .handle.active {
+      .handle.active,
+      .label-handle.active {
         fill: var(--rt-accent);
         stroke: var(--rt-text);
       }
@@ -2923,6 +3048,14 @@ export class RtPlanEditor extends LitElement {
         fill: none;
         stroke: var(--rt-text);
         stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+      }
+      /* (a dragged name lined up with another name / its room's center) */
+      .guide {
+        stroke: var(--rt-accent);
+        stroke-width: 1.5px;
+        stroke-dasharray: 6 4;
         vector-effect: non-scaling-stroke;
         pointer-events: none;
       }

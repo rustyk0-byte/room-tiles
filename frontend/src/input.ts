@@ -10,13 +10,19 @@ export function isTouch(e: PointerEvent | MouseEvent): boolean {
   return "pointerType" in e && (e as PointerEvent).pointerType === "touch";
 }
 
-/** Tap / click on an item: touch builds up a selection (like the wall
- *  panels); mouse / trackpad / pen selects just it, Shift / Ctrl / Cmd adds or
- *  removes it. */
-export function selectMode(e: PointerEvent | MouseEvent): SelectMode {
-  if (isTouch(e)) return "toggle";
+/** Tap / click on an item: selects just it - touch, mouse, trackpad, pen
+ *  alike. It's added or removed instead with the selection box's "Select
+ *  more" on (`more`), or Shift / Ctrl / Cmd held; a long press / right-click
+ *  adds or removes it too (the editors, LONG_PRESS_MS). */
+export function selectMode(e: PointerEvent | MouseEvent, more = false): SelectMode {
+  if (more) return "toggle";
+  if (isTouch(e)) return "replace";
   return e.shiftKey || e.ctrlKey || e.metaKey ? "toggle" : "replace";
 }
+
+/** A press held this long (not moving): a long press - in the editors it
+ *  adds an item to the selection or takes it out. */
+export const LONG_PRESS_MS = 500;
 
 /** Drag on empty space: with a mouse, Shift or Alt held draws a selection box;
  *  on touch the editor's "Select" mode does (else it pans). */

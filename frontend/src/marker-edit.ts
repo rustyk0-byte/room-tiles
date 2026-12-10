@@ -191,6 +191,20 @@ export class MarkerEditor implements ReactiveController {
   get saving(): boolean {
     return this._saving;
   }
+  /** the selection box's "Select more": a tap adds / removes a marker (off
+   *  again once nothing is selected) */
+  get more(): boolean {
+    if (!this._sel.length) this._more = false;
+    return this._more;
+  }
+
+  set more(v: boolean) {
+    this._more = v;
+    this.host.requestUpdate();
+  }
+
+  private _more = false;
+
   get sel(): string[] {
     return this._sel;
   }
@@ -644,7 +658,16 @@ export class MarkerEditor implements ReactiveController {
           <button class="danger" @click=${() => this.deleteSelected()}>
             <ha-icon icon="mdi:delete"></ha-icon> ${one?.photo ? t("photos.delete_link") : one ? t("layers.delete_marker") : t("layers.delete_n", { n: chosen.length })}
           </button>
-          <button class="pill primary" @click=${() => (this.sel = [])}>${t("common.done")}</button>
+          <button
+            class="pill ${this.more ? "on" : ""}"
+            data-tip="select-more"
+            title=${t("editor.select_more_tip")}
+            aria-pressed=${this.more}
+            @click=${() => (this.more = !this.more)}
+          >
+            <ha-icon icon="mdi:selection-multiple"></ha-icon> ${t("editor.select_more")}
+          </button>
+          <button class="pill primary" title=${t("editor.done_selection")} @click=${() => (this.sel = [])}>${t("common.done")}</button>
         </div>
       </div>
     `;
@@ -679,7 +702,7 @@ export class MarkerEditor implements ReactiveController {
     const l = ed.layers.find((x) => x.id === ed.layer);
     if (!l) return html``;
     const rtMap = this.deps.rtMap();
-    return html`<label class="viewchoice" title=${t("layers.starts_tip", { name: l.name })}>
+    return html`<label class="viewchoice" data-tip="layer-range" title=${t("layers.starts_tip", { name: l.name })}>
         <span>${t("layers.starts_label")}</span>
         <input
           class="zoomin"

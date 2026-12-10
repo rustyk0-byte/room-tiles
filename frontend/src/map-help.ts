@@ -98,16 +98,16 @@ const BUTTONS: [string, string][] = [
 ];
 
 const GESTURES: [string, string, string][] = [
-  ["help.gestures.select_a_marker.what", "help.common.tap_adds_to_the_selection", "help.common.click_selects_just_it"],
+  ["help.gestures.select_a_marker.what", "help.common.tap_selects_just_it", "help.common.click_selects_just_it"],
   ["help.common.the_one_underneath", "help.gestures.the_one_underneath.touch", "help.common.click_it_again_or_its_button"],
-  ["help.common.add_remove_one", "help.common.tap_it", "help.common.shift_ctrl_cmd_click"],
+  ["help.common.add_remove_one", "help.common.select_more_or_long_press", "help.common.shift_click_or_right_click"],
   ["help.common.select_an_area", "help.common.box_select_then_drag_a_new_sel", "help.common.alt_drag_shift_ctrl_cmd_drag_a"],
   ["help.common.move", "help.gestures.move.touch", "help.same"],
   ["help.gestures.place.what", "help.gestures.place.touch", "help.gestures.place.mouse"],
   ["help.common.nudge", "help.gestures.nudge.touch", "help.common.arrow_keys_shift_bigger_steps"],
   ["help.common.line_up_space_out", "help.common.select_2_3_to_space_then_align", "help.same"],
   ["help.common.move_the_selection_box", "help.common.drag_its_title_row_double_tap", "help.common.drag_its_title_row_double_clic"],
-  ["help.common.deselect_all", "help.common.tap_empty_map", "help.common.click_empty_map"],
+  ["help.common.deselect_all", "help.common.tap_empty_map_or_done", "help.common.click_empty_map_or_done"],
   ["help.gestures.pan_zoom.what", "help.gestures.pan_zoom.touch", "help.gestures.pan_zoom.mouse"],
   ["help.gestures.another_room_or_map.what", "help.gestures.another_room_or_map.touch", "help.same"],
 ];
@@ -198,15 +198,15 @@ const PLAN_BUTTONS: [string, string][] = [
 ];
 
 const PLAN_GESTURES: [string, string, string][] = [
-  ["help.plan_gestures.select.what", "help.common.tap_adds_to_the_selection", "help.common.click_selects_just_it"],
+  ["help.plan_gestures.select.what", "help.common.tap_selects_just_it", "help.common.click_selects_just_it"],
   ["help.common.the_one_underneath", "help.plan_gestures.the_one_underneath.touch", "help.common.click_it_again_or_its_button"],
-  ["help.common.add_remove_one", "help.common.tap_it", "help.common.shift_ctrl_cmd_click"],
+  ["help.common.add_remove_one", "help.common.select_more_or_long_press", "help.common.shift_click_or_right_click"],
   ["help.common.select_an_area", "help.common.box_select_then_drag_a_new_sel", "help.common.alt_drag_shift_ctrl_cmd_drag_a"],
   ["help.common.move", "help.plan_gestures.move.touch", "help.same"],
   ["help.common.nudge", "help.plan_gestures.nudge.touch", "help.common.arrow_keys_shift_bigger_steps"],
   ["help.common.line_up_space_out", "help.common.select_2_3_to_space_then_align", "help.same"],
   ["help.common.move_the_selection_box", "help.common.drag_its_title_row_double_tap", "help.common.drag_its_title_row_double_clic"],
-  ["help.common.deselect_all", "help.common.tap_empty_map", "help.common.click_empty_map"],
+  ["help.common.deselect_all", "help.common.tap_empty_map_or_done", "help.common.click_empty_map_or_done"],
   ["help.common.pan", "help.plan_gestures.pan.touch", "help.plan_gestures.pan.mouse"],
   ["help.common.zoom", "help.plan_gestures.zoom.touch", "help.plan_gestures.zoom.mouse"],
 ];

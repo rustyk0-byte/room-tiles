@@ -93,14 +93,16 @@ keys themselves. New differences go into this table and `input.ts`.
 
 | Gesture | Touch | Mouse / trackpad / pen |
 |---|---|---|
-| Tap / click an item | add or remove it from the selection (like the panels) | select just it |
+| Tap / click an item | select just it | select just it |
+| ... with **Select more** on (the selection box) | add or remove it | add or remove it |
 | ... with Shift / Ctrl / Cmd | - | add or remove it |
+| Long press / right-click an item (editors) | add or remove it | right-click: the same |
 | Tap / click empty space | clear the selection | clear the selection |
 | Drag a selected item | moves all selected | moves all selected |
-| Drag an unselected item | moves it, adds it to the selection | moves it, selects just it |
+| Drag an unselected item | moves it, selects just it (Select more: adds it) | moves it, selects just it |
 | Drag on empty space | pans (in **Select** mode: selection box) | pans; with **Shift / Alt**: selection box (adds) |
 | Tap / click with **Add** (markers) | puts the Add circle there - new markers go in around it (a photo: a drag moves it too; it doesn't pan) | the same |
-| Long press / right-click | more (settings, pop-up tiles) | right-click: the same |
+| Long press / right-click (not editing) | more (settings, pop-up tiles) | right-click: the same |
 | Press, slide, let go | nothing - a tap is a tap only within 16 px (TAP_SLOP_PX; the panels: every button) | the same |
 
 A map marker's pop-up tiles: its own tile, then the groups it's in

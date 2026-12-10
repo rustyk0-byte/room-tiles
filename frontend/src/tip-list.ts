@@ -25,7 +25,8 @@ export type TipScreen =
   | "layers"
   | "plan"
   | "areas"
-  | "short-names";
+  | "short-names"
+  | "appliances";
 
 export const TIP_SCREENS: TipScreen[] = [
   "tiles",
@@ -43,6 +44,7 @@ export const TIP_SCREENS: TipScreen[] = [
   "plan",
   "areas",
   "short-names",
+  "appliances",
 ];
 
 /** The first element matching each selector in turn, going into the shadow
@@ -100,6 +102,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
   const marker = (map: string) => () => firstShown(deep(root, map)?.shadowRoot, ".marker");
   // the marker editing tools (the Layer editor and the Photo editor)
   const markerTools = (): Tip[] => [
+    // (first: only there once a marker is selected)
+    { id: "select_more", anchor: at("[data-tip=select-more]") },
     { id: "markers.add", anchor: at(".editbar [data-tip=tool-add]") },
     { id: "markers.select", anchor: at(".editbar [data-tip=tool-select]") },
     { id: "save", anchor: at(".editbar [data-tip=save]") },
@@ -133,20 +137,21 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "menu.layer_editor", anchor: menuRow(root, "mdi:layers-edit") },
         { id: "menu.photo_editor", anchor: menuRow(root, "mdi:image-edit-outline") },
         { id: "menu.areas", anchor: menuRow(root, "mdi:floor-plan") },
+        { id: "menu.appliances", anchor: menuRow(root, "mdi:washing-machine") },
+        { id: "menu.short_names", anchor: menuRow(root, "mdi:form-textbox") },
         // (the app's Homes row)
         { id: "menu.homes", anchor: menuRow(root, "mdi:home-group") },
       ];
     case "tile-editor":
       return [
         { id: "editor.search", anchor: at("rt-tile-editor", ".search input") },
+        { id: "editor.room", anchor: at("rt-tile-editor", ".area-filter") },
         { id: "editor.specials", anchor: at("rt-tile-editor", ".specials") },
         { id: "editor.short_name", anchor: at("rt-tile-editor", ".group.current .link") },
       ];
     case "picker":
       return [
         { id: "picker.map", anchor: at(".picker .pick.map") },
-        // (the app's other homes on this device, below the rooms)
-        { id: "picker.homes", anchor: () => firstShown(root, ".picker .pick.home") },
       ];
     case "map":
       return [
@@ -171,6 +176,10 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       return [
         { id: "queue.rooms", anchor: at(".mapscreen .queue-areas .qchips") },
         { id: "queue.start", anchor: at(".mapscreen .queuebar .pill.primary") },
+        // (once a room is in the queue)
+        { id: "queue.order", anchor: at(".mapscreen .queue-line .qchips .qchip") },
+        { id: "queue.auto", anchor: at(".mapscreen .queuebar .qauto") },
+        { id: "queue.colors", anchor: at(".mapscreen .qlegend") },
       ];
     case "photo":
       return [
@@ -182,6 +191,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       return [
         // (first: only there after a tap on the photo - the next step)
         { id: "markers.insert", anchor: at("[data-tip=insert]") },
+        // (the device picker Insert here opens: its room filter, as in the Tile editor)
+        { id: "editor.room", anchor: at("rt-entity-picker", ".area-filter") },
         { id: "photo.take", anchor: at(".mapscreen [data-tip=take-photo]") },
         { id: "photo.add", anchor: at(".mapscreen [data-tip=add-photo]") },
         ...markerTools(),
@@ -191,18 +202,28 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       return [
         // (first: only there after a tap on the map - the next step)
         { id: "markers.insert", anchor: at("[data-tip=insert]") },
+        // (the device picker Insert here opens: its room filter, as in the Tile editor)
+        { id: "editor.room", anchor: at("rt-entity-picker", ".area-filter") },
         { id: "layers.pick", anchor: at(".editbar select") },
+        { id: "layers.range", anchor: at(".editbar [data-tip=layer-range]") },
         ...markerTools(),
       ];
     case "plan": {
       const plan = (sel: string) => at("rt-plan-editor", sel);
       return [
         // (first: only there once a room is selected)
+        // (first: only there once a room's name is picked)
+        { id: "plan.name_center", anchor: plan("[data-tip=name-center]:not([disabled])") },
         { id: "plan.label", anchor: () => firstShown(deep(root, "rt-plan-editor")?.shadowRoot, ".label-handle") },
+        // (only in the vacuum view with the Room tool)
+        { id: "plan.vacuum_area", anchor: plan(".context [data-tip=vacuum-area]") },
+        // (only there once something is selected)
+        { id: "select_more", anchor: plan("[data-tip=select-more]") },
         { id: "plan.room", anchor: plan(".bar [data-tip=tool-zone]") },
         { id: "plan.picture", anchor: plan(".bar [data-tip=tool-picture]") },
         { id: "plan.select", anchor: plan(".bar [data-tip=tool-select]") },
         { id: "plan.wall", anchor: plan(".bar [data-tip=tool-wall]") },
+        { id: "plan.vacuum", anchor: plan(".bar [data-tip=vacuum]") },
         { id: "save", anchor: plan(".bar [data-tip=save]") },
         { id: "plan.undo", anchor: plan(".bar [data-tip=undo]") },
         { id: "plan.new", anchor: plan(".top [data-tip=new]") },
@@ -216,6 +237,15 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "areas.lights", anchor: at("rt-area-settings", ".area .side .lights") },
       ];
     case "short-names":
-      return [{ id: "short.row", anchor: at("rt-short-names", "button.row") }];
+      return [
+        { id: "short.row", anchor: at("rt-short-names", "button.row") },
+        { id: "short.accept", anchor: at("rt-short-names", ".footer .primary:not([disabled])") },
+      ];
+    case "appliances":
+      return [
+        { id: "appliances.set_up", anchor: at("rt-appliances", ".card.found .primary") },
+        { id: "appliances.edit", anchor: at("rt-appliances", ".card .pencil") },
+        { id: "appliances.by_hand", anchor: at("rt-appliances", ".by-hand button") },
+      ];
   }
 }

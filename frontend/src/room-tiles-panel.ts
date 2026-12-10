@@ -93,7 +93,7 @@ interface Pending {
   since: number;
   until: number;
 }
-// MIRRORED (to come): the panels show the same stopwatch - porting plan / TODO.md
+// MIRRORED: firmware/components/room_tiles/board.cpp WAIT_SHOW_MS / tap_waiting_ - a change here must be made there too.
 /** a tap not answered this long: the tile's stopwatch (a usual one never shows it) */
 const WAIT_SHOW_MS = 1000;
 
@@ -704,6 +704,7 @@ export class RoomTilesPanel extends LitElement {
     if (this._editSlot !== undefined) return "tile-editor";
     if (this._dialog === "areas") return this._areaLightsFor ? undefined : "areas";
     if (this._dialog === "short-names") return "short-names";
+    if (this._dialog === "appliances") return "appliances";
     if (this._dialog || this._help || this._mapHelp || this._areaLightsFor) return undefined;
     if (this._picker) return "picker";
     if (this._photoArea) return this._photoMode === "view" ? "photo" : "photo-edit";
@@ -1673,6 +1674,7 @@ export class RoomTilesPanel extends LitElement {
               .states=${me.states}
               .selectedIds=${me.sel}
               .boxMode=${me.tool === "box"}
+              .more=${me.more}
               .crosshair=${me.tool === "add"}
               .placing=${me.tool === "link"}
               @place=${(e: CustomEvent) => me.place(e.detail.x, e.detail.y)}
@@ -2048,6 +2050,7 @@ export class RoomTilesPanel extends LitElement {
           @queue-tap=${(e: CustomEvent) => q && this._queueTap(q, e.detail.area)}
           .selectedIds=${this._me.sel}
           .boxMode=${this._me.tool === "box"}
+          .more=${this._me.more}
           .crosshair=${this._me.tool === "add"}
           .placing=${this._me.tool === "link"}
           @place=${(e: CustomEvent) => this._me.place(e.detail.x, e.detail.y)}
@@ -2682,6 +2685,7 @@ export class RoomTilesPanel extends LitElement {
     this._pending = rest;
   }
 
+  // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_pin_ (+ board.cpp pin_send_) - a change here must be made there too.
   private _renderPin() {
     const ask = this._pin;
     if (!ask) return nothing;
@@ -3301,28 +3305,8 @@ export class RoomTilesPanel extends LitElement {
             ${a.short_name}
           </button>`,
         )}
-        ${this._renderOtherHomes()}
       </div>
     `;
-  }
-
-  /** The app's other homes on this device (Host.otherHomes): one tap opens one. */
-  private _renderOtherHomes(): TemplateResult | typeof nothing {
-    const others = host().otherHomes?.() ?? [];
-    if (!others.length) return nothing;
-    return html`<div class="pick-head">${t("panel.other_homes")}</div>
-      ${others.map(
-        (h) => html`<button
-          class="pick home"
-          title=${h.name}
-          @click=${() => {
-            this._picker = false;
-            h.open();
-          }}
-        >
-          <ha-icon icon=${h.icon}></ha-icon><span>${h.name}${h.where ? html`<small>${h.where}</small>` : nothing}</span>
-        </button>`,
-      )}`;
   }
 
   private _art(name: string): string {
@@ -3987,25 +3971,12 @@ export class RoomTilesPanel extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .pick.map,
-    .pick.home {
+    .pick.map {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       --mdc-icon-size: 20px;
-    }
-    .pick.home span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    /* (a Home Assistant's address under its name) */
-    .pick.home small {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-size: 0.8em;
-      opacity: 0.7;
     }
     .pick.selected {
       background: var(--rt-accent);
@@ -4648,6 +4619,10 @@ export class RoomTilesPanel extends LitElement {
       background: var(--rt-dialog);
       border: 1px solid var(--rt-tile-border);
       box-sizing: border-box;
+    }
+    .sheet-foot .pill.on {
+      border-color: var(--rt-accent);
+      color: var(--rt-accent);
     }
     .sheet-foot {
       display: flex;

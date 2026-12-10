@@ -4,8 +4,10 @@ import { EDGE_PX, applySelect, boxSelectMode, edgePull, keyIntent, selectMode, s
 const pe = (pointerType: string, mods: Partial<PointerEvent> = {}) => ({ pointerType, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods }) as PointerEvent;
 
 describe("input rules (docs/UI.md Input)", () => {
-  it("touch taps build up a selection; mouse clicks replace it unless a modifier is held", () => {
-    expect(selectMode(pe("touch"))).toBe("toggle");
+  it("a tap / click selects just it; Select more or a modifier adds / removes", () => {
+    expect(selectMode(pe("touch"))).toBe("replace");
+    expect(selectMode(pe("touch"), true)).toBe("toggle");
+    expect(selectMode(pe("mouse"), true)).toBe("toggle");
     expect(selectMode(pe("mouse"))).toBe("replace");
     expect(selectMode(pe("pen"))).toBe("replace");
     expect(selectMode(pe("mouse", { shiftKey: true }))).toBe("toggle");

@@ -1249,6 +1249,14 @@ show and use what the integration holds; nothing about a house is compiled in.
   panels must match). A tap still picks the smallest shape.
 - A room's name can read **vertically** (bottom to top) for narrow rooms
   (`label_vertical`); the panels' map must draw it the same way.
+- **Moving a room's name:** drag the bar under it (room selected); with
+  Snapping on it lines up with other rooms' names (same height / same
+  left-right) or its room's center, a dashed guide showing what it lined up
+  with. A tap on the bar picks the name, as a tap picks a corner: Nudge (and
+  the arrow keys) then move the name alone, and **Center** puts it back in
+  the middle of the room (`label` null).
+- The **vacuum view** button is always on the toolbar (as Help and the tips
+  describe it) - off when no vacuum cleans by room.
 - Markers are NOT shown in the map editor (clutter, no use there) - they're
   placed with the marker editor (pencil).
 - The editor's top row names its map dialogs in words (a bare gear doesn't
@@ -1597,7 +1605,7 @@ not a block: a new install or a move to an app is "another home" too.
   and addresses (`haKey`), every home's room, maps, layouts and lock PINs
   (`Host.homeKey`). The first Home Assistant uses the plain keys, so a device
   set up before there were several keeps its sign-in and settings. Settings
-  › Homes switches, adds and removes; the room picker lists the other homes.
+  › Homes switches, adds and removes.
 - **Android version:** 10 or newer (minSdk 29 - Google's Home APIs need it;
   one minimum for every smart home, so the app is one build). Google Home
   also needs full Android with Google Play: Android (Go edition) has Play

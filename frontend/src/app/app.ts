@@ -358,16 +358,6 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       keep(SAVED, withHome(savedHomes(), opened));
     };
   };
-  /** The room picker's other homes (two taps from the tiles) and the settings' Homes row. */
-  const homesHost = (): Pick<Host, "otherHomes"> => ({
-    otherHomes: () =>
-      withoutHome(savedHomes(), opened ?? { kind: "", id: "" }).map((h) => ({
-        name: shownName(h),
-        where: whereOf(h),
-        icon: HOMES[h.kind].icon,
-        open: () => void openSaved(h),
-      })),
-  });
   /** the line under a home's name: its own name when the user gave it
    *  another, and a Home Assistant's address */
   const whereOf = (h: SavedHome) => homeLine(h, h.kind === "ha" ? addressLabel(book(h.id)?.home) : undefined);
@@ -508,7 +498,6 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       },
       openHaPage: (path) => platform.openExternal(new URL(path, ha()).href),
       homeKey: haHomeKey(id),
-      ...homesHost(),
       menu: () => [
         ...screenRows(),
         homesRow(),
@@ -682,7 +671,6 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       features: source.features,
       homeName: home,
       homeKey: source.homeKey?.() ?? kind,
-      ...homesHost(),
       menu: () => [
         ...screenRows(),
         homesRow(),
@@ -817,7 +805,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     show("app-addresses");
   };
 
-  /** A home on this device opened (the Homes screen, the room picker). */
+  /** A home on this device opened (the Homes screen). */
   const openSaved = async (h: SavedHome): Promise<void> => {
     unmount();
     if (h.kind === "ha") {

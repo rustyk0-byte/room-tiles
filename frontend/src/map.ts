@@ -34,7 +34,7 @@ import { SHEET_COLS, SHEET_ROWS, markerAnimation } from "./appliance";
 import { homeKey, staticBase } from "./host/host";
 import { assetUrl, iconArt, type ThemeName } from "./theme";
 import type { HassEntity, HomeAssistant, PhotoData, RoomTilesDoc, TileKind } from "./types";
-import { EDGE_SPEED, applySelect, boxSelectMode, edgePull, selectMode, startsBox, type SelectMode } from "./input";
+import { EDGE_SPEED, LONG_PRESS_MS, applySelect, boxSelectMode, edgePull, isTouch, selectMode, startsBox, type SelectMode } from "./input";
 import { bbox, pointIn, polyArea } from "./geom";
 import { applianceIcon, vacuumIcon, vacuumStatus, isEntryCover, tileIcon } from "./rules";
 import { LABEL_PX, planBase, planLabels, planStyles } from "./plan-draw";
@@ -199,7 +199,6 @@ export function layersLabel(main: MapLayer | undefined, shown: MapLayer[]): stri
 function markerLayer(mk: MapMarker): string {
   return mk.layer ?? ((mk as unknown as { detail?: boolean }).detail ? "rooms" : "house");
 }
-const LONG_PRESS_MS = 500;
 const SWIPE_PX = 60; // a photo: a sideways drag this far (and more sideways than up / down) goes to the next photo
 const DRAG_PX = 8; // a press that moves further is a pan, not a tap
 const ZOOM_MS = 280;
@@ -469,6 +468,7 @@ export class RtMap extends LitElement {
     states: { type: String },
     selectedIds: { attribute: false },
     boxMode: { type: Boolean },
+    more: { type: Boolean },
     crosshair: { type: Boolean },
     placing: { type: Boolean },
     remember: { type: Boolean },
@@ -519,6 +519,17 @@ export class RtMap extends LitElement {
   selectedIds: string[] = [];
   /** touch "Select" mode: a drag on empty map draws a selection box */
   boxMode = false;
+  /** the selection box's "Select more" (editing): a tap adds / removes a marker */
+  more = false;
+  private _longAt = 0; // the last long press that added / removed a marker
+
+  /** a right-click on a marker while editing: as a long press - adds it to
+   *  the selection or takes it out (touch: the long press timer did it - a
+   *  browser may still send this) */
+  private _contextSelect(e: MouseEvent, id: string): void {
+    if (isTouch(e) || Date.now() - this._longAt < 1000) return;
+    this._emit("select", { ids: applySelect(this.selectedIds, [id], "toggle") });
+  }
   /** marker editing's Add tool: a circle where the new markers go - the
    *  middle of the view, or where it was tapped; "crosshair-area" {area}
    *  says when the area under it changes */
@@ -1085,8 +1096,19 @@ export class RtMap extends LitElement {
       long: false,
       box,
       start: [mx, my],
-      mode: selectMode(e),
+      mode: selectMode(e, this.more),
     };
+    if (marker && this.editing && isTouch(e) && !this.crosshair && !this.placing) {
+      // a long press: adds the marker to the selection or takes it out
+      const press = this._press;
+      press.timer = window.setTimeout(() => {
+        if (this._press !== press || press.moved) return;
+        press.long = true;
+        this._longAt = Date.now();
+        this._afterDrag = false;
+        this._emit("select", { ids: applySelect(this.selectedIds, [marker.id], "toggle") });
+      }, LONG_PRESS_MS);
+    }
     if (marker && !this.editing) {
       this._press.timer = window.setTimeout(() => {
         if (this._press && !this._press.moved) {
@@ -1110,6 +1132,7 @@ export class RtMap extends LitElement {
     }
     const p = this._press;
     if (!p || p.id !== e.pointerId) return;
+    if (p.long && this.editing) return; // (a long press added / removed a marker: no drag after it)
     if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_PX) {
       p.moved = true;
       clearTimeout(p.timer);
@@ -1247,7 +1270,7 @@ export class RtMap extends LitElement {
     if (this.editing && p.marker) {
       const drag = this._drag;
       this._drag = undefined;
-      if (e.type === "pointercancel") return;
+      if (e.type === "pointercancel" || p.long) return;
       if (p.moved && drag) {
         this._emit("markers-moved", { ids: [...drag.ids], dx: drag.dx, dy: drag.dy });
         // the selection was dragged: the next tap starts a new one
@@ -1692,7 +1715,7 @@ export class RtMap extends LitElement {
         e.preventDefault();
         e.stopPropagation();
         this._resetPointers();
-        if (this.editing) this._emit("select", { ids: applySelect(this.selectedIds, [mk.id], selectMode(e)) });
+        if (this.editing) this._contextSelect(e, mk.id);
         else this._goPhoto(mk.photo!);
       }}
     >
@@ -1746,7 +1769,7 @@ export class RtMap extends LitElement {
           e.preventDefault();
           e.stopPropagation();
           this._resetPointers();
-          if (this.editing) this._emit("select", { ids: applySelect(this.selectedIds, [mk.id], selectMode(e)) });
+          if (this.editing) this._contextSelect(e, mk.id);
           else this._popup(mk, e.clientX, e.clientY);
         }}
       >
