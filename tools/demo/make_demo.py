@@ -190,43 +190,18 @@ async def _vacuum(hass: HomeAssistant) -> None:
 
 # The generated Main Floor map, changed a little: these two rooms trade
 # places (the Dining Room gets the bay window), and stairs up from the
-# Living Room - a link to the Upstairs map, in the room's upper part (clear
-# of its name and its lights marker).
+# Living Room - a link to the Upstairs map, in the room's upper left (clear
+# of its name and the markers around its middle).
 SWAP_ROOMS = ("dining_room", "garage")
-STAIRS = ("main_floor", "living_room", "upstairs", 146.0)
+STAIRS = ("main_floor", "living_room", "upstairs", (-34.0, 21.0))  # (from the name)
 
 
-# A second marker layer on each map: from 2x on, a marker for every tile of
-# each room (in a 3 x 3 grid around the room's name, the middle free - and
-# in the stairs' room its top middle too); the first layer ("Main": the
-# rooms' lights) ends there. Two layers: the map gets its layer (zoom)
-# buttons.
-DEVICES_LAYER = ("devices", "Devices", 2.0)
-GRID = 30.0  # map units between a room's markers
-SLOTS = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
-
-
-def _device_layer(entry: MockConfigEntry) -> None:
-    from custom_components.room_tiles.model import Layer, Marker
-
-    data = entry.runtime_data.data
-    layer_id, name, zoom = DEVICES_LAYER
-    for plan in data.maps:
-        for layer in plan.layers:
-            layer.max_zoom = zoom
-        plan.layers.append(Layer(id=layer_id, name=name, min_zoom=zoom))
-        for zone in plan.zones:
-            area = data.area(zone.area) if zone.area else None
-            if area is None or zone.label is None:
-                continue
-            tiles = [t for t in area.tiles.get("5x2", []) if t is not None and t.entity and t.kind != "blank"]
-            slots = [sl for sl in SLOTS if not (sl == (0, -1) and plan.id == STAIRS[0] and zone.area == STAIRS[1])]
-            for t, (dx, dy) in zip(tiles, slots):
-                data.markers.append(Marker(id=f"{plan.id}_{t.entity}", map=plan.id, entity=t.entity,
-                                           x=zone.label[0] + dx * GRID, y=zone.label[1] + dy * GRID, layer=layer_id))
+def _tiles_of(data, areas) -> set[str]:
+    return {t.entity for a in areas for t in (data.area(a).tiles.get("5x2") or []) if t is not None and t.entity}
 
 
 def _map_changes(entry: MockConfigEntry) -> None:
+    from custom_components.room_tiles.defaults import LAYER_ROOMS, place_room_markers
     from custom_components.room_tiles.model import Link
 
     data = entry.runtime_data.data
@@ -236,9 +211,13 @@ def _map_changes(entry: MockConfigEntry) -> None:
     ma, mb = (next(mk for mk in data.markers if mk.map == plan.id and mk.entity == f"light.room_tiles_{area}_area_lights")
               for area in SWAP_ROOMS)
     ma.x, ma.y, mb.x, mb.y = mb.x, mb.y, ma.x, ma.y
+    # (the Rooms layer's rings placed again, each in its room's new place)
+    data.markers[:] = [mk for mk in data.markers
+                       if not (mk.map == plan.id and mk.layer == LAYER_ROOMS and mk.entity in _tiles_of(data, SWAP_ROOMS))]
+    for area in SWAP_ROOMS:
+        place_room_markers(data, data.area(area), {plan.id})
     room = next(z for z in plan.zones if z.area == STAIRS[1])
-    plan.links.append(Link(to=STAIRS[2], at=(room.label[0], STAIRS[3])))
-    _device_layer(entry)
+    plan.links.append(Link(to=STAIRS[2], at=(room.label[0] + STAIRS[3][0], room.label[1] + STAIRS[3][1])))
 
 
 # The room photos: one real house (tools/demo/photos/README.md - free stock

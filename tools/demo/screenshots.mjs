@@ -102,18 +102,18 @@ await shot("photo-editor.jpg", {
 });
 // a room's tiles
 await shot("tiles.png", { area: "living_room" });
-// the map: the whole floor, then its Devices layer (2x, about the middle)
+// the map: the whole floor, then its Rooms layer (2x, about the middle)
 await shot("map.png", {
   area: "living_room",
   then: async (page) => {
     await openMap(page);
     // (opened from a room, the map shows that room: "Main" - from 1x - is
-    // the whole map, then "Devices" its 2x about the middle; the visible
+    // the whole map, then "Rooms" its 2x about the middle; the visible
     // buttons - the bar keeps hidden copies to measure)
     const layer = (name) => page.locator("room-tiles-panel button.floor:visible", { hasText: name }).first();
     await layer("Main").click();
     await page.waitForTimeout(1200);
-    await layer("Devices").click();
+    await layer("Rooms").click();
     await page.waitForTimeout(1500);
   },
 });
