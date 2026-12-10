@@ -19,10 +19,10 @@ cable; after that, panels update with Room Tiles itself.
    the panel's hotspot, from a phone.
 3. HA shows "Discovered: Room Tiles Panel" - Add (one click; HA sets the
    encryption key).
-4. The panel asks which area it's in; its board appears.
+4. The panel asks which room it's in; its board appears.
 
 **Updates (what the user does):** nothing, by default. A Room Tiles update
-(HACS) carries the matching firmware for every board; panels install it on
+(the Marketplace) carries the matching firmware for every board; panels install it on
 their own ("Updating firmware… 45%", restart, back to the board). Turned
 off: each panel has HA's usual update entry (Settings › Updates: Install,
 Skip, release notes) and Room Tiles' settings can update all of them. A
@@ -107,29 +107,10 @@ Upload firmware), one image per board in the folder.
 
 ## 2. Early users
 
-- **Promote room photos on the landing page - all out** (it's the
-  headline feature): a hero section for it, and a short video (20-40 s,
-  muted, looping, autoplay, with a poster frame) of someone using it - tap
-  the Photos button, a lamp's marker switches the lamp, swipe to the next
-  photo, a doorway's link into the hall, the Photo tile. How to make it:
-  - Dashboard part: the demo home in the headless browser (Playwright),
-    driven by a script of taps / swipes; a drawn finger (a soft circle that
-    presses, drags, lifts) injected into the page; Playwright's video
-    recording (or a frame per step + ffmpeg) at 1024 x 600, so it looks
-    like a panel; real state changes come from the demo home.
-  - Panel part: the panel's own screenshots (screenshot.cpp, demo home)
-    as key frames, the same finger drawn over them, joined by ffmpeg with
-    short slides / crossfades for swipes - or a real camera clip of a
-    panel on the desk frame (the user).
-  - Photos: the demo home needs room photos that are no one's house
-    (licensed stock or generated pictures - check the license), framed and
-    with markers placed like a real setup.
-  - Output: MP4 (H.264) + WebM, under ~3 MB, captions as overlays (US
-    English), the same script re-run for each release; the README links it.
 - **Theme pictures for the photos' icons**: each theme (light, dark,
   christmas, holly_ivy) draws its own picture for what photos added, as it
-  does for the Map ones (`bar_map`, `tile_map`): the tiles' Photos button
-  (today mdi:image-multiple-outline), the Photo tile while its picture loads
+  does for the Map ones (`bar_map`, `tile_map`; the Photos button's
+  `bar_photos` is done): the Photo tile while its picture loads
   (mdi:image-outline), the photo link pill's icon (mdi:image-outline), the
   photo view's arrows (mdi:chevron-left / -right). New optional slots in the
   theme format (docs/THEMES.md, BUTTON_ART / theme_format.BAR_ART), the
@@ -150,15 +131,10 @@ Upload firmware), one image per board in the folder.
   shared one. Dashboard and panel packs alike. Check memory on the
   ESP32-S3 (round panel) first: every extra sheet in its pack costs PSRAM
   and pack space, so measure a pack with a full separate set.
-- **Report unknown states back**: the answers people give on the Appliances
-  page ("Dryer reported "steam_fresh" - Not running") are exactly what the
-  released presets need. Volunteer, never automatic: after answering, an
-  "Also tell Room Tiles" choice (and a "Report all my answers" button on the
-  Appliances page) sends brand, preset, model, the raw state and the answer
-  - nothing else (DESIGN.md "Privacy") - through the feedback route
-  (prefilled GitHub issue, later in-app via GitHub sign-in), labeled
-  "unknown-state". Maintainers add them to the preset's state lists (with a
-  test) so the next release knows them for everyone.
+- **Report all my answers**: a button on the Appliances page that sends
+  every answer given there ("Dryer reported "steam_fresh" - Not running")
+  at once, as **Also tell Room Tiles** does for one (brand, preset, model,
+  the raw state and the answer - nothing else; DESIGN.md "Privacy").
 - **Report scrubber** (DESIGN.md "Privacy: what reports send") - **the
   scrubber is written 2026-11-17** (custom_components/room_tiles/report.py,
   tests/test_report.py): the report layout as an allow-list (REPORT - kind,
@@ -308,44 +284,6 @@ settings). Nothing left.
 
 ## 5. Dashboard - later
 
-- **Room photos** (on main, the dashboard's Photos button in a developer build
-  only until they're done; panel firmware on a branch until tried on the
-  hardware; docs/DESIGN.md "Room photos"):
-  1. Storage, upload, picture sizes, services - done. Dashboard: each
-     area's Photos (add with a frame, rename, order, delete) - done. The
-     picture kept whole, the frame as data, each screen's shape its own
-     view of it - done.
-  2. Style test on real photos at the panels' resolution: plain JPEG,
-     "natural", "themed" - done: plain JPEG ("themed" maybe later, made
-     from the same picture).
-  3. Dashboard, in this order: the Photo Editor (markers placed on a
-     photo, the Layer Editor's editing; settings menu, by area: the
-     title's picker, arrows through the area's photos, Add photo) - done;
-     its Photo settings (name, area, change the frame, order, delete;
-     Areas' Photos… opens the Photo Editor) - done; the photo view (the
-     tiles' Photos button) - done; photo links (a pill that opens a
-     photo, the same on maps and photos, placed with the markers) - done;
-     the Photo tile (tile editor: Photo, then the photo; on the board its
-     name and picture, a tap opens it) - done on the dashboard; panels:
-     step 4.
-  3b. Both link kinds in both places: every Link tool (the Map Editor's;
-     the Layer / Photo Editors') places a link to a map OR a photo - its
-     Opens lists both. A map can link to a photo, a photo to a map or a
-     photo; the same pill (↗ a map, the picture icon a photo), the same
-     steps. Where each is kept stays as now (a link to a photo: in that
-     photo's `pins`, never on the map - an older Room Tiles reads maps;
-     a photo's link to a map: the photo's `links`).
-  4. Panels: fetch on open, PSRAM cache (cap from measured sizes), the
-     photos either side fetched ahead; same view and taps. Decoded by the
-     P4's JPEG engine, never LVGL's software decoder - prove it on the
-     hardware (the decode-time log line; TJPGD out of the build).
-  5. Screenshots and docs, then a release: new screenshots of the photo
-     view, the Photo Editor, photo links and the Photo tile - dashboard and
-     panels (the demo home's photos: pictures that are no one's house) -
-     on the landing page and in the README; update every doc for photos
-     (README incl. "Panel or dashboard?", docs/UI.md, DESIGN.md,
-     SUPPORTED.md, THEMES.md for the new icons, Help pages, the release
-     notes).
 - **Pool / Spa tile: its own controls dialog** (the tile's switch = pump /
   spa mode, its heater button = heater on / off already). For the rare
   settings: heat or chill, the "pump with heater" setting, spa mode on a

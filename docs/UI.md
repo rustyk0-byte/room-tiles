@@ -61,7 +61,7 @@ without changes, never on Cancel.
   screen says room ("Rooms" in Settings, "Room lights", "All rooms"), not
   Home Assistant's "area" - also in a Google home (Google's own word). Only
   text that sends people into Home Assistant's own settings says area there
-  ("give it an area in Home Assistant", "HA device area"), and a vacuum
+  ("give it an area in Home Assistant", "Home Assistant area"), and a vacuum
   area (a cleaning zone drawn on the map) is not a room. The light groups
   Room Tiles adds to Home Assistant keep their names ("Kitchen Area
   Lights"): they live among Home Assistant's own entities and voice

@@ -66,9 +66,12 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - The **Photos** button (beside the map's) shows the room's photos: tap a
   marker on a lamp to switch it, swipe for the next photo, and tap a photo
   link to step into the next room.
+- A lock that needs a PIN asks for it, to lock and to unlock.
 - A tile that says **Disabled** is disabled in Home Assistant. One that
   says **Needs input** is a script that asks for something first, so one
-  tap can't run it.
+  tap can't run it. One that says **Unavailable** or **Not found** has
+  lost its device in Home Assistant. A stopwatch on a tile means a tap is
+  still on its way.
 - The **?** button explains the screen you're on.
 
 ## Make it yours
@@ -81,10 +84,9 @@ Everything is in the settings menu (the gear):
 - **Short names** - everything Room Tiles lists, with the names tiles and
   the map show. It lists only what's in a room Room Tiles includes (see
   **Rooms**). Something with no area in Home Assistant, or in a hidden
-  room, isn't listed, so panels can't pick it (the dashboard's Tile editor
-  still can) - give it an area in Home Assistant. A device,
-  scene or script new in one of those rooms joins by itself, so panels
-  can pick it right away. Renaming something in Home Assistant gives it a
+  room, is listed once it's on a tile - the Tile editor (dashboard or
+  panel) can place it. A device, scene or script new in one of those rooms
+  joins by itself. Renaming something in Home Assistant gives it a
   new short name.
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
   vacuums Room Tiles found. Something wrong with one? Its **Report a
@@ -123,7 +125,7 @@ dashboard: settings menu › **Rooms** › **Room lights…** beside the room:
   every light Home Assistant has in that room's area. Room Tiles makes a light that
   switches them together, "<Area> Area Lights (Room Tiles)"; untick any to
   leave it out.
-- **One entity (e.g. a light group)** - your own light or group instead.
+- **Just one (e.g. a light group)** - your own light or group instead.
 - **None** - no lights button for this room.
 
 Room lights are set on the dashboard only. ESP32 panels use what's set
@@ -210,6 +212,9 @@ map and room photos. Some things live in only one place:
 - **Tips** - short notes that point at buttons the first time a screen
   opens (on unless you switch them off; Settings can show them again; each
   browser's own)
+- **Remember on this device** for a lock's PIN, and **Saved lock PINs** ›
+  **Forget** in Settings (each browser's own; not on a page opened over
+  plain http)
 
 **Only on a panel** (each panel's own):
 - Screen brightness, Go idle after, When idle and the 24-hour clock
@@ -375,8 +380,9 @@ started, a touch doesn't stop it. A panel whose screen is off when its
 update starts (its idle setting, or the room's lights off) stays dark.
 
 While Home Assistant restarts (after updating Room Tiles, say), an idle
-panel shows "Connecting to Home Assistant…", dimmed, and is back on its
-clock once Home Assistant is - or lights up for its own update. If Home
+panel showing a clock shows "Connecting to Home Assistant…", dimmed, and
+is back on its clock once Home Assistant is - or lights up for its own
+update. Other idle panels stay dark until then. If Home
 Assistant is still away after 10 minutes, the screen goes dark until it's
 back.
 
@@ -384,7 +390,7 @@ To update a panel now, while it's in use, press **Install** - on the
 ESP32 Panels page, or on its card under Settings › **Updates** - it starts right
 away. With automatic updates turned off, a panel waits for that
 **Install**. The card is **Room Tiles firmware**, with the Room Tiles
-version it brings, like 0.1.1. (A panel too old to work with your Room
+version it brings, like 0.1.14. (A panel too old to work with your Room
 Tiles at all updates right away.)
 
 An update can bring a newer Wi-Fi chip firmware too (see the note under

@@ -798,7 +798,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   it animates). Idle has its own
   brightness (in the list, under the switches; 10 % up to the screen's
   brightness - at it, it follows it; shown live while the slider moves): a
-  dim clock at night. **Screen off when the following area lights are off** (off by
+  dim clock at night. **Screen off when the following room lights are off** (off by
   default; under the brightness): the lights of the room the panel is IN -
   its HA device's area, NOT the area it shows (people switch that) - by
   that room's area lights entity, the one its lights button uses (the
@@ -808,7 +808,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   animation keeps; they come on while it's dark - whatever made it dark (an
   update made while dark, HA's absence, the backlight switched off): the
   clock (or the kept board) again. Under its word, the room it follows
-  ("Office (HA device area)"), or what's missing (no area in HA; an
+  ("Office (Home Assistant area)"), or what's missing (no area in HA; an
   area without lights): then as usual. Its own record ("RTIL": the idle
   record keeps its size). A
   touch on the clock brings the board back, at full brightness, on its
@@ -1523,12 +1523,12 @@ lamp, a tap switches it - like a map's marker, on the real thing.
   first ask and kept in `.cache/` (the frame in the file name; the
   dashboard puts it in the address too, so a new frame is never an old
   cached picture). In HA's
-  backups; never in exports, reports or diagnostics (those count photos
+  backups and Back up and restore copies; never in reports or diagnostics (those count photos
   and their markers' kinds only). A removed photo's files go with it. At
   most 200 photos (MAX_PHOTOS; ~0.8 MB each with its smaller copies:
   ~170 MB at most - disk and backups; the panels' memory doesn't grow with
   them). The dashboard reads the limit from HA (`max_photos`).
-- **Panels (planned)**: a photo is fetched when opened (~0.1-0.2 s), the
+- **Panels**: a photo is fetched when opened (~0.1-0.2 s), the
   compressed pictures kept in a capped PSRAM cache, only the one on screen
   decoded (1024 x 552 x 16 bit = 1.1 MB; Kitchen 10 has ~27.9 MB PSRAM
   free on its board), the photos either side fetched ahead so a swipe is
