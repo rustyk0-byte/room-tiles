@@ -631,6 +631,8 @@ def secrets_from_hass(hass: Any) -> set[str]:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    from .ha_device import parent_id
+
     out: set[str] = set()
     out |= _words(hass.config.location_name)
     for area in ar.async_get(hass).async_list_areas():
@@ -652,6 +654,8 @@ def secrets_from_hass(hass: Any) -> set[str]:
         if dev is None:
             continue
         out |= _words(dev.name) | _words(dev.name_by_user) | {dev.id.lower()}
+        if parent_id(dev):
+            continue  # (a child device: its serial number and connections are its parent's)
         if dev.serial_number:
             out.add(str(dev.serial_number).lower())
         # identifiers / connections: (domain, id) - some integrations add
@@ -833,6 +837,8 @@ async def device_facts(hass: Any, entity_id: str) -> dict[str, Any]:
     from homeassistant.helpers import entity_registry as er
     from homeassistant.loader import async_get_integration
 
+    from .ha_device import device_attr
+
     out: dict[str, Any] = {}
     ent = er.async_get(hass).async_get(entity_id)
     if ent is None:
@@ -845,13 +851,8 @@ async def device_facts(hass: Any, entity_id: str) -> dict[str, Any]:
     out["integration"] = {"domain": ent.platform, **({"version": version} if version else {})}
     dev = dr.async_get(hass).async_get(ent.device_id) if ent.device_id else None
     if dev is not None:
-        device = {
-            "manufacturer": dev.manufacturer,
-            "model": dev.model,
-            "model_id": getattr(dev, "model_id", None),
-            "hw_version": dev.hw_version,
-            "sw_version": dev.sw_version,
-        }
+        devs = dr.async_get(hass)
+        device = {k: device_attr(devs, dev, k) for k in ("manufacturer", "model", "model_id", "hw_version", "sw_version")}
         out["device"] = {k: v for k, v in device.items() if v}
     return out
 

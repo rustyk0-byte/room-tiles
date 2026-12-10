@@ -67,8 +67,11 @@ def _model(hass: Any, entity_id: str | None) -> str:
     from homeassistant.helpers import entity_registry as er
 
     ent = er.async_get(hass).async_get(entity_id) if entity_id else None
-    dev = dr.async_get(hass).async_get(ent.device_id) if ent and ent.device_id else None
-    return (dev.model or "") if dev else ""
+    from .ha_device import device_attr
+
+    devs = dr.async_get(hass)
+    dev = devs.async_get(ent.device_id) if ent and ent.device_id else None
+    return device_attr(devs, dev, "model") or ""
 
 
 def beta_units(hass: Any, data: Any) -> dict[str, list[str]]:

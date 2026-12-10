@@ -640,8 +640,10 @@ class RobotSensor(SensorEntity, RestoreEntity):
         reg = er.async_get(self.hass).async_get(self._rb.vacuum)
         if reg is None or not reg.device_id:
             return None
-        dev = dr.async_get(self.hass).async_get(reg.device_id)
-        return dev.manufacturer if dev else None
+        from .ha_device import device_attr
+
+        devs = dr.async_get(self.hass)
+        return device_attr(devs, devs.async_get(reg.device_id), "manufacturer")
 
     def _targets_vacuum(self, data: dict) -> bool:
         """Does a service call's data name this vacuum (its entity, device or area)?"""

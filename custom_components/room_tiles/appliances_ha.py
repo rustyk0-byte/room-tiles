@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from .appliance_detect import Dev, Ent, find_appliances, redetect
 from .pool_detect import find_pools
 from .robot_detect import Vac, find_robots
+from .ha_device import device_attr
 from .model import RoomTilesData
 
 # the finders' integrations
@@ -68,7 +69,12 @@ def _found(hass: HomeAssistant, data: RoomTilesData) -> dict[str, Any]:
     devs: dict[str, Dev] = {}
     for dev_id in {e.device_id for e in ents if e.device_id}:
         if (d := dev_reg.async_get(dev_id)) is not None:
-            devs[dev_id] = Dev(d.id, d.name_by_user or d.name or "", d.manufacturer or "", d.model or "")
+            devs[dev_id] = Dev(
+                d.id,
+                d.name_by_user or d.name or "",
+                device_attr(dev_reg, d, "manufacturer") or "",
+                device_attr(dev_reg, d, "model") or "",
+            )
     known = {u.status for a in data.appliances for u in a.units}
     return {
         "found": find_appliances(
@@ -101,7 +107,12 @@ def _robots(hass: HomeAssistant, data: RoomTilesData) -> list[dict[str, Any]]:
     errors: dict[str, str] = {}
     for e in vac_entries:
         if e.device_id and (d := dev_reg.async_get(e.device_id)) is not None:
-            devs[e.device_id] = Dev(d.id, d.name_by_user or d.name or "", d.manufacturer or "", d.model or "")
+            devs[e.device_id] = Dev(
+                d.id,
+                d.name_by_user or d.name or "",
+                device_attr(dev_reg, d, "manufacturer") or "",
+                device_attr(dev_reg, d, "model") or "",
+            )
     wanted = {e.device_id for e in vac_entries if e.device_id}
     for x in reg.entities.values():
         if x.device_id in wanted and x.domain == "sensor" and x.translation_key == "operational_error" and not x.disabled_by:
