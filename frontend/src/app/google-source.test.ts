@@ -230,4 +230,42 @@ describe("Send feedback from a Google home (no Home Assistant to build it)", () 
       localStorage.clear();
     }
   });
+
+  it("Remove on the Homes screen: only that home's house and settings on this device go", async () => {
+    const { plugin } = fakePlugin();
+    const setUp = vi.spyOn(plugin, "setUp");
+    const forget = vi.fn(async () => true);
+    const source = googleSource(plugin, "static", stores().of, undefined, forget);
+    try {
+      localStorage.setItem("room-tiles:google-home", "s");
+      localStorage.setItem("room-tiles:sync:google:s", "drive");
+      localStorage.setItem("room-tiles:sync:google:t", "drive");
+      localStorage.setItem("room-tiles:area@google:s", "office");
+      localStorage.setItem("room-tiles:lock-pins@google:s", "{}");
+      localStorage.setItem("room-tiles:area@google:t", "den");
+      localStorage.setItem("room-tiles:area", "kitchen"); // (Home Assistant's)
+      await source.forgetHome!("s");
+      expect(forget).toHaveBeenCalledWith("s");
+      expect(localStorage.getItem("room-tiles:sync:google:s")).toBeNull();
+      expect(localStorage.getItem("room-tiles:area@google:s")).toBeNull();
+      expect(localStorage.getItem("room-tiles:lock-pins@google:s")).toBeNull();
+      expect(localStorage.getItem("room-tiles:google-home")).toBeNull();
+      expect(localStorage.getItem("room-tiles:sync:google:t")).toBe("drive");
+      expect(localStorage.getItem("room-tiles:area@google:t")).toBe("den");
+      expect(localStorage.getItem("room-tiles:area")).toBe("kitchen");
+      // Add a home: Google's screen again
+      await source.setUp(true);
+      expect(setUp).toHaveBeenLastCalledWith({ again: true });
+      await source.setUp();
+      expect(setUp).toHaveBeenLastCalledWith(undefined);
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it("the home's name comes with it", async () => {
+    let hass: HomeAssistant | undefined;
+    await googleSource(fakePlugin().plugin, "static", stores().of).connect((h) => (hass = h));
+    expect(hass?.config?.location_name).toBe("Home");
+  });
 });

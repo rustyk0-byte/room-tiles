@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanAddress, homesOffered, type HomeSource } from "./app";
+import { cleanAddress, homesOffered, newHomes, withHome, withoutHome, type HomeSource, type SavedHome } from "./app";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -30,5 +30,20 @@ describe("the app's page", () => {
     expect(clientId).toBe("https://rustyk0-byte.github.io/room-tiles/app/");
     expect(read("tools/site/app/index.html")).toContain(`<link rel="redirect_uri" href="${appId}://auth-callback" />`);
     expect(read("app/android/app/src/main/AndroidManifest.xml")).toContain('android:scheme="@string/custom_url_scheme" android:host="auth-callback"');
+  });
+
+  it("keeps the homes on this device: one entry per home, names kept up to date", () => {
+    const ha: SavedHome = { kind: "ha", id: "ha", name: "Home Assistant" };
+    const lake: SavedHome = { kind: "google", id: "s1", name: "Lake House" };
+    let list = withHome([], ha);
+    list = withHome(list, lake);
+    list = withHome(list, { ...ha, name: "Our House" });
+    expect(list).toEqual([{ ...ha, name: "Our House" }, lake]);
+    expect(withoutHome(list, { kind: "google", id: "s1" })).toEqual([{ ...ha, name: "Our House" }]);
+    expect(withoutHome(list, { kind: "apple", id: "s1" })).toHaveLength(2);
+    // Add a home: the ones shared with Room Tiles that aren't on this device
+    const shared = [{ id: "s1", name: "Lake House" }, { id: "s2", name: "City Flat" }];
+    expect(newHomes("google", shared, list)).toEqual([{ kind: "google", id: "s2", name: "City Flat" }]);
+    expect(newHomes("google", shared.slice(0, 1), list)).toEqual([]);
   });
 });

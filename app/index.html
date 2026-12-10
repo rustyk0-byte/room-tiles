@@ -49,6 +49,12 @@
     /* (a long line under the name: the icons keep their size, the text keeps off the edge) */
     .screen button.home ha-icon { flex: none; }
     .screen button.home:has(small) { padding-block: 14px; }
+    /* the Homes screen: a home, and its Remove button beside it */
+    .home-row { display: flex; align-items: center; gap: 4px; }
+    .home-row button.home { flex: 1; min-width: 0; }
+    .home-row button.home .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .screen button.remove { flex: none; width: 56px; height: 56px; padding: 0; border: 0; background: transparent;
+      color: #aaa; --mdc-icon-size: 26px; }
   </style>
 </head>
 <body>
@@ -81,6 +87,8 @@
     <p class="text" data-t="app.choose_home"></p>
     <div class="homes"></div>
     <button type="button" class="demo secondary" data-t="app.try_demo" hidden></button>
+    <!-- (adding a home: back to the one open) -->
+    <button type="button" class="cancel secondary" data-t="common.cancel" hidden></button>
   </div>
   <form id="app-connect" class="screen" data-screen hidden>
     <div class="brand">
@@ -132,6 +140,26 @@
       </div>
     </div>
     <div class="problem" role="alert"></div>
+    <div class="buttons">
+      <button type="button" class="done primary" data-t="common.done"></button>
+    </div>
+  </div>
+  <!-- the homes on this device: open one, add one, remove one -->
+  <div id="app-homes" class="screen" data-screen hidden>
+    <p class="text" data-t="app.homes_title"></p>
+    <div class="homes"></div>
+    <button type="button" class="add secondary" data-t="app.add_home"></button>
+    <!-- (Remove: asked first) -->
+    <div class="ask" hidden>
+      <div class="box" role="alertdialog" aria-modal="true" aria-labelledby="app-homes-ask" aria-describedby="app-homes-more">
+        <p class="text" id="app-homes-ask"></p>
+        <p class="hint" id="app-homes-more"></p>
+        <div class="buttons">
+          <button type="button" class="no secondary" data-t="common.cancel"></button>
+          <button type="button" class="yes primary" data-t="common.remove"></button>
+        </div>
+      </div>
+    </div>
     <div class="buttons">
       <button type="button" class="done primary" data-t="common.done"></button>
     </div>

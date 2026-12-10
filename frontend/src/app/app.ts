@@ -78,8 +78,9 @@ type OtherHome = Exclude<HomeKind, "ha">;
 export interface HomeSource {
   /** set up on this device already (the app starts straight in) */
   ready(): Promise<boolean>;
-  /** its own sign-in / permission steps; false: the user left them; thrown: they failed */
-  setUp(): Promise<boolean>;
+  /** its own sign-in / permission steps; false: the user left them; thrown:
+   *  they failed. again: set up already - its screens again, to add a home */
+  setUp(again?: boolean): Promise<boolean>;
   /** the home, kept current through change; reopen: the home changed shape
    *  (rooms or devices added, removed or moved) - open it again */
   connect(
@@ -93,6 +94,9 @@ export interface HomeSource {
   /** the one open on this device (a homes() id; undefined: none picked here yet) */
   chosenHome?(): string | undefined;
   chooseHome?(id: string): void;
+  /** one home's setup on this device deleted (its house, photos and settings
+   *  here) - the Homes screen's Remove */
+  forgetHome?(id: string): Promise<void>;
   /** the open home's key for this device's per-home settings (Host.homeKey) */
   homeKey?(): string;
   /** the dashboard's pictures (in the app: no HA serves them) */
@@ -122,6 +126,27 @@ export interface HouseSync {
   useDevice(): void;
 }
 
+/** A home on this device (the Homes screen, the room picker's Other homes).
+ *  id: Google's structure id; Home Assistant: HA_ID (one server for now). */
+export interface SavedHome {
+  kind: HomeKind;
+  id: string;
+  name: string;
+}
+export const HA_ID = "ha";
+const same = (a: { kind: string; id: string }, b: { kind: string; id: string }) => a.kind === b.kind && a.id === b.id;
+/** The list with this home in it (its name brought up to date; a new one last). */
+export function withHome(list: SavedHome[], home: SavedHome): SavedHome[] {
+  return list.some((h) => same(h, home)) ? list.map((h) => (same(h, home) ? home : h)) : [...list, home];
+}
+export function withoutHome(list: SavedHome[], home: { kind: string; id: string }): SavedHome[] {
+  return list.filter((h) => !same(h, home));
+}
+/** The homes a smart home lets Room Tiles open that aren't on this device yet. */
+export function newHomes(kind: HomeKind, shared: { id: string; name: string }[], list: SavedHome[]): SavedHome[] {
+  return shared.filter((s) => !list.some((h) => same(h, { kind, id: s.id }))).map((s) => ({ kind, ...s }));
+}
+
 /** The first screen's choices on this platform: HA, then the ones it brings. */
 export function homesOffered(platform: Pick<AppPlatform, "homes">): HomeKind[] {
   return (Object.keys(HOMES) as HomeKind[]).filter((k) => k === "ha" || platform.homes?.[k]);
@@ -139,6 +164,7 @@ const SCREEN = "room-tiles:app-screen";
  *  new. 0.1.14: photos at the sizes the screen needs (?fit=, size=tile). */
 const NEEDS_ROOM_TILES = "0.1.14";
 const HOME = "room-tiles:app-home"; // (the smart home chosen - another than HA: its source)
+const SAVED = "room-tiles:app-homes"; // (the homes on this device: SavedHome[])
 // the language: the dashboard's setting (room-tiles-panel.ts STORE_LANGUAGE, "" =
 // the home's), else the one picked on the app's first screen, else the device's
 const DASHBOARD_LANGUAGE = "room-tiles:language";
@@ -258,7 +284,35 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   let other: Awaited<ReturnType<HomeSource["connect"]>> | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
-  type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-root";
+  // the homes on this device: each joins the list when it opens, under its own name
+  const savedHomes = (): SavedHome[] => load<SavedHome[]>(SAVED) ?? [];
+  let opened: SavedHome | undefined; // (the home open now)
+  /** A home opening: its changes keep its name on the list up to date
+   *  (HA's location name, Google's home name). id undefined: can't tell which
+   *  home (the plugin's first) - not listed. */
+  const opening = (kind: HomeKind, id: string | undefined) => {
+    opened = id ? { kind, id, name: HOMES[kind].name } : undefined;
+    let seen: string | undefined;
+    return (hass: HomeAssistant) => {
+      const name = hass.config?.location_name || HOMES[kind].name;
+      if (!id || name === seen) return;
+      seen = name;
+      opened = { kind, id, name };
+      keep(SAVED, withHome(savedHomes(), opened));
+    };
+  };
+  /** The room picker's other homes (two taps from the tiles) and the settings' Homes row. */
+  const homesHost = (): Pick<Host, "otherHomes"> => ({
+    otherHomes: () =>
+      withoutHome(savedHomes(), opened ?? { kind: "", id: "" }).map((h) => ({
+        name: h.name,
+        icon: HOMES[h.kind].icon,
+        open: () => void openSaved(h),
+      })),
+  });
+  const homesRow = (): HostMenuRow => ({ icon: "mdi:home-group", label: t("app.homes"), run: () => editHomes() });
+
+  type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-homes" | "app-root";
   let current: ScreenId = "app-status";
   const show = (id: ScreenId) => {
     current = id;
@@ -291,10 +345,16 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     return panel;
   };
 
-  /** Which smart home (the first time, after signing out, leaving the demo). */
-  const chooseHome = () => {
-    unmount();
-    keep(HOME, null);
+  /** Which smart home (the first time, after signing out, leaving the demo).
+   *  adding: another home (the Homes screen's Add a home) - Cancel goes back
+   *  to the one open. */
+  const chooseCancel = choose.querySelector<HTMLButtonElement>(".cancel")!;
+  chooseCancel.onclick = () => backToHome();
+  const chooseHome = (adding = false) => {
+    if (!adding) {
+      unmount();
+      keep(HOME, null);
+    }
     choose.querySelector(".homes")!.replaceChildren(
       ...homesOffered(platform).map((kind) => {
         const b = document.createElement("button");
@@ -305,11 +365,12 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         const name = document.createElement("span");
         name.textContent = HOMES[kind].name; // (a name: the same in every language)
         b.append(icon, name);
-        b.onclick = () => (kind === "ha" ? ask() : void setUpHome(kind));
+        b.onclick = () => (adding ? void addHome(kind) : kind === "ha" ? ask() : void setUpHome(kind));
         return b;
       }),
     );
-    demoButton.hidden = !platform.demo;
+    demoButton.hidden = !platform.demo || adding;
+    chooseCancel.hidden = !adding;
     show("app-choose");
   };
 
@@ -339,7 +400,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       if (!form.hidden) ready();
     });
   };
-  form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome();
+  // (other homes on this device: the choice with Cancel - back to one of them)
+  form.querySelector<HTMLButtonElement>(".back")!.onclick = () => chooseHome(savedHomes().length > 0);
   form.onsubmit = (e) => {
     e.preventDefault();
     const url = cleanAddress(input.value);
@@ -354,6 +416,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
 
   /** The dashboard on the HA signed in to, at whichever address answers. */
   const open = async (auth: Auth): Promise<void> => {
+    unmount(); // (another home's page first - before the host changes under it)
     say(t("panel.connecting"));
     const book: Addresses = load<Addresses>(ADDRESSES) ?? { home: auth.data.hassUrl };
     const ha = () => auth.data.hassUrl; // (the address answering now)
@@ -366,15 +429,18 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         return `${ha()}/room_tiles_frontend`; // (the integration's pictures, as HA serves them)
       },
       openHaPage: (path) => platform.openExternal(new URL(path, ha()).href),
+      ...homesHost(),
       menu: () => [
         ...screenRows(),
+        homesRow(),
         { icon: "mdi:home-switch-outline", label: t("app.addresses"), run: () => editAddresses(book) },
         { icon: "mdi:logout", label: t("app.sign_out", { home: HOMES.ha.name }), run: () => void leave(auth) },
       ],
     });
     const el = mount();
+    const named = opening("ha", HA_ID);
     try {
-      connected = await connectHass(auth, (hass) => (el.hass = hass), socketAtAny(() => addressOrder(book)));
+      connected = await connectHass(auth, (hass) => ((el.hass = hass), named(hass)), socketAtAny(() => addressOrder(book)));
       // HA's own addresses for itself (its settings may name one for away)
       haAddresses(connected.conn).then(
         (got) => ((book.ha = got), keep(ADDRESSES, book)),
@@ -428,7 +494,26 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     await signOut(auth, platform.tokens);
     input.value = load<Addresses>(ADDRESSES)?.home ?? "";
     keep(ADDRESSES, null);
-    chooseHome();
+    keep(SAVED, withoutHome(savedHomes(), { kind: "ha", id: HA_ID }));
+    afterLeaving();
+  };
+
+  /** Signed out of a smart home: every one of its homes off this device. */
+  const signOutOf = (kind: OtherHome): void => {
+    unmount();
+    void platform.homes![kind]!.leave()
+      .catch(() => {})
+      .then(() => {
+        keep(SAVED, savedHomes().filter((h) => h.kind !== kind));
+        afterLeaving();
+      });
+  };
+  /** A home gone from this device: another one opens (none: which smart home). */
+  const afterLeaving = (): void => {
+    opened = undefined;
+    const next = savedHomes()[0];
+    if (next) void openSaved(next);
+    else chooseHome();
   };
 
   /** Another smart home: its own setup steps, then the dashboard on it.
@@ -462,7 +547,13 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const chosen = source.chosenHome?.();
     if (!list?.length || list.some((h) => h.id === chosen)) return true; // (can't tell: the plugin's first)
     if (list.length === 1) return (source.chooseHome?.(list[0].id), true);
-    return new Promise<boolean>((done) => {
+    const id = await whichOf(list);
+    if (id) source.chooseHome?.(id);
+    return !!id;
+  };
+  /** The user picks one of these homes (undefined: they went back). */
+  const whichOf = (list: { id: string; name: string }[]): Promise<string | undefined> =>
+    new Promise((done) => {
       which.querySelector(".homes")!.replaceChildren(
         ...list.map((h) => {
           const b = document.createElement("button");
@@ -473,17 +564,17 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
           const name = document.createElement("span");
           name.textContent = h.name;
           b.append(icon, name);
-          b.onclick = () => (source.chooseHome?.(h.id), (whichBack = undefined), done(true));
+          b.onclick = () => ((whichBack = undefined), done(h.id));
           return b;
         }),
       );
-      whichBack = () => ((whichBack = undefined), done(false));
+      whichBack = () => ((whichBack = undefined), done(undefined));
       show("app-which");
     });
-  };
   const which = document.getElementById("app-which")!;
 
   const openHome = async (kind: OtherHome): Promise<void> => {
+    unmount(); // (another home's page first - before the host changes under it)
     const source = platform.homes![kind]!;
     const home = HOMES[kind].name;
     say(t("app.connecting", { home }));
@@ -499,27 +590,30 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       features: source.features,
       homeName: home,
       homeKey: source.homeKey?.() ?? kind,
+      ...homesHost(),
       menu: () => [
         ...screenRows(),
+        homesRow(),
         ...(other?.sync ? [{ icon: "mdi:cloud-sync-outline", label: t("app.sync"), run: () => editSync(other!.sync!) }] : []),
         {
           icon: "mdi:logout",
           label: t("app.sign_out", { home }),
-          run: () => void (unmount(), source.leave().catch(() => {}).then(chooseHome)),
+          run: () => signOutOf(kind),
         },
       ],
     });
     const el = mount();
+    const named = opening(kind, source.chosenHome?.());
     try {
       other = await source.connect(
-        (hass) => (el.hass = hass),
+        (hass) => ((el.hass = hass), named(hass)),
         () => void (unmount(), openHome(kind)),
       );
     } catch {
       return say(
         t("app.not_connected", { home }),
         () => void openHome(kind),
-        () => void (unmount(), source.leave().catch(() => {}).then(chooseHome)),
+        () => signOutOf(kind),
       );
     }
     // the house is where the home keeps it (before the dashboard opens it)
@@ -631,6 +725,120 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     show("app-addresses");
   };
 
+  /** A home on this device opened (the Homes screen, the room picker). */
+  const openSaved = async (h: SavedHome): Promise<void> => {
+    unmount();
+    if (h.kind === "ha") {
+      keep(HOME, null); // (none: Home Assistant)
+      say(t("app.connecting", { home: HOMES.ha.name }));
+      const auth = await savedAuth(platform.tokens);
+      return auth ? open(auth) : ask(t("app.signed_out"));
+    }
+    const source = platform.homes?.[h.kind];
+    if (!source) return chooseHome(); // (this device can't open it)
+    source.chooseHome?.(h.id);
+    keep(HOME, h.kind);
+    say(t("app.connecting", { home: HOMES[h.kind].name }));
+    if (!(await source.ready().catch(() => false))) return signInAgain(h.kind);
+    await openHome(h.kind);
+  };
+
+  /** Add a home: Home Assistant (one for now - the one signed in to opens),
+   *  or one more of a smart home's homes - its own screens again, then the
+   *  home that came with them opens. */
+  const addHome = async (kind: HomeKind): Promise<void> => {
+    if (kind === "ha") {
+      const has = savedHomes().find((h) => h.kind === "ha");
+      return has ? openSaved(has) : ask();
+    }
+    const source = platform.homes![kind]!;
+    if (!(await source.ready().catch(() => false))) return setUpHome(kind, () => chooseHome(true)); // (its first)
+    let done: boolean;
+    try {
+      done = await source.setUp(true);
+    } catch {
+      return say(t("app.not_connected", { home: HOMES[kind].name }), () => void addHome(kind), () => chooseHome(true));
+    }
+    if (!done) return chooseHome(true);
+    const fresh = newHomes(kind, (await source.homes?.().catch(() => null)) ?? [], savedHomes());
+    if (!fresh.length) return editHomes(); // (one on this device already: the list, to open it)
+    const id = fresh.length === 1 ? fresh[0].id : await whichOf(fresh);
+    if (!id) return editHomes();
+    await openSaved({ kind, id, name: "" });
+  };
+
+  /** The homes on this device: open one, add one, remove one. */
+  const homesScreen = document.getElementById("app-homes")!;
+  const homesAsk = homesScreen.querySelector<HTMLElement>(".ask")!;
+  homesScreen.querySelector<HTMLButtonElement>(".add")!.onclick = () => chooseHome(true);
+  homesScreen.querySelector<HTMLButtonElement>(".done")!.onclick = () => backToHome();
+  homesAsk.querySelector<HTMLButtonElement>(".no")!.onclick = () => void (homesAsk.hidden = true);
+  const editHomes = () => {
+    homesAsk.hidden = true;
+    homesScreen.querySelector(".homes")!.replaceChildren(
+      ...savedHomes().map((h) => {
+        const row = document.createElement("div");
+        row.className = "home-row";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "home";
+        const isOpen = !!panel && !!opened && withoutHome([opened], h).length === 0;
+        b.setAttribute("aria-pressed", String(isOpen));
+        const icon = document.createElement("ha-icon");
+        icon.setAttribute("icon", HOMES[h.kind].icon);
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = h.name;
+        const check = document.createElement("ha-icon");
+        check.className = "check";
+        check.setAttribute("icon", "mdi:check");
+        b.append(icon, name, check);
+        b.onclick = () => (isOpen ? show("app-root") : void openSaved(h));
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove";
+        remove.setAttribute("aria-label", t("app.remove_home", { home: h.name }));
+        remove.title = t("app.remove_home", { home: h.name });
+        const bin = document.createElement("ha-icon");
+        bin.setAttribute("icon", "mdi:trash-can-outline");
+        remove.append(bin);
+        remove.onclick = () => askRemove(h);
+        row.append(b, remove);
+        return row;
+      }),
+    );
+    show("app-homes");
+  };
+  const askRemove = (h: SavedHome) => {
+    homesAsk.querySelector(".text")!.textContent = t("app.remove_home_ask", { home: h.name });
+    homesAsk.querySelector(".hint")!.textContent = t(h.kind === "ha" ? "app.remove_home_ha" : "app.remove_home_device");
+    homesAsk.querySelector<HTMLButtonElement>(".yes")!.onclick = () => ((homesAsk.hidden = true), void removeHome(h));
+    homesAsk.hidden = false;
+    homesAsk.querySelector<HTMLButtonElement>(".no")!.focus();
+  };
+  /** One home off this device: Home Assistant signed out; another smart
+   *  home's house, photos and settings here deleted (the last of its homes:
+   *  its setup too - the access stays with that smart home's account). */
+  const removeHome = async (h: SavedHome): Promise<void> => {
+    const wasOpen = !!opened && withoutHome([opened], h).length === 0;
+    if (wasOpen) unmount();
+    keep(SAVED, withoutHome(savedHomes(), h));
+    if (h.kind === "ha") {
+      const auth = await savedAuth(platform.tokens).catch(() => null);
+      if (auth) await signOut(auth, platform.tokens).catch(() => {});
+      keep(ADDRESSES, null);
+    } else {
+      const source = platform.homes?.[h.kind];
+      await source?.forgetHome?.(h.id).catch(() => {});
+      if (!savedHomes().some((x) => x.kind === h.kind)) await source?.leave().catch(() => {});
+    }
+    if (wasOpen) return afterLeaving();
+    editHomes();
+  };
+
+  /** Back to the home open (none open now: the one opened last). */
+  const backToHome = () => (panel ? show("app-root") : void openLast());
+
   /** The made-up home (nothing in it is saved). */
   const openDemo = async (): Promise<void> => {
     say(t("panel.connecting"));
@@ -672,15 +880,21 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     }
     if (current === "app-connect") return chooseHome();
     if (current === "app-which") return whichBack?.();
+    if (current === "app-homes") return homesAsk.hidden ? backToHome() : void (homesAsk.hidden = true);
+    if (current === "app-choose" && !chooseCancel.hidden) return backToHome();
     if (current === "app-status" && !giveUp.hidden) return giveUp.click();
     platform.leave?.();
   });
 
-  const chosen = load<HomeKind>(HOME);
-  say(t("app.connecting", { home: (HOMES[chosen as HomeKind] ?? HOMES.ha).name }));
-  const source = chosen && chosen !== "ha" ? platform.homes?.[chosen] : undefined;
-  if (source) return (await source.ready().catch(() => false)) ? openHome(chosen as OtherHome) : signInAgain(chosen as OtherHome);
-  const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
-  if (auth) await open(auth);
-  else chooseHome();
+  /** The home open last on this device (the app's start). */
+  const openLast = async (): Promise<void> => {
+    const chosen = load<HomeKind>(HOME);
+    say(t("app.connecting", { home: (HOMES[chosen as HomeKind] ?? HOMES.ha).name }));
+    const source = chosen && chosen !== "ha" ? platform.homes?.[chosen] : undefined;
+    if (source) return (await source.ready().catch(() => false)) ? openHome(chosen as OtherHome) : signInAgain(chosen as OtherHome);
+    const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
+    if (auth) await open(auth);
+    else chooseHome();
+  };
+  await openLast();
 }

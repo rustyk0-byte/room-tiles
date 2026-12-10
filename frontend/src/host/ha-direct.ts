@@ -356,7 +356,7 @@ export async function connectHass(
         time_format: profile?.value?.time_format ?? "language",
         time_zone: profile?.value?.time_zone ?? "local",
       },
-      config: { time_zone: config?.time_zone },
+      config: { time_zone: config?.time_zone, location_name: config?.location_name },
       callService: (domain, service, data, target, _notifyOnError, returnResponse) =>
         callService(conn, domain, service, data, target as never, returnResponse),
       connection: {

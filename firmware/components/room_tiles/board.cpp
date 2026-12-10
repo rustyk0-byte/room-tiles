@@ -1201,6 +1201,9 @@ void Board::paint_(TileView &tv) {
   }
   // (a Map tile has no entity: never "unavailable")
   const bool unavailable = !tv.entity.empty() && (state.empty() || state == "unavailable");
+  // no state and HA has answered: it has no such entity (removed, renamed,
+  // moved to another home) - "Not found", never a stopwatch for good
+  const bool missing = unavailable && state.empty() && !this->waiting_(tv);
   const bool busy = this->busy_(tv);
   // (the roller itself is hidden then - ha_row_ - and the full status shows)
   for (lv_obj_t *o : {tv.track, tv.icon})
@@ -1215,7 +1218,13 @@ void Board::paint_(TileView &tv) {
                                 0);
   // no state yet, or HA still to answer for some of it (just drawn, a
   // pop-up, a far area past the preload), or a change on its way: the stopwatch
-  BusyIcons::show(tv.busy, (!tv.entity.empty() && state.empty()) || this->waiting_(tv) || tv.waiting_until != 0);
+  BusyIcons::show(tv.busy, (!tv.entity.empty() && state.empty() && !missing) || this->waiting_(tv) || tv.waiting_until != 0);
+  // MIRRORED: frontend/src/room-tiles-panel.ts _goneWord - a change here must be made there too.
+  const bool controls = tv.track != nullptr || tv.roller != nullptr || tv.swatch != nullptr || tv.play != nullptr ||
+                        tv.temp != nullptr || tv.kind == "appliance";
+  this->paint_gone_(tv, !controls || !unavailable || (state.empty() && !missing) ? nullptr
+                        : missing                                                  ? "panel.not_found"
+                                                                                   : "panel.unavailable");
   bool on = !unavailable && is_on_(tv);
   if (tv.kind == "scene")
     on = tv.flash_until != 0;  // a scene is only "on" for its tap's flash
@@ -1279,6 +1288,36 @@ void Board::paint_(TileView &tv) {
       lv_obj_set_style_border_color(tv.box, lv_color_hex(on ? c : this->color_("tileBorder", 0x4A4A4A)), 0);
     }
   }
+}
+
+/// Why a tile's controls can't be used, over it (nullptr: nothing - hidden).
+void Board::paint_gone_(TileView &tv, const char *word) {
+  if (word == nullptr) {
+    if (tv.gone != nullptr)
+      lv_obj_add_flag(tv.gone, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  if (tv.gone == nullptr) {
+    const float k = tv.big ? 1.0f : 0.68f;  // (as build_tile_)
+    auto px = [k](int v) { return (int) (v * k + 0.5f); };
+    tv.gone = lv_label_create(tv.box);
+    lv_obj_set_style_max_width(tv.gone, lv_pct(90), 0);  // (of the tile)
+    lv_label_set_long_mode(tv.gone, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(tv.gone, this->fonts_.name_s, 0);
+    lv_obj_set_style_text_color(tv.gone, lv_color_hex(this->color_("text", 0xFFFFFF)), 0);
+    lv_obj_set_style_bg_color(tv.gone, lv_color_hex(this->color_("dialog", 0x2A2A2A)), 0);
+    lv_obj_set_style_bg_opa(tv.gone, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(tv.gone, 1, 0);
+    lv_obj_set_style_border_color(tv.gone, lv_color_hex(this->color_("tileBorder", 0x4A4A4A)), 0);
+    lv_obj_set_style_radius(tv.gone, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_hor(tv.gone, px(12), 0);
+    lv_obj_set_style_pad_ver(tv.gone, px(5), 0);
+    lv_obj_remove_flag(tv.gone, LV_OBJ_FLAG_CLICKABLE);  // (a tap goes to the tile, as on the dashboard)
+    lv_obj_align(tv.gone, LV_ALIGN_CENTER, 0, 0);
+  }
+  lv_label_set_text(tv.gone, this->rt_->t(word).c_str());
+  lv_obj_remove_flag(tv.gone, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(tv.gone);
 }
 
 void Board::toggle_(TileView &tv) {

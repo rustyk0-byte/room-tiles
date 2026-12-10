@@ -275,7 +275,7 @@ export interface HomeAssistant {
     /** "local" (the browser's) | "server" (HA's) */
     time_zone?: string;
   };
-  config?: { time_zone?: string };
+  config?: { time_zone?: string; location_name?: string };
   user?: { is_admin?: boolean };
   /** HA's own wording for a state ("On", "Ein", "Unavailable"...) */
   formatEntityState?: (stateObj: HassEntity, state?: string) => string;

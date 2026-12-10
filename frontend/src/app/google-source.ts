@@ -123,14 +123,15 @@ function saveTarget(structure: string, target: SyncTarget): void {
 
 /** `store`: where a home's house is kept (by the home's id); `drive`: the
  *  platform's Google Drive sign-in, where it has one (the house can be kept
- *  in the user's Drive - data/drive.ts); `forget`: every Google home's house
- *  kept on this device deleted (files and photos) - true: there was one. */
+ *  in the user's Drive - data/drive.ts); `forget`: the Google homes' houses
+ *  kept on this device deleted (files and photos) - every one, or the one
+ *  with this id - true: there was one. */
 export function googleSource(
   plugin: GooglePlugin,
   staticBase: string,
   store: (home: string) => HouseStore,
   drive?: DriveToken,
-  forget?: () => Promise<boolean>,
+  forget?: (home?: string) => Promise<boolean>,
 ): HomeSource {
   return {
     staticBase,
@@ -151,7 +152,20 @@ export function googleSource(
       }
       return !!s?.granted;
     },
-    setUp: () => plugin.setUp().then((s) => s.granted), // (an error: thrown - the app says it)
+    // (an error: thrown - the app says it; again: Google's screen to share one more home)
+    setUp: (again) => plugin.setUp(again ? { again } : undefined).then((s) => s.granted),
+    async forgetHome(id) {
+      // (its copy in the user's own Google Drive stays theirs)
+      await forget?.(id).catch(() => false);
+      try {
+        localStorage.removeItem(targetKey(id));
+        const mine = `@google:${id}`; // (its per-home settings: host.ts homeKey - the room open, maps, PINs...)
+        for (const key of Object.keys(localStorage)) if (key.endsWith(mine)) localStorage.removeItem(key);
+      } catch {
+        /* private mode: nothing kept */
+      }
+      if (chosenHome() === id) chooseHome(null);
+    },
     homes: () => plugin.homes().then((r) => r.homes),
     homeKey: () => `google:${chosenHome() ?? ""}`,
     chosenHome,

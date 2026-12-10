@@ -2827,6 +2827,28 @@ export class RoomTilesPanel extends LitElement {
     </div>`;
   }
 
+  /** No room to show: none chosen - Choose rooms; a home with no rooms at
+   *  all (a new Google home): nothing to choose, its rooms are made in the
+   *  smart home's own app. The app's links always lead away. */
+  private _renderNoRooms(): TemplateResult {
+    const none = !Object.keys(this.hass?.areas ?? {}).length;
+    return this._screen(
+      t(none ? "screen.no_rooms_yet" : "screen.no_areas"),
+      none ? t("screen.no_rooms_yet_sub", { home: homeName() }) : undefined,
+      html`<div class="screen-links">
+        ${none ? nothing : html`<button class="screen-btn primary" @click=${() => (this._dialog = "areas")}>${t("screen.choose_areas")}</button>`}
+        ${this._hostLinks()}
+      </div>`,
+    );
+  }
+
+  /** The page's own links (an app: Homes, Sync, Sign out) as buttons - a
+   *  screen with no tiles and no top bar still has a way to another home. */
+  private _hostLinks(): TemplateResult[] {
+    const links = (host().menu?.() ?? []).filter((r) => "run" in r) as { icon: string; label: string; run(): void }[];
+    return links.map((r) => html`<button class="screen-btn secondary" @click=${() => r.run()}><ha-icon icon=${r.icon}></ha-icon>${r.label}</button>`);
+  }
+
   protected render(): TemplateResult {
     if (!languageReady()) return html``; // (its first language loading: a blink, never English)
     if (this._error === UPDATED)
@@ -2835,15 +2857,12 @@ export class RoomTilesPanel extends LitElement {
     if (this._error) return this._screen(t("screen.not_running"), t("screen.not_running_sub"));
     if (!this._doc) return this._screen(t("screen.loading"), undefined, undefined, true);
     const area = this._current;
-    if (!area)
-      return html`${this._screen(
-          t("screen.no_areas"),
-          undefined,
-          html`<button class="screen-btn primary" @click=${() => (this._dialog = "areas")}>${t("screen.choose_areas")}</button>`,
-        )}
+    if (!area) {
+      return html`${this._renderNoRooms()}
         ${this._dialog === "areas"
           ? html`<rt-area-settings .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-area-settings>`
           : nothing}`;
+    }
     const grid = area.tiles[this._layout];
     const slotCols = LAYOUT_COLUMNS[this._layout];
     const slotRows = Math.ceil(grid.length / slotCols);
@@ -3282,8 +3301,28 @@ export class RoomTilesPanel extends LitElement {
             ${a.short_name}
           </button>`,
         )}
+        ${this._renderOtherHomes()}
       </div>
     `;
+  }
+
+  /** The app's other homes on this device (Host.otherHomes): one tap opens one. */
+  private _renderOtherHomes(): TemplateResult | typeof nothing {
+    const others = host().otherHomes?.() ?? [];
+    if (!others.length) return nothing;
+    return html`<div class="pick-head">${t("panel.other_homes")}</div>
+      ${others.map(
+        (h) => html`<button
+          class="pick home"
+          title=${h.name}
+          @click=${() => {
+            this._picker = false;
+            h.open();
+          }}
+        >
+          <ha-icon icon=${h.icon}></ha-icon><span>${h.name}</span>
+        </button>`,
+      )}`;
   }
 
   private _art(name: string): string {
@@ -3312,6 +3351,7 @@ export class RoomTilesPanel extends LitElement {
       return html`<div class="tile kind-appliance ${unavailable ? "unavailable" : ""}" title=${full} @click=${() => this._moreInfo(tile.entity)}>
         <div class="name">${name}</div>
         <div class="appliance-body">${renderAppliance(parseUnits(localTile(stateObj?.attributes)), this.theme, (i, e) => this._applianceTap(tile.entity!, i, e))}</div>
+        ${unavailable ? this._goneWord(stateObj) : nothing}
       </div>`;
     }
     if (tile.kind === "vacuum") {
@@ -3414,6 +3454,7 @@ export class RoomTilesPanel extends LitElement {
         ${thermo ? this._renderThermo(tile, stateObj) : nothing}
         ${tile.kind === "water" && spec ? this._renderHeater(tile, stateObj, name, readOnly) : nothing}
         ${run ? this._renderRun(tile, stateObj, name, unavailable) : nothing}
+        ${unavailable && (spec || track || thermo || run) ? this._goneWord(stateObj) : nothing}
         ${!spec && !track && !thermo && !run
           ? tile.kind === "vacuum"
             ? html`<div class="state-center vac-${vacuumStatus(stateObj).cls}">${vacuumStatus(stateObj).text}</div>
@@ -3562,6 +3603,15 @@ export class RoomTilesPanel extends LitElement {
     return Number.isFinite(target) && target > 0 ? Math.min(24, Math.max(0, 104 - Math.round(target))) : 6;
   }
 
+  // MIRRORED: firmware/components/room_tiles/board.cpp refresh_tile_ (gone word) - a change here must be made there too.
+  /** Over a dimmed tile with controls that can't be used: why - "Not found"
+   *  (gone from the home: removed, renamed, moved to another home) or
+   *  "Unavailable" (there, not answering). A tile showing a state as text
+   *  says it there instead (_stateText). */
+  private _goneWord(stateObj?: HassEntity): TemplateResult {
+    return html`<div class="gone">${t(stateObj ? "panel.unavailable" : "panel.not_found")}</div>`;
+  }
+
   private _stateText(tile: Tile, stateObj?: HassEntity): string {
     if (tile.kind === "map") return "";
     if (!stateObj) return t("panel.not_found");
@@ -3637,6 +3687,22 @@ export class RoomTilesPanel extends LitElement {
       background: var(--rt-accent);
       color: var(--rt-on-accent);
       cursor: pointer;
+    }
+    .screen-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .screen-btn.secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      background: none;
+      color: var(--rt-text);
+      border-color: var(--rt-tile-border);
+      --mdc-icon-size: 20px;
     }
     /* loading: the icon breathes (not with reduced motion) */
     .screen.busy .brand {
@@ -3921,12 +3987,17 @@ export class RoomTilesPanel extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .pick.map {
+    .pick.map,
+    .pick.home {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       --mdc-icon-size: 20px;
+    }
+    .pick.home span {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .pick.selected {
       background: var(--rt-accent);
@@ -4719,8 +4790,27 @@ export class RoomTilesPanel extends LitElement {
       border-color: transparent;
       cursor: default;
     }
-    .tile.unavailable {
+    /* (dimmed - but not the word that says why) */
+    .tile.unavailable > :not(.gone) {
       opacity: 0.45;
+    }
+    .gone {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      max-width: calc(100% - 16px);
+      box-sizing: border-box;
+      padding: calc(5 * var(--u)) calc(12 * var(--u));
+      border-radius: 999px;
+      background: var(--rt-dialog);
+      border: 1px solid var(--rt-tile-border);
+      color: var(--rt-text);
+      font-size: calc(17 * var(--u));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
     }
     .tile.disabled {
       cursor: default;

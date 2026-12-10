@@ -212,6 +212,7 @@ class Board {
     int slot{0};               // its place on the board
     lv_obj_t *edit{nullptr};   // edit mode: the overlay that takes the taps
     lv_obj_t *busy{nullptr};   // the small stopwatch: no state yet / a change on its way
+    lv_obj_t *gone{nullptr};   // "Not found" / "Unavailable" over a tile with controls (made when first needed)
     uint32_t waiting_until{0}; // an edit sent for this slot: until the new board
     lv_obj_t *prefix{nullptr};
     int held_row{-1};  // the user's roller pick, held like `held`
@@ -231,6 +232,7 @@ class Board {
   void tick_(TileView &tv, uint32_t now);
   std::deque<TileView> popups_;  // (a deque: they never move - event user data)
   void paint_(TileView &tv);
+  void paint_gone_(TileView &tv, const char *word);
   bool is_on_(const TileView &tv) const;
   bool icon_on_(const TileView &tv, bool on) const;  // (the icon's on / off picture: the markers' rule)
   void toggle_(TileView &tv);
