@@ -134,13 +134,20 @@ def test_panel_string_packs_are_up_to_date():
 
     root = Path(wording.__file__).parents[2]
     packs = root / "custom_components" / "room_tiles" / "panel_packs"
+    import sys
+
+    sys.path.insert(0, str(root / "assets"))
+    import build_panel
+
+    wanted = build_panel.panel_keys()
     for code in ("en", "de", "fr", "es", "it", "nl", "pt"):
         want: dict = {}
         for folder in (root / "frontend" / "i18n", DIR):
-            want.update(json.loads((folder / "en.json").read_text(encoding="utf-8"))["strings"])
+            part = json.loads((folder / "en.json").read_text(encoding="utf-8"))["strings"]
             if code != "en":
-                want.update(json.loads((folder / f"{code}.json").read_text(encoding="utf-8"))["strings"])
-        want = {k: v for k, v in want.items() if not k.startswith(("app.", "backup."))}  # (build_panel.NOT_ON_PANELS)
+                part.update(json.loads((folder / f"{code}.json").read_text(encoding="utf-8"))["strings"])
+            # (the dashboard's: only what the panels ask for - build_panel.on_panels)
+            want.update(part if folder == DIR else {k: v for k, v in part.items() if build_panel.on_panels(k, wanted)})
         data = gzip.decompress((packs / f"strings-{code}.rtp.gz").read_bytes())
         count = struct.unpack_from("<H", data, 6)[0]
         assert count == 1
@@ -149,6 +156,8 @@ def test_panel_string_packs_are_up_to_date():
         missing = sorted(set(want) - set(have))
         changed = sorted(k for k in want if k in have and have[k] != want[k])
         assert not missing and not changed, f"strings-{code}: rebuild the packs (python3 assets/build_panel.py) - {missing[:5]} {changed[:5]}"
+        extra = sorted(set(have) - set(want) - {k for k in have if k.startswith("theme.")})
+        assert not extra, f"strings-{code}: strings no panel asks for - rebuild the packs: {extra[:5]}"
 
 
 def test_names_room_tiles_makes_follow_has_language():
@@ -177,3 +186,16 @@ def test_names_room_tiles_makes_follow_has_language():
         assert default_layers()[0].name == "Main" and generate_maps([], [])[0].name == "Home"
     finally:
         wording.set_language("en")
+
+
+def test_panel_string_packs_stay_small():
+    """A round panel (ESP32-S3) reads its string pack while starting; a pack
+    with every dashboard string (~1,500 texts, 78 KB) took longer than its
+    watchdog allows - it restarted forever. Only what panels ask for goes in
+    (build_panel.panel_keys); this keeps it well under that."""
+    import gzip
+
+    root = Path(wording.__file__).parents[2]
+    for f in sorted((root / "custom_components" / "room_tiles" / "panel_packs").glob("strings-*.rtp.gz")):
+        size = len(gzip.decompress(f.read_bytes()))
+        assert size < 40_000, f"{f.name}: {size} bytes - a string pack this big may stop a round panel from starting"

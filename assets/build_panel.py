@@ -22,6 +22,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -68,24 +69,49 @@ def build_theme(theme: str, round_panel: bool = False, images: list | None = Non
 
 # the app's own screens (frontend/src/app/: address, sign-in, tablet mode) -
 # never on a panel
-NOT_ON_PANELS = ("app.", "backup.")  # (dashboard-only screens: no panel shows them)
+# the panel firmware's source: a pack carries only the strings it asks for
+FIRMWARE_SRC = ROOT / "firmware" / "components" / "room_tiles"
+_KEY = re.compile(r'"([a-z][a-z0-9_]*\.[a-z0-9_.]*[a-z0-9_])"')
+
+
+_PLURAL = {"zero", "one", "two", "few", "many", "other"}
+
+
+def on_panels(key: str, wanted: set[str]) -> bool:
+    """A table key the panels ask for - or one of its plural forms (the
+    firmware adds ".one" / ".other" to a count's key)."""
+    base, _, last = key.rpartition(".")
+    return key in wanted or (last in _PLURAL and base in wanted)
+
+
+def panel_keys() -> set[str]:
+    """Every string key the panel firmware asks for: a quoted "section.key"
+    in its source (its lookups built at run time pick from such lists - but
+    "theme." + id, kept apart). A pack with every dashboard string took a
+    round panel (ESP32-S3) longer to read than its watchdog allows."""
+    keys: set[str] = set()
+    for f in sorted(FIRMWARE_SRC.glob("*.[ch]*")):
+        keys |= set(_KEY.findall(f.read_text(encoding="utf-8", errors="replace")))
+    return keys
 
 
 def build_strings(lang: str) -> bytes:
     """The language's table over English (a missing key = the English text):
-    the dashboard's strings and the integration's wording (the status words
-    the panel puts in its own language - tile_words)."""
+    the dashboard's strings the panel firmware asks for (panel_keys), every
+    one of the integration's wording (the status words the panel puts in its
+    own language - tile_words) and the themes' names."""
     def read(folder: Path, code: str) -> dict:
         # (the tables keep their texts under "strings", next to "_about")
         f = folder / f"{code}.json"
         return json.loads(f.read_text(encoding="utf-8"))["strings"] if f.exists() else {}
 
+    wanted = panel_keys()
     table: dict = {}
     for folder in (I18N, WORDING):
-        table.update(read(folder, "en"))
+        part = read(folder, "en")
         if lang != "en":
-            table.update(read(folder, lang))
-    table = {k: v for k, v in table.items() if not k.startswith(NOT_ON_PANELS)}
+            part.update(read(folder, lang))
+        table.update(part if folder == WORDING else {k: v for k, v in part.items() if on_panels(k, wanted)})
     for theme in THEMES:  # (each theme's name: its theme.json - the panels say "theme.<id>")
         table[f"theme.{theme}"] = theme_format.name(theme, lang)
     data = json.dumps(table, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()

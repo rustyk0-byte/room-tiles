@@ -1773,6 +1773,8 @@ void RoomTiles::finish_payload_() {
       JsonObject floors = root["floors"].as<JsonObject>();
       for (JsonPair kv : floors)
         m.floors[kv.key().c_str()] = kv.value() | "";
+      for (JsonPair kv : root["picker_areas"].as<JsonObject>())
+        m.picker_areas[kv.key().c_str()] = kv.value() | "";
       auto pts = [](JsonArray a) {
         std::vector<Pt> out;
         for (JsonArray p : a)

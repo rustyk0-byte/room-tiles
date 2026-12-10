@@ -103,7 +103,10 @@ room_tiles:
     - lambda: |-
         lv_label_set_text(id(boot_status), id(rt).status().c_str());
         lv_label_set_text(id(boot_version), id(rt).version_text().c_str());
-        {
+        if (id(rt).round()) {
+          // (the round panel: above the logo - no room beside the name in its circle)
+          lv_obj_align(id(boot_version), LV_ALIGN_CENTER, 0, -172);
+        } else {
           // on the name's baseline: the boxes' bottoms lined up, then lifted
           // by how much deeper the title's descent is than the small font's
           const lv_font_t *big = lv_obj_get_style_text_font(id(boot_title), LV_PART_MAIN);
@@ -379,7 +382,7 @@ lvgl:
             text_font: rt_font_title
             text_color: 0xFFFFFF
         # the firmware's release ("v0.1.4"), small, at the name's bottom right
-        # (none on a build that isn't a release, nor on the round panel)
+        # - the round panel's above the logo (none on a build that isn't a release)
         - label:
             id: boot_version
             text: " "

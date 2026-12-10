@@ -31,16 +31,37 @@ void ActionSender::call(const std::string &service, const std::string &entity, c
               (data_json.empty() ? std::string("{}") : data_json) + "}");
 }
 
+void ActionSender::call_answered(const std::string &service, const std::string &entity, const std::string &data_json,
+                                 int tag) {
+  this->send_("{\"service\":" + quoted(service) + ",\"entity\":" + quoted(entity) + ",\"data\":" +
+                  (data_json.empty() ? std::string("{}") : data_json) + "}",
+              tag);
+}
+
+bool ActionSender::take_reply(int &tag, int &status) {
+  std::lock_guard<std::mutex> g(this->lock_);
+  if (this->replies_.empty())
+    return false;
+  tag = this->replies_.front().first;
+  status = this->replies_.front().second;
+  this->replies_.erase(this->replies_.begin());
+  return true;
+}
+
 void ActionSender::settings(const std::string &settings_json) { this->send_("{\"settings\":" + settings_json + "}"); }
 
-void ActionSender::send_(std::string body) {
+void ActionSender::send_(std::string body, int tag) {
   if (this->queue_ == nullptr) {
-    this->queue_ = xQueueCreate(16, sizeof(std::string *));
+    this->queue_ = xQueueCreate(16, sizeof(Item *));
     xTaskCreate(&ActionSender::worker_, "rt_act", 6144, this, 6, nullptr);
   }
-  auto *item = new std::string(std::move(body));
+  auto *item = new Item{std::move(body), tag};
   if (xQueueSend(this->queue_, &item, 0) != pdTRUE) {
     ESP_LOGW(TAG, "Too many taps waiting - dropped one");
+    if (tag != 0) {
+      std::lock_guard<std::mutex> g(this->lock_);
+      this->replies_.emplace_back(tag, 0);  // (not sent: said so)
+    }
     delete item;
   }
 }
@@ -75,7 +96,7 @@ esp_err_t ActionSender::post_(const std::string &base, const std::string &body, 
 
 void ActionSender::worker_(void *arg) {
   auto *self = static_cast<ActionSender *>(arg);
-  std::string *item = nullptr;
+  Item *item = nullptr;
   for (;;) {
     if (xQueueReceive(self->queue_, &item, portMAX_DELAY) != pdTRUE)
       continue;
@@ -86,7 +107,9 @@ void ActionSender::worker_(void *arg) {
     }
     const uint32_t start = xTaskGetTickCount();
     int status = 0;
-    esp_err_t err = base.empty() ? ESP_ERR_INVALID_STATE : self->post_(base, *item, status);
+    // (a lock's code: never in the log)
+    const char *shown = item->tag != 0 ? "(a call with a code - not shown)" : item->body.c_str();
+    esp_err_t err = base.empty() ? ESP_ERR_INVALID_STATE : self->post_(base, item->body, status);
     // once more only when it can't have reached Room Tiles (no connection,
     // the request not written - a tap is never done twice) and it failed
     // at once (refused, reset): a timeout means the network is gone, and a
@@ -94,19 +117,23 @@ void ActionSender::worker_(void *arg) {
     // has stopped showing it (board.cpp hold_ms: 3 s for a light)
     const uint32_t first_ms = (xTaskGetTickCount() - start) * portTICK_PERIOD_MS;
     if ((err == ESP_ERR_HTTP_CONNECT || err == ESP_ERR_HTTP_WRITE_DATA) && first_ms < 1000) {
-      ESP_LOGW(TAG, "Couldn't send (%s) - trying once more: %s", esp_err_to_name(err), item->c_str());
+      ESP_LOGW(TAG, "Couldn't send (%s) - trying once more: %s", esp_err_to_name(err), shown);
       vTaskDelay(pdMS_TO_TICKS(250));
-      err = self->post_(base, *item, status);
+      err = self->post_(base, item->body, status);
     }
     const uint32_t ms = (xTaskGetTickCount() - start) * portTICK_PERIOD_MS;
     if (err == ESP_ERR_INVALID_STATE) {
-      ESP_LOGW(TAG, "Not sent (not connected to Room Tiles yet): %s", item->c_str());
+      ESP_LOGW(TAG, "Not sent (not connected to Room Tiles yet): %s", shown);
     } else if (err != ESP_OK) {
-      ESP_LOGW(TAG, "Couldn't send (%s): %s", esp_err_to_name(err), item->c_str());
+      ESP_LOGW(TAG, "Couldn't send (%s): %s", esp_err_to_name(err), shown);
     } else if (status != 200) {
-      ESP_LOGW(TAG, "Room Tiles refused (%d): %s", status, item->c_str());
+      ESP_LOGW(TAG, "Room Tiles refused (%d): %s", status, shown);
     } else {
-      ESP_LOGD(TAG, "Sent in %u ms: %s", (unsigned) ms, item->c_str());
+      ESP_LOGD(TAG, "Sent in %u ms: %s", (unsigned) ms, shown);
+    }
+    if (item->tag != 0) {
+      std::lock_guard<std::mutex> g(self->lock_);
+      self->replies_.emplace_back(item->tag, err == ESP_OK ? status : 0);
     }
     delete item;
   }

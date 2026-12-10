@@ -273,6 +273,16 @@ export function waterOn(stateObj?: HassEntity): boolean {
   return String(a.tile ?? "").split("|")[5] === "on";
 }
 
+// MIRRORED: firmware/components/room_tiles/board.cpp wants_code_ - a change here must be made there too.
+/** Whether a lock asks for its code before this lock service: HA's
+ *  code_format means a code to lock and to unlock (HA turns either away
+ *  without it); a smart home whose PIN is only for unlocking says so
+ *  (`pin_unlock_only`). */
+export function wantsCode(stateObj: HassEntity | undefined, service: string): boolean {
+  if (!stateObj?.attributes.code_format) return false;
+  return service === "unlock" || (service === "lock" && !stateObj.attributes.pin_unlock_only);
+}
+
 // MIRRORED: firmware/components/room_tiles/board.cpp (switch call) - a change here must be made there too.
 /** What the tile's switch sends for a new on/off value (switch_action). */
 export function switchCall(kind: TileKind, entity: string, on: boolean, stateObj?: HassEntity): Call | undefined {

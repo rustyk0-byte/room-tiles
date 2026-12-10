@@ -203,8 +203,6 @@ map and room photos. Some things live in only one place:
 - ESP32 Panels - your panels' updates, and **Update panels automatically**
 - Send feedback
 - Back up and restore (administrators)
-- Unlocking a lock that wants a code (the dashboard asks for it; a panel
-  can't unlock it)
 - **Add a theme from a link** (under Theme; administrators)
 - Animations, full screen, and **Turn the tiles in portrait** - on a phone
   held upright, a room's tiles in two or three columns, scrolling down (on

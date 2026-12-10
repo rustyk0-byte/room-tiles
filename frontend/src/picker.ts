@@ -107,7 +107,9 @@ export function profileSources(doc: RoomTilesDoc | undefined, hass?: HomeAssista
  *  contract, or catalogued); never hidden or settings entities, nor what
  *  Room Tiles' own tiles are made of, nor scripts that need inputs. Scenes
  *  and scripts are tiles; plain groups are not. Every list of entities to
- *  place uses it (the pickers, the map's group tiles). */
+ *  place uses it (the pickers, the map's group tiles).
+ *  MIRRORED: custom_components/room_tiles/defaults.py picker_kind (the
+ *  panel's picker) - a change here must be made there too. */
 export function canBeTile(
   hass: HomeAssistant | undefined,
   doc: RoomTilesDoc | undefined,

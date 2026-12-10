@@ -25,6 +25,8 @@
   the signature then also covers the body, and each signature is accepted
   once (no replays). A panel may call a short list of services, only on
   entities on its own boards, and change its own settings - nothing else.
+  A lock or unlock with the lock's code is waited for: refused, the answer says so
+  (400) and the panel asks again; the code is never logged.
 - **Older panels:** before format 4 they check none of HA's answers - their
   way out stays: every request answered "update needed" (426, with its
   board's image) and that image's download, unsigned, by their name alone
@@ -43,6 +45,7 @@ import logging
 import struct
 import time
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,6 +57,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
+from .ha_device import device_attr, parent_id
 from .model import Panel, RoomTilesData
 from .packs import Pack, header as pack_header, pack_file
 
@@ -141,7 +145,8 @@ def find_panels(hass: HomeAssistant, keys: dict[str, str] | None = None) -> dict
         if not node:
             continue
         for dev in dr.async_entries_for_config_entry(reg, entry.entry_id):
-            if dev.manufacturer != PANEL_MANUFACTURER or dev.model != PANEL_MODEL:
+            # (a panel is never a child device - a child has no maker of its own)
+            if parent_id(dev) or dev.manufacturer != PANEL_MANUFACTURER or dev.model != PANEL_MODEL:
                 continue
             out[dev.id] = PanelDevice(
                 device_id=dev.id,
@@ -466,11 +471,15 @@ def board_entities(data: RoomTilesData) -> set[str]:
 
 
 def check_action(
-    data: RoomTilesData, body: Any, also: set[str] | None = None
+    data: RoomTilesData,
+    body: Any,
+    also: set[str] | None = None,
+    offered: Callable[[str], str | None] | None = None,
 ) -> tuple[str, str, str, dict[str, Any]] | str:
     """A service call a panel asked for -> (domain, service, entity, data),
     or why it's refused. `also`: more entities it may act on (its markers'
-    pop-up tiles: their groups and scenes)."""
+    pop-up tiles: their groups and scenes). `offered`: the kind an entity not
+    in the catalog is offered with in the tile picker (None: not offered)."""
     allowed = board_entities(data) | (also or set())
     if not isinstance(body, dict):
         return "not an object"
@@ -487,8 +496,10 @@ def check_action(
         edit = {k: v for k, v in extra.items() if k in EDIT_SERVICES[name]}
         if name == "set_tile":
             # only what the panel's tile picker offers: a catalog entry (its
-            # kind the catalog's), or a tile without an entity (Map, blank) -
-            # else a placed tile would open any entity to the panel's actions
+            # kind the catalog's), an entity the picker offers (the
+            # dashboard's rule - joins the catalog), or a tile without an
+            # entity (Map, blank) - else a placed tile would open any entity
+            # to the panel's actions
             if edit.get("kind") == KIND_PHOTO:
                 # a Photo tile: one of Room Tiles' photos
                 if data.photo(str(edit.get("photo") or "")) is None:
@@ -497,9 +508,10 @@ def check_action(
             elif edit.get("entity"):
                 edit.pop("photo", None)
                 entry = data.catalog.get(str(edit["entity"]))
-                if entry is None:
+                kind = entry.kind if entry is not None else offered(str(edit["entity"])) if offered else None
+                if kind is None:
                     return f"{edit['entity']} isn't in the tile list"
-                edit["kind"] = entry.kind
+                edit["kind"] = kind
             elif edit.get("kind") not in (None, *NO_ENTITY_KINDS):
                 return f"a '{edit.get('kind')}' tile needs an entity"
         return domain, name, entity, edit
@@ -530,30 +542,50 @@ def check_action(
     return domain, name, entity, {k: v for k, v in extra.items() if k not in TARGET_KEYS}
 
 
-def picker_extras(hass: HomeAssistant, data: RoomTilesData) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """The panel's tile picker: every catalog entry with its HA area (entity's,
-    else its device's) - not those disabled in HA, nor scripts that need an
-    input - and the floors' names."""
+def picker_extras(
+    hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any] | None = None
+) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
+    """The panel's tile picker: what the dashboard's offers (defaults.py
+    picker_kind) - in any area, a hidden one or none - each with its kind,
+    name (the catalog's short name; not in the catalog yet: its HA name) and
+    HA area (entity's, else its device's); the floors' names; and the names
+    of the areas the picker lists that the panel's rooms don't (hidden in
+    Room Tiles). `found`: what Room Tiles found to set up
+    (store.appliance_found)."""
+    from homeassistant.helpers import area_registry as ar
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import floor_registry as fr
 
-    from .defaults import needs_inputs
+    from .defaults import picker_kind, picker_sources
 
     ents, devs = er.async_get(hass), dr.async_get(hass)
+    sources = picker_sources(hass, data, found or {})
     catalog = []
-    for c in data.catalog.entries:
-        reg = ents.async_get(c.entity)
-        if reg is not None and reg.disabled_by:
-            continue  # disabled in HA: not offered (it'd show a "Disabled" card)
-        if needs_inputs(hass, c.entity):
-            continue  # a script that needs an input: one tap can't run it
+    for st in hass.states.async_all():
+        kind = picker_kind(hass, data, st.entity_id, sources)
+        if kind is None:
+            continue
+        reg = ents.async_get(st.entity_id)
         area = reg.area_id if reg else None
         if area is None and reg and reg.device_id:
             dev = devs.async_get(reg.device_id)
             area = dev.area_id if dev else None
-        catalog.append({"entity": c.entity, "kind": c.kind, "short": c.short_name, "area": area})
+        entry = data.catalog.get(st.entity_id)
+        name = entry.short_name if entry is not None else str(st.attributes.get("friendly_name") or st.entity_id)
+        catalog.append({"entity": st.entity_id, "kind": kind, "short": name, "area": area})
+    catalog.sort(key=lambda c: c["entity"])
     floors = {f.floor_id: f.name for f in fr.async_get(hass).async_list_floors()}
-    return catalog, floors
+    shown = {a.id for a in data.areas if not a.hidden}
+    areas = ar.async_get(hass)
+    others: dict[str, str] = {}
+    for c in catalog:
+        aid = c["area"]
+        if aid and aid not in shown and aid not in others:
+            known, ha = data.area(aid), areas.async_get_area(aid)
+            name = known.name if known is not None else ha.name if ha is not None else None
+            if name:
+                others[aid] = name
+    return catalog, floors, others
 
 
 POPUP_MAX = 6  # a marker's pop-up shows at most this many groups, and as many scenes
@@ -674,7 +706,7 @@ def tile_icons(hass: HomeAssistant, data: RoomTilesData) -> dict[str, str]:
             target = st.attributes["vacuum"]
         reg = ents.async_get(target)
         dev = devs.async_get(reg.device_id) if reg and reg.device_id else None
-        maker = (dev.manufacturer or "") if dev else ""
+        maker = device_attr(devs, dev, "manufacturer") or ""
         out[entity] = "icon_matic" if maker.lower().startswith("matic") else "icon_robot_vacuum"
     return out
 
@@ -831,7 +863,7 @@ def payload(
     ha_language: str,
     packs: dict[str, Pack] | None = None,
     icons: dict[str, str] | None = None,
-    picker: tuple[list[dict[str, Any]], dict[str, str]] | None = None,
+    picker: tuple[list[dict[str, Any]], dict[str, str], dict[str, str]] | tuple[list[dict[str, Any]], dict[str, str]] | None = None,
     popups: dict[str, dict[str, Any]] | None = None,
     robots: list[dict[str, Any]] | None = None,
     found: int = 0,
@@ -895,6 +927,8 @@ def payload(
         # the tile picker (tile editing on the panel)
         "catalog": picker[0] if picker else [],
         "floors": picker[1] if picker else {},
+        # (the picker's areas the panel's rooms don't have: hidden in Room Tiles)
+        "picker_areas": picker[2] if picker and len(picker) > 2 else {},
         # the maps (drawn by the panel; markers come with them)
         "maps": [m.as_dict() for m in data.maps],
         # (a disabled entity's - or a script's that needs an input - marker is
@@ -1067,7 +1101,7 @@ def build_payload(
         hass.config.language,
         store.all_packs(),
         tile_icons(hass, store.data),
-        picker_extras(hass, store.data),
+        picker_extras(hass, store.data, store.appliance_found),
         popup_lists(hass.states.async_all(), store.data),
         robot_list(store.data, store.vacuums, {rid: e.entity_id for rid, e in store.robot_entities.items()}),
         sum(len(store.appliance_found.get(k) or []) for k in ("found", "pools", "robots")),
@@ -1321,7 +1355,12 @@ class PanelActionView(_PanelRequest):
                 return self._signed(request, dev, web.Response(status=400, text=why))
             store.async_changed(("panels",))
             return self._signed(request, dev, web.json_response({"ok": True}))
-        checked = check_action(store.data, body)
+        def offered(entity: str) -> str | None:
+            from .defaults import picker_kind, picker_sources
+
+            return picker_kind(hass, store.data, entity, picker_sources(hass, store.data, store.appliance_found))
+
+        checked = check_action(store.data, body, offered=offered)
         if isinstance(checked, str) and checked.endswith("isn't on a board"):
             # (a marker's pop-up: its groups and scenes)
             checked = check_action(store.data, body, popup_entities(popup_lists(hass.states.async_all(), store.data)))
@@ -1334,6 +1373,11 @@ class PanelActionView(_PanelRequest):
             from homeassistant.exceptions import HomeAssistantError
 
             try:
+                placed = data.get("entity") if service == "set_tile" else None
+                if placed and store.data.catalog.get(placed) is None:
+                    # picked from what the picker offers beyond the catalog: it
+                    # joins the catalog first (as the dashboard's picker does)
+                    await hass.services.async_call(DOMAIN, "catalog_add", {"entity": placed, "kind": data["kind"]}, blocking=True)
                 await hass.services.async_call(domain, service, data, blocking=True)
             except (HomeAssistantError, ValueError, vol.Invalid) as err:
                 return self._signed(request, dev, web.Response(status=400, text=str(err)))
@@ -1356,6 +1400,17 @@ class PanelActionView(_PanelRequest):
             data = {"entity": entity, **data}
         else:
             data = {"entity_id": entity, **data}
+        if domain == "lock" and "code" in data:
+            # a lock's code (the panel's number pad): waited for, so a wrong
+            # code can be answered - the panel asks again (never logged)
+            from homeassistant.exceptions import HomeAssistantError
+
+            try:
+                await hass.services.async_call(domain, service, data, blocking=True)
+            except (HomeAssistantError, ValueError, vol.Invalid):
+                _LOGGER.info("A panel's %s.%s on %s was refused (panel %s)", domain, service, entity, panel.id)
+                return self._signed(request, dev, web.Response(status=400, text="refused"))
+            return self._signed(request, dev, web.json_response({"ok": True}))
         # (not blocking: the panel shows the result when HA reports it)
         hass.async_create_task(_call_for_panel(hass, panel, domain, service, data))
         return self._signed(request, dev, web.json_response({"ok": True}))

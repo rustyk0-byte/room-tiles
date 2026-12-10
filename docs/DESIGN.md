@@ -89,8 +89,7 @@ read it live and change it through the same actions.
 - **New entities in HA join the catalog by themselves** (defaults.catalog_new):
   one added, enabled, or moved into an area (its own or its device's) that
   Room Tiles shows gets a catalog entry (`auto`) with its kind and the
-  suggested short name - a panel's tile picker offers only the catalog, so
-  it can be picked there right away. Only what a board would show
+  suggested short name. Only what a board would show
   (tile_item: never settings / hidden entities, appliance or pool parts,
   garage-opener settings, Room Tiles' own entities), and scenes and scripts
   (run_item - not scripts that need inputs). Short names' review dot
@@ -1217,7 +1216,11 @@ show and use what the integration holds; nothing about a house is compiled in.
   filters by type: All, lights, switches, fans, covers, locks, scenes,
   scripts, then **"..."** for what a home has only a few of - thermostats,
   appliances, pools, vacuums - and the Map tile (the dashboard's tile editor
-  has Map as a button beside Empty).
+  has Map as a button beside Empty). It offers the same entities as the
+  dashboard's picker (defaults.picker_kind, MIRRORED with picker.ts
+  canBeTile): the catalog, and entities not in it yet - from any room,
+  rooms Room Tiles hides (`picker_areas` in the payload) and no room. One
+  placed from a panel joins the catalog first.
 - **Dashboard only** (rare / fiddly): the map editor (zones, walls, shapes,
   floors, links), map markers, area and catalog setup, short-name review,
   and **device setup** - appliances (and later pool / spa, vacuums): adding

@@ -1,6 +1,7 @@
 #include "assets.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 
 #include <esp_heap_caps.h>
@@ -8,6 +9,8 @@
 #include <freertos/task.h>
 #include <mbedtls/sha256.h>
 
+#include "esphome/core/application.h"
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #include "signing.h"  // (PANEL_SCHEMA)
 
@@ -298,12 +301,45 @@ void AssetStore::load_theme_() {
   ESP_LOGD(TAG, "Theme: %d images, %u colours", images, (unsigned) this->colors_.size());
 }
 
+// The string pack read on a task of its own while this one waits, telling
+// the watchdog it's alive: a big pack took a round panel (ESP32-S3) longer
+// than the watchdog's 5 s - it restarted at the same spot forever.
+namespace {
+struct ParseJob {
+  const uint8_t *data;
+  uint32_t size;
+  JsonDocument doc;
+  std::atomic<bool> done{false};
+};
+}  // namespace
+
 void AssetStore::load_strings_() {
   const uint8_t *p = this->strings_.map;
   uint32_t offset, size;
   memcpy(&offset, p + HEADER + 40, 4);
   memcpy(&size, p + HEADER + 44, 4);
-  this->strings_doc_ = json::parse_json(p + offset, size);
+  const uint32_t start = millis();
+  ParseJob job{p + offset, size};
+  auto work = [](void *arg) {
+    auto *j = static_cast<ParseJob *>(arg);
+    j->doc = json::parse_json(j->data, j->size);
+    j->done.store(true);  // (the last touch of the job: the waiting side may free it now)
+    vTaskDelete(nullptr);
+  };
+  // (below this task's priority: it runs whenever this one waits, and this
+  // one gets its turn each tick to tell the watchdog - one that outranks it
+  // on the same core kept it from ever doing so)
+  const UBaseType_t mine = uxTaskPriorityGet(nullptr);
+  if (xTaskCreate(work, "rt_words", 8192, &job, mine > 0 ? mine - 1 : 0, nullptr) == pdPASS) {
+    while (!job.done.load()) {
+      App.feed_wdt();
+      vTaskDelay(pdMS_TO_TICKS(2));
+    }
+  } else {  // (no memory for the task: here, as before)
+    job.doc = json::parse_json(job.data, job.size);
+  }
+  this->strings_doc_ = std::move(job.doc);
+  ESP_LOGD(TAG, "Wording read in %u ms", (unsigned) (millis() - start));
 }
 
 const lv_image_dsc_t *AssetStore::image(AssetId id) const {

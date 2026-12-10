@@ -102,6 +102,10 @@ static bool state_on(const std::string &kind, const std::string &state) {
   return state == "on";
 }
 // ...and the service that switches it
+// MIRRORED: frontend/src/room-tiles-panel.ts WAIT_SHOW_MS - a change here must be made there too.
+// a tap not confirmed this long: the tile's stopwatch (a usual one never shows it)
+static const uint32_t WAIT_SHOW_MS = 1000;
+
 static std::string switch_service(const std::string &kind, const std::string &domain, bool on) {
   if (kind == "cover")
     return on ? "cover.open_cover" : "cover.close_cover";
@@ -758,6 +762,8 @@ void Board::watch_(const std::string &kind, const std::string &entity) {
     this->rt_->states().watch(entity, a);
   if (kind == "fan")  // (not waited for: a fan that never says keeps six speeds)
     this->rt_->states().watch(entity, "percentage_step");
+  if (kind == "lock")  // (not waited for: most locks have none - HA leaves it out)
+    this->rt_->states().watch(entity, "code_format");
 }
 
 // Up to this many subscribed values ahead (~200 B of internal RAM each); past
@@ -1065,8 +1071,15 @@ void Board::roller_picked_(TileView &tv, int row) {
   }
   if (row == this->ha_row_(tv) && tv.held_row < 0)
     return;  // nothing changed
+  if (tv.kind == "lock" && this->wants_code_(tv)) {
+    tv.held_row = -1;
+    this->paint_roller_(tv);  // (back to HA's row: the number pad first)
+    this->open_pin_(tv, row == LOCK_LOCKED_ROW);
+    return;
+  }
   tv.held_row = row;
   tv.held_row_until = millis() + hold_ms(tv.kind, true, row);
+  tv.sent_at = millis();
   auto &act = this->rt_->actions();
   const std::string &e = tv.entity;
   if (tv.kind == "dimmable_light") {
@@ -1153,6 +1166,20 @@ bool Board::busy_(const TileView &tv) const {
   return state == "switching" || state == "offline";
 }
 
+// MIRRORED: frontend/src/room-tiles-panel.ts _shown (waiting) - a change here must be made there too.
+// A value the user sent that HA hasn't confirmed a second later (held until
+// it does, or its settle window runs out): the tile's stopwatch shows
+bool Board::tap_waiting_(const TileView &tv, uint32_t now) const {
+  return (tv.held >= 0 || tv.held_row >= 0) && tv.sent_at != 0 && now - tv.sent_at >= WAIT_SHOW_MS;
+}
+
+// MIRRORED: frontend/src/rules.ts wantsCode - a change here must be made there too.
+// A lock that wants a code to lock and to unlock (HA's code_format - HA
+// turns either away without it; pin_unlock_only is only the phone apps')
+bool Board::wants_code_(const TileView &tv) const {
+  return tv.kind == "lock" && !this->rt_->states().get(tv.entity, "code_format").empty();
+}
+
 // MIRRORED: frontend/src/rules.ts switchOn / switchCall - a change here must be made there too.
 // What HA says about the switch (rules.ts switchOn)
 bool Board::ha_on_(const TileView &tv) const {
@@ -1218,7 +1245,9 @@ void Board::paint_(TileView &tv) {
                                 0);
   // no state yet, or HA still to answer for some of it (just drawn, a
   // pop-up, a far area past the preload), or a change on its way: the stopwatch
-  BusyIcons::show(tv.busy, (!tv.entity.empty() && state.empty() && !missing) || this->waiting_(tv) || tv.waiting_until != 0);
+  tv.tap_wait = this->tap_waiting_(tv, millis());
+  BusyIcons::show(tv.busy, (!tv.entity.empty() && state.empty() && !missing) || this->waiting_(tv) ||
+                               tv.waiting_until != 0 || tv.tap_wait);
   // MIRRORED: frontend/src/room-tiles-panel.ts _goneWord - a change here must be made there too.
   const bool controls = tv.track != nullptr || tv.roller != nullptr || tv.swatch != nullptr || tv.play != nullptr ||
                         tv.temp != nullptr || tv.kind == "appliance";
@@ -1325,10 +1354,73 @@ void Board::toggle_(TileView &tv) {
   if (state.empty() || state == "unavailable" || this->busy_(tv))
     return;
   const bool want = !is_on_(tv);
+  if (tv.kind == "lock" && this->wants_code_(tv)) {
+    this->open_pin_(tv, want);  // (the number pad first: the tile stays as it is)
+    return;
+  }
   tv.held = want ? 1 : 0;
   tv.held_until = millis() + hold_ms(tv.kind, false, -1);
+  tv.sent_at = millis();
   this->paint_(tv);
   this->switch_call_(tv, want);
+}
+
+// MIRRORED: frontend/src/room-tiles-panel.ts _sendWithPin - a change here must be made there too.
+// The number pad's Lock / Unlock: the code goes with the call (its answer
+// comes back - a refusal asks again); the lock's tiles show it meanwhile.
+// The code is never kept past the dialog, never logged (call_answered).
+void Board::pin_send_() {
+  if (this->pin_entity_.empty() || this->pin_code_.empty() || this->pin_tag_ != 0)
+    return;
+  static int last_tag = 0;
+  this->pin_tag_ = ++last_tag == 0 ? ++last_tag : last_tag;
+  const uint32_t now = millis();
+  auto hold = [&](TileView &tv) {
+    if (tv.entity != this->pin_entity_)
+      return;
+    tv.held = this->pin_lock_ ? 1 : 0;  // (locked / unlocked)
+    tv.held_until = now + hold_ms(tv.kind, false, -1);
+    tv.sent_at = now;
+    this->paint_(tv);
+  };
+  for (auto &tv : this->tiles_)
+    hold(tv);
+  for (auto &tv : this->popups_)
+    hold(tv);
+  this->rt_->actions().call_answered(this->pin_lock_ ? "lock.lock" : "lock.unlock", this->pin_entity_, "{\"code\":\"" + this->pin_code_ + "\"}",
+                                     this->pin_tag_);
+  this->pin_paint_();
+}
+
+// Room Tiles' answer to the lock / unlock: done - the number pad closes; refused
+// (a wrong code, or it didn't get there) - the tile back, the digits
+// cleared, "Check the PIN and try again"
+void Board::pin_answer_(int status) {
+  this->pin_tag_ = 0;
+  if (status == 200) {
+    this->pin_entity_.clear();  // (closing now isn't a Cancel: the tile keeps showing it changing)
+    this->close_dialog_();
+    return;
+  }
+  this->pin_drop_holds_();
+  this->pin_code_.clear();
+  if (this->pin_hint_ != nullptr)
+    lv_obj_remove_flag(this->pin_hint_, LV_OBJ_FLAG_HIDDEN);
+  this->pin_paint_();
+}
+
+// The lock's tiles as HA has them again (the number pad cancelled or refused)
+void Board::pin_drop_holds_() {
+  auto drop = [&](TileView &tv) {
+    if (tv.entity != this->pin_entity_ || (tv.held < 0 && tv.held_row < 0))
+      return;
+    tv.held = tv.held_row = -1;
+    this->paint_(tv);
+  };
+  for (auto &tv : this->tiles_)
+    drop(tv);
+  for (auto &tv : this->popups_)
+    drop(tv);
 }
 
 void Board::run_(TileView &tv) {
@@ -1490,6 +1582,12 @@ void Board::loop() {
   this->animate_(now);
   this->busy_icons_.animate(now);
   this->popup_busy_.animate(now);
+  {  // a lock's unlock with its code: Room Tiles' answer
+    int tag, status;
+    while (this->rt_ != nullptr && this->rt_->actions().take_reply(tag, status))
+      if (tag == this->pin_tag_ && tag != 0)
+        this->pin_answer_(status);
+  }
   this->show_photo_pictures_();
 }
 
@@ -1517,6 +1615,8 @@ void Board::tick_(TileView &tv, uint32_t now) {
       tv.waiting_until = 0;
       repaint = true;
     }
+    if (this->tap_waiting_(tv, now) != tv.tap_wait)
+      repaint = true;  // (a second on and still not confirmed: the stopwatch)
     if (repaint)
       this->paint_(tv);
   }

@@ -291,20 +291,6 @@ settings). Nothing left.
   written), then drop the copy in firmware/components/mipi_dsi.
 - Keep in mind: 16-bit sprite sheets (faster drawing, ~3x size) if the asset
   area ever has room.
-- A tap's stopwatch, as the dashboard's: a tile whose new value isn't
-  confirmed 1 s after the tap shows the small stopwatch until it is (or its
-  settle window ends) - every smart home. The dashboard has it
-  (room-tiles-panel.ts WAIT_SHOW_MS, "MIRRORED (to come)"); the panels show
-  theirs only for a missing state or a board edit. String common.waiting is
-  in the packs already.
-- **Unlocking a lock that wants a code:** the dashboard asks for the PIN
-  (room-tiles-panel.ts _call / _renderPin: HA's code_format, sent with the
-  unlock only, never kept; a refused PIN asks again; Cancel puts the tile
-  back). The panels should do the same - a number pad dialog on the tile's
-  unlock, the code passed with the integration's lock.unlock. Strings
-  lock.pin / pin_title / pin_wrong / unlock are in the packs already. Then
-  drop the README "Panel or dashboard?" line about it.
-
 - **A 7" ESP32-S3 panel: Elecrow CrowPanel Advance 7 (800 x 480 IPS,
   ESP32-S3 240 MHz, 8 MB PSRAM, 16 MB flash - the round panel's memory).**
   Get one (V1.4 on sale), then port with the map and room photos:

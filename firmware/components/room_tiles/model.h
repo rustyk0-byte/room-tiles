@@ -128,7 +128,8 @@ struct EntityInfo {
   std::string icon;  // a hint Room Tiles adds: "icon_garage", "icon_matic"...
 };
 
-// A tile the picker offers (the catalog) and its HA area
+// A tile the picker offers (what the dashboard's picker offers: the catalog,
+// and entities not in it yet - their HA name as short_name) and its HA area
 struct CatalogItem {
   std::string entity;
   std::string kind;
@@ -156,6 +157,9 @@ struct PanelModel {
   std::set<std::string> needs_input;
   std::vector<CatalogItem> catalog;
   std::map<std::string, std::string> floors;  // floor id -> name
+  /// the picker's areas the panel's rooms don't have (hidden in Room
+  /// Tiles): area id -> name
+  std::map<std::string, std::string> picker_areas;
   // (shared: the map drawing task keeps the version it started with)
   std::vector<std::shared_ptr<const MapSpec>> maps;
   std::vector<MapMarker> markers;

@@ -13,6 +13,7 @@ from custom_components.room_tiles.const import DOMAIN
 from custom_components.room_tiles.model import Area, Panel, RoomTilesData, Tile
 from custom_components.room_tiles import ops as ops_mod
 from custom_components.room_tiles import panels as panels_mod
+from custom_components.room_tiles import defaults as defaults_mod
 from custom_components.room_tiles.panels import (
     ACTION_URL,
     LINK_ENTITY,
@@ -287,8 +288,49 @@ async def test_the_panel_picker_leaves_out_disabled_entities(hass: HomeAssistant
     data = RoomTilesData.from_dict(
         {"catalog": {"entries": [{"entity": e, "kind": "fan", "short_name": e[4:]} for e in (on, off)]}}
     )
-    catalog, _floors = panels_mod.picker_extras(hass, data)
+    hass.states.async_set(on, "off")
+    catalog, _floors, _others = panels_mod.picker_extras(hass, data)
     assert [c["entity"] for c in catalog] == [on]
+
+
+async def test_the_panel_picker_offers_what_the_dashboards_does(hass: HomeAssistant) -> None:
+    """Not only the catalog: any room's devices, hidden rooms and no room
+    too (their HA name) - never settings entities or other domains."""
+    from homeassistant.helpers import entity_registry as er
+
+    attic = ar.async_get(hass).async_create("Attic")
+    reg = er.async_get(hass)
+    lock = reg.async_get_or_create("lock", "test", "l1", suggested_object_id="test_lock").entity_id
+    fan = reg.async_get_or_create("fan", "test", "f1", suggested_object_id="attic").entity_id
+    reg.async_update_entity(fan, area_id=attic.id)
+    cfg = reg.async_get_or_create(
+        "switch", "test", "s1", suggested_object_id="led", entity_category=er.EntityCategory.CONFIG
+    ).entity_id
+    hass.states.async_set(lock, "locked", {"friendly_name": "Test Lock"})
+    hass.states.async_set(fan, "off", {"friendly_name": "Attic Fan"})
+    hass.states.async_set(cfg, "on")
+    hass.states.async_set("sensor.temp", "20")
+    hass.states.async_set("light.counter", "on", {"supported_color_modes": ["brightness"]})
+    data = RoomTilesData.from_dict(
+        {
+            "areas": [{"id": "kitchen", "name": "Kitchen"}],
+            "catalog": {"entries": [{"entity": "light.counter", "kind": "dimmable_light", "short_name": "Counter"}]},
+        }
+    )
+    catalog, _floors, others = panels_mod.picker_extras(hass, data)
+    by = {c["entity"]: c for c in catalog}
+    assert set(by) == {lock, fan, "light.counter"}
+    assert by[lock]["kind"] == "lock" and by[lock]["short"] == "Test Lock" and not by[lock]["area"]
+    assert by[fan]["area"] == attic.id and others == {attic.id: "Attic"}
+    assert by["light.counter"]["short"] == "Counter"
+    # placing one the catalog doesn't have yet: offered, with its kind
+    offered = lambda e: defaults_mod.picker_kind(hass, data, e, set())
+    edit = lambda **d: check_action(
+        data, {"service": "room_tiles.set_tile", "data": {"area": "kitchen", "layout": "5x2", "slot": 0, **d}}, offered=offered
+    )
+    assert edit(entity=lock, kind="fan")[3]["kind"] == "lock"
+    assert "isn't in the tile list" in edit(entity=cfg, kind="switch")
+    assert "isn't in the tile list" in edit(entity="sensor.temp", kind="lock")
 
 
 def test_a_marker_entity_may_be_acted_on():
@@ -666,7 +708,7 @@ def test_what_a_panel_may_do():
     assert isinstance(check_action(data, {"service": "room_tiles.remove_area", "data": {"area": "kitchen"}}), str)
 
 
-async def test_panel_taps_reach_ha(hass: HomeAssistant, hass_client_no_auth) -> None:
+async def test_panel_taps_reach_ha(hass: HomeAssistant, hass_client_no_auth, caplog) -> None:
     import json
 
     from pytest_homeassistant_custom_component.common import async_mock_service
@@ -738,6 +780,26 @@ async def test_panel_taps_reach_ha(hass: HomeAssistant, hass_client_no_auth) -> 
     # a body bigger than any tap is never read (413)
     raw, q = post({"service": "light.toggle", "entity": "light.counter", "pad": "x" * 70000}, int(time.time()) - 6)
     assert (await client.post(ACTION_URL, params=q, data=raw)).status == 413
+    # a lock's code: waited for - a wrong one answered 400 (the panel asks
+    # again), the code never in the log
+    from homeassistant.exceptions import HomeAssistantError
+
+    kitchen.tiles["5x2"][1] = Tile(kind="lock", entity="lock.front")
+    unlocked: list[str] = []
+
+    async def unlock(call) -> None:
+        if call.data.get("code") != "4321":
+            raise HomeAssistantError("wrong code")
+        unlocked.append(call.data["entity_id"])
+
+    hass.services.async_register("lock", "unlock", unlock)
+    caplog.clear()
+    raw, q = post({"service": "lock.unlock", "entity": "lock.front", "data": {"code": "1111"}}, int(time.time()) - 7)
+    assert (await client.post(ACTION_URL, params=q, data=raw)).status == 400
+    raw, q = post({"service": "lock.unlock", "entity": "lock.front", "data": {"code": "4321"}}, int(time.time()) - 8)
+    assert (await client.post(ACTION_URL, params=q, data=raw)).status == 200
+    assert unlocked == ["lock.front"]
+    assert "1111" not in caplog.text and "4321" not in caplog.text
 
 
 def _fw_image(board="elecrow-p4-7in-v1.2-es", built="2026-11-15 18:33:30 -0500", elf=b"\x07" * 32, schema=PANEL_SCHEMA) -> bytes:
@@ -1177,3 +1239,39 @@ def test_photo_edits_reach_panels():
     before = link.revision
     link.sections_changed((ops_mod.SECTION_PHOTOS,))
     assert link.revision == before + 1
+
+
+async def test_a_panel_places_a_device_the_catalog_doesnt_have(hass: HomeAssistant, hass_client_no_auth) -> None:
+    """Picked from what the picker offers beyond the catalog: it joins the
+    catalog, then the tile is placed."""
+    import json
+
+    from homeassistant.helpers import entity_registry as er
+
+    esp = MockConfigEntry(domain="esphome", data={"device_name": "panel-1", "noise_psk": base64.b64encode(KEY).decode()})
+    esp.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=esp.entry_id,
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:01")},
+        manufacturer="room-tiles",
+        model="panel",
+        name="Hall panel",
+    )
+    ar.async_get(hass).async_create("Kitchen")
+    lock = er.async_get(hass).async_get_or_create("lock", "test", "l1", suggested_object_id="test_lock").entity_id
+    hass.states.async_set(lock, "locked", {"friendly_name": "Test Lock"})
+    e = MockConfigEntry(domain=DOMAIN)
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    store = e.runtime_data
+    store.panel_keys[dev.id] = KEY.hex()
+    kitchen = store.data.areas[0]
+    assert store.data.catalog.get(lock) is None
+    client = await hass_client_no_auth()
+    body = {"service": "room_tiles.set_tile", "data": {"area": kitchen.id, "layout": "5x2", "slot": 3, "entity": lock, "kind": ""}}
+    raw = json.dumps(body).encode()
+    r = await client.post(ACTION_URL, params=signed("POST", ACTION_URL, int(time.time()), raw), data=raw)
+    assert r.status == 200, await r.text()
+    assert store.data.catalog.get(lock).kind == "lock"
+    assert store.data.areas[0].tiles["5x2"][3].entity == lock

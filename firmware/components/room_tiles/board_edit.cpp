@@ -19,6 +19,8 @@
 namespace esphome::room_tiles {
 
 static const char *const TAG = "room_tiles.edit";
+// a tap this close past a dialog's edge is a near miss of its buttons, not "close"
+static const int32_t DIALOG_NEAR_MISS_PX = 32;
 
 // the picker's categories: which kinds each shows, and its icon. The last
 // one, "..." (three dots, no icon), gathers the kinds a home has only a few
@@ -202,6 +204,13 @@ void Board::on_done_(lv_event_t *e) {
 // ---- dialogs ---------------------------------------------------------------------
 
 void Board::close_dialog_() {
+  if (!this->pin_entity_.empty()) {  // (the number pad closed without unlocking: the tile back as it was)
+    this->pin_drop_holds_();
+    this->pin_entity_.clear();
+  }
+  this->pin_code_.clear();
+  this->pin_tag_ = 0;  // (an answer still on its way: ignored)
+  this->pin_dots_ = this->pin_hint_ = this->pin_go_ = nullptr;
   if (this->scrim_ != nullptr)
     lv_obj_delete_async(this->scrim_);
   this->scrim_ = nullptr;
@@ -221,12 +230,27 @@ lv_obj_t *Board::dialog_(int w, int h, const std::string &title) {
   lv_obj_set_style_bg_color(this->scrim_, lv_color_hex(this->color_("page", 0x000000)), 0);
   lv_obj_set_style_bg_opa(this->scrim_, LV_OPA_60, 0);
   lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);
-  // a tap on the scrim itself (not the dialog) closes
+  // a tap on the scrim itself (not the dialog) closes - not one just past
+  // the dialog's edge (a near miss of a button there: Assign, Cancel)
   lv_obj_add_event_cb(
       this->scrim_,
       [](lv_event_t *e) {
-        if (lv_event_get_target(e) == lv_event_get_current_target(e))
-          static_cast<Board *>(lv_event_get_user_data(e))->close_dialog_();
+        auto *scrim = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
+        if (lv_event_get_target(e) != scrim)
+          return;
+        lv_point_t p{};
+        lv_indev_get_point(lv_indev_active(), &p);
+        if (lv_obj_t *d = lv_obj_get_child(scrim, 0)) {
+          lv_area_t a;
+          lv_obj_get_coords(d, &a);
+          const int32_t m = DIALOG_NEAR_MISS_PX;
+          if (p.x >= a.x1 - m && p.x <= a.x2 + m && p.y >= a.y1 - m && p.y <= a.y2 + m) {
+            ESP_LOGD(TAG, "Dialog: tap at %d,%d just outside - kept open", (int) p.x, (int) p.y);
+            return;
+          }
+        }
+        ESP_LOGD(TAG, "Dialog: tap at %d,%d outside - closed", (int) p.x, (int) p.y);
+        static_cast<Board *>(lv_event_get_user_data(e))->close_dialog_();
       },
       LV_EVENT_CLICKED, this);
   lv_obj_t *d = lv_obj_create(this->scrim_);
@@ -688,6 +712,136 @@ void Board::confirm_restart_() {
   lv_obj_align(go, LV_ALIGN_BOTTOM_RIGHT, -18, -18);
   lv_obj_center(label(go, this->rt_->t("screen.restart"), this->fonts_.name, this->color_("onAccent", 0xFFFFFF)));
   lv_obj_add_event_cb(go, [](lv_event_t *) { App.safe_reboot(); }, LV_EVENT_CLICKED, nullptr);
+}
+
+// MIRRORED: frontend/src/room-tiles-panel.ts _renderPin - a change here must be made there too.
+// ---- a lock's code: the number pad ------------------------------------------------
+// The digits as dots, "Check the PIN" after a refusal, 1-9 / 0 / take one
+// back, Cancel and Unlock. A wall panel: a dialog; the round panel: its page.
+// Closing it any way but a done unlock puts the tile back (close_dialog_).
+void Board::open_pin_(const TileView &tv, bool lock) {
+  std::string title = this->rt_->t(lock ? "lock.pin_title_lock" : "lock.pin_title");
+  const size_t at = title.find("{name}");
+  if (at != std::string::npos)
+    title.replace(at, 6, tv.name_text.empty() ? tv.entity : tv.name_text);
+  const bool round = this->strip_;
+  lv_obj_t *d = round ? this->strip_page_(title) : this->dialog_(460, 548, title);
+  this->pin_entity_ = tv.entity;  // (after dialog_: it closes any other dialog - and clears this)
+  this->pin_lock_ = lock;
+  const uint32_t text = this->color_("text", 0xFFFFFF), key_bg = this->color_("button", 0x3A3A3A),
+                 pressed = this->color_("accentSoft", 0x2B4F75);
+  const int W = round ? 300 : 384, x0 = round ? 0 : 38;
+  const int KH = round ? 56 : 62, G = round ? 8 : 12, KW = (W - 2 * G) / 3;
+  int y = round ? 0 : 66;
+  // the digits typed: a dot each
+  this->pin_dots_ = lv_obj_create(d);
+  lv_obj_remove_style_all(this->pin_dots_);
+  lv_obj_set_size(this->pin_dots_, W, round ? 46 : 54);
+  lv_obj_set_pos(this->pin_dots_, x0, y);
+  lv_obj_set_style_radius(this->pin_dots_, 10, 0);
+  lv_obj_set_style_border_width(this->pin_dots_, 1, 0);
+  lv_obj_set_style_border_color(this->pin_dots_, lv_color_hex(this->color_("tileBorder", 0x4A4A4A)), 0);
+  lv_obj_set_flex_flow(this->pin_dots_, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(this->pin_dots_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(this->pin_dots_, 10, 0);
+  lv_obj_remove_flag(this->pin_dots_, LV_OBJ_FLAG_SCROLLABLE);
+  y += (round ? 46 : 54) + 6;
+  // a refusal: what to do (the theme's warning colour, as the dashboard's)
+  this->pin_hint_ = label(d, this->rt_->t(lock ? "lock.pin_wrong_lock" : "lock.pin_wrong"), this->fonts_.name_s, this->color_("light", 0xFFC107));
+  lv_label_set_long_mode(this->pin_hint_, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_set_width(this->pin_hint_, W);
+  lv_obj_set_style_text_align(this->pin_hint_, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_pos(this->pin_hint_, x0, y);
+  lv_obj_add_flag(this->pin_hint_, LV_OBJ_FLAG_HIDDEN);
+  y += round ? 42 : 28;
+  // the keys: 1-9, then 0 and "take one back" under 8 and 9
+  for (int i = 0; i < 12; i++) {
+    if (i == 9)
+      continue;
+    const int key = i < 9 ? i + 1 : i == 10 ? 0 : -1;
+    lv_obj_t *b = button(d, KW, KH, key_bg);
+    lv_obj_set_style_bg_color(b, lv_color_hex(pressed), LV_STATE_PRESSED);
+    lv_obj_set_pos(b, x0 + (i % 3) * (KW + G), y + (i / 3) * (KH + G));
+    if (round)
+      lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+    lv_obj_set_user_data(b, (void *) (intptr_t) (key + 1));
+    lv_obj_add_event_cb(
+        b,
+        [](lv_event_t *e) {
+          auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+          self->pin_key_((int) (intptr_t) lv_obj_get_user_data(lv_event_get_current_target_obj(e)) - 1);
+        },
+        LV_EVENT_CLICKED, this);
+    lv_obj_center(label(b, key < 0 ? "\U000F0B5C" : std::to_string(key), this->fonts_.keys, text));  // (mdi:backspace-outline)
+  }
+  y += 4 * KH + 3 * G + (round ? 14 : 18);
+  // Cancel / Unlock
+  const int BW = round ? (W - G) / 2 : 180, BH = 56;
+  lv_obj_t *cancel = button(d, BW, BH, key_bg);
+  lv_obj_t *go = button(d, BW, BH, this->color_("accent", 0x4B9EF3));
+  if (round) {
+    lv_obj_set_pos(cancel, x0, y);
+    lv_obj_set_pos(go, x0 + BW + G, y);
+    lv_obj_add_flag(cancel, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+    lv_obj_add_flag(go, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+  } else {
+    lv_obj_align(cancel, LV_ALIGN_BOTTOM_LEFT, 38, -18);
+    lv_obj_align(go, LV_ALIGN_BOTTOM_RIGHT, -38, -18);
+  }
+  lv_obj_center(label(cancel, this->rt_->t("common.cancel"), this->fonts_.name, text));
+  lv_obj_add_event_cb(
+      cancel, [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->close_dialog_(); },
+      LV_EVENT_CLICKED, this);
+  lv_obj_center(label(go, this->rt_->t(lock ? "lock.lock" : "lock.unlock"), this->fonts_.name, this->color_("onAccent", 0xFFFFFF)));
+  lv_obj_add_event_cb(
+      go, [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->pin_send_(); }, LV_EVENT_CLICKED,
+      this);
+  this->pin_go_ = go;
+  this->pin_paint_();
+}
+
+// A key: a digit added (up to 12), or the last one taken back; not while
+// the unlock is on its way
+void Board::pin_key_(int key) {
+  if (this->pin_entity_.empty() || this->pin_tag_ != 0)
+    return;
+  if (key < 0) {
+    if (!this->pin_code_.empty())
+      this->pin_code_.pop_back();
+  } else if (this->pin_code_.size() < 12) {
+    this->pin_code_ += (char) ('0' + key);
+  }
+  if (this->pin_hint_ != nullptr)
+    lv_obj_add_flag(this->pin_hint_, LV_OBJ_FLAG_HIDDEN);  // (typing again: the refusal's line goes)
+  this->pin_paint_();
+}
+
+// The dots (none yet: "PIN" in gray), Unlock dimmed while there's nothing
+// to send or it's on its way
+void Board::pin_paint_() {
+  if (this->pin_dots_ == nullptr)
+    return;
+  lv_obj_clean(this->pin_dots_);
+  if (this->pin_code_.empty()) {
+    label(this->pin_dots_, this->rt_->t("lock.pin"), this->fonts_.name, this->color_("textSecondary", 0x9E9E9E));
+  } else {
+    for (size_t i = 0; i < this->pin_code_.size(); i++) {
+      lv_obj_t *dot = lv_obj_create(this->pin_dots_);
+      lv_obj_remove_style_all(dot);
+      lv_obj_set_size(dot, 14, 14);
+      lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+      lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+      lv_obj_set_style_bg_color(dot, lv_color_hex(this->color_("text", 0xFFFFFF)), 0);
+    }
+  }
+  if (this->pin_go_ != nullptr) {
+    const bool can = !this->pin_code_.empty() && this->pin_tag_ == 0;
+    lv_obj_set_style_bg_opa(this->pin_go_, can ? LV_OPA_COVER : LV_OPA_40, 0);
+    if (can)
+      lv_obj_add_flag(this->pin_go_, LV_OBJ_FLAG_CLICKABLE);
+    else
+      lv_obj_remove_flag(this->pin_go_, LV_OBJ_FLAG_CLICKABLE);
+  }
 }
 
 // The panel's language: Home Assistant's, or one with wording (its setting in HA)
@@ -1243,7 +1397,9 @@ void Board::picker_fill_() {
     }
   }
 
-  // the areas: All, each area (with something of this category), No area
+  // MIRRORED: frontend/src/picker.ts areaChoices (which areas are offered) - a change here must be made there too.
+  // the areas: All, each area (with something of this category) - the
+  // panel's rooms, then the ones hidden in Room Tiles - No area
   lv_obj_clean(this->pick_areas_);
   auto cat_of = [](const CatalogItem &c) {  // -1 = none of the picker's types
     for (int i = 0; i < N_CATEGORIES; i++)
@@ -1260,7 +1416,7 @@ void Board::picker_fill_() {
     for (auto &a : m.areas)
       if (a.id == id)
         return true;
-    return false;
+    return m.picker_areas.count(id) > 0;
   };
   struct Choice {
     std::string id, name;
@@ -1272,6 +1428,15 @@ void Board::picker_fill_() {
         choices.push_back({a.id, a.short_name.empty() ? a.name : a.short_name});
         break;
       }
+  std::vector<Choice> hidden;
+  for (auto &kv : m.picker_areas)
+    for (auto &c : m.catalog)
+      if (c.area == kv.first && in_cat(c)) {
+        hidden.push_back({kv.first, kv.second});
+        break;
+      }
+  std::sort(hidden.begin(), hidden.end(), [](const Choice &a, const Choice &b) { return a.name < b.name; });
+  choices.insert(choices.end(), hidden.begin(), hidden.end());
   for (auto &c : m.catalog)
     if (in_cat(c) && !known_area(c.area)) {
       choices.push_back({"-", this->rt_->t("panel.no_area")});
@@ -1425,9 +1590,15 @@ void Board::picker_fill_() {
       lv_image_set_src(icon, img);
       lv_obj_align(icon, LV_ALIGN_LEFT_MID, 6, 0);
     }
+    // (not in the catalog yet: its HA name - may be long)
     lv_obj_t *l = label(row, c->short_name.empty() ? c->entity : c->short_name, this->fonts_.name, text_c);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(l, 290);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 56, 0);
     lv_obj_t *id = label(row, c->entity, this->fonts_.prefix_s, sel ? text_c : this->color_("textSecondary", 0x9E9E9E));
+    lv_label_set_long_mode(id, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(id, 180);
+    lv_obj_set_style_text_align(id, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(id, LV_ALIGN_RIGHT_MID, -12, 0);
     y += 52;
   }

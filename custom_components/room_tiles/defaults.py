@@ -185,6 +185,55 @@ def owned_devices(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
     return out
 
 
+# MIRRORED: frontend/src/picker.ts PICKABLE_DOMAINS - a change here must be made there too.
+PICKABLE_DOMAINS = TILE_DOMAINS | {"scene", "script"}
+
+
+def picker_sources(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any]) -> set[str]:
+    """What the tile pickers never offer (the dashboard's profileSources with
+    hass): what Room Tiles' own tiles are made of, and every other entity on
+    an appliance's or robot vacuum's device - its own controls (their tile
+    stands for them) - but lights, and Room Tiles' own entities there."""
+    out = profile_sources(data, found)
+    devices = owned_devices(hass, data, found)
+    if devices:
+        for e in er.async_get(hass).entities.values():
+            if e.device_id in devices and e.platform != DOMAIN and e.domain != "light":
+                out.add(e.entity_id)
+    return out
+
+
+# MIRRORED: frontend/src/picker.ts canBeTile (a tile, not a map marker) + editor.ts
+# _kindFor - a change here must be made there too. The panel's tile picker and the
+# dashboard's offer the same entities.
+def picker_kind(hass: HomeAssistant, data: RoomTilesData, entity: str, sources: set[str]) -> str | None:
+    """The tile kind `entity` is offered with in the tile pickers, or None:
+    not offered. Any area, a hidden one or none: the tile domains, sensors
+    that are tiles (a pool's, the `tile` contract, or catalogued); never
+    hidden or settings entities, what Room Tiles' own tiles are made of
+    (`sources`, picker_sources), scripts that need inputs, nor Room Tiles'
+    area lights."""
+    st = hass.states.get(entity)
+    if st is None:
+        return None
+    reg = er.async_get(hass).async_get(entity)
+    ours = reg is not None and reg.platform == DOMAIN
+    if reg is not None and ((reg.hidden_by and not ours) or reg.entity_category):
+        return None
+    if entity in sources or needs_inputs(hass, entity):
+        return None
+    domain = entity.split(".", 1)[0]
+    if ours and domain == "light":
+        return None  # an area's lights together: the lights button's, never a tile
+    entry = data.catalog.get(entity)
+    if domain not in PICKABLE_DOMAINS:
+        if domain != "sensor":
+            return None
+        if not (isinstance(st.attributes.get("pool"), str) or "tile" in st.attributes or entry is not None):
+            return None
+    return entry.kind if entry is not None else infer_kind(entity, dict(st.attributes))
+
+
 ENTRY_COVERS = ("garage", "gate", "door")
 
 

@@ -5,8 +5,9 @@ import { IN_HA, setHost } from "./host/host";
 import { forgetPins, hasSavedPins, loadPin, savePin, setKeyBox } from "./pin-store";
 import type { HomeAssistant } from "./types";
 
-// A lock that wants its code (HA's code_format; a Google lock that needs its
-// PIN from the app) asks for it before unlocking; the code is never kept.
+// A lock that wants its code (HA's code_format: to lock and to unlock; a
+// Google lock that needs its PIN from the app: to unlock) asks for it first;
+// the code is never kept.
 describe("unlocking a lock that wants its PIN", () => {
   // (the browser's key: kept in a stand-in for IndexedDB)
   beforeEach(() => {
@@ -20,11 +21,11 @@ describe("unlocking a lock that wants its PIN", () => {
   });
   const stored = () => JSON.parse(localStorage.getItem("room-tiles-lock-pins") ?? "{}");
   const settle = () => new Promise((r) => setTimeout(r, 20));
-  const setup = (codeFormat?: string, refuse = false) => {
+  const setup = (codeFormat?: string, refuse = false, extra: Record<string, unknown> = {}) => {
     const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
     const calls: unknown[][] = [];
     panel.hass = {
-      states: { "lock.front": { entity_id: "lock.front", state: "locked", attributes: { friendly_name: "Front Door", ...(codeFormat ? { code_format: codeFormat } : {}) } } },
+      states: { "lock.front": { entity_id: "lock.front", state: "locked", attributes: { friendly_name: "Front Door", ...(codeFormat ? { code_format: codeFormat } : {}), ...extra } } },
       callService: async (...a: unknown[]) => {
         calls.push(a);
         if (refuse) throw new Error("wrong code");
@@ -48,8 +49,8 @@ describe("unlocking a lock that wants its PIN", () => {
     expect(panel._pin).toBeUndefined();
   });
 
-  it("asks for the PIN, then unlocks with it; locking never asks", async () => {
-    const { panel, tile, calls, dialog } = setup(".+");
+  it("asks for the PIN, then unlocks with it; a PIN only for unlocking: locking never asks", async () => {
+    const { panel, tile, calls, dialog } = setup(".+", false, { pin_unlock_only: true });
     panel._onSwitch(tile, true);
     expect(calls).toEqual([["lock", "lock", { entity_id: "lock.front" }]]);
     panel._onSwitch(tile, false);
@@ -58,8 +59,20 @@ describe("unlocking a lock that wants its PIN", () => {
     expect(d.textContent).toContain("Unlock Front Door");
     expect(d.querySelector("input")!.getAttribute("type")).toBe("password");
     expect(d.querySelector("input")!.getAttribute("inputmode")).toBe("text");
-    await panel._unlockWithPin("2468");
+    await panel._sendWithPin("2468");
     expect(calls[1]).toEqual(["lock", "unlock", { entity_id: "lock.front", code: "2468" }, undefined, false]);
+    expect(panel._pin).toBeUndefined();
+  });
+
+  it("HA's code: locking asks for it too, and locks with it", async () => {
+    const { panel, tile, calls, dialog } = setup("^\\d{4}$");
+    panel._onSwitch(tile, true);
+    expect(calls).toEqual([]); // (the PIN first)
+    const d = dialog();
+    expect(d.textContent).toContain("Lock Front Door");
+    expect(d.querySelector("button.primary")!.textContent).toBe("Lock");
+    await panel._sendWithPin("2468");
+    expect(calls).toEqual([["lock", "lock", { entity_id: "lock.front", code: "2468" }, undefined, false]]);
     expect(panel._pin).toBeUndefined();
   });
 
@@ -67,7 +80,7 @@ describe("unlocking a lock that wants its PIN", () => {
     const { panel, tile, dialog } = setup("^\\d{4}$", true);
     panel._onSwitch(tile, false);
     expect(dialog().querySelector("input")!.getAttribute("inputmode")).toBe("numeric");
-    await panel._unlockWithPin("0000");
+    await panel._sendWithPin("0000");
     expect(panel._pin.wrong).toBe(true);
     expect(dialog().querySelector("[role=alert]")!.textContent).toContain("Check the PIN");
     expect(panel._pending["lock.front"]).toBeUndefined();
@@ -81,7 +94,7 @@ describe("unlocking a lock that wants its PIN", () => {
     ok.panel._onSwitch(ok.tile, false);
     expect(ok.dialog().textContent).toContain("Remember on this device");
     ok.panel._pin = { ...ok.panel._pin, remember: true };
-    await ok.panel._unlockWithPin("2468");
+    await ok.panel._sendWithPin("2468");
     expect(Object.keys(stored())).toEqual(["lock.front"]);
     expect(JSON.stringify(stored())).not.toContain("2468"); // (sealed, never in the clear)
     expect(await loadPin("lock.front")).toBe("2468");
@@ -127,7 +140,7 @@ describe("unlocking a lock that wants its PIN", () => {
   it("not ticked: nothing is kept", async () => {
     const { panel, tile } = setup(".+");
     panel._onSwitch(tile, false);
-    await panel._unlockWithPin("2468");
+    await panel._sendWithPin("2468");
     expect(stored()).toEqual({});
   });
 
@@ -137,7 +150,7 @@ describe("unlocking a lock that wants its PIN", () => {
     const { panel, tile } = setup(".+");
     panel._onSwitch(tile, false);
     panel._pin = { ...panel._pin, remember: true };
-    await panel._unlockWithPin("2468");
+    await panel._sendWithPin("2468");
     expect(stored()).toEqual({ "lock.front": "hw:1" });
     expect(await loadPin("lock.front")).toBe("2468");
     // its key gone (the app reinstalled): asked again

@@ -220,6 +220,10 @@ class Board {
     // the user's last switch value, held until HA agrees or time runs out
     int held{-1};
     uint32_t held_until{0};
+    // when the held value / row was sent: not confirmed a second later, the
+    // stopwatch shows (tap_wait: showing it now)
+    uint32_t sent_at{0};
+    bool tap_wait{false};
     uint32_t flash_until{0};
     // vacuum: its queue's map (vacuum_map.h) and the robot sensor it follows
     std::shared_ptr<TileMap> vmap;
@@ -247,6 +251,7 @@ class Board {
   void paint_swatch_(TileView &tv);
   bool ha_on_(const TileView &tv) const;
   bool busy_(const TileView &tv) const;
+  bool tap_waiting_(const TileView &tv, uint32_t now) const;  // a tap not confirmed after WAIT_SHOW_MS
   bool waiting_(const TileView &tv) const;  // values asked of HA, not answered yet  // a pool / spa switching or offline: locked
   void switch_call_(TileView &tv, bool on);
   // board_kinds.cpp: thermostat, pool / spa, appliance, vacuum, map
@@ -294,6 +299,22 @@ class Board {
   std::string room_line_() const;
   lv_obj_t *idle_row_{nullptr};  // the settings menu's "When idle" row (its list opens over it)
   void confirm_restart_();
+  // a lock that wants its code (HA's code_format): the number pad before
+  // the unlock (board_edit.cpp) - the code never kept, never logged
+  bool wants_code_(const TileView &tv) const;
+  void open_pin_(const TileView &tv, bool lock);
+  void pin_key_(int key);  // 0-9, or -1: take the last digit back
+  void pin_send_();
+  void pin_paint_();
+  void pin_answer_(int status);
+  void pin_drop_holds_();
+  std::string pin_entity_;  // the lock asked for ("" = no number pad open)
+  bool pin_lock_{false};    // the number pad locks it (else unlocks)
+  std::string pin_code_;
+  int pin_tag_{0};          // the unlock on its way (its answer: take_reply)
+  lv_obj_t *pin_dots_{nullptr};
+  lv_obj_t *pin_hint_{nullptr};
+  lv_obj_t *pin_go_{nullptr};
   void confirm_strip_wifi_();  // (the round panel's: a page, board_strip.cpp)
   void open_picker_(int slot);
   void close_dialog_();

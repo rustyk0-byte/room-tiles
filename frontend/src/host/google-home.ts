@@ -188,8 +188,11 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       // (HA's way to say a lock wants a code: the dashboard asks for it. Any
       // characters - Google's PIN is free text (its "secondary user
       // verification": users set their own PIN, no format given) - the full
-      // keyboard)
-      if (t.lock?.pin) a.code_format = ".+";
+      // keyboard) - only to unlock: Google locks without it (rules.ts wantsCode)
+      if (t.lock?.pin) {
+        a.code_format = ".+";
+        a.pin_unlock_only = true;
+      }
       break;
     case "climate": {
       const th = t.thermostat;
