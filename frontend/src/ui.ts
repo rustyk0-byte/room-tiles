@@ -5,7 +5,7 @@
 import { css, html, svg, unsafeCSS, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { staticBase } from "./host/host";
 import "./controls";
-import { assetUrl, DEFAULT_THEME, type ThemeName } from "./theme";
+import { assetUrl, DEFAULT_THEME, STOPWATCH, type ThemeName } from "./theme";
 import { t } from "./i18n";
 import { shared } from "./data/current";
 import { SharedDataError } from "./data/shared-data";
@@ -615,8 +615,8 @@ export function stopwatch(label: string): TemplateResult {
   // (40 x 45: the ring 40 across, the crown 5 above it; stroke 2 as the panels' small one)
   return html`<svg class="rt-stopwatch" viewBox="0 0 40 45" role="img" aria-label=${label}>
     ${svg`<rect x="15" y="0" width="10" height="5" rx="2.5" fill="currentColor" />
-      <circle cx="20" cy="25" r="19" fill="rgba(0,0,0,0.8)" stroke="currentColor" stroke-width="2" />
-      <line class="hand" x1="20" y1="25" x2="20" y2="10.6" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+      <circle cx="20" cy="25" r="19" fill=${STOPWATCH.face} stroke="currentColor" stroke-width="2" />
+      <line class="hand" x1="20" y1="25" x2="20" y2="10.6" stroke=${STOPWATCH.hand} stroke-width="2" stroke-linecap="round" />
       <circle cx="20" cy="25" r="3" fill="currentColor" />`}
   </svg>`;
 }

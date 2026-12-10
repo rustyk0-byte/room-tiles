@@ -33,6 +33,7 @@ import {
 import { homeKey, host, setHost, type Host, type HostMenuRow, type Sealer } from "../host/host";
 import { defineIcons } from "../host/icons";
 import { dropTips, offerTips } from "../tips";
+import { themeCss } from "../theme";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
 import type { SharedDataError, SharedStatus } from "../data/shared-data";
@@ -298,6 +299,8 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   await loadLanguage(language);
   setLanguage(language);
   for (const el of document.querySelectorAll<HTMLElement>("[data-t]")) el.textContent = t(el.dataset.t!);
+  // (the page's own tip balloon: the theme's colors, as the dashboard's)
+  document.querySelector("rt-tips")?.setAttribute("style", themeCss());
 
   const status = document.getElementById("app-status")!;
   const statusText = status.querySelector<HTMLElement>(".text")!;

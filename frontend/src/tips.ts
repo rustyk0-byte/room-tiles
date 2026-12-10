@@ -264,10 +264,10 @@ export const balloonCss = css`
       box-sizing: border-box;
       padding: 12px 14px 10px;
       border-radius: 14px;
-      background: var(--rt-dialog, #222);
-      color: var(--rt-text, #fff);
-      border: 2px solid var(--rt-accent, #03a9f4);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      background: var(--rt-dialog);
+      color: var(--rt-text);
+      border: 2px solid var(--rt-accent);
+      box-shadow: 0 6px 24px var(--rt-shadow);
       line-height: 1.4;
       pointer-events: auto;
       visibility: hidden; /* until placed (its size measured first) */
@@ -443,12 +443,12 @@ export class RtTips extends LitElement {
       background: none;
     }
     .off {
-      color: var(--rt-text-secondary, #aaa);
+      color: var(--rt-text-secondary);
       font-size: 0.88rem;
     }
     .ok {
-      background: var(--rt-accent, #03a9f4);
-      color: var(--rt-on-accent, #fff);
+      background: var(--rt-accent);
+      color: var(--rt-on-accent);
       font-weight: 600;
     }
   `,
