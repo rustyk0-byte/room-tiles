@@ -113,15 +113,16 @@ export class TipStore {
     if (this._screens.length !== n) this._changed();
   }
 
-  /** The tips waiting, in order: the top screen's first. Nothing when off. */
-  waiting(): Tip[] {
+  /** The tips waiting, in order: the top screen's first. Nothing when off.
+   *  `scope`: only screens whose name starts with it (a balloon's own). */
+  waiting(scope = ""): Tip[] {
     if (this._off) return [];
-    return this._screens.flatMap(([, tips]) => tips.filter((tip) => !this._seen.has(tip.id)));
+    return this._screens.flatMap(([s, tips]) => (s.startsWith(scope) ? tips.filter((tip) => !this._seen.has(tip.id)) : []));
   }
 
   /** The tip to show now: the first waiting one whose anchor is visible. */
-  next(visible: (el: Element) => boolean): { tip: Tip; el: Element } | undefined {
-    for (const tip of this.waiting()) {
+  next(visible: (el: Element) => boolean, scope = ""): { tip: Tip; el: Element } | undefined {
+    for (const tip of this.waiting(scope)) {
       if (tip.when && !tip.when()) continue;
       const el = tip.anchor();
       if (el && el.isConnected && visible(el)) return { tip, el };
@@ -296,7 +297,10 @@ export const balloonCss = css`
 
 /** The balloon: drawn once by the panel, over everything. */
 export class RtTips extends LitElement {
-  static properties = { _shown: { state: true } };
+  static properties = { _shown: { state: true }, scope: { type: String } };
+  /** the screens this balloon shows tips for (their names start with it):
+   *  the dashboard's ("panel:"), or the app page's own screens ("app:") */
+  scope = "panel:";
   private _shown?: { tip: Tip; el: Element };
   private _timer?: ReturnType<typeof setInterval>;
   private _frame = 0;
@@ -340,12 +344,12 @@ export class RtTips extends LitElement {
       // important tip's target just appeared (Insert here after a tap on the
       // photo): that one goes first, this one comes back later
       if (
-        store.waiting().includes(shown.tip) &&
+        store.waiting(this.scope).includes(shown.tip) &&
         (shown.tip.when?.() ?? true) &&
         shown.el.isConnected &&
         anchorVisible(shown.el, this)
       ) {
-        const first = store.next((el) => anchorVisible(el, this));
+        const first = store.next((el) => anchorVisible(el, this), this.scope);
         if (!first || first.tip === shown.tip) return;
         this._hide();
         this._shown = first;
@@ -354,8 +358,8 @@ export class RtTips extends LitElement {
       }
       this._hide();
     }
-    if (Date.now() - this._since < SETTLE_MS || !store.waiting().length) return;
-    const next = store.next((el) => anchorVisible(el, this));
+    if (Date.now() - this._since < SETTLE_MS || !store.waiting(this.scope).length) return;
+    const next = store.next((el) => anchorVisible(el, this), this.scope);
     if (next) {
       this._shown = next;
       this._track();

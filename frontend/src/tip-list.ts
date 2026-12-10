@@ -133,6 +133,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "menu.layer_editor", anchor: menuRow(root, "mdi:layers-edit") },
         { id: "menu.photo_editor", anchor: menuRow(root, "mdi:image-edit-outline") },
         { id: "menu.areas", anchor: menuRow(root, "mdi:floor-plan") },
+        // (the app's Homes row)
+        { id: "menu.homes", anchor: menuRow(root, "mdi:home-group") },
       ];
     case "tile-editor":
       return [
@@ -141,7 +143,11 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "editor.short_name", anchor: at("rt-tile-editor", ".group.current .link") },
       ];
     case "picker":
-      return [{ id: "picker.map", anchor: at(".picker .pick.map") }];
+      return [
+        { id: "picker.map", anchor: at(".picker .pick.map") },
+        // (the app's other homes on this device, below the rooms)
+        { id: "picker.homes", anchor: () => firstShown(root, ".picker .pick.home") },
+      ];
     case "map":
       return [
         { id: "map.marker", anchor: marker(".mapscreen rt-map") },

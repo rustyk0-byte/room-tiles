@@ -51,9 +51,14 @@
     .screen button.home:has(small) { padding-block: 14px; }
     /* the Homes screen: a home, and its Remove button beside it */
     .home-row { display: flex; align-items: center; gap: 4px; }
+    /* (room on a tablet: wider, so long names and addresses fit; a phone: the screen's width) */
+    #app-homes .homes { width: min(720px, 100%); }
     .home-row button.home { flex: 1; min-width: 0; }
     .home-row button.home .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .screen button.remove { flex: none; width: 56px; height: 56px; padding: 0; border: 0; background: transparent;
+    .home-row button.home .name small { overflow: hidden; text-overflow: ellipsis; }
+    .name-ask input { box-sizing: border-box; width: min(360px, 80vw); min-height: 48px; padding: 0 14px;
+      border-radius: 10px; border: 1px solid #555; background: #1c1c1e; color: inherit; font-size: 17px; }
+    .screen button.remove, .screen button.rename { flex: none; width: 56px; height: 56px; padding: 0; border: 0; background: transparent;
       color: #aaa; --mdc-icon-size: 26px; }
   </style>
 </head>
@@ -160,11 +165,24 @@
         </div>
       </div>
     </div>
+    <!-- (Rename: the user's own name for a home) -->
+    <form class="ask name-ask" hidden>
+      <div class="box" role="dialog" aria-modal="true" aria-labelledby="app-home-name-label">
+        <label class="text" id="app-home-name-label" for="app-home-name" data-t="app.name_home"></label>
+        <input id="app-home-name" type="text" autocomplete="off" maxlength="40">
+        <div class="buttons">
+          <button type="button" class="no secondary" data-t="common.cancel"></button>
+          <button type="submit" class="primary" data-t="common.save"></button>
+        </div>
+      </div>
+    </form>
     <div class="buttons">
       <button type="button" class="done primary" data-t="common.done"></button>
     </div>
   </div>
   <div id="app-root" data-screen hidden></div>
+  <!-- (the tips of the page's own screens - the dashboard has its own) -->
+  <rt-tips scope="app:"></rt-tips>
   <script type="module" src="app.js"></script>
 </body>
 </html>

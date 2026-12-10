@@ -16,7 +16,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { startApp, type ScreenMode } from "../../frontend/src/app/app";
+import { haKey, startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
 import { fileStore, type MiniFs } from "../../frontend/src/data/local-shared";
@@ -33,14 +33,17 @@ let screen: ScreenMode | undefined;
 // (back in front - after HA's login tab, another app: Android may have shown the bars again)
 void App.addListener("resume", () => void (screen && TabletMode.set(screen).catch(() => {})));
 
-const KEY = "ha-auth";
-const tokens: TokenStore = {
-  load: async () => ((await SecureStorage.get(KEY).catch(() => null)) as never) ?? null,
-  save: (data) => void (data ? SecureStorage.set(KEY, data as never) : SecureStorage.remove(KEY)).catch(() => {}),
+/** One Home Assistant's sign-in, in the phone's keychain (the first one's: the plain key). */
+const tokens = (server: string): TokenStore => {
+  const key = haKey("ha-auth", server);
+  return {
+    load: async () => ((await SecureStorage.get(key).catch(() => null)) as never) ?? null,
+    save: (data) => void (data ? SecureStorage.set(key, data as never) : SecureStorage.remove(key)).catch(() => {}),
+  };
 };
 
 /** HA's login page in the browser tab; back through the app's link with a code. */
-function login(hassUrl: string): Promise<Awaited<ReturnType<typeof exchangeCode>> | null> {
+function login(hassUrl: string, tokens: TokenStore): Promise<Awaited<ReturnType<typeof exchangeCode>> | null> {
   const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   return new Promise((resolve) => {
     let done = false;

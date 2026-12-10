@@ -83,6 +83,15 @@ adb install -r app-debug.apk
 Or copy the APK to the device and open it (Android asks to allow installs
 from that app once).
 
+## Several homes
+
+One device can open several homes, Home Assistant and Google homes side by
+side: **Settings › Homes** lists them. Tap one to open it, or add another
+(another Home Assistant, or another of your Google account's homes). With
+two or more, the room list ends with **Other homes**, one tap away. Remove
+takes a home off this device only: a Home Assistant is signed out; a Google
+home's setup on the device is deleted (a copy in Google Drive stays).
+
 ## Google Home
 
 Google Home in the app uses Google's

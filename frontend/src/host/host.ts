@@ -48,7 +48,7 @@ export interface Host {
   menu?(): HostMenuRow[];
   /** the other homes on this device (an app with several): the room
    *  picker's Other homes - a tap opens that home */
-  otherHomes?(): { name: string; icon: string; open(): void }[];
+  otherHomes?(): { name: string; icon: string; open(): void; where?: string }[];
   /** the shortest time a tap's new value is shown before the home reports
    *  it (a home whose devices take longer to answer: Google's cloud can take
    *  ~10 s for a device's first command) - rules.ts settleMs */

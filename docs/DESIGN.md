@@ -1589,6 +1589,15 @@ not a block: a new install or a move to an app is "another home" too.
   cloud) - whenever it connects or reconnects; connected away, it keeps
   checking whether HA takes the sign-in at home again. The app fills the
   whole screen, so the HA-only screen controls go (`Host.ownScreen`).
+- **Several homes in the app:** the app keeps a list of the homes opened on
+  the device (`room-tiles:app-homes`: kind, id, name) and opens the last one
+  at start. A Google home's id is Google's home (structure) id; a Home
+  Assistant's is made up on the device when it's added (`haServerId`). Each
+  home keeps what's its own under its own keys: a Home Assistant's sign-in
+  and addresses (`haKey`), every home's room, maps, layouts and lock PINs
+  (`Host.homeKey`). The first Home Assistant uses the plain keys, so a device
+  set up before there were several keeps its sign-in and settings. Settings
+  › Homes switches, adds and removes; the room picker lists the other homes.
 - **Android version:** 10 or newer (minSdk 29 - Google's Home APIs need it;
   one minimum for every smart home, so the app is one build). Google Home
   also needs full Android with Google Play: Android (Go edition) has Play

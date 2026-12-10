@@ -3320,7 +3320,7 @@ export class RoomTilesPanel extends LitElement {
             h.open();
           }}
         >
-          <ha-icon icon=${h.icon}></ha-icon><span>${h.name}</span>
+          <ha-icon icon=${h.icon}></ha-icon><span>${h.name}${h.where ? html`<small>${h.where}</small>` : nothing}</span>
         </button>`,
       )}`;
   }
@@ -3998,6 +3998,14 @@ export class RoomTilesPanel extends LitElement {
     .pick.home span {
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    /* (a Home Assistant's address under its name) */
+    .pick.home small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.8em;
+      opacity: 0.7;
     }
     .pick.selected {
       background: var(--rt-accent);

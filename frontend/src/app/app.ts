@@ -32,18 +32,21 @@ import {
 } from "../host/ha-direct";
 import { homeKey, host, setHost, type Host, type HostMenuRow, type Sealer } from "../host/host";
 import { defineIcons } from "../host/icons";
+import { dropTips, offerTips } from "../tips";
 import { LANG_NAMES, deviceLanguage, loadLanguage, setLanguage, t } from "../i18n";
 import type { HomeAssistant } from "../types";
 import type { SharedDataError, SharedStatus } from "../data/shared-data";
 
 export interface AppPlatform {
-  tokens: TokenStore;
-  /** HA's login page for the HA at hassUrl, and back: the sign-in (null: the
-   *  user left it). A browser page goes to HA and comes back as a new page
-   *  instead (returning). */
-  login(hassUrl: string): Promise<Auth | null>;
-  /** the page was opened by HA's login page coming back: that sign-in */
-  returning?(): Promise<Auth | null>;
+  /** where one Home Assistant's sign-in is kept (`server`: its id on this
+   *  device - HA_ID, the first one: where it was kept before there were several) */
+  tokens(server: string): TokenStore;
+  /** HA's login page for the HA at hassUrl, and back: the sign-in, kept in
+   *  `tokens` (null: the user left it). A browser page goes to HA and comes
+   *  back as a new page instead (returning). */
+  login(hassUrl: string, tokens: TokenStore): Promise<Auth | null>;
+  /** the page was opened by HA's login page coming back: that sign-in, kept in `tokens` */
+  returning?(tokens: TokenStore): Promise<Auth | null>;
   /** a web address outside the app (HA's own pages) */
   openExternal(url: string): void;
   /** the demo home beside the page (its data/ and static/), if the app has one */
@@ -127,17 +130,63 @@ export interface HouseSync {
 }
 
 /** A home on this device (the Homes screen, the room picker's Other homes).
- *  id: Google's structure id; Home Assistant: HA_ID (one server for now). */
+ *  id: Google's structure id; Home Assistant: the server's id on this device
+ *  (HA_ID: the first one; others made up when they're added - haServerId). */
 export interface SavedHome {
   kind: HomeKind;
   id: string;
+  /** the smart home's own name for it (HA's location name, Google's home name) */
   name: string;
+  /** the name the user gave it on this device (the Homes screen's Rename) */
+  label?: string;
+}
+/** A home's name as the app shows it: the user's, else its own. */
+export const shownName = (h: SavedHome): string => h.label || h.name;
+/** The line under it: the home's own name when the user gave it another
+ *  (both show), and where it is (a Home Assistant's address). */
+export function homeLine(h: SavedHome, where?: string): string | undefined {
+  return [h.label && h.label !== h.name ? h.name : "", where ?? ""].filter(Boolean).join(" · ") || undefined;
 }
 export const HA_ID = "ha";
+/** A Home Assistant server's own copy of a key (its sign-in, its addresses):
+ *  the first one's is the plain key, as before there were several. */
+export const haKey = (key: string, server: string): string => (server === HA_ID ? key : `${key}@${server}`);
+/** The per-home key (Host.homeKey) of a Home Assistant: none for the first
+ *  (its rooms, maps... where they were before there were several). */
+export const haHomeKey = (server: string): string | undefined => (server === HA_ID ? undefined : `ha:${server}`);
+/** An id for a Home Assistant server joining this device: HA_ID while no
+ *  home has it, else a new one. */
+export function haServerId(list: SavedHome[], random = () => Math.random().toString(36).slice(2, 10)): string {
+  if (!list.some((h) => h.kind === "ha" && h.id === HA_ID)) return HA_ID;
+  let id: string;
+  do id = random();
+  while (id === HA_ID || list.some((h) => h.kind === "ha" && h.id === id));
+  return id;
+}
+/** A Home Assistant's address as the Homes list shows it under its name (two
+ *  of them can have the same name): "homeassistant.local:8123". */
+export function addressLabel(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(url).host || undefined;
+  } catch {
+    return url;
+  }
+}
+/** The Home Assistant on this device that `url` is one of the addresses of. */
+export function haAt(list: SavedHome[], url: string, book: (server: string) => Addresses | null): SavedHome | undefined {
+  const plain = (u: string | undefined) => (u ? u.trim().replace(/\/+$/, "").toLowerCase() : "");
+  const want = plain(url);
+  return list.find((h) => {
+    const b = h.kind === "ha" ? book(h.id) : null;
+    return !!b && [b.home, b.away, b.ha?.internal, b.ha?.external, b.ha?.cloud].some((u) => plain(u) === want);
+  });
+}
 const same = (a: { kind: string; id: string }, b: { kind: string; id: string }) => a.kind === b.kind && a.id === b.id;
-/** The list with this home in it (its name brought up to date; a new one last). */
+/** The list with this home in it (its name brought up to date - the user's
+ *  own name for it kept, unless `home` brings one; a new one last). */
 export function withHome(list: SavedHome[], home: SavedHome): SavedHome[] {
-  return list.some((h) => same(h, home)) ? list.map((h) => (same(h, home) ? home : h)) : [...list, home];
+  return list.some((h) => same(h, home)) ? list.map((h) => (same(h, home) ? { ...h, ...home } : h)) : [...list, home];
 }
 export function withoutHome(list: SavedHome[], home: { kind: string; id: string }): SavedHome[] {
   return list.filter((h) => !same(h, home));
@@ -164,6 +213,8 @@ const SCREEN = "room-tiles:app-screen";
  *  new. 0.1.14: photos at the sizes the screen needs (?fit=, size=tile). */
 const NEEDS_ROOM_TILES = "0.1.14";
 const HOME = "room-tiles:app-home"; // (the smart home chosen - another than HA: its source)
+const HA_OPEN = "room-tiles:app-ha"; // (the Home Assistant open last: its server id)
+const HA_SIGNING = "room-tiles:app-ha-signing"; // (the one HA's login page was opened for - a browser page comes back as a new page)
 const SAVED = "room-tiles:app-homes"; // (the homes on this device: SavedHome[])
 // the language: the dashboard's setting (room-tiles-panel.ts STORE_LANGUAGE, "" =
 // the home's), else the one picked on the app's first screen, else the device's
@@ -281,6 +332,9 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       : [];
   let panel: Panel | undefined;
   let connected: Connected | undefined;
+  // the Home Assistant being signed in to / open (its server id on this device)
+  let server = load<string>(HA_OPEN) ?? HA_ID;
+  const book = (id: string) => load<Addresses>(haKey(ADDRESSES, id));
   let other: Awaited<ReturnType<HomeSource["connect"]>> | undefined; // (connected to another smart home)
   let stopWatching = () => {};
 
@@ -305,17 +359,22 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const homesHost = (): Pick<Host, "otherHomes"> => ({
     otherHomes: () =>
       withoutHome(savedHomes(), opened ?? { kind: "", id: "" }).map((h) => ({
-        name: h.name,
+        name: shownName(h),
+        where: whereOf(h),
         icon: HOMES[h.kind].icon,
         open: () => void openSaved(h),
       })),
   });
+  /** the line under a home's name: its own name when the user gave it
+   *  another, and a Home Assistant's address */
+  const whereOf = (h: SavedHome) => homeLine(h, h.kind === "ha" ? addressLabel(book(h.id)?.home) : undefined);
   const homesRow = (): HostMenuRow => ({ icon: "mdi:home-group", label: t("app.homes"), run: () => editHomes() });
 
   type ScreenId = "app-status" | "app-choose" | "app-which" | "app-connect" | "app-addresses" | "app-sync" | "app-homes" | "app-root";
   let current: ScreenId = "app-status";
   const show = (id: ScreenId) => {
     current = id;
+    if (id !== "app-homes") dropTips("app:homes");
     for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.id !== id;
   };
   /** A word while waiting; a problem: Try again, and Back (away from it). */
@@ -365,7 +424,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         const name = document.createElement("span");
         name.textContent = HOMES[kind].name; // (a name: the same in every language)
         b.append(icon, name);
-        b.onclick = () => (adding ? void addHome(kind) : kind === "ha" ? ask() : void setUpHome(kind));
+        b.onclick = () => (adding ? void addHome(kind) : kind === "ha" ? newServer() : void setUpHome(kind));
         return b;
       }),
     );
@@ -374,13 +433,20 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     show("app-choose");
   };
 
-  /** HA's address (Home Assistant chosen, or its sign-in lost). */
+  /** A Home Assistant new to this device: its address asked. */
+  const newServer = () => {
+    server = haServerId(savedHomes());
+    input.value = "";
+    ask();
+  };
+  /** HA's address (Home Assistant chosen, or its sign-in lost - `id`: which one). */
   let searches = 0;
-  const ask = (why = "") => {
+  const ask = (why = "", id = server) => {
     unmount();
+    server = id;
     problem.textContent = why;
     // (signed out: the same HA, most likely; the first time: a new HA's address on a home network)
-    input.value ||= load<Addresses>(ADDRESSES)?.home ?? "";
+    input.value ||= book(id)?.home ?? "";
     show("app-connect");
     const ready = () => {
       input.focus();
@@ -405,20 +471,29 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   form.onsubmit = (e) => {
     e.preventDefault();
     const url = cleanAddress(input.value);
-    keep(ADDRESSES, { home: url }); // (a new sign-in: this HA's addresses start over)
+    // (one of the homes here already: that one opens)
+    const known = haAt(withoutHome(savedHomes(), { kind: "ha", id: server }), url, book);
+    if (known) return void openSaved(known);
+    const id = server;
+    keep(haKey(ADDRESSES, id), { home: url }); // (a new sign-in: this HA's addresses start over)
+    keep(HA_SIGNING, id);
     say(t("app.signing_in"));
     void platform
-      .login(url)
-      .then((auth) => (auth ? open(auth) : ask()))
-      .catch(() => ask(t("app.not_reached")));
+      .login(url, platform.tokens(id))
+      .then((auth) => (auth ? open(auth, id) : ask("", id)))
+      .catch(() => ask(t("app.not_reached"), id))
+      .finally(() => keep(HA_SIGNING, null));
   };
   demoButton.onclick = () => void openDemo();
 
-  /** The dashboard on the HA signed in to, at whichever address answers. */
-  const open = async (auth: Auth): Promise<void> => {
+  /** The dashboard on the HA signed in to (`id`: which one), at whichever address answers. */
+  const open = async (auth: Auth, id: string): Promise<void> => {
     unmount(); // (another home's page first - before the host changes under it)
     say(t("panel.connecting"));
-    const book: Addresses = load<Addresses>(ADDRESSES) ?? { home: auth.data.hassUrl };
+    server = id;
+    keep(HA_OPEN, id);
+    keep(HOME, null); // (none: Home Assistant)
+    const addresses: Addresses = book(id) ?? { home: auth.data.hassUrl };
     const ha = () => auth.data.hassUrl; // (the address answering now)
     setHost({
       ownScreen: true,
@@ -429,37 +504,38 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         return `${ha()}/room_tiles_frontend`; // (the integration's pictures, as HA serves them)
       },
       openHaPage: (path) => platform.openExternal(new URL(path, ha()).href),
+      homeKey: haHomeKey(id),
       ...homesHost(),
       menu: () => [
         ...screenRows(),
         homesRow(),
-        { icon: "mdi:home-switch-outline", label: t("app.addresses"), run: () => editAddresses(book) },
-        { icon: "mdi:logout", label: t("app.sign_out", { home: HOMES.ha.name }), run: () => void leave(auth) },
+        { icon: "mdi:home-switch-outline", label: t("app.addresses"), run: () => editAddresses(addresses, id) },
+        { icon: "mdi:logout", label: t("app.sign_out", { home: HOMES.ha.name }), run: () => void leave(auth, id) },
       ],
     });
     const el = mount();
-    const named = opening("ha", HA_ID);
+    const named = opening("ha", id);
     try {
-      connected = await connectHass(auth, (hass) => ((el.hass = hass), named(hass)), socketAtAny(() => addressOrder(book)));
+      connected = await connectHass(auth, (hass) => ((el.hass = hass), named(hass)), socketAtAny(() => addressOrder(addresses)));
       // HA's own addresses for itself (its settings may name one for away)
       haAddresses(connected.conn).then(
-        (got) => ((book.ha = got), keep(ADDRESSES, book)),
+        (got) => ((addresses.ha = got), keep(haKey(ADDRESSES, id), addresses)),
         () => {},
       );
     } catch (e) {
       if (e === ERR_INVALID_AUTH) {
-        platform.tokens.save(null); // (signed out in HA meanwhile)
-        return ask(t("app.signed_out"));
+        platform.tokens(id).save(null); // (signed out in HA meanwhile)
+        return ask(t("app.signed_out"), id);
       }
       return say(
         t("app.not_connected", { home: HOMES.ha.name }),
-        () => void open(auth),
-        () => void leave(auth),
+        () => void open(auth, id),
+        () => void leave(auth, id),
       );
     }
     root.append(el);
     show("app-root");
-    watchForHome(auth, book, connected);
+    watchForHome(auth, addresses, connected);
   };
 
   /** Connected at an away address: back on the home network (every minute,
@@ -489,13 +565,26 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     };
   };
 
-  const leave = async (auth: Auth): Promise<void> => {
+  const leave = async (auth: Auth, id: string): Promise<void> => {
     unmount();
-    await signOut(auth, platform.tokens);
-    input.value = load<Addresses>(ADDRESSES)?.home ?? "";
-    keep(ADDRESSES, null);
-    keep(SAVED, withoutHome(savedHomes(), { kind: "ha", id: HA_ID }));
+    await signOut(auth, platform.tokens(id));
+    input.value = book(id)?.home ?? "";
+    forgetServer(id);
+    keep(SAVED, withoutHome(savedHomes(), { kind: "ha", id }));
     afterLeaving();
+  };
+  /** A Home Assistant's own keys off this device: its addresses, and (not the
+   *  first one's - those are the plain keys) its rooms, maps... (homeKey). */
+  const forgetServer = (id: string): void => {
+    keep(haKey(ADDRESSES, id), null);
+    if (load<string>(HA_OPEN) === id) keep(HA_OPEN, null);
+    const own = haHomeKey(id);
+    if (!own) return;
+    try {
+      for (const k of Object.keys(localStorage)) if (k.endsWith(`@${own}`)) localStorage.removeItem(k);
+    } catch {
+      /* private mode: nothing kept */
+    }
   };
 
   /** Signed out of a smart home: every one of its homes off this device. */
@@ -711,14 +800,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   };
 
   /** HA's addresses at home and away (the dashboard stays open behind). */
-  const editAddresses = (book: Addresses) => {
-    homeInput.value = book.home;
-    awayInput.value = book.away ?? "";
+  const editAddresses = (addresses: Addresses, id: string) => {
+    homeInput.value = addresses.home;
+    awayInput.value = addresses.away ?? "";
     where.onsubmit = (e) => {
       e.preventDefault();
-      book.home = cleanAddress(homeInput.value);
-      book.away = awayInput.value.trim() ? cleanAddress(awayInput.value) : undefined;
-      keep(ADDRESSES, book);
+      addresses.home = cleanAddress(homeInput.value);
+      addresses.away = awayInput.value.trim() ? cleanAddress(awayInput.value) : undefined;
+      keep(haKey(ADDRESSES, id), addresses);
       show("app-root");
       if (connected && !connected.conn.connected) connected.conn.reconnect(true);
     };
@@ -729,10 +818,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   const openSaved = async (h: SavedHome): Promise<void> => {
     unmount();
     if (h.kind === "ha") {
-      keep(HOME, null); // (none: Home Assistant)
       say(t("app.connecting", { home: HOMES.ha.name }));
-      const auth = await savedAuth(platform.tokens);
-      return auth ? open(auth) : ask(t("app.signed_out"));
+      const auth = await savedAuth(platform.tokens(h.id));
+      input.value = "";
+      return auth ? open(auth, h.id) : ask(t("app.signed_out"), h.id);
     }
     const source = platform.homes?.[h.kind];
     if (!source) return chooseHome(); // (this device can't open it)
@@ -743,14 +832,11 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     await openHome(h.kind);
   };
 
-  /** Add a home: Home Assistant (one for now - the one signed in to opens),
-   *  or one more of a smart home's homes - its own screens again, then the
-   *  home that came with them opens. */
+  /** Add a home: another Home Assistant (its address, then its sign-in), or
+   *  one more of a smart home's homes - its own screens again, then the home
+   *  that came with them opens. */
   const addHome = async (kind: HomeKind): Promise<void> => {
-    if (kind === "ha") {
-      const has = savedHomes().find((h) => h.kind === "ha");
-      return has ? openSaved(has) : ask();
-    }
+    if (kind === "ha") return newServer();
     const source = platform.homes![kind]!;
     if (!(await source.ready().catch(() => false))) return setUpHome(kind, () => chooseHome(true)); // (its first)
     let done: boolean;
@@ -775,6 +861,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
   homesAsk.querySelector<HTMLButtonElement>(".no")!.onclick = () => void (homesAsk.hidden = true);
   const editHomes = () => {
     homesAsk.hidden = true;
+    nameAsk.hidden = true;
     homesScreen.querySelector(".homes")!.replaceChildren(
       ...savedHomes().map((h) => {
         const row = document.createElement("div");
@@ -782,13 +869,20 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         const b = document.createElement("button");
         b.type = "button";
         b.className = "home";
+        b.dataset.kind = h.kind;
         const isOpen = !!panel && !!opened && withoutHome([opened], h).length === 0;
         b.setAttribute("aria-pressed", String(isOpen));
         const icon = document.createElement("ha-icon");
         icon.setAttribute("icon", HOMES[h.kind].icon);
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = h.name;
+        name.textContent = shownName(h);
+        const where = whereOf(h);
+        if (where) {
+          const line = document.createElement("small");
+          line.textContent = where;
+          name.append(line);
+        }
         const check = document.createElement("ha-icon");
         check.className = "check";
         check.setAttribute("icon", "mdi:check");
@@ -803,14 +897,46 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
         bin.setAttribute("icon", "mdi:trash-can-outline");
         remove.append(bin);
         remove.onclick = () => askRemove(h);
-        row.append(b, remove);
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.className = "rename";
+        rename.setAttribute("aria-label", t("app.rename_home", { home: shownName(h) }));
+        rename.title = t("app.rename_home", { home: shownName(h) });
+        const pencil = document.createElement("ha-icon");
+        pencil.setAttribute("icon", "mdi:pencil-outline");
+        rename.append(pencil);
+        rename.onclick = () => askName(h);
+        row.append(b, rename, remove);
         return row;
       }),
     );
     show("app-homes");
+    offerTips("app:homes", [
+      { id: "homes.rename", anchor: () => homesScreen.querySelector(".home-row button.rename") },
+      { id: "homes.ha_name", anchor: () => homesScreen.querySelector('.home-row button.home[data-kind="ha"] .name') },
+    ]);
+  };
+  /** The user's own name for a home (empty: its own name again). */
+  const nameAsk = homesScreen.querySelector<HTMLFormElement>(".name-ask")!;
+  const nameInput = nameAsk.querySelector("input")!;
+  nameAsk.querySelector<HTMLButtonElement>(".no")!.onclick = () => void (nameAsk.hidden = true);
+  const askName = (h: SavedHome) => {
+    nameInput.value = shownName(h);
+    nameInput.placeholder = h.name;
+    nameAsk.onsubmit = (e) => {
+      e.preventDefault();
+      const label = nameInput.value.trim();
+      const was = savedHomes().find((x) => !withoutHome([x], h).length);
+      if (was) keep(SAVED, withHome(savedHomes(), { ...was, label: label && label !== was.name ? label : undefined }));
+      nameAsk.hidden = true;
+      editHomes();
+    };
+    nameAsk.hidden = false;
+    nameInput.focus();
+    nameInput.select();
   };
   const askRemove = (h: SavedHome) => {
-    homesAsk.querySelector(".text")!.textContent = t("app.remove_home_ask", { home: h.name });
+    homesAsk.querySelector(".text")!.textContent = t("app.remove_home_ask", { home: shownName(h) });
     homesAsk.querySelector(".hint")!.textContent = t(h.kind === "ha" ? "app.remove_home_ha" : "app.remove_home_device");
     homesAsk.querySelector<HTMLButtonElement>(".yes")!.onclick = () => ((homesAsk.hidden = true), void removeHome(h));
     homesAsk.hidden = false;
@@ -824,9 +950,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     if (wasOpen) unmount();
     keep(SAVED, withoutHome(savedHomes(), h));
     if (h.kind === "ha") {
-      const auth = await savedAuth(platform.tokens).catch(() => null);
-      if (auth) await signOut(auth, platform.tokens).catch(() => {});
-      keep(ADDRESSES, null);
+      const auth = await savedAuth(platform.tokens(h.id)).catch(() => null);
+      if (auth) await signOut(auth, platform.tokens(h.id)).catch(() => {});
+      else platform.tokens(h.id).save(null);
+      forgetServer(h.id);
     } else {
       const source = platform.homes?.[h.kind];
       await source?.forgetHome?.(h.id).catch(() => {});
@@ -878,9 +1005,12 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       // (the first setup: only once a choice is made)
       return syncSetup && syncDone.disabled ? undefined : show("app-root");
     }
-    if (current === "app-connect") return chooseHome();
+    if (current === "app-connect") return chooseHome(savedHomes().length > 0);
     if (current === "app-which") return whichBack?.();
-    if (current === "app-homes") return homesAsk.hidden ? backToHome() : void (homesAsk.hidden = true);
+    if (current === "app-homes") {
+      if (!nameAsk.hidden) return void (nameAsk.hidden = true);
+      return homesAsk.hidden ? backToHome() : void (homesAsk.hidden = true);
+    }
     if (current === "app-choose" && !chooseCancel.hidden) return backToHome();
     if (current === "app-status" && !giveUp.hidden) return giveUp.click();
     platform.leave?.();
@@ -892,8 +1022,17 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     say(t("app.connecting", { home: (HOMES[chosen as HomeKind] ?? HOMES.ha).name }));
     const source = chosen && chosen !== "ha" ? platform.homes?.[chosen] : undefined;
     if (source) return (await source.ready().catch(() => false)) ? openHome(chosen as OtherHome) : signInAgain(chosen as OtherHome);
-    const auth = (await platform.returning?.().catch(() => null)) ?? (await savedAuth(platform.tokens));
-    if (auth) await open(auth);
+    // (a browser page back from HA's login page: the HA it went to)
+    const signing = load<string>(HA_SIGNING);
+    keep(HA_SIGNING, null);
+    const back = signing ? await platform.returning?.(platform.tokens(signing)).catch(() => null) : null;
+    if (back) return open(back, signing!);
+    const id = load<string>(HA_OPEN) ?? savedHomes().find((h) => h.kind === "ha")?.id ?? HA_ID;
+    const auth = await savedAuth(platform.tokens(id));
+    if (auth) return open(auth, id);
+    // (signed out of that one: another home on this device, else which smart home)
+    const next = withoutHome(savedHomes(), { kind: "ha", id })[0];
+    if (next) await openSaved(next);
     else chooseHome();
   };
   await openLast();
