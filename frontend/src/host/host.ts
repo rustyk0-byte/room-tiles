@@ -42,6 +42,14 @@ export interface Host {
   /** how much of each feature this smart home supports (unset: "full", as
    *  inside HA) - feature() below */
   features?: Partial<Record<Feature, FeatureLevel>>;
+  /** the smart home's own terms the page has to link (Google: its Terms of
+   *  Service and Privacy Policy) - shown under the menu's version line;
+   *  labels in the dashboard's language */
+  policies?(): { label: string; url: string }[];
+  /** the device's screen (the app on a tablet): its real brightness, and
+   *  whether the idle settings apply now (the app: Keep the screen on);
+   *  unset (a browser): idle settings always apply, dimming is a cover */
+  screen?: { brightness(level: number | null): void; idleOk(): boolean };
   /** rows of the page's own at the end of the settings menu's "This device"
    *  group (an app: Keep the screen on, Sign out) - labels in the dashboard's
    *  language */
@@ -156,7 +164,11 @@ interface FeatureDocParts {
 }
 
 /** A link (run: opens something) or a switch (on/set: a setting of this device). */
-export type HostMenuRow = { icon: string; label: string; run(): void } | { label: string; on: boolean; set(on: boolean): void };
+/** A host's own menu row: a link, or a switch (`idleAfter`: the When idle
+ *  row follows it - the app's Keep the screen on, which it needs). */
+export type HostMenuRow =
+  | { icon: string; label: string; run(): void }
+  | { label: string; on: boolean; set(on: boolean): void; idleAfter?: boolean };
 
 /** Where the themes' pictures are (Host.staticBase; inside HA: the integration's folder). */
 export function staticBase(): string {

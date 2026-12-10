@@ -850,6 +850,21 @@ show and use what the integration holds; nothing about a house is compiled in.
   dark stays dark and stores its reason ("RTQB"): the next start is dark
   for the same reason and idle until used - its room's lights coming on
   bring the clock.
+- **When idle on the dashboard** (idle.ts, idle-clock.ts, idle-settings.ts;
+  core/screen-policy.ts is screen_policy.cpp's MIRRORED twin, with the same
+  scenarios as tests): the panel's idle settings in the settings menu, each
+  browser's own (localStorage). A new browser: Go idle after **Never** - the
+  settings are for tablets kept on as a dashboard. Every row stays in view;
+  while Never the rest are dimmed and can't be changed. A browser can't set
+  the screen's brightness: dimmed is a dark layer as dark as the idle
+  brightness asks, dark is black. The app sets the real brightness (and
+  has Screen brightness); its idle settings work only while Keep the screen
+  on is on (its menu row dimmed until then). Screen off when the following
+  room lights are off follows the room picked under it (or the room shown).
+  HA gone: the connection's disconnected / ready events. A touch on the
+  clock or the dark screen never reaches what's under it and brings the
+  page back on its release. The theme's clock: the web build writes the
+  theme's clock.json (colors resolved) beside its clock pictures.
 - **The Wi-Fi chip** (an ESP32-C6 with Espressif's ESP-Hosted
   `network_adapter`; firmware/wifi_chip/): its firmware must match the
   ESP-Hosted library in the panel firmware, and boards ship with older

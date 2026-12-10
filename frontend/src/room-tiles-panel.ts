@@ -60,6 +60,9 @@ import "./map-help";
 import "./unsaved";
 import "./plan-editor";
 import { offerTips, dropTips, tips } from "./tips";
+import { loadIdle, saveIdle, SLEEP_MAX_S, SLEEP_STEP_S, type IdleMode, type IdleSettings } from "./idle-settings";
+import "./idle";
+import type { Lights } from "./core/screen-policy";
 import "./field-help";
 import { screenTips, type TipScreen } from "./tip-list";
 import { MarkerEditor, type EditSession } from "./marker-edit";
@@ -172,6 +175,7 @@ const PORTRAIT_TILE = 165;
 const LANDSCAPE_MIN = 128;
 // the theme guide (what a theme is, making and sharing one) - the link field's help points there
 const THEMES_URL = "https://github.com/rustyk0-byte/room-tiles/blob/main/docs/THEMES.md";
+const PRIVACY_URL = "https://rustyk0-byte.github.io/room-tiles/privacy/";
 const TILE_ASPECT = 198 / 254;
 const TOOLBAR_H = 64;
 // a narrow screen held upright: the top bar in two rows - the room's name
@@ -278,6 +282,8 @@ export class RoomTilesPanel extends LitElement {
     _pin: { state: true },
     _restarting: { state: true },
     _dialog: { state: true },
+    _idle: { state: true },
+    _idleOpen: { state: true },
     _areaLightsFor: { state: true },
     _photoSettings: { state: true },
     _photoOpen: { state: true },
@@ -486,6 +492,9 @@ export class RoomTilesPanel extends LitElement {
     if (t?.closest?.("input, textarea, select, a[href], [contenteditable]")) return;
     e.preventDefault();
   };
+  /** this device's idle settings (idle-settings.ts) and their dialog */
+  private _idle: IdleSettings = loadIdle();
+  private _idleOpen = false;
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup"; // Room Tiles settings dialogs
   private _areaLightsFor?: string; // area whose lights settings are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
@@ -700,6 +709,7 @@ export class RoomTilesPanel extends LitElement {
     if (!this._doc || !this._current) return undefined;
     // (the one on top first: menus and dialogs over the screens)
     if (this._menu) return "menu";
+    if (this._idleOpen) return "idle";
     if (this._colorFor) return "color";
     if (this._popup) return "popup";
     if (this._editSlot !== undefined) return "tile-editor";
@@ -3069,6 +3079,17 @@ export class RoomTilesPanel extends LitElement {
         </div>
       </div>
       <rt-tips></rt-tips>
+      ${this._idleOpen ? this._renderIdle() : nothing}
+      <rt-idle
+        .settings=${this._idle}
+        .connection=${this.hass?.connection}
+        .theme=${this.theme}
+        .base=${staticBase()}
+        .hour12=${this._hour12()}
+        .timeZone=${this.hass?.locale?.time_zone === "server" ? this.hass?.config?.time_zone : undefined}
+        .lights=${this._idleLights}
+        .animating=${this._idleAnimating}
+      ></rt-idle>
       ${this._themeLinkHelp()}
     `;
   }
@@ -3125,7 +3146,111 @@ export class RoomTilesPanel extends LitElement {
     </button>`;
   }
 
+  // ---- when idle (idle.ts: a panel's screen states on this device) ----------
+
+  /** 12-hour with AM / PM from the user's Home Assistant profile (undefined: the language's way) */
+  private _hour12(): boolean | undefined {
+    const f = this.hass?.locale?.time_format;
+    return f === "12" ? true : f === "24" ? false : undefined;
+  }
+
+  /** The followed room's lights: this device's room, else the room shown. */
+  private _idleLights = (): Lights => {
+    const area = this._areas.find((a) => a.id === (this._idle.room || this._area));
+    const lights = area ? this._areaLights(area) : [];
+    const states = lights.map((e) => this.hass?.states[e]?.state);
+    if (!states.length || states.some((s) => s === undefined || s === "unavailable" || s === "unknown")) return "unknown";
+    return states.includes("on") ? "on" : "off";
+  };
+
+  /** A tile in view animates (a running appliance). */
+  private _idleAnimating = (): boolean => !!this.shadowRoot?.querySelector(".appl-anim");
+
+  private _setIdle(change: Partial<IdleSettings>): void {
+    this._idle = { ...this._idle, ...change };
+    saveIdle(this._idle);
+  }
+
+  /** The menu's When idle row - always there; in the app dimmed (and not
+   *  opened) until Keep the screen on is on, as the settings apply only then. */
+  private _idleRow(open: (fn: () => void) => () => void): TemplateResult {
+    const off = !!host().screen && !host().screen!.idleOk();
+    return html`<div class="idle-rest ${off ? "off" : ""}" ?inert=${off} aria-disabled=${off ? "true" : "false"}>
+      ${navRow("mdi:clock-outline", t("panel.idle"), open(() => (this._idleOpen = true)))}
+    </div>`;
+  }
+
+  // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_settings_ (the panel's idle rows) - the same settings, words and ranges.
+  // Every row always there, whatever is picked (nothing appears or disappears
+  // while setting it); with Go idle after at Never the rest are dimmed and can't be changed.
+  private _renderIdle(): TemplateResult {
+    const s = this._idle;
+    const close = () => (this._idleOpen = false);
+    const slider = (value: number, min: number, max: number, set: (v: number) => void, label: string) =>
+      html`<input type="range" min=${min} max=${max} .value=${String(value)} aria-label=${label} @input=${(e: Event) => set(+(e.target as HTMLInputElement).value)} />`;
+    const modes: [IdleMode, string][] = [
+      ["off", t("panel.idle_off")],
+      ["digital", t("panel.idle_digital")],
+      ["analog", t("panel.idle_analog")],
+      ["theme", t("panel.idle_theme")],
+      ["tiles", t("panel.idle_tiles")],
+    ];
+    const never = s.sleepS === 0;
+    return html`
+      <div class="scrim" style="z-index:40" @click=${close}></div>
+      <div class="notice idle-settings" style="z-index:41" role="dialog" aria-labelledby="idle-title">
+        <div class="menu-title" id="idle-title">${t("panel.idle")}</div>
+        ${host().screen
+          ? html`<div class="setting">
+              <span class="label">${t("panel.brightness")}</span>
+              ${slider(s.brightness, 10, 100, (v) => this._setIdle({ brightness: v }), t("panel.brightness"))}
+            </div>`
+          : nothing}
+        <div class="setting" data-tip="idle-sleep">
+          <span class="label">${t("panel.sleep")}: ${never ? t("panel.sleep_never") : t("panel.seconds", { n: s.sleepS })}</span>
+          ${slider(s.sleepS / SLEEP_STEP_S, 0, SLEEP_MAX_S / SLEEP_STEP_S, (v) => this._setIdle({ sleepS: v * SLEEP_STEP_S }), t("panel.sleep"))}
+        </div>
+        <!-- (Never: the rest stays in view, dimmed - they apply once it goes idle) -->
+        <div class="idle-rest ${never ? "off" : ""}" ?inert=${never} aria-disabled=${never ? "true" : "false"}>
+        <div class="setting" data-tip="idle-mode">
+          <span class="label">${t("panel.idle")}</span>
+          <select aria-label=${t("panel.idle")} @change=${(e: Event) => this._setIdle({ mode: (e.target as HTMLSelectElement).value as IdleMode })}>
+            ${modes.map(([m, label]) => html`<option value=${m} ?selected=${s.mode === m}>${label}</option>`)}
+          </select>
+        </div>
+        <div class="setting">
+          <span class="label">${t("panel.idle_brightness")}</span>
+          ${slider(s.idleBrightness, 10, 100, (v) => this._setIdle({ idleBrightness: v }), t("panel.idle_brightness"))}
+        </div>
+        <div class="setting">
+          <span class="label">${t("panel.idle_seconds")}</span>
+          ${toggle(s.seconds, (on) => this._setIdle({ seconds: on }), t("panel.idle_seconds"), this.theme)}
+        </div>
+        <div class="setting">
+          <span class="label">${t("panel.idle_anim")}</span>
+          ${toggle(s.animKeep, (on) => this._setIdle({ animKeep: on }), t("panel.idle_anim"), this.theme)}
+        </div>
+        <div class="setting">
+          <span class="label">${t("panel.idle_room_dark")}</span>
+          ${toggle(s.lightsOff, (on) => this._setIdle({ lightsOff: on }), t("panel.idle_room_dark"), this.theme)}
+        </div>
+        <!-- (the switch's room, under it: an arrow from the switch's line, no words; dimmed while the switch is off) -->
+        <div class="setting idle-sub ${s.lightsOff ? "" : "off"}" ?inert=${!s.lightsOff} aria-disabled=${s.lightsOff ? "false" : "true"}>
+          <span class="label"></span>
+          <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
+          <select aria-label=${t("panel.idle_room_of")} @change=${(e: Event) => this._setIdle({ room: (e.target as HTMLSelectElement).value })}>
+            ${this._areas.map((a) => html`<option value=${a.id} ?selected=${(s.room || this._area) === a.id}>${a.name}</option>`)}
+          </select>
+        </div>
+        </div>
+        <div class="actions"><button class="primary" @click=${close}>${t("common.done")}</button></div>
+      </div>
+    `;
+  }
+
   private _renderMenu(): TemplateResult {
+    // (the host's own rows; When idle goes right after the one it needs - the app's Keep the screen on)
+    const hostRows = host().menu?.() ?? [];
     const open = (fn: () => void) => () => {
       this._menu = false;
       fn();
@@ -3229,6 +3354,7 @@ export class RoomTilesPanel extends LitElement {
             ${Object.entries(LANG_NAMES).map(([code, name]) => html`<option value=${code} ?selected=${this._language === code}>${name}</option>`)}
           </select>
         </div>
+        ${hostRows.some((r) => "idleAfter" in r && r.idleAfter) ? nothing : this._idleRow(open)}
         <div class="setting">
           <span class="label">${t("menu.tips")}</span>
           ${toggle(tips().on, (on) => ((tips().on = on), this.requestUpdate()), t("menu.tips"), this.theme)}
@@ -3245,16 +3371,22 @@ export class RoomTilesPanel extends LitElement {
               <button class="pill" @click=${() => (forgetPins(), this.requestUpdate())}>${t("lock.forget")}</button>
             </div>`
           : nothing}
-        ${(host().menu?.() ?? []).map((row) =>
+        ${hostRows.map((row) =>
           "run" in row
             ? navRow(row.icon, row.label, open(() => row.run()))
             : html`<div class="setting">
-                <span class="label">${row.label}</span>
-                ${toggle(row.on, (on) => (row.set(on), this.requestUpdate()), row.label, this.theme)}
-              </div>`,
+                  <span class="label">${row.label}</span>
+                  ${toggle(row.on, (on) => (row.set(on), this.requestUpdate()), row.label, this.theme)}
+                </div>
+                ${row.idleAfter ? this._idleRow(open) : nothing}`,
         )}
         </div>
         ${this._doc?.version ? html`<div class="about">${brandIcon(16)}${t("menu.about", { version: this._doc.version })}</div>` : nothing}
+        <div class="policies">
+          ${[{ label: t("menu.privacy"), url: PRIVACY_URL }, ...(host().policies?.() ?? [])].map(
+            (p) => html`<a href=${p.url} target="_blank" rel="noreferrer">${p.label}</a>`,
+          )}
+        </div>
       </div>
     `;
   }
@@ -3792,13 +3924,15 @@ export class RoomTilesPanel extends LitElement {
       border-radius: 16px;
       padding: 16px;
     }
-    .menu .setting > select {
+    .menu .setting > select,
+    .idle-settings .setting > select {
       flex: 0 1 auto; /* (a long choice shortens itself - never its row's name) */
       min-width: 0;
       max-width: 60%;
       text-overflow: ellipsis;
     }
-    .menu select {
+    .menu select,
+    .idle-settings select {
       font: inherit;
       color: var(--rt-text);
       background: var(--rt-button);
@@ -3851,6 +3985,18 @@ export class RoomTilesPanel extends LitElement {
       gap: 6px;
       font-size: 0.8rem;
       color: var(--rt-text-secondary);
+    }
+    /* under it: privacy (Room Tiles', and a smart home's own terms) */
+    .policies {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 16px;
+      font-size: 0.8rem;
+    }
+    .policies a {
+      color: var(--rt-text-secondary);
+      padding: 6px 2px; /* (a finger-sized tap) */
     }
     .notice {
       top: 80px;
@@ -3919,6 +4065,26 @@ export class RoomTilesPanel extends LitElement {
       background: var(--rt-tile);
       border: 1px solid var(--rt-tile-border);
       border-radius: 10px;
+    }
+    /* the When idle dialog: its settings while Go idle after is Never */
+    .idle-settings input[type="range"] {
+      accent-color: var(--rt-accent);
+    }
+    .idle-rest.off,
+    .idle-sub.off {
+      opacity: 0.45;
+    }
+    /* the room under Screen off when the following room lights are off: an arrow from that line into it */
+    .idle-sub {
+      gap: 4px;
+    }
+    .idle-arrow {
+      --mdc-icon-size: 24px;
+      color: var(--rt-text-secondary);
+      transform: translateY(-7px);
+    }
+    .idle-rest.off .idle-sub.off {
+      opacity: 1;
     }
     .actions {
       display: flex;

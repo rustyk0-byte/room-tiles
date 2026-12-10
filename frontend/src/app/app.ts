@@ -55,6 +55,8 @@ export interface AppPlatform {
   /** a wall or desk tablet: the screen kept on, the phone's bars hidden (an
    *  app; a browser can't keep either) */
   screen?(mode: ScreenMode): void;
+  /** the screen's brightness, 0-1 (null: the device's own again) - the idle settings */
+  brightness?(level: number | null): void;
   /** a phone's Back (Android): `handler` decides; `leave` - nothing left to
    *  go back to: the app goes to the background, as any app's would */
   onBack?(handler: () => void): void;
@@ -111,6 +113,8 @@ export interface HomeSource {
   entityIds?: boolean;
   /** what it supports of Room Tiles' features (Host.features) */
   features?: Host["features"];
+  /** its own terms to link (Host.policies) */
+  policies?: Host["policies"];
 }
 
 /** Where a home's house is kept on this device: here only, or in the user's Google Drive. */
@@ -326,6 +330,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       ? (["awake", "full"] as const).map((k) => ({
           label: t(k === "awake" ? "app.keep_awake" : "app.full_screen"),
           on: screen[k],
+          idleAfter: k === "awake",
           set(on: boolean) {
             screen[k] = on;
             keep(SCREEN, screen);
@@ -333,6 +338,10 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
           },
         }))
       : [];
+  // the idle settings on a tablet: its real brightness, and only while Keep the screen on is on
+  const screenHost: Host["screen"] = platform.brightness
+    ? { brightness: (level) => platform.brightness!(level), idleOk: () => screen.awake }
+    : undefined;
   let panel: Panel | undefined;
   let connected: Connected | undefined;
   // the Home Assistant being signed in to / open (its server id on this device)
@@ -490,6 +499,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const ha = () => auth.data.hassUrl; // (the address answering now)
     setHost({
       ownScreen: true,
+      screen: screenHost,
       saveFile: platform.saveFile,
       sealer: platform.sealer,
       needsRoomTiles: NEEDS_ROOM_TILES,
@@ -663,12 +673,14 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     if (current === "app-which") say(t("app.connecting", { home }));
     setHost({
       ownScreen: true,
+      screen: screenHost,
       saveFile: platform.saveFile,
       sealer: platform.sealer,
       staticBase: source.staticBase,
       holdMs: source.holdMs,
       entityIds: source.entityIds,
       features: source.features,
+      policies: source.policies,
       homeName: home,
       homeKey: source.homeKey?.() ?? kind,
       menu: () => [
@@ -978,6 +990,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     const base = platform.demo!;
     setHost({
       ownScreen: true,
+      screen: screenHost,
       saveFile: platform.saveFile,
       sealer: platform.sealer,
       staticBase: "static", // (the themes' pictures beside the page: build-app.mjs)

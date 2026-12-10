@@ -26,7 +26,7 @@ import { APP_LINK, CLIENT_ID } from "./ids";
 declare const APP_ICONS: Record<string, string>; // "mdi:close" -> its SVG path
 declare const APP_DEMO: string; // the demo beside the page ("": none - build-app.mjs --demo)
 
-const TabletMode = registerPlugin<{ set(mode: ScreenMode): Promise<void> }>("TabletMode");
+const TabletMode = registerPlugin<{ set(mode: ScreenMode): Promise<void>; brightness(o: { level: number }): Promise<void> }>("TabletMode");
 // a Google home (Android: the Google Home APIs - android/.../GoogleHomePlugin.kt)
 const GoogleHome = registerPlugin<GooglePlugin>("GoogleHome");
 let screen: ScreenMode | undefined;
@@ -193,6 +193,7 @@ void google().then((hasGoogle) => startApp(
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)
     },
+    brightness: (level) => void TabletMode.brightness({ level: level ?? -1 }).catch(() => {}),
   },
   APP_ICONS,
 ));

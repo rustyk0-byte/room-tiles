@@ -1,3 +1,4 @@
+// MIRRORED: frontend/src/core/screen-policy.ts - a change here must be made there too.
 // Room Tiles panel: what the screen shows when nobody's using it (docs/DESIGN.md
 // "Screen states"). One place decides - lit, dimmed, the idle clock or dark -
 // from the facts each loop and a few events (a touch, the backlight switched

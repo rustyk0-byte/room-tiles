@@ -38,4 +38,22 @@ public class TabletModePlugin extends Plugin {
             call.resolve();
         });
     }
+
+    /**
+     * The screen's brightness while the app is in front (the idle settings:
+     * Screen brightness, idle Brightness, the black "Screen off"): {level}
+     * 0.0-1.0, or below 0 for the device's own setting again. No permission
+     * needed - it's this window's, not the system's.
+     */
+    @PluginMethod
+    public void brightness(PluginCall call) {
+        double level = call.getDouble("level", -1.0);
+        getActivity().runOnUiThread(() -> {
+            Window window = getActivity().getWindow();
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.screenBrightness = level < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : (float) Math.max(0.0, Math.min(1.0, level));
+            window.setAttributes(lp);
+            call.resolve();
+        });
+    }
 }

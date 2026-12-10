@@ -8,6 +8,7 @@ dashboard only ever loads this output, never a theme folder's raw files.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PIL import Image
@@ -88,7 +89,14 @@ def build_ui(src: Source, out: Path) -> list[str]:
     for pic, img in originals.items():
         pair = originals.get(fmt.BAR_PAIRS.get(pic, ""))
         fmt.fit_bar_art(img, fmt.BAR_BOX_WEB, pair).save(out / f"{pic}.png", optimize=True)
-    return [f"{out}: {len(list(out.glob('*.png')))} images"]
+    # its own idle clock (clock.json, colors resolved): beside ui/, for the
+    # dashboard's theme clock (idle-clock.ts); none: no file
+    clock = out.parent / "clock.json"
+    if src.clock:
+        clock.write_text(json.dumps(src.clock, separators=(",", ":")), encoding="utf-8")
+    elif clock.exists():
+        clock.unlink()
+    return [f"{out}: {len(list(out.glob('*.png')))} images" + (", clock.json" if src.clock else "")]
 
 
 def _copy(file: Path, dst: Path, size: tuple[int, int] | None) -> None:

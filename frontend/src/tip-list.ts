@@ -26,7 +26,8 @@ export type TipScreen =
   | "plan"
   | "areas"
   | "short-names"
-  | "appliances";
+  | "appliances"
+  | "idle";
 
 export const TIP_SCREENS: TipScreen[] = [
   "tiles",
@@ -45,6 +46,7 @@ export const TIP_SCREENS: TipScreen[] = [
   "areas",
   "short-names",
   "appliances",
+  "idle",
 ];
 
 /** The first element matching each selector in turn, going into the shadow
@@ -141,6 +143,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "menu.short_names", anchor: menuRow(root, "mdi:form-textbox") },
         // (the app's Homes row)
         { id: "menu.homes", anchor: menuRow(root, "mdi:home-group") },
+        // (in the app it waits for Keep the screen on: the tip says so)
+        { id: "menu.idle", anchor: menuRow(root, "mdi:clock-outline"), text: (el) => (el.closest(".idle-rest.off") ? "menu.idle_awake" : "menu.idle") },
       ];
     case "tile-editor":
       return [
@@ -246,6 +250,12 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "appliances.set_up", anchor: at("rt-appliances", ".card.found .primary") },
         { id: "appliances.edit", anchor: at("rt-appliances", ".card .pencil") },
         { id: "appliances.by_hand", anchor: at("rt-appliances", ".by-hand button") },
+      ];
+    case "idle":
+      return [
+        { id: "idle.sleep", anchor: at(".idle-settings [data-tip=idle-sleep]") },
+        // (once Go idle after isn't Never)
+        { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) [data-tip=idle-mode]") },
       ];
   }
 }

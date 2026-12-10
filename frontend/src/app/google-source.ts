@@ -14,7 +14,7 @@ import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
 import { FEEDBACK, feedbackPreview, homeSecrets } from "../core/report";
 import manifest from "../../../custom_components/room_tiles/manifest.json";
-import { language } from "../i18n";
+import { language, t } from "../i18n";
 import { forgetPins } from "../pin-store";
 import { homeKey } from "../host/host";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
@@ -139,6 +139,11 @@ export function googleSource(
     entityIds: false, // (made up from the names: google-home.ts entityIds)
     // (appliances: what they report now; pools, vacuums' profiles and reports need Home Assistant)
     features: { appliances: "live", pool: "none", robots: "none", reports: "none", theme_links: "none" },
+    // (Google's Home APIs policies: an app that can show Google-made devices links these)
+    policies: () => [
+      { label: t("menu.google_terms"), url: "https://policies.google.com/terms" },
+      { label: t("menu.google_privacy"), url: "https://policies.google.com/privacy" },
+    ],
     async ready() {
       const s = await plugin.state().catch(() => null); // (an error: not ready - nothing deleted)
       if (s?.state === "not_granted") {

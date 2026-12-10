@@ -1,3 +1,4 @@
+// MIRRORED: frontend/src/core/screen-policy.ts - a change here must be made there too.
 #include "screen_policy.h"
 
 namespace esphome::room_tiles {

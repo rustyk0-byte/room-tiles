@@ -1,3 +1,4 @@
+// MIRRORED: frontend/src/core/screen-policy.test.ts - the same days; a day added or changed here goes there too.
 // The panel's screen states (components/room_tiles/screen_policy.cpp) - built
 // and run on a PC, no LVGL / ESPHome:
 //

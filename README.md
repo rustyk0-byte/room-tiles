@@ -108,6 +108,10 @@ Everything is in the settings menu (the gear):
   load a copy to replace your setup (administrators).
 - **Theme** - pick one, or add your own: put a theme's folder in
   `/config/room_tiles_themes/` ([how themes work](docs/THEMES.md)).
+- **When idle** - for a tablet that's always on: after **Go idle after**
+  with no touch, show a clock (digital, analog or the theme's), keep the
+  tiles up dimmed, or turn the screen off - as on a panel (see Panel
+  settings). Off unless you turn it on; each browser's own.
 
 Editing is best on a tablet or computer; each editor's **Help** (?) shows how.
 
@@ -218,11 +222,12 @@ map and room photos. Some things live in only one place:
   plain http)
 
 **Only on a panel** (each panel's own):
-- Screen brightness, Go idle after, When idle and the 24-hour clock
+- Screen brightness and the 24-hour clock (the dashboard follows Home
+  Assistant's time format)
 - Change Wi-Fi and Restart panel
 
-**On both:** the Tile editor (on a panel: the room it shows), Theme
-and Language - each device keeps its own choice.
+**On both:** the Tile editor (on a panel: the room it shows), Theme,
+Language and **When idle** - each device keeps its own choice.
 
 **In Home Assistant**, on a panel's device page: its update (Settings ›
 Updates), its Wi-Fi chip's version, and **Factory Reset**.
@@ -391,7 +396,7 @@ To update a panel now, while it's in use, press **Install** - on the
 ESP32 Panels page, or on its card under Settings › **Updates** - it starts right
 away. With automatic updates turned off, a panel waits for that
 **Install**. The card is **Room Tiles firmware**, with the Room Tiles
-version it brings, like 0.1.14. (A panel too old to work with your Room
+version it brings, like 0.1.15. (A panel too old to work with your Room
 Tiles at all updates right away.)
 
 An update can bring a newer Wi-Fi chip firmware too (see the note under

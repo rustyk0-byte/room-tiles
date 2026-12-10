@@ -148,7 +148,12 @@ const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 // MIRRORED: firmware/components/room_tiles/map_markers.cpp under_sprite_ - a change here must be made there too.
 /** Colors no theme changes: the map markers' rim and shadow - black on any
  *  floor plan or photo, as the panels draw them. */
-const SHARED_CSS = ["--rt-marker-shade:#000000", "--rt-shadow:rgba(0, 0, 0, 0.45)"];
+const SHARED_CSS = [
+  "--rt-marker-shade:#000000",
+  "--rt-shadow:rgba(0, 0, 0, 0.45)",
+  // the idle layer (idle.ts): a screen "off" and its dimming - black in every theme, as a panel's backlight
+  "--rt-screen-off:#000000",
+];
 
 /** The "working on it" stopwatch's face and hand (ui.ts stopwatch): the
  *  same in every theme, as the panels draw it (busy.cpp). */
