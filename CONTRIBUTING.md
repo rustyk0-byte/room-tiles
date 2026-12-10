@@ -33,6 +33,23 @@ before you put the work in.
   on your computer, the test key, and Google Home (Google's SDK, a Google
   Cloud project): [app/README.md](app/README.md).
 
+## Releasing (maintainer)
+
+1. **Privacy check:** `python3 tools/privacy_check.py` lists what changed
+   since the last release in the areas the privacy policy
+   ([tools/site/privacy/index.html](tools/site/privacy/index.html)) speaks
+   about: lock PINs, reports, Google Home and Google Drive, the app's
+   permissions, new web addresses, network calls, things kept on a device,
+   logging, dependencies. Read each item against the policy. Where they
+   differ, change the code, or change the policy and its effective date in
+   the same release.
+2. The checks above pass, and one panel firmware compiles.
+3. The version in `custom_components/room_tiles/manifest.json`,
+   `frontend/package.json` and `firmware/room_tiles.yaml`.
+4. A GitHub release (never a pre-release), tagged `v<version>`, with short
+   notes. Publishing it builds and attaches the integration and every
+   board's firmware, and updates the website.
+
 ## Another touch panel
 
 Room Tiles' firmware is one ESPHome configuration for every panel; a new

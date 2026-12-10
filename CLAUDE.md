@@ -20,5 +20,8 @@ The ones most easily missed:
   for instructions and formal address (CONTRIBUTING.md "Say what you mean").
 - Docs and commit messages are public: describe how things work now - no
   personal details.
+- **Privacy policy** (`tools/site/privacy/index.html`): a change to what's
+  sent, kept, logged or connected to must match it - before every release
+  run `python3 tools/privacy_check.py` (CONTRIBUTING.md "Releasing").
 - Run the checks before calling a change done: `pytest`; in `frontend/`
   `npm run typecheck` and `npm test`.

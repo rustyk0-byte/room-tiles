@@ -487,3 +487,26 @@ footer .support {
 .tips li {
   margin: 6px 0;
 }
+
+/* ---- a page of text (privacy/) ---- */
+.policy {
+  max-width: 760px;
+  padding-top: 40px;
+  padding-bottom: 56px;
+}
+.policy h1 {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  line-height: 1.15;
+  margin: 0 0 6px;
+}
+.policy h2 {
+  font-size: 1.4rem;
+  margin: 36px 0 10px;
+}
+.policy h3 {
+  font-size: 1.1rem;
+  margin: 24px 0 6px;
+}
+.policy li + li {
+  margin-top: 6px;
+}

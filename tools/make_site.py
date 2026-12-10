@@ -98,7 +98,7 @@ def write_sitemap(out: Path) -> None:
     """sitemap.xml: the site's pages, for search engines (submitted by hand
     in their webmaster tools - a project site can't have a robots.txt)."""
     # (tools/site/google*.html: Google Search Console's ownership check - keep it)
-    pages = [p for p in ("", "demo/", "gallery/", "install/") if (out / p / "index.html").is_file()]
+    pages = [p for p in ("", "demo/", "gallery/", "install/", "privacy/") if (out / p / "index.html").is_file()]
     urls = "".join(f"  <url><loc>{SITE}{p}</loc></url>\n" for p in pages)
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -123,7 +123,7 @@ def main() -> int:
         (out / "blueprints").mkdir()
         for bp in sorted(bps.glob("*.yaml")):
             shutil.copy2(bp, out / "blueprints" / bp.name)
-    for page in (out / "index.html", out / "gallery" / "index.html"):
+    for page in (out / "index.html", out / "gallery" / "index.html", out / "privacy" / "index.html"):
         version_files(page)
     subprocess.run(["node", "build-demo.mjs", str(a.demo_data.resolve()), str((out / "demo").resolve())], cwd=ROOT / "frontend", check=True)
     if a.images:
