@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "lit";
 import "../room-tiles-panel";
 import { fakeGoogle, googleHass, type GoogleHome } from "./google-home";
-import { deviceIds, deviceRooms, foundAppliances, homeView, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "./google-doc";
+import { deviceIds, deviceRooms, foundAppliances, homeView, keepIds, ownVacuumAreas, roomMoves, roomNames, backByRoom, syncHouse } from "./google-doc";
 import { emptyHouse, type HomeBag } from "../data/local-shared";
 import { applyEdit } from "../core/house";
 import { houseHome } from "./google-doc";
@@ -385,5 +385,58 @@ describe("devices moved to other rooms in Google Home (a service linked again)",
     const gone = { ...HOUSE, rooms: rooms.filter((r) => r.id !== "kitchen"), devices: devices.map((d) => (d.roomId === "kitchen" ? { ...d, roomId: "shed" } : d)) };
     const { hass, ids } = await open(gone, bag);
     expect(sum(roomMoves(bag, hass, ids))).toEqual({ ask: false, count: 0 });
+  });
+});
+
+describe("A Google home's robot vacuum", () => {
+  const HOME_VAC: GoogleHome = {
+    structure: { id: "s", name: "Home" },
+    rooms: [{ id: "office", name: "Office" }],
+    devices: [
+      { id: "l", name: "Desk Lamp", roomId: "office", type: "OnOffLightDevice", traits: { onOff: { on: false } } },
+      { id: "v", name: "Matic", roomId: "office", type: "RoboticVacuumCleaner", traits: { vacuum: { state: 66, areas: [{ id: 1, name: "Office" }] } } },
+    ],
+  } as unknown as GoogleHome;
+
+  it("the vacuum itself is never a tile; set up: one vacuum tile, its own", async () => {
+    const { hass, doc } = await newHouse(HOME_VAC);
+    const office = () => doc.areas.find((a: any) => a.id === "office");
+    const tiles = () => office().tiles["5x2"].filter(Boolean).map((t: any) => t.entity);
+    expect(tiles().some((e: string) => e.startsWith("vacuum."))).toBe(false);
+    expect(doc.catalog.entries.some((e: any) => e.entity.startsWith("vacuum."))).toBe(false);
+    const vacuum = Object.keys(hass.states).find((e) => e.startsWith("vacuum."))!;
+    expect(hass.entities![vacuum].device_id).toBeTruthy(); // (the vacuum is in the home, in the Office)
+    const r: any = applyEdit(doc, "set_robot", { robot: { id: "matic", name: "Matic", vacuum, error: null, preset: "matter" } }, houseHome(hass, "en", doc));
+    expect(r.answer.entity).toBe("sensor.room_tiles_matic");
+    expect(tiles().filter((e: string) => e === "sensor.room_tiles_matic" || e.startsWith("vacuum."))).toEqual(["sensor.room_tiles_matic"]);
+  });
+});
+
+describe("A Google home's vacuum areas are every vacuum's and stand for themselves", () => {
+  it("one drawn for one vacuum or with a room gets an id of its own; matches to its old id follow it", () => {
+    const house = {
+      robots: [{ id: "matic", vacuum: "vacuum.matic", rooms: { "1": "vacuum.matic#bar", "2": "kitchen" } }],
+      maps: [
+        {
+          zones: [
+            { id: "a", vacuum: "vacuum.matic", area: "kitchen" },
+            { id: "b", vacuum: "vacuum.matic", area: null },
+            { id: "c", vacuum: "vacuum.matic", area: "vacuum.matic#bar" },
+            { id: "d", vacuum: null, area: "kitchen" },
+            { id: "e", vacuum: "vacuum.*", area: "vacuum.*#ok" },
+          ],
+        },
+        { zones: [{ id: "c2", vacuum: "vacuum.matic", area: "vacuum.matic#bar" }] },
+      ],
+    };
+    expect(ownVacuumAreas(house as never)).toBe(true);
+    const [a, b, c, d, e] = house.maps[0].zones;
+    for (const z of [a, b, c]) expect(z).toMatchObject({ vacuum: "vacuum.*", area: expect.stringMatching(/^vacuum\.\*#/) });
+    expect(new Set([a.area, b.area, c.area]).size).toBe(3);
+    expect(house.maps[1].zones[0].area).toBe(c.area); // (the same area on another map: still one)
+    expect(house.robots[0].rooms).toEqual({ "1": c.area, "2": "kitchen" });
+    expect(d).toMatchObject({ vacuum: null, area: "kitchen" }); // (a room stays a room)
+    expect(e).toMatchObject({ vacuum: "vacuum.*", area: "vacuum.*#ok" });
+    expect(ownVacuumAreas(house as never)).toBe(false);
   });
 });

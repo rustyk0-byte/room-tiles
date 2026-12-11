@@ -66,7 +66,6 @@ export class RtTileEditor extends LitElement {
     return this.area?.tiles[this.layout]?.[this.slotIndex] ?? null;
   }
 
-  private _opened = Date.now();
 
   /** "Save your changes?" showing (X / backdrop with unsaved changes) */
   private _ask = false;
@@ -84,9 +83,6 @@ export class RtTileEditor extends LitElement {
 
   /** The backdrop ignores the tap that opened the editor (touch screens send
    *  its click after the finger lifts, onto whatever is there by then). */
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._tryClose();
-  }
 
   private async _run(fn: () => Promise<unknown>): Promise<void> {
     this._busy = true;
@@ -226,7 +222,7 @@ export class RtTileEditor extends LitElement {
               ? fullName(this.hass, target.entity)
               : "";
     return html`
-      <div class="scrim" @click=${this._scrimClick}></div>
+      <div class="scrim"></div>
       <div class="dialog ${this._typing ? "typing" : ""}" role="dialog" aria-label=${t("tile_editor.dialog")}>
         <div class="head">
           <div class="title">${t("tile_editor.title", { area: this.area?.short_name ?? "", n: this.slotIndex + 1 })}</div>

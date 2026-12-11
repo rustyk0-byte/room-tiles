@@ -1,6 +1,7 @@
 // Drawing a map's floor plan as SVG - shared by the map (<rt-map>) and the map
 // editor (<rt-plan-editor>), so both look the same. Colours from --rt-map-*.
 
+import { vacuumOn } from "./core/model";
 import { css, nothing, svg, type SVGTemplateResult } from "lit";
 import { bbox, type Pt } from "./geom";
 import type { MapData, MapShape } from "./map";
@@ -29,7 +30,7 @@ export interface VacuumView {
  *  zones, drawn after (on top of) the rooms. */
 export function zonesShown<Z extends { vacuum?: string | null }>(zones: Z[], vacuum?: VacuumView): Z[] {
   const rooms = zones.filter((z) => !z.vacuum);
-  return vacuum ? [...rooms, ...zones.filter((z) => z.vacuum === vacuum.id)] : rooms;
+  return vacuum ? [...rooms, ...zones.filter((z) => vacuumOn(z.vacuum, vacuum.id))] : rooms;
 }
 
 export const poly = (pts: Pt[]) => pts.map((p) => p.join(",")).join(" ");
@@ -74,7 +75,8 @@ export function planBase(m: MapData, o: PlanOptions, view: { x: number; y: numbe
     ${roomFloors(m).map((z) => svg`<polygon class="shape floor" points=${poly(z.points)}></polygon>`)}
     ${zonesShown(m.zones, o.vacuum).map((z) => {
       const v = o.vacuum;
-      const cls = !v ? "" : z.vacuum ? "vzone" : z.area && v.areas.includes(z.area) ? "clean" : "noclean";
+      // (a vacuum area is a room to the vacuum: the same fill, a dashed edge)
+      const cls = !v ? "" : `${z.vacuum ? "vzone " : ""}${z.area && v.areas.includes(z.area) ? "clean" : "noclean"}`;
       return svg`<polygon class="zone ${cls} ${z.id === o.focusZone ? "focus" : ""} ${o.outlineZones ? "outlined" : ""}" points=${poly(z.points)}></polygon>`;
     })}
     ${planLines(m, s)}
@@ -136,8 +138,6 @@ export const planStyles = css`
     fill-opacity: 0.55;
   }
   .zone.vzone {
-    fill: var(--rt-accent);
-    fill-opacity: 0.3;
     stroke: var(--rt-accent);
     stroke-width: 2;
     stroke-dasharray: 6 4;

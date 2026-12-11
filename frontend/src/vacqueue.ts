@@ -10,6 +10,7 @@ import { labelAt, planBase, planStyles, poly, zonesShown } from "./plan-draw";
 import type { HassEntity, HomeAssistant, RoomTilesDoc } from "./types";
 import type { VacuumView } from "./plan-draw";
 import { t } from "./i18n";
+import { vacuumOn } from "./core/model";
 
 /** A room's place in the queue - the panels' colour key: queued blue; the
  *  room being cleaned by what the vacuum is doing (starting = sent, not
@@ -179,6 +180,13 @@ export const queueView = (q: QueueInfo): QueueView => ({ vacuum: vacuumView(q), 
 /** Why a vacuum has no room queue (shown on its tile and in its settings):
  *  its integration can't clean chosen rooms; its rooms aren't linked to HA
  *  areas; or none of those areas has a room on a map yet. None: it's fine. */
+/** Where a vacuum's settings are, as the menus name them: "Settings >
+ *  Appliances > <its name>" (its Room Tiles name once set up). */
+export function vacuumSettingsPath(doc: RoomTilesDoc | undefined, vacuum: string, fallback: string): string {
+  const name = doc?.robots?.find((r) => r.vacuum === vacuum)?.name || fallback;
+  return `${t("common.settings")} > ${t("appliances.title")} > ${name}`;
+}
+
 export function queueProblem(hass: HomeAssistant | undefined, doc: RoomTilesDoc | undefined, maps: MapData[], entity: string | null | undefined): string | undefined {
   if (!hass || !entity) return undefined;
   let st: HassEntity | undefined = hass.states[entity];
@@ -188,7 +196,11 @@ export function queueProblem(hass: HomeAssistant | undefined, doc: RoomTilesDoc 
   if (!a.clean_area) return t("queue.problem_not_supported");
   const vacuum = String(a.vacuum ?? "");
   const areas = doc?.vacuums?.[vacuum]?.areas ?? [];
-  if (!areas.length) return t("queue.problem_not_set_up");
+  // (Room Tiles matches them in a Google home: the vacuum's settings; HA: HA's own)
+  if (!areas.length)
+    return doc?.vacuums?.[vacuum]?.rooms
+      ? t("queue.problem_not_matched", { where: vacuumSettingsPath(doc, vacuum, String(hass.states[vacuum]?.attributes.friendly_name ?? vacuum)) })
+      : t("queue.problem_not_set_up");
   if (!maps.some((m) => areas.some((x) => roomsOf(m, x, vacuum).length))) return t("queue.problem_not_on_map");
   return undefined;
 }
@@ -196,7 +208,7 @@ export function queueProblem(hass: HomeAssistant | undefined, doc: RoomTilesDoc 
 /** A map's rooms that stand for `area` for this vacuum: its rooms, and the
  *  vacuum's own zones for it. */
 export function roomsOf(m: MapData, area: string, vacuum: string): MapZone[] {
-  return m.zones.filter((z) => z.area === area && (!z.vacuum || z.vacuum === vacuum));
+  return m.zones.filter((z) => z.area === area && (!z.vacuum || vacuumOn(z.vacuum, vacuum)));
 }
 
 /** The maps with a room the vacuum cleans - the queue mode's map toggle. */

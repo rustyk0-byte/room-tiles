@@ -294,6 +294,35 @@ settings). Nothing left.
   play / pause and skip (next track); off / idle: the player's name. Music
   Assistant's players first (any HA media_player should work the same);
   same on panels and the dashboard, a marker for it on maps / photos.
+- **Weather tile** - built in, no custom tile needed: now (condition icon,
+  temperature, high / low) and what's coming (the next hours or days, as
+  much as the tile size allows), on panels and the dashboard. Home
+  Assistant: its weather entities (any provider; the forecast through HA's
+  get_forecasts action). To work out:
+  - other smart homes: Google Home and Apple Home don't share weather with
+    apps - a weather service by the home's location (which one, privacy:
+    only the place, never more; said in the privacy policy) or only where
+    HA is;
+  - a marker for it on maps / photos (outside, the yard); the idle screen
+    (the clock with the weather);
+  - icons per theme (each theme draws its own), units from the home
+    (°F / °C).
+- **Custom tiles (every smart home)** - a tile built by hand from any
+  sensors, switches and other entities the home has, showing their text or
+  state live (a switch can also be turned on and off from it). Room Tiles
+  adds no logic and talks to no hardware of its own: whatever works the
+  values out lives in the smart home (an aircraft tracker that names the
+  planes overhead, a solar inverter's output, a 3D printer's progress) - the tile
+  only reads and shows. To work out:
+  - maybe built as a custom appliance: the same setup page, a profile of
+    the picked entities (a main line, a second line, an icon, what a tap
+    does);
+  - how much a tile can show on the panels (text length, fonts, the round
+    panel), on maps and photos (a marker);
+  - the same on every smart home (HA, Google, Apple) - entities from any
+    bridge;
+  - one setup for this and a pool built by hand from switches,
+    thermostats and sensors (a home with no pool integration).
 - **Device profiles** - only if there's demand (they make setup harder to
   follow): an on / off entity or a standard-phases sensor as hand-added
   fallbacks; a preset `door_states` for a brand that reports its door

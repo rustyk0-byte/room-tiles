@@ -10,12 +10,12 @@
 // on one side must be made on the other too
 // (tests/vectors/house.json, house_maps.json and house_photos.json, written
 // from the Python, check them all).
-import type { ApplianceProfile, ApplianceUnitProfile, Area, CatalogEntry, Layout, RoomTilesDoc, Tile, TileKind } from "../types";
+import type { ApplianceProfile, ApplianceUnitProfile, Area, CatalogEntry, Layout, RobotProfile, RoomTilesDoc, Tile, TileKind } from "../types";
 import { PRESETS } from "./appliance-states";
 import { LAYOUTS, boardItems, boardOrder, byCodePoint, defaultBoard, startLayout, type Item } from "./boards";
 import { HOME_MAP_ID, OTHER_MAP_ID, floorOrder, placeMarker, placeRoomMarkers, squareMap, type AreaInfo, type FloorInfo } from "./mapgen";
 import { addBackup, dropMapBackups, ofMap, same, snapshot, summary, utcStamp, type HouseSide } from "./map-backups";
-import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, applianceFrom, mapFrom, photoFrom, pyBool, pyFloat, pyStr, validateHouse } from "./model";
+import { HouseError, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, PHOTO_LAYERS, applianceFrom, mapFrom, photoFrom, pyBool, pyFloat, pyStr, robotFrom, validateHouse } from "./model";
 import { MAX_SHORT_NAME, fits, suggest } from "./short-name";
 
 /** The part of the house these rules work on. */
@@ -680,6 +680,11 @@ export function applianceEntity(applianceId: string): string {
   return `sensor.room_tiles_${applianceId}`;
 }
 
+/** MIRRORED: services.py _robot_entity - a robot vacuum's sensor (the app's homes: always this). */
+export function robotEntity(robotId: string): string {
+  return `sensor.room_tiles_${robotId}`;
+}
+
 // MIRRORED: ops.py set_appliance - add an appliance profile, or replace the
 // one with the same id (model.py Appliance.from_dict; known presets only)
 function setAppliance(house: House, ap: Json): string[] {
@@ -815,6 +820,19 @@ function removePool(house: House, id: string): string[] {
   if (!list.some((p) => p.id === id)) invalid(`no pool '${id}'`);
   house.pools = list.filter((p) => p.id !== id);
   return ["pools"];
+}
+
+// MIRRORED: ops.py set_robot - add / replace a robot vacuum profile (an edit
+// without its answers or rooms keeps the ones it had)
+function setRobot(house: House, robot: Json): string[] {
+  const made = robotFrom(robot) as RobotProfile;
+  const list = (house.robots ??= []);
+  const i = list.findIndex((r) => r.id === made.id);
+  if (i >= 0 && !Object.hasOwn(robot, "overrides") && list[i].overrides && Object.keys(list[i].overrides!).length) made.overrides = { ...list[i].overrides };
+  if (i >= 0 && !Object.hasOwn(robot, "rooms") && list[i].rooms && Object.keys(list[i].rooms!).length) made.rooms = { ...list[i].rooms };
+  if (i < 0) list.push(made);
+  else list[i] = made;
+  return ["robots"];
 }
 
 // MIRRORED: ops.py remove_robot
@@ -1278,6 +1296,27 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     if (isNew) {
       const made = house.appliances!.find((a) => a.id === ap.id)!;
       const [placed, areas] = placeNew(house, [[[entity, "appliance", name, false], made.units[0]?.status ?? null]], home);
+      for (const s of placed) sections.add(s);
+      ask = areas;
+    }
+    return { sections: sorted(sections), answer: { entity, ask } };
+  },
+  // MIRRORED: services.py _set_robot - add / replace a robot vacuum; a new one
+  // is offered in the tile picker at once. Answer: its sensor entity, the
+  // areas whose own boards lack its new tile.
+  set_robot(house, data, home) {
+    const rb = { ...schema<{ robot: Json }>(data, { robot: vDict }).robot };
+    delete rb.notes;
+    delete rb.clean_area;
+    const entity = robotEntity(typeof rb.id === "string" ? rb.id : "");
+    const isNew = !(house.robots ?? []).some((r) => r.id === rb.id);
+    const sections = new Set(setRobot(house, rb));
+    unignore(house, deviceKeys("robot", rb));
+    const name = pyBool(rb.name) ? pyStr(rb.name) : entity;
+    for (const s of catalogAdd(house, entity, "vacuum", name, null, false, home.lang)[0]) sections.add(s);
+    let ask: string[] = [];
+    if (isNew) {
+      const [placed, areas] = placeNew(house, [[[entity, "vacuum", name, false], typeof rb.vacuum === "string" ? rb.vacuum : null]], home);
       for (const s of placed) sections.add(s);
       ask = areas;
     }

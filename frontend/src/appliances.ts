@@ -110,7 +110,6 @@ export class RtAppliances extends LitElement {
   /** a robot vacuum being edited, or a found one being added */
   private _robotEdit?: string;
   private _robotAdding?: RobotProfile;
-  private _opened = Date.now();
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -335,6 +334,20 @@ export class RtAppliances extends LitElement {
     };
   }
 
+  /** A vacuum set up that reports a room not matched yet (the Appliances dot):
+   *  said on its card - where Room Tiles matches them (Google homes), with a
+   *  button to its settings; in Home Assistant they're mapped in HA's own. */
+  private _robotRooms(r: RobotProfile) {
+    const vac = this.doc?.vacuums?.[r.vacuum];
+    if (!vac?.unmapped) return nothing;
+    return html`<div class="question">
+      <div><span class="dot" aria-label=${t("common.needs_attention")}></span>${vac.rooms ? t("appliances.rooms_unmatched", { name: r.name }) : t("robot.rooms_not_set_up")}</div>
+      ${vac.rooms
+        ? html`<div class="answers"><button class="plain match" @click=${() => (this._robotEdit = r.id)}>${t("appliances.match_rooms")}</button></div>`
+        : nothing}
+    </div>`;
+  }
+
   private _robotCards() {
     const status = (id: string) => {
       const a = Object.values(this.hass?.states ?? {}).find((st) => st.entity_id.startsWith("sensor.") && st.attributes.robot === id)?.attributes;
@@ -368,7 +381,7 @@ export class RtAppliances extends LitElement {
           <div class="grow">
             <div class="name">${r.name}</div>
             <div class="sub">${status(r.id)}</div>
-            ${this._robotQuestions(r)} ${this._told?.robot === r.id ? this._tellOffer(this._told) : nothing}
+            ${this._robotRooms(r)} ${this._robotQuestions(r)} ${this._told?.robot === r.id ? this._tellOffer(this._told) : nothing}
             ${this._betaRow("robot", r.id, r.name)} ${this._problemRow("robot", r.id, r.name)}
           </div>
           <button class="pencil" aria-label=${t("common.edit_name", { name: r.name })} title=${t("common.edit")} @click=${() => (this._robotEdit = r.id)}>
@@ -405,7 +418,7 @@ export class RtAppliances extends LitElement {
     const found = this.doc?.appliance_found ?? [];
     const editing = this._adding ?? (this._edit !== undefined ? set.find((a) => a.id === this._edit) : undefined);
     return html`
-      <div class="scrim" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${t("appliances.title")}>
         <div class="head">
           <div class="title">${t("appliances.title")}</div>
@@ -669,6 +682,15 @@ export class RtAppliances extends LitElement {
         cursor: pointer;
         --mdc-icon-size: 18px;
       }
+      .question .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--rt-light);
+        margin-right: 8px;
+        vertical-align: middle;
+      }
       .question {
         margin-top: 6px;
         padding: 6px 8px;
@@ -851,7 +873,6 @@ export class RtApplianceEditor extends LitElement {
   private _confirmRemove = false;
   private _busy = false;
   private _error = "";
-  private _opened = Date.now();
 
   /** The id the integration gives a split-off unit (its unit id, made unique). */
   private _newId(base: string, also: string[] = []): string {
@@ -1333,7 +1354,7 @@ export class RtApplianceEditor extends LitElement {
     const p = this.profile!;
     const original = this._key === this._arrangements[0].key;
     return html`
-      <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._tryClose()}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("common.settings_of", { name: p.name })}>
         <div class="head">
           <div class="title">${this.adding ? t("common.add_name", { name: p.name }) : p.name}</div>

@@ -6,8 +6,10 @@
 
 import type { HomeSource } from "./app";
 import { ApplianceMemory, deviceRow, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
-import { deviceIds, deviceRooms, homeView, houseHome, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "../host/google-doc";
-import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
+import { deviceIds, deviceRooms, homeVacuums, homeView, houseHome, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "../host/google-doc";
+import { VacuumRunner, robotStates, runningText } from "../host/google-vacuum";
+import { robotEntity } from "../core/house";
+import { LIVE_KEY, LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import { DriveHouse, type DriveToken } from "../data/drive";
 import type { HouseSync, SyncTarget } from "./app";
 import type { SharedData } from "../data/shared-data";
@@ -37,6 +39,10 @@ export interface GooglePlugin {
   command(o: { device: string; cmd: GoogleCommand }): Promise<void>;
   /** puts devices (their ids) in one of the home's rooms (its id) */
   moveToRoom(o: { home?: string; room: string; devices: string[] }): Promise<{ moved: number }>;
+  /** a robot vacuum's room queue runs (`on`): the app keeps going in the
+   *  background meanwhile, a notification says so (`text`) - Android's
+   *  foreground service; off: it stops */
+  queueRunning?(o: { on: boolean; text?: string }): Promise<void>;
   addListener(event: "change", cb: (d: GoogleDevice) => void): Promise<{ remove(): Promise<void> }>;
   /** the home's rooms or devices were added, removed, renamed or moved */
   addListener(event: "home", cb: () => void): Promise<{ remove(): Promise<void> }>;
@@ -141,7 +147,8 @@ export function googleSource(
     holdMs: 20_000, // (a cloud-linked device's first command: ~10 s)
     entityIds: false, // (made up from the names: google-home.ts entityIds)
     // (appliances: what they report now; pools, vacuums' profiles and reports need Home Assistant)
-    features: { appliances: "live", pool: "none", robots: "none", reports: "none", theme_links: "none" },
+    // (robots "live": set up, rooms matched and the room queue run by the app; no NFC tags, recordings or reports)
+    features: { appliances: "live", pool: "none", robots: "live", reports: "none", theme_links: "none" },
     // (Google's Home APIs policies: an app that can show Google-made devices links these)
     policies: () => [
       { label: t("menu.google_terms"), url: "https://policies.google.com/terms" },
@@ -210,12 +217,42 @@ export function googleSource(
         views.clear();
         stopHass?.();
         void plugin.stop().catch(() => {});
+        // (the home closed: nothing here moves its queue on now)
+        void plugin.queueRunning?.({ on: false }).catch(() => {});
       };
       let unlisten: (() => void) | undefined;
       // the appliances' memory (finished cycles), this device's, per home
       const memoryKey = () => homeKey("room-tiles:appliance-memory");
       let refresh = () => {}; // (the appliances' tiles again: googleHass's)
       let rawOf: (entity: string) => GoogleDevice | undefined = () => undefined; // (each device as Google reports it now)
+      // the robot vacuums' room queues (google-vacuum.ts), kept with the house's bookkeeping
+      const queues = () => ((house?.home[LIVE_KEY] ?? {}) as Record<string, unknown>);
+      const robotsNow = () => (house && !house.newer ? (house.data.robots ?? []) : []);
+      let runningRooms = -1;
+      // (the vacuums' rooms as last seen: a change shows at once)
+      const vacuumRoomsSig = () =>
+        JSON.stringify(Object.keys((now ?? hass)?.states ?? {}).filter((e) => e.startsWith("vacuum.")).map((e) => [e, rawOf(e)?.traits.vacuum?.areas ?? null]));
+      let roomsSig = "";
+      const runner = new VacuumRunner({
+        robots: robotsNow,
+        vacuums: () => homeVacuums(house!.data, now ?? hass!, rawOf),
+        device: (vac) => rawOf(vac),
+        state: (vac) => (now ?? hass)?.states[vac],
+        queues,
+        update: (fn) =>
+          house!.update((_doc, bag) => {
+            const q = { ...((bag[LIVE_KEY] ?? {}) as Record<string, unknown>) };
+            if (!fn(q)) return false;
+            bag[LIVE_KEY] = q;
+            return true;
+          }),
+        command: (device, cmd) => plugin.command({ device, cmd }),
+        running: (on, rooms) => {
+          if ((on ? rooms : 0) === runningRooms) return;
+          runningRooms = on ? rooms : 0;
+          void plugin.queueRunning?.({ on, text: on ? runningText(rooms) : undefined }).catch(() => {});
+        },
+      });
       const memory = new ApplianceMemory({
         load: () => {
           try {
@@ -250,16 +287,33 @@ export function googleSource(
               added = got.added;
               return (ids = got.ids);
             },
-            change: (x) => change((now = x)),
+            change: (x) => {
+              change((now = x));
+              // a vacuum reported other rooms: its matching again (the Appliances dot, its settings)
+              const sig = vacuumRoomsSig();
+              if (sig !== roomsSig && house && !house.newer) {
+                roomsSig = sig;
+                view = homeView(house.data, x, homeId, language(), rawOf);
+                for (const v of views) v(view, true);
+              }
+            },
             fahrenheit: fahrenheit(),
             language: navigator.language,
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             memory,
+            // (the robot vacuums set up: their sensors, as the integration's)
+            robots: (states) => {
+              const list = robotsNow();
+              const made = robotStates(list, states, queues(), homeVacuums(house!.data, { ...(now ?? hass ?? ({} as HomeAssistant)), states } as HomeAssistant, rawOf), house!.data, language());
+              return { states: made, vacuums: Object.fromEntries(list.map((r) => [robotEntity(r.id), r.vacuum])) };
+            },
+            onDevice: (d) => runner.onDevice(d),
             // Room Tiles' own actions on the home
             async roomTiles(type, data) {
               if (type === "area_lights") return toggleAreaLights(now ?? hass!, view.area_lights?.[String(data.area)] ?? []);
               if (type === "report_preview") return report(String(data.kind), (data.draft ?? {}) as Record<string, unknown>);
+              if (type === "vacuum_queue") return runner.action(data);
               return undefined;
             },
           },
@@ -298,7 +352,7 @@ export function googleSource(
         // the home's view follows the house (before the dashboard hears of a change)
         unlisten = house!.listen({
           data: (doc) => {
-            view = homeView(doc, now ?? home, homeId, language());
+            view = homeView(doc, now ?? home, homeId, language(), rawOf);
             for (const v of views) v(view, true);
             g.refresh(); // (an appliance set up, changed or gone: its tile)
           },
@@ -338,7 +392,8 @@ export function googleSource(
           if (goingBack.size) return kept || roomsChanged;
           return syncHouse(doc, home, added, language(), bag) || kept || roomsChanged;
         });
-        if (!house!.newer) view = homeView(house!.data, home, homeId, language());
+        if (!house!.newer) view = homeView(house!.data, home, homeId, language(), rawOf);
+        runner.start();
       } catch (e) {
         close();
         throw e;

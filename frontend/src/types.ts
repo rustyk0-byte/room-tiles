@@ -86,7 +86,7 @@ export interface RoomTilesDoc {
   needs_input?: string[];
   /** vacuums that clean by HA area: entity -> its name and the HA areas its
    *  segments are mapped to (HA's "Map vacuum segments to areas") */
-  vacuums?: Record<string, { name: string; areas: string[]; unmapped?: boolean }>;
+  vacuums?: Record<string, VacuumAreas>;
   version?: string; // the Room Tiles version HA runs (manifest)
   dev_build?: boolean; // a developer build (a source checkout): its test-only menu items
   max_photos?: number; // the most photos a home can have (const.py MAX_PHOTOS)
@@ -154,6 +154,21 @@ export interface ApplianceProfile {
   units: ApplianceUnitProfile[];
 }
 
+/** A vacuum's rooms as Room Tiles cleans them: `areas` - the room (area) ids
+ *  it cleans (Google homes: also its vacuum areas' ids, `zones`); `unmapped` -
+ *  a room it reports can't be cleaned yet (HA: not mapped in HA's settings;
+ *  Google homes: a vacuum area not drawn on a map). `rooms` (Google homes only
+ *  - Room Tiles matches them there; HA maps them itself): every room the
+ *  vacuum reports, what it's matched to now (a room id, "zone", "none"; "auto":
+ *  not chosen) and whether its vacuum area is drawn on a map (`placed`). */
+export interface VacuumAreas {
+  name: string;
+  areas: string[];
+  unmapped?: boolean;
+  zones?: { id: string; name: string }[];
+  rooms?: { id: string; name: string; to: string; auto: boolean; placed: boolean }[];
+}
+
 export interface RobotProfile {
   id: string;
   name: string;
@@ -163,6 +178,10 @@ export interface RobotProfile {
   preset: string;
   /** what the user said error codes Room Tiles doesn't know mean: code -> attention / error / none */
   overrides?: Record<string, string>;
+  /** where Room Tiles matches the vacuum's own rooms itself (Google homes): the
+   *  vacuum's room id -> a room (area id), "zone" (a vacuum zone on the maps)
+   *  or "none" (not cleaned from Room Tiles); not listed: matched by name */
+  rooms?: Record<string, string>;
 }
 
 export type PoolLayout = "shared" | "separate" | "pool" | "spa";

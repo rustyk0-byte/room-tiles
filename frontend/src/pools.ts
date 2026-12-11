@@ -59,7 +59,6 @@ export class RtPoolEditor extends LitElement {
   private _confirmRemove = false;
   private _busy = false;
   private _error = "";
-  private _opened = Date.now();
 
   private get _view(): PoolProfile {
     return this._draft ?? this.profile!;
@@ -248,7 +247,7 @@ export class RtPoolEditor extends LitElement {
     const switches = [...this._options("switch"), ...this._options("input_boolean")];
     const missing = this._missing;
     return html`
-      <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._tryClose()}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("common.settings_of", { name: p.name })}>
         <div class="head">
           <div class="title">${this.adding ? t("common.add_name", { name: this.profile!.name }) : this.profile!.name}</div>

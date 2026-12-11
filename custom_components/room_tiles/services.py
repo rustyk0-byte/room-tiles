@@ -770,6 +770,14 @@ def _place_new(hass: HomeAssistant, w: RoomTilesData, new: list, ask: list[str])
     return sections
 
 
+# MIRRORED: frontend/src/core/house.ts robotEntity (the app's homes: always the
+# id this falls back to) - a change here must be made there too.
+def _robot_entity(hass: HomeAssistant, robot_id: str) -> str:
+    """The robot vacuum's sensor entity id (registered, else the one it'll get)."""
+    found = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"robot_{robot_id}")
+    return found or f"sensor.room_tiles_{robot_id}"
+
+
 # MIRRORED: frontend/src/core/house.ts applianceEntity (the app's homes: always
 # the id this falls back to) - a change here must be made there too.
 def _appliance_entity(hass: HomeAssistant, appliance_id: str) -> str:
@@ -1017,13 +1025,15 @@ SET_ROBOT_SCHEMA = vol.Schema({vol.Required("robot"): dict})
 REMOVE_ROBOT_SCHEMA = vol.Schema({vol.Required("robot"): cv.string})
 
 
+# MIRRORED: frontend/src/core/house.ts EDIT_RULES set_robot - a change here must
+# be made there too (tests/vectors/house.json checks both).
 async def _set_robot(call: ServiceCall) -> dict[str, Any]:
     """Add / replace a robot vacuum profile; a new one is offered in the
     tile picker at once."""
     d = dict(call.data["robot"])
     for k in ("notes", "clean_area"):
         d.pop(k, None)
-    entity = er.async_get(call.hass).async_get_entity_id("sensor", DOMAIN, f"robot_{d.get('id')}") or f"sensor.room_tiles_{d.get('id')}"
+    entity = _robot_entity(call.hass, str(d.get("id")))
 
     ask: list[str] = []
 

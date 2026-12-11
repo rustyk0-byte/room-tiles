@@ -59,6 +59,8 @@ import "./unsaved";
 import { listOf, num, t as tr, th, tn } from "./i18n";
 import { when } from "./problem";
 import { shared } from "./data/current";
+import { ANY_VACUUM, isVacuumArea, newVacuumArea, vacuumOn } from "./core/model";
+import { vacuumSettingsPath } from "./vacqueue";
 
 /** A map backup as the list shows it (integration map_backups.summary). */
 interface MapBackup {
@@ -145,6 +147,7 @@ export class RtPlanEditor extends LitElement {
     map: { attribute: false },
     theme: { type: String },
     openDialog: { type: String },
+    openVacuum: { type: String },
     returnAfterSettings: { type: Boolean },
     screenButton: { attribute: false },
     settingsDot: { type: Boolean },
@@ -192,6 +195,8 @@ export class RtPlanEditor extends LitElement {
   /** open straight on a dialog (e.g. "settings": from marker editing's
    *  "change a layer's zoom setting") */
   openDialog?: "settings";
+  /** open straight in this vacuum's view (the robot editor's "Draw") */
+  openVacuum?: string;
   /** opened on Map settings from the Layer Editor: closing it goes back there */
   returnAfterSettings = false;
   /** the top bar's first button, the same on every screen (the panel's:
@@ -329,6 +334,10 @@ export class RtPlanEditor extends LitElement {
       this._cam = this._overview();
       this._confirmDelete = false;
       void this._loadTrace(this.map.id);
+    }
+    if (changed.has("openVacuum") && this.openVacuum && this._vacuums().some((v) => v.id === this.openVacuum)) {
+      this._vacuum = this.openVacuum;
+      this._sel = this._sel.filter((r) => this._shown(r));
     }
     if (changed.has("openDialog") && this.openDialog) {
       this._dialog = this.openDialog;
@@ -936,7 +945,7 @@ export class RtPlanEditor extends LitElement {
     const maps = ((this.doc?.maps as MapData[] | undefined) ?? []).map((m) => (m.id === this._draft?.id ? this._draft! : m));
     for (const m of maps)
       for (const z of m.zones)
-        if (z.vacuum && !out.has(z.vacuum))
+        if (z.vacuum && z.vacuum !== ANY_VACUUM && !out.has(z.vacuum))
           out.set(z.vacuum, { id: z.vacuum, name: fullName(this.hass, z.vacuum), areas: [] });
     return [...out.values()];
   }
@@ -1058,8 +1067,12 @@ export class RtPlanEditor extends LitElement {
         ref = addZone(m, pts);
         if (this._vacuum) {
           const z = m.zones[m.zones.length - 1];
-          z.vacuum = this._vacuum;
           z.name = numberedName("editor.vacuum_area_n", new Set(m.zones.filter((x) => x !== z).map((x) => x.name)));
+          // (Google homes: every vacuum's, an area of its own - each vacuum's rooms are matched to it in its settings)
+          if (this._matchesHere(this._vacuum)) {
+            z.vacuum = ANY_VACUUM;
+            z.area = newVacuumArea();
+          } else z.vacuum = this._vacuum;
         }
       }
       else {
@@ -1645,7 +1658,7 @@ export class RtPlanEditor extends LitElement {
     const b = this._backups?.find((x) => x.id === this._confirmRestore);
     const at = b ? when(this.hass, Date.parse(b.at) / 1000, true) : "";
     return html`
-      <div class="scrim" style="--z:40" @click=${() => (this._confirmRestore = undefined)}></div>
+      <div class="scrim" style="--z:40"></div>
       <div class="dialog" style="--z:40;--dialog-w:400px" role="alertdialog" aria-label=${tr("editor.backup_restore")}>
         <div class="head"><div class="title">${tr("editor.restore_title", { when: at })}</div></div>
         ${this._restoreLoses
@@ -1987,6 +2000,18 @@ export class RtPlanEditor extends LitElement {
     return kind in KINDS ? kindName(kind as ItemKind) : ref;
   }
 
+  /** Where the vacuums' settings are: the one vacuum's, else the Appliances page. */
+  private _vacuumSettingsWhere(): string {
+    const vacs = this._vacuums().filter((v) => this._matchesHere(v.id));
+    return vacs.length === 1 ? vacuumSettingsPath(this.doc, vacs[0].id, vacs[0].name) : `${tr("common.settings")} > ${tr("appliances.title")}`;
+  }
+
+  /** Room Tiles matches this vacuum's rooms itself (Google homes: its
+   *  vacuum areas stand for themselves) - Home Assistant maps them in HA. */
+  private _matchesHere(vacuum: string | null | undefined): boolean {
+    return !!vacuum && !!this.doc?.vacuums?.[vacuum]?.rooms;
+  }
+
   /** The vacuum view's line: which vacuum, and the areas it cleans that
    *  aren't on any map yet (no room or vacuum zone with that area). */
   private _renderVacuumLine(): TemplateResult {
@@ -1994,9 +2019,11 @@ export class RtPlanEditor extends LitElement {
     const v = vacs.find((x) => x.id === this._vacuum);
     if (!v) return html``;
     const maps = ((this.doc?.maps as MapData[] | undefined) ?? []).map((m) => (m.id === this._draft?.id ? this._draft! : m));
-    const placed = new Set(maps.flatMap((m) => m.zones.filter((z) => !z.vacuum || z.vacuum === this._vacuum).map((z) => z.area)));
+    const placed = new Set(maps.flatMap((m) => m.zones.filter((z) => !z.vacuum || vacuumOn(z.vacuum, this._vacuum)).map((z) => z.area)));
     const missing = v.areas.filter((a) => !placed.has(a));
-    const name = (a: string) => this.doc?.areas.find((x) => x.id === a)?.name ?? this.hass?.areas?.[a]?.name ?? a;
+    const here = this._matchesHere(v.id);
+    const name = (a: string) =>
+      this.doc?.areas.find((x) => x.id === a)?.name ?? this.hass?.areas?.[a]?.name ?? this.doc?.vacuums?.[v.id]?.zones?.find((z) => z.id === a)?.name ?? a;
     return html`<div class="context vac">
       <ha-icon icon="mdi:robot-vacuum"></ha-icon>
       ${(() => {
@@ -2012,9 +2039,11 @@ export class RtPlanEditor extends LitElement {
           </select>`
         : html`<b>${v.name}</b>`;
         return html`<span class="hint">
-          ${v.areas.length ? th("editor.vac_cleans", { name: who }) : th("editor.vac_not_set_up", { name: who })}
+          ${v.areas.length ? th("editor.vac_cleans", { name: who }) : th(here ? "editor.vac_not_matched" : "editor.vac_not_set_up", { name: who, where: vacuumSettingsPath(this.doc, v.id, v.name) })}
           ${v.areas.length && missing.length
-            ? th(missing.length === 1 ? "editor.vac_missing_one" : "editor.vac_missing_many", { areas: html`<b>${listOf(missing.map(name))}</b>` })
+            ? th(missing.length === 1 ? (here ? "editor.vac_missing_one_room" : "editor.vac_missing_one") : here ? "editor.vac_missing_many_rooms" : "editor.vac_missing_many", {
+                areas: html`<b>${listOf(missing.map(name))}</b>`,
+              })
             : nothing}
         </span>`;
       })()}
@@ -2315,9 +2344,12 @@ export class RtPlanEditor extends LitElement {
 
   private _zoneFields(d: MapData, i: number): TemplateResult {
     const z = d.zones[i];
-    const areas = this.doc?.areas ?? [];
+    const areas: { id: string; name: string }[] = this.doc?.areas ?? [];
+    // (Google homes: a vacuum area stands for itself - no room: None, can't be changed)
+    const own = z.vacuum === ANY_VACUUM || (!!z.vacuum && this._matchesHere(z.vacuum));
+    const none = !z.area || (own && isVacuumArea(z.area));
     const maps = ((this.doc?.maps as MapData[] | undefined) ?? []).map((m) => (m.id === d.id ? d : m));
-    const vac = this._vacuums().find((x) => x.id === (z.vacuum ?? this._vacuum));
+    const vac = this._vacuums().find((x) => x.id === (z.vacuum && z.vacuum !== ANY_VACUUM ? z.vacuum : this._vacuum));
     const vacName = vac?.name ?? z.vacuum ?? "";
     const cleans = (a: string) => !!vac?.areas.includes(a);
     // where else this area already has a room (a room) / a zone of the same vacuum
@@ -2333,7 +2365,7 @@ export class RtPlanEditor extends LitElement {
         const zz = m.zones[i];
         const oldName = areas.find((a) => a.id === zz.area)?.name;
         const area = areas.find((a) => a.id === areaId);
-        zz.area = area ? area.id : null;
+        zz.area = area ? area.id : own ? (isVacuumArea(zz.area) ? zz.area : newVacuumArea()) : null;
         // the name follows the area unless it was renamed by hand
         if (area && (!zz.name || /^(Room|Zone) \d+$/.test(zz.name) || zz.name === oldName)) zz.name = area.name;
       });
@@ -2347,8 +2379,16 @@ export class RtPlanEditor extends LitElement {
     return html`
       ${z.vacuum
         ? html`<div class="hint">
-            <ha-icon class="inline" icon="mdi:robot-vacuum"></ha-icon> ${tr("editor.vac_area_only", { name: vacName })}
-            ${z.area && !cleans(z.area) ? html`<span class="warn">${tr("editor.vac_cant_clean", { name: vacName })}</span>` : nothing}
+            <ha-icon class="inline" icon="mdi:robot-vacuum"></ha-icon>
+            ${own ? tr("editor.vac_area_any") : tr("editor.vac_area_only", { name: vacName })}
+            ${own
+              ? // (no vacuum has one of its rooms matched to it: where to do that)
+                z.area && !Object.values(this.doc?.vacuums ?? {}).some((v) => v.areas.includes(z.area!))
+                ? html`<span class="warn">${tr("editor.vac_area_unmatched", { where: this._vacuumSettingsWhere() })}</span>`
+                : nothing
+              : z.area && !cleans(z.area)
+                ? html`<span class="warn">${tr("editor.vac_cant_clean", { name: vacName })}</span>`
+                : nothing}
           </div>`
         : vac && this._vacuum
           ? html`<div class="hint">
@@ -2358,8 +2398,8 @@ export class RtPlanEditor extends LitElement {
           : nothing}
       <div class="setting">
         <span class="label">${tr("editor.ha_area")}</span>
-        <select @change=${(e: Event) => setArea((e.target as HTMLSelectElement).value)}>
-          <option value="" ?selected=${!z.area}>${tr("common.none")}</option>
+        <select ?disabled=${own} @change=${(e: Event) => setArea((e.target as HTMLSelectElement).value)}>
+          <option value="" ?selected=${none}>${tr("common.none")}</option>
           ${first.length
             ? html`<optgroup label=${tr("editor.cleaned_by", { name: vacName })}>${first.map(option)}</optgroup>
                 <optgroup label=${tr("editor.other_areas")}>${rest.map(option)}</optgroup>`
@@ -2435,7 +2475,7 @@ export class RtPlanEditor extends LitElement {
     const taken = ((this.doc?.maps as MapData[] | undefined) ?? []).map((m) => m.ha_floor);
     const full = taken.length >= MAX_MAPS;
     return html`
-      <div class="scrim" @click=${() => (this._dialog = undefined)}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${tr("editor.new_map")} style="--dialog-w:420px">
         <div class="head">
           <div class="title">${tr("editor.new_map")}</div>
@@ -2497,7 +2537,7 @@ export class RtPlanEditor extends LitElement {
 
   private _renderClearConfirm(d: MapData): TemplateResult {
     return html`
-      <div class="scrim" style="--z:40" @click=${() => (this._confirmClear = false)}></div>
+      <div class="scrim" style="--z:40"></div>
       <div class="dialog" style="--z:40;--dialog-w:400px" role="alertdialog" aria-label=${tr("editor.clear_map")}>
         <div class="head"><div class="title">${tr("editor.clear_title", { name: d.name })}</div></div>
         <div class="intro">${tr("editor.clear_intro")}</div>
@@ -2522,7 +2562,7 @@ export class RtPlanEditor extends LitElement {
       });
     const markerCount = this._markerPts().length;
     return html`
-      <div class="scrim" @click=${() => this._closeSettings()}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${tr("editor.map_settings")}>
         <div class="head">
           <div class="title">${tr("editor.map_settings")}</div>

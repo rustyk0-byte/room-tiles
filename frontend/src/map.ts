@@ -25,6 +25,7 @@
 // on, a script runs. A long press
 // always opens the tile. Tiles are shown by the panel ("popup" event).
 
+import { vacuumOn } from "./core/model";
 import { fullName, offWord } from "./picker";
 import { anchorOf } from "./arrange";
 import "./controls"; // (<rt-roller>: the viewing zoom box)
@@ -1384,7 +1385,7 @@ export class RtMap extends LitElement {
     for (const z of this.map?.zones ?? []) {
       // a room with no name and no area is floor only - not a room to tap;
       // vacuum zones only in that vacuum's queue mode
-      if ((z.vacuum && z.vacuum !== qv?.id) || (!z.name.trim() && !z.area) || !pointIn(x, y, z.points)) continue;
+      if ((z.vacuum && !vacuumOn(z.vacuum, qv?.id)) || (!z.name.trim() && !z.area) || !pointIn(x, y, z.points)) continue;
       const b = bbox(z.points);
       const area = (b.x1 - b.x0) * (b.y1 - b.y0);
       if (!best || area < best.area) best = { id: z.id, area };
@@ -1865,8 +1866,7 @@ export class RtMap extends LitElement {
     .zone.clean {
       cursor: pointer;
     }
-    .zone.noclean,
-    .zone.vzone {
+    .zone.noclean {
       cursor: default;
     }
     .marker {

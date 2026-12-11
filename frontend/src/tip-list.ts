@@ -249,6 +249,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       ];
     case "appliances":
       return [
+        // (a vacuum with rooms to match: the next step)
+        { id: "appliances.match_rooms", anchor: at("rt-appliances", ".question .match") },
         { id: "appliances.set_up", anchor: at("rt-appliances", ".card.found .primary") },
         { id: "appliances.edit", anchor: at("rt-appliances", ".card .pencil") },
         { id: "appliances.by_hand", anchor: at("rt-appliances", ".by-hand button") },

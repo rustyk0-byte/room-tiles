@@ -13,7 +13,6 @@ export class RtUnsaved extends LitElement {
   static properties = { what: { type: String } };
   /** what has unsaved changes: "map" (the map editors), "photo" (a photo's markers) or "" (any other editor) */
   what: "map" | "photo" | "" = "";
-  private _opened = Date.now();
 
   private _fire(name: "save" | "discard" | "keep"): void {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
@@ -21,7 +20,7 @@ export class RtUnsaved extends LitElement {
 
   render() {
     return html`
-      <div class="scrim" style="--z:40" @click=${() => Date.now() - this._opened > 400 && this._fire("keep")}></div>
+      <div class="scrim" style="--z:40"></div>
       <div class="dialog" style="--z:40" role="alertdialog" aria-label=${t("unsaved.dialog")}>
         <div class="head">
           <div class="title">${t(this.what ? `unsaved.title_${this.what}` : "unsaved.title")}</div>

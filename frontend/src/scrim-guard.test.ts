@@ -1,5 +1,5 @@
 // A tap on a dialog's backdrop while typing only closes the keyboard (ui.ts);
-// a feedback dialog with typed words never closes from its backdrop.
+// dialogs never close from their backdrop - only their X or their buttons.
 import { describe, expect, it, vi } from "vitest";
 import { isTextField } from "./ui";
 import "./feedback";
@@ -35,21 +35,18 @@ describe("backdrop taps while typing", () => {
     scrim.remove();
   });
 
-  it("feedback with typed words stays open on a backdrop tap", async () => {
+  it("a dialog stays open on a backdrop tap, typed words or not", async () => {
     const el = document.createElement("rt-feedback") as HTMLElement & { _words: string; updateComplete: Promise<boolean> };
     const closed = vi.fn();
     el.addEventListener("close", closed);
     document.body.append(el);
     await el.updateComplete;
-    el._words = "The map is blank";
-    await el.updateComplete;
     const scrim = el.shadowRoot!.querySelector<HTMLElement>(".scrim")!;
     scrim.click();
-    expect(closed).not.toHaveBeenCalled();
-    el._words = "";
+    el._words = "The map is blank";
     await el.updateComplete;
     scrim.click();
-    expect(closed).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
     el.remove();
   });
 });

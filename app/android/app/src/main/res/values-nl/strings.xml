@@ -5,4 +5,5 @@
     <string name="webview_missing">Room Tiles heeft %1$s nodig. Het ontbreekt op dit apparaat of staat uit.</string>
     <string name="webview_update">Bijwerken</string>
     <string name="webview_install">Installeren</string>
+    <string name="queue_channel">Wachtrij van de stofzuiger</string>
 </resources>

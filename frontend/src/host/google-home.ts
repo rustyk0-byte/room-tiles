@@ -14,6 +14,7 @@ import { PRESETS, RUNNING, livePhase, statusWord, type ApplianceType, type Word 
 import { wordText } from "../words";
 import { applianceEntity } from "../core/house";
 import { FINISHED, UnitLogic } from "../core/appliance-unit";
+import { vacuumError, vacuumFeatures, vacuumState } from "./google-vacuum";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -45,6 +46,31 @@ export interface GoogleTraits {
     doneAt?: number;
     error?: string;
   };
+  /** a robot vacuum (Matter's RVC traits): its operational state and error ids,
+   *  run / clean modes (each mode's label and Matter mode tags), its rooms
+   *  (ServiceArea: id, name, map), the ones selected now, battery % */
+  vacuum?: GoogleVacuum;
+}
+
+export interface GoogleVacuumMode {
+  mode: number;
+  label: string;
+  tags: number[];
+}
+
+export interface GoogleVacuum {
+  state?: number;
+  error?: number;
+  accepts?: number[];
+  run?: number;
+  runModes?: GoogleVacuumMode[];
+  clean?: number;
+  cleanModes?: GoogleVacuumMode[];
+  areas?: { id: number; name: string; map?: number }[];
+  maps?: { id: number; name: string }[];
+  selected?: number[];
+  current?: number;
+  battery?: number;
 }
 
 export interface GoogleDevice {
@@ -76,7 +102,10 @@ export type GoogleCommand =
   | { trait: "covering"; lift100ths: number }
   | { trait: "lock"; locked: boolean; pin?: string }
   | { trait: "thermostat"; mode?: string; heat?: number; cool?: number }
-  | { trait: "scene" };
+  | { trait: "scene" }
+  | { trait: "vacuum"; action: "areas"; areas: number[] }
+  | { trait: "vacuum"; action: "run" | "clean"; mode: number }
+  | { trait: "vacuum"; action: "pause" | "resume" | "home" };
 
 /** The app's Android plugin, as this file needs it (a fake one in tests and the browser). */
 export interface GoogleBridge {
@@ -108,6 +137,7 @@ const DOMAIN: Record<string, string> = {
   LaundryWasher: "sensor",
   LaundryDryer: "sensor",
   Dishwasher: "sensor",
+  RoboticVacuumCleaner: "vacuum",
 };
 
 /** the cycle states Matter names (the plugin: "none" / "other" for the rest) */
@@ -211,6 +241,15 @@ export function stateOf(d: GoogleDevice, entityId: string, fahrenheit: boolean, 
       // (as HA's: no state of its own - the tile lights for a moment when tapped)
       state = "unknown";
       break;
+    case "vacuum": {
+      const v = t.vacuum ?? {};
+      state = vacuumState(v);
+      a.supported_features = vacuumFeatures(v);
+      if (v.battery !== undefined) a.battery_level = v.battery;
+      // (Matter's error, as HA's matter integration names it: robot.ts reads it)
+      a.error = vacuumError(v.error);
+      break;
+    }
     case "sensor": {
       // a washer / dryer / dishwasher's status (the unit status entity an
       // appliance set up on the Appliances page reads - applianceStates)
@@ -448,6 +487,16 @@ export function commandsFor(d: GoogleDevice, domain: string, service: string, da
       return service === "toggle" ? [{ trait: "lock", locked: isOn !== "locked" }] : [];
     case "scene":
       return service === "turn_on" ? [{ trait: "scene" }] : [];
+    case "vacuum": {
+      // (HA's vacuum actions; rooms go through the room queue - google-vacuum.ts)
+      const v = t.vacuum ?? {};
+      if (service === "pause") return [{ trait: "vacuum", action: "pause" }];
+      if (service === "return_to_base") return [{ trait: "vacuum", action: "home" }];
+      if (service !== "start") return [];
+      if (vacuumState(v) === "paused") return [{ trait: "vacuum", action: "resume" }];
+      const cleaning = v.runModes?.find((m) => m.tags.includes(16385))?.mode;
+      return cleaning === undefined ? [] : [{ trait: "vacuum", action: "run", mode: cleaning }];
+    }
     case "climate": {
       if (service === "set_hvac_mode") return [{ trait: "thermostat", mode: data.hvac_mode }];
       if (service !== "set_temperature") return [];
@@ -479,6 +528,10 @@ export interface GoogleHassOptions {
   appliances?(): readonly ApplianceProfile[];
   /** their memory (finished cycles: Done / Waiting until emptied) - none: what they do now */
   memory?: ApplianceMemory;
+  /** the robot vacuums set up: their sensors (google-vacuum.ts robotStates) from the states now */
+  robots?(states: Readonly<Record<string, HassEntity>>): { states: Record<string, HassEntity>; vacuums: Record<string, string> };
+  /** a device changed (after the states took it) - the vacuum queue moves on */
+  onDevice?(d: GoogleDevice): void;
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
@@ -545,7 +598,7 @@ export async function googleHass(
   const withAppliances = (): Record<string, HassEntity> => {
     const list = opt.appliances?.() ?? [];
     const made = applianceStates(list, states, Date.now(), opt.memory);
-    for (const e of own) if (!made[e]) delete entities[e];
+    for (const e of own) delete entities[e];
     own.clear();
     for (const ap of list) {
       const ent = applianceEntity(ap.id);
@@ -553,7 +606,13 @@ export async function googleHass(
       const dev = device.get(ap.units[0]?.status ?? "");
       entities[ent] = { entity_id: ent, device_id: dev ?? null, area_id: null, platform: "room_tiles" };
     }
-    return { ...states, ...made };
+    // the robot vacuums set up: their sensors, on their vacuum's device (its room)
+    const robots = opt.robots?.(states);
+    for (const [ent, vac] of Object.entries(robots?.vacuums ?? {})) {
+      own.add(ent);
+      entities[ent] = { entity_id: ent, device_id: device.get(vac) ?? null, area_id: null, platform: "room_tiles" };
+    }
+    return { ...states, ...made, ...(robots?.states ?? {}) };
   };
 
   let hass: HomeAssistant;
@@ -608,6 +667,7 @@ export async function googleHass(
     byId.set(d.id, d);
     states[ent] = stateOf(d, ent, f);
     publish();
+    opt.onDevice?.(d);
   };
   // (the appliances set up changed: their sensors again)
   return { hass, stop, refresh: publish, raw: (entity) => byId.get(device.get(entity) ?? "") };
@@ -645,6 +705,17 @@ export function fakeGoogle(home: GoogleHome): GoogleBridge & { devices: Map<stri
         case "thermostat":
           t.thermostat = { ...t.thermostat!, ...(cmd.mode ? { mode: cmd.mode as any } : {}), ...(cmd.heat !== undefined ? { heat: cmd.heat } : {}), ...(cmd.cool !== undefined ? { cool: cmd.cool } : {}) };
           break;
+        case "vacuum": {
+          // (as the Matic answers: rooms picked, cleaning, paused, heading home)
+          const v = (t.vacuum ??= {});
+          if (cmd.action === "areas") v.selected = [...cmd.areas];
+          else if (cmd.action === "clean") v.clean = cmd.mode;
+          else if (cmd.action === "run") (v.run = cmd.mode), (v.state = 1);
+          else if (cmd.action === "pause") v.state = 2;
+          else if (cmd.action === "resume") v.state = 1;
+          else if (cmd.action === "home") v.state = 64;
+          break;
+        }
       }
       const copy = structuredClone(d);
       for (const cb of subs) cb(copy);

@@ -242,7 +242,6 @@ export class RtPhotoSettings extends LitElement {
   private _busy = false;
   private _error = "";
   private _framing = false; // Change the frame: the crop is open
-  private _opened = Date.now();
 
   private get _p(): PhotoData | undefined {
     return this.doc?.photos?.find((p) => p.id === this.photo);
@@ -271,9 +270,6 @@ export class RtPhotoSettings extends LitElement {
     this._emit("close");
   }
 
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._close();
-  }
 
   private _rename(p: PhotoData, input: HTMLInputElement): void {
     const name = input.value.split(/\s+/).filter(Boolean).join(" ");
@@ -313,7 +309,7 @@ export class RtPhotoSettings extends LitElement {
     const list = areaPhotos(this.doc, p.area);
     const i = list.findIndex((x) => x.id === p.id);
     return html`
-      <div class="scrim" style="--z:30" @click=${this._scrimClick}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("photos.settings")}>
         <div class="head">
           <div class="title">${t("photos.settings")}</div>
@@ -766,7 +762,6 @@ export class RtPhotosFull extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = { max: { type: Number } };
   max = 0;
-  private _opened = Date.now();
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -774,7 +769,7 @@ export class RtPhotosFull extends LitElement {
 
   render() {
     return html`
-      <div class="scrim" style="--z:40" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="scrim" style="--z:40"></div>
       <div class="dialog" style="--z:40" role="alertdialog" aria-label=${t("photos.full_title")}>
         <div class="head">
           <div class="title">${t("photos.full_title")}</div>

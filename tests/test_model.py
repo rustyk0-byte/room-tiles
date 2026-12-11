@@ -96,6 +96,9 @@ def test_empty_document():
         (lambda d: d["areas"].append(dict(d["areas"][0])), "duplicate area"),
         (lambda d: d["markers"][0].update(map="attic"), "unknown map"),
         (lambda d: d["maps"][0]["zones"][0].update(area="garage"), "unknown area"),
+        # (a vacuum's own room as a vacuum zone: only on that vacuum's zone)
+        (lambda d: d["maps"][0]["zones"][0].update(area="vacuum.matic#42"), "unknown area"),
+        (lambda d: d["maps"][0]["zones"][0].update(area="vacuum.matic#42", vacuum="vacuum.other"), "unknown area"),
         (
             lambda d: d["maps"][0].update(links=[{"to": "attic", "at": [1, 1]}]),
             "unknown map",
@@ -203,3 +206,12 @@ def test_numbers_must_be_finite():
             RoomTilesData.from_dict({**base, "markers": [{"id": "m", "map": "house", "entity": "light.x", "x": bad, "y": 1}]})
         with pytest.raises(ModelError):
             RoomTilesData.from_dict({"maps": [{"id": "house", "name": "House", "bounds": [0, 0, bad, 100]}]})
+
+
+def test_vacuum_zone_for_the_vacuums_own_room():
+    """A vacuum zone can link to one of its vacuum's own rooms that has no
+    room ("<vacuum>#<id>" - the app's Google homes match them there)."""
+    doc = _doc()
+    doc["maps"][0]["zones"][0].update(area="vacuum.matic#1472772133", vacuum="vacuum.matic")
+    data = RoomTilesData.from_dict(doc)
+    assert data.maps[0].zones[0].area == "vacuum.matic#1472772133"

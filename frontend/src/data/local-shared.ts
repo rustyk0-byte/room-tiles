@@ -140,6 +140,10 @@ export function fileStore(fs: MiniFs, path: string, photos?: PhotoFiles): HouseS
 /** The smart home's own bookkeeping, kept with the house. */
 export type HomeBag = Record<string, unknown>;
 
+/** The bookkeeping that changes as the home is used (the robot vacuums' room
+ *  queues - host/google-vacuum.ts): a change to it isn't a change to the home's shape. */
+export const LIVE_KEY = "queues";
+
 /** A house with nothing in it yet (model.py RoomTilesData's defaults). */
 export function emptyHouse(): SharedDoc {
   return {
@@ -424,7 +428,9 @@ export class LocalHouse {
       this.tell();
       return true;
     }
-    const homeChanged = JSON.stringify(got.home) !== JSON.stringify(this.home);
+    // (the robot vacuums' queues are kept there too - live: they never open the home again)
+    const shape = (bag: HomeBag) => JSON.stringify({ ...bag, [LIVE_KEY]: undefined });
+    const homeChanged = shape(got.home) !== shape(this.home);
     await this.keep(got.data, got.home, this.side, true, `pulled${first ? " (sharing started)" : ""} - saved on ${got.savedOn ?? "?"}`);
     await this.fetchPictures();
     // (the home's bookkeeping changed - its devices' ids: the home opens again)

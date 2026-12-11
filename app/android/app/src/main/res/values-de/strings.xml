@@ -5,4 +5,5 @@
     <string name="webview_missing">Room Tiles benötigt %1$s. Es fehlt auf diesem Gerät oder ist ausgeschaltet.</string>
     <string name="webview_update">Aktualisieren</string>
     <string name="webview_install">Installieren</string>
+    <string name="queue_channel">Warteschlange des Saugroboters</string>
 </resources>

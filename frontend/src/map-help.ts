@@ -271,7 +271,6 @@ export class RtMapHelp extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = { mode: { type: String } };
   mode: HelpMode = "markers";
-  private _opened = Date.now();
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -279,7 +278,7 @@ export class RtMapHelp extends LitElement {
 
   render() {
     return html`
-      <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("help.dialog")}>
         <div class="head">
           <div class="title">${t(TITLES[this.mode])}</div>

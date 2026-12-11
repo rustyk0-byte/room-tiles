@@ -60,7 +60,6 @@ export class RtShortNames extends LitElement {
   private _editing?: string; // "<kind>:<id>" being changed
   private _value = "";
   private _error = "";
-  private _opened = Date.now();
 
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("focusEntity") && this.focusEntity) {
@@ -81,9 +80,6 @@ export class RtShortNames extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._close();
-  }
 
   private _areaOf(entity: string): string {
     const e = this.hass?.entities?.[entity];
@@ -221,7 +217,7 @@ export class RtShortNames extends LitElement {
     const { areas, entities } = this._rows();
     const waiting = (this.doc?.catalog.entries ?? []).filter((e) => e.review).length + (this.doc?.areas ?? []).filter((a) => a.review && !a.hidden).length;
     return html`
-      <div class="scrim" @click=${this._scrimClick}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${t("short.title")}>
         <div class="head">
           <div class="title">${t("short.title")}</div>
@@ -345,6 +341,13 @@ export class RtShortNames extends LitElement {
       .short {
         font-weight: 700;
         white-space: nowrap;
+        /* its "check" goes under the name when both don't fit the column -
+           never over the full name beside it */
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 6px;
+        min-width: 0;
       }
       .full {
         overflow-wrap: anywhere;

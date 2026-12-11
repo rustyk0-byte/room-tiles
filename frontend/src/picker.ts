@@ -301,7 +301,6 @@ export class RtEntityPicker extends LitElement {
   private _query = "";
   private _filter?: string; // the area filter, once changed
   private _typing = false; // the search has the keyboard (typingStyles)
-  private _opened = Date.now();
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -417,7 +416,7 @@ export class RtEntityPicker extends LitElement {
     const full = n >= this.max;
     const allShown = found.length > 0 && found.every((c) => this._ticked.includes(c.entity));
     return html`
-      <div class="scrim" style="--z:${this.z}" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="scrim" style="--z:${this.z}"></div>
       <div class="dialog ${this._typing ? "typing" : ""}" style="--z:${this.z}" role="dialog" aria-label=${this.heading || t("picker.choose")}>
         <div class="head">
           <div class="title">${this.heading || t("picker.choose")}</div>

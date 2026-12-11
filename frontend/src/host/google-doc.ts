@@ -10,14 +10,16 @@
 
 import { lightsByArea, resolve, resolveAll } from "../core/area-lights";
 import { syncMaps } from "../core/mapgen";
-import { MAX_PHOTOS } from "../core/model";
+import { ANY_VACUUM, MAX_PHOTOS, isVacuumArea, newVacuumArea, vacuumOn } from "../core/model";
 import { areaOrder, boardOrder, tileItem, type Item } from "../core/boards";
-import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, applianceEntity, type HomeArea, type House, type HouseHome } from "../core/house";
+import { catalogNew, fillShown, flagShortNames, followEntityName, pruneLights, syncAreaList, applianceEntity, robotEntity, type HomeArea, type House, type HouseHome } from "../core/house";
 import type { SharedDoc } from "../data/shared-data";
 import type { HomeBag } from "../data/local-shared";
 import type { ApplianceProfile, ApplianceUnitProfile, HomeAssistant, RoomTilesDoc } from "../types";
 import { token } from "../words";
 import { entityIds, type GoogleDevice } from "./google-home";
+import { foundRobots, vacuumAreas } from "./google-vacuum";
+import type { VacuumAreas } from "../types";
 
 /** The entity id the app gave each Google device (device id -> entity id),
  *  kept with the house: the boards name entities, so a device keeps its id
@@ -147,7 +149,9 @@ export function homeItems(hass: HomeAssistant): [string, Item | null, string | n
   return Object.entries(hass.entities ?? {}).map(([id, e]) => {
     const attrs = hass.states[id]?.attributes;
     const room = e.area_id || (e.device_id && hass.devices?.[e.device_id]?.area_id) || null;
-    return [id, tileItem(id, attrs, attrs?.friendly_name || id), room];
+    // (defaults.py owned_devices: every vacuum is set up, found or ignored -
+    // its Room Tiles tile stands for it, never the vacuum itself)
+    return [id, id.startsWith("vacuum.") ? null : tileItem(id, attrs, attrs?.friendly_name || id), room];
   });
 }
 
@@ -168,6 +172,8 @@ export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[]
   // a starter map (Google Home has no floors: one "Home" map), a new room's square on it
   if (syncMaps(house, sync.added, [], (key) => token(key, lang))) changed = true;
   if (pruneLights(house, lightsByArea(hass), (e) => Boolean(hass.entities?.[e] || hass.states[e])).length) changed = true;
+  // every vacuum area stands for itself here (no room - the vacuum's rooms are matched to it)
+  if (ownVacuumAreas(house)) changed = true;
   const home = houseHome(hass, lang, house);
   if (fillShown(house, home).size) changed = true;
   const fresh = new Set(added);
@@ -186,7 +192,7 @@ export function syncHouse(house: SharedDoc, hass: HomeAssistant, added: string[]
 /** What the home tells the house's edits (core/house.ts HouseHome): each
  *  room's devices that can be tiles, Room Tiles' own tiles of `house`
  *  included; an entity's kind, name and room. */
-export function houseHome(hass: HomeAssistant, lang: string, house?: Pick<House, "appliances">): HouseHome {
+export function houseHome(hass: HomeAssistant, lang: string, house?: Pick<House, "appliances" | "robots">): HouseHome {
   const roomOf = (id: string | null | undefined): string | null => {
     const e = id ? hass.entities?.[id] : undefined;
     return e?.area_id || (e?.device_id && hass.devices?.[e.device_id]?.area_id) || null;
@@ -199,6 +205,10 @@ export function houseHome(hass: HomeAssistant, lang: string, house?: Pick<House,
       for (const ap of house?.appliances ?? []) {
         const ent = applianceEntity(ap.id);
         if (!have.has(ent) && (roomOf(ent) || roomOf(ap.units[0]?.status)) === area.id) have.add(ent), mine.push([ent, "appliance", ap.name, false]);
+      }
+      for (const rb of house?.robots ?? []) {
+        const ent = robotEntity(rb.id);
+        if (!have.has(ent) && (roomOf(ent) || roomOf(rb.vacuum)) === area.id) have.add(ent), mine.push([ent, "vacuum", rb.name, false]);
       }
       // (Google Home has no "<Area> Lights" light of Room Tiles' own: no first tile)
       return [null, boardOrder(mine)];
@@ -222,16 +232,66 @@ export function houseHome(hass: HomeAssistant, lang: string, house?: Pick<House,
 }
 
 /** What the home works out from the house (the integration's feed beside the
- *  shared data): each area's lights button. */
-export function homeView(house: SharedDoc, hass: HomeAssistant, homeId = "", lang = "en"): Partial<RoomTilesDoc> {
+ *  shared data): each area's lights button, the devices found to set up,
+ *  each vacuum's rooms (`raw`: each device as Google reports it). */
+export function homeView(house: SharedDoc, hass: HomeAssistant, homeId = "", lang = "en", raw?: (entity: string) => GoogleDevice | undefined): Partial<RoomTilesDoc> {
   const found = foundAppliances(house, hass, lang);
+  const robots = foundRobots(house, hass);
   return {
     area_lights: resolveAll(hass, house.areas),
     max_photos: MAX_PHOTOS,
     home_id: homeId,
     appliance_found: found.offered,
-    ignored_found: { appliances: found.ignored, pools: [], robots: [] },
+    robot_found: robots.offered as RoomTilesDoc["robot_found"],
+    ignored_found: { appliances: found.ignored, pools: [], robots: robots.ignored as NonNullable<RoomTilesDoc["ignored_found"]>["robots"] },
+    vacuums: homeVacuums(house, hass, raw),
   };
+}
+
+/** A Google home's vacuum areas are every vacuum's and stand for
+ *  themselves: one drawn for one vacuum, or with a room (or none), becomes
+ *  every vacuum's with an id of its own - a vacuum's rooms matched to its old
+ *  id follow it. True if any changed. */
+export function ownVacuumAreas(house: Pick<SharedDoc, "maps" | "robots">): boolean {
+  let changed = false;
+  const moved = new Map<string, string>();
+  for (const m of (house.maps ?? []) as { zones?: { vacuum?: string | null; area: string | null }[] }[]) {
+    for (const z of m.zones ?? []) {
+      if (!z.vacuum || (z.vacuum === ANY_VACUUM && isVacuumArea(z.area))) continue;
+      const old = z.area;
+      const own = old && old.startsWith(`${z.vacuum}#`) ? old : null; // (its own id, one vacuum's)
+      z.area = (own && moved.get(own)) || newVacuumArea();
+      if (own) moved.set(own, z.area);
+      z.vacuum = ANY_VACUUM;
+      changed = true;
+    }
+  }
+  for (const rb of house.robots ?? []) {
+    for (const [seg, to] of Object.entries(rb.rooms ?? {})) if (moved.has(to)) rb.rooms![seg] = moved.get(to)!;
+  }
+  return changed;
+}
+
+/** Every vacuum in the home with rooms: its rooms matched to the home's
+ *  rooms and its vacuum areas on the maps (google-vacuum.ts vacuumAreas - by
+ *  its profile when set up). */
+export function homeVacuums(house: Pick<SharedDoc, "robots" | "maps">, hass: HomeAssistant, raw?: (entity: string) => GoogleDevice | undefined): Record<string, VacuumAreas> {
+  const rooms = Object.values(hass.areas ?? {}).map((a) => ({ id: a.area_id, name: a.name }));
+  const zones = (house.maps ?? []).flatMap((m) => (m as { zones?: { vacuum?: string | null; area: string | null; name: string }[] }).zones ?? []);
+  const out: Record<string, VacuumAreas> = {};
+  for (const id of Object.keys(hass.states)) {
+    const v = id.startsWith("vacuum.") ? raw?.(id)?.traits.vacuum : undefined;
+    if (!v?.areas?.length) continue;
+    const name = String(hass.states[id].attributes.friendly_name ?? id);
+    // (on the maps for this vacuum: rooms, and its own vacuum areas - vacqueue.ts roomsOf)
+    const mine = zones.filter((z) => !z.vacuum || vacuumOn(z.vacuum, id));
+    const placed = new Set(mine.map((z) => z.area).filter((a): a is string => !!a));
+    const drawn = new Map<string, string>();
+    for (const z of mine) if (z.vacuum && isVacuumArea(z.area) && !drawn.has(z.area!)) drawn.set(z.area!, z.name || z.area!);
+    const list = [...drawn].map(([zid, nm]) => ({ id: zid, name: nm })).sort((a, b) => a.name.localeCompare(b.name));
+    out[id] = vacuumAreas(id, name, v, (house.robots ?? []).find((r) => r.vacuum === id), rooms, placed, list);
+  }
+  return out;
 }
 
 type Found = ApplianceProfile & { notes: [] };

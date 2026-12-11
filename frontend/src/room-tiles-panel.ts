@@ -274,6 +274,7 @@ export class RoomTilesPanel extends LitElement {
     _askUnsaved: { state: true },
     _photosFull: { state: true },
     _planDialog: { state: true },
+    _planVacuum: { state: true },
     _planEdit: { state: true },
     _popup: { state: true },
     _editing: { state: true },
@@ -402,6 +403,7 @@ export class RoomTilesPanel extends LitElement {
   private _afterAsk?: (ok: boolean) => void; // "leave": the menu's next screen may open
   private _goAfterAsk?: { map: string; zone: string }; // "go-room": where to, after Save / Discard
   private _planDialog?: "settings"; // the map editor opens on this dialog
+  private _planVacuum?: string; // the map editor opens in this vacuum's view
   /** Browser close / reload while map edits are unsaved: the browser's own prompt. */
   private _onBeforeUnload = (e: BeforeUnloadEvent) => {
     if (this._mapEdit?.undo.length) e.preventDefault();
@@ -1389,7 +1391,13 @@ export class RoomTilesPanel extends LitElement {
   }
 
   private _areaLabel(area: string): string {
-    return this._doc?.areas.find((a) => a.id === area)?.short_name ?? this.hass?.areas?.[area]?.name ?? area;
+    return (
+      this._doc?.areas.find((a) => a.id === area)?.short_name ??
+      this.hass?.areas?.[area]?.name ??
+      // (one of a vacuum's own rooms that has no room: its vacuum zone - Google homes)
+      Object.values(this._doc?.vacuums ?? {}).flatMap((v) => v.zones ?? []).find((z) => z.id === area)?.name ??
+      area
+    );
   }
 
   /** Queue mode's map toggle: only the maps with rooms the vacuum cleans. */
@@ -1927,12 +1935,14 @@ export class RoomTilesPanel extends LitElement {
       .map=${map}
       .theme=${this.theme}
       .openDialog=${this._planDialog}
+      .openVacuum=${this._planVacuum}
       .returnAfterSettings=${!!this._returnTo}
       .screenButton=${this._screenButton()}
       .settingsDot=${this._settingsDot()}
       @close=${() => {
         this._planEdit = undefined;
         this._planDialog = undefined;
+        this._planVacuum = undefined;
         this._returnFromPlan();
       }}
       @open-map=${(e: CustomEvent) => {
@@ -1963,6 +1973,7 @@ export class RoomTilesPanel extends LitElement {
       if (el && !(await el.leave())) return false;
       this._planEdit = undefined;
       this._planDialog = undefined;
+      this._planVacuum = undefined;
       this._returnTo = undefined;
     }
     if (this._mapEdit) {
@@ -3046,7 +3057,17 @@ export class RoomTilesPanel extends LitElement {
         ? html`<rt-panels .hass=${this.hass} .doc=${this._doc} .theme=${this.theme} @close=${() => (this._dialog = undefined)}></rt-panels>`
         : nothing}
       ${this._dialog === "appliances"
-        ? html`<rt-appliances .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-appliances>`
+        ? html`<rt-appliances
+            .hass=${this.hass}
+            .doc=${this._doc}
+            @close=${() => (this._dialog = undefined)}
+            @draw-vacuum-areas=${(e: CustomEvent<{ vacuum: string }>) => {
+              // the robot editor's "Draw": the map editor, in that vacuum's view
+              this._dialog = undefined;
+              this._planVacuum = e.detail.vacuum;
+              this._openMapEditor();
+            }}
+          ></rt-appliances>`
         : nothing}
       ${this._dialog === "backup" ? html`<rt-backup .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
       ${this._dialog === "feedback"
@@ -3149,11 +3170,13 @@ export class RoomTilesPanel extends LitElement {
 
   /** The Appliances row's dot: lit whenever ANYTHING on the Appliances page
    *  isn't set up yet (docs/UI.md) - a new kind of device there must be
-   *  counted here too - or an appliance asks what a state means. */
+   *  counted here too - an appliance asks what a state means, or a vacuum
+   *  set up reports a room that isn't matched to one of Room Tiles' yet. */
   private _appliancesBadge(): boolean {
     const d = this._doc;
     return (
       (d?.appliance_found ?? []).length + (d?.pool_found ?? []).length + (d?.robot_found ?? []).length > 0 ||
+      (d?.robots ?? []).some((r) => d?.vacuums?.[r.vacuum]?.unmapped) ||
       (feature("appliances") !== "none" &&
         Object.values(this.hass?.states ?? {}).some(
         (st) => st.attributes.appliance !== undefined && ((st.attributes.questions as unknown[] | undefined)?.length ?? 0) > 0,
@@ -3250,7 +3273,7 @@ export class RoomTilesPanel extends LitElement {
     ];
     const never = s.sleepS === 0;
     return html`
-      <div class="scrim" style="z-index:40" @click=${close}></div>
+      <div class="scrim" style="z-index:40"></div>
       <div class="notice idle-settings" style="z-index:41" role="dialog" aria-labelledby="idle-title">
         <div class="menu-title" id="idle-title">${t("panel.idle")}</div>
         ${host().screen

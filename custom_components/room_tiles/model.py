@@ -1022,6 +1022,12 @@ class RobotProfile:
     # what the user said an error code Room Tiles doesn't know means (the
     # Appliances page): code -> attention ("needs me") / error / none
     overrides: dict[str, str] = field(default_factory=dict)
+    # where Room Tiles matches the vacuum's own rooms itself (the app's Google
+    # homes - Home Assistant maps them in HA): the vacuum's room id -> a Room
+    # Tiles room (area id), a vacuum area on the maps ("vacuum.*#<id>") or
+    # "none" (not cleaned from Room Tiles). Kept here unused, so the house
+    # moves whole.
+    rooms: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> RobotProfile:
@@ -1031,6 +1037,9 @@ class RobotProfile:
         raw = d.get("overrides") or {}
         if not isinstance(raw, dict) or any(v not in ROBOT_ANSWERS for v in raw.values()):
             raise ModelError(f"a robot vacuum's answers are {', '.join(sorted(ROBOT_ANSWERS))}")
+        rooms = d.get("rooms") or {}
+        if not isinstance(rooms, dict) or any(not isinstance(k, str) or not isinstance(v, str) or not k or not v for k, v in rooms.items()):
+            raise ModelError("a robot vacuum's rooms are its room ids, each to a room, zone or none")
         return cls(
             id=_req(d, "id", str),
             name=_req(d, "name", str),
@@ -1038,12 +1047,15 @@ class RobotProfile:
             error=_entity(d.get("error"), "robot error sensor"),
             preset=str(d.get("preset") or "vacuum"),
             overrides={str(k).strip().lower(): str(v) for k, v in raw.items()},
+            rooms=dict(rooms),
         )
 
     def as_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "name": self.name, "vacuum": self.vacuum, "error": self.error, "preset": self.preset}
         if self.overrides:
             d["overrides"] = dict(self.overrides)
+        if self.rooms:
+            d["rooms"] = dict(self.rooms)
         return d
 
     def entities(self) -> list[str]:
@@ -1182,7 +1194,11 @@ class RoomTilesData:
         for m in self.maps:
             _unique([z.id for z in m.zones], f"zone in map '{m.id}'")
             for z in m.zones:
-                if z.area is not None and z.area not in area_ids:
+                # (a vacuum zone can stand for itself, with no room: "<its vacuum>#<id>" -
+                # the app's Google homes' vacuum areas are every vacuum's, "vacuum.*#<id>",
+                # and each vacuum's rooms are matched to them in its settings)
+                own = z.vacuum is not None and z.area is not None and z.area.startswith(f"{z.vacuum}#")
+                if z.area is not None and z.area not in area_ids and not own:
                     raise ModelError(f"zone '{z.id}' links to unknown area '{z.area}'")
             for lk in m.links:
                 if lk.to not in map_ids:

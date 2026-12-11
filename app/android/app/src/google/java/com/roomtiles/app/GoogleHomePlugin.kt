@@ -58,6 +58,14 @@ import com.google.home.matter.standard.ThermostatDevice
 import com.google.home.matter.standard.ThermostatTrait
 import com.google.home.matter.standard.WindowCovering
 import com.google.home.matter.standard.WindowCoveringDevice
+import com.google.home.matter.standard.BasicInformation
+import com.google.home.matter.standard.PowerSource
+import com.google.home.matter.standard.RoboticVacuumCleanerDevice
+import com.google.home.matter.standard.RvcCleanMode
+import com.google.home.matter.standard.RvcOperationalState
+import com.google.home.matter.standard.RvcRunMode
+import com.google.home.matter.standard.ServiceArea
+import com.google.home.matter.standard.ServiceAreaTrait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,13 +89,15 @@ class GoogleHomePlugin : Plugin() {
     companion object {
         /** The device types and traits Room Tiles reads (others aren't handed over at all). */
         private val registry = FactoryRegistry(
-            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState, Scene, BooleanState, OpenClose),
+            traits = listOf(OnOff, LevelControl, ColorControl, FanControl, WindowCovering, DoorLock, Thermostat, OperationalState, ExtendedOperationalState, Scene, BooleanState, OpenClose,
+                // (robot vacuums: what it does, its modes, its rooms; the maker - some vacuums act alike; battery)
+                RvcOperationalState, RvcRunMode, RvcCleanMode, ServiceArea, BasicInformation, PowerSource),
             types = listOf(
                 OnOffLightDevice, DimmableLightDevice, ColorTemperatureLightDevice, ExtendedColorLightDevice,
                 OnOffPluginUnitDevice, DimmablePlugInUnitDevice, OnOffLightSwitchDevice,
                 FanDevice, WindowCoveringDevice, DoorLockDevice, ThermostatDevice,
                 LaundryWasherDevice, LaundryDryerDevice, DishwasherDevice,
-                GoogleSceneDevice,
+                GoogleSceneDevice, RoboticVacuumCleanerDevice,
                 // (door / window sensors: what empties a finished washer, a sensor tile)
                 ContactSensorDevice, GoogleDoorDevice, GoogleWindowDevice, GoogleGenericSensorDevice,
             ),
@@ -288,6 +298,27 @@ class GoogleHomePlugin : Plugin() {
         call.resolve()
     }
 
+    /** {on, text}: a robot vacuum's room queue runs - the app keeps going in the
+     *  background meanwhile, its notification says so (QueueService); off: stops.
+     *  The first time: Android asks whether Room Tiles may show notifications
+     *  (13+; said no: the queue still runs, only the notification doesn't show). */
+    @PluginMethod
+    fun queueRunning(call: PluginCall) {
+        val on = call.getBoolean("on") ?: false
+        try {
+            if (on && android.os.Build.VERSION.SDK_INT >= 33) {
+                val perm = android.Manifest.permission.POST_NOTIFICATIONS
+                val prefs = context.getSharedPreferences("room_tiles", Context.MODE_PRIVATE)
+                if (context.checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("asked_notifications", false)) {
+                    prefs.edit().putBoolean("asked_notifications", true).apply()
+                    activity?.let { androidx.core.app.ActivityCompat.requestPermissions(it, arrayOf(perm), 7041) }
+                }
+            }
+            QueueService.set(context, on, call.getString("text"))
+            call.resolve()
+        } catch (e: Throwable) { fail(call, e) }
+    }
+
     /** {device, cmd: GoogleCommand} */
     @PluginMethod
     fun command(call: PluginCall) {
@@ -333,11 +364,39 @@ class GoogleHomePlugin : Plugin() {
                         if (cmd.has("cool")) setOccupiedCoolingSetpoint(cmd.getInt("cool").toShort())
                     }
                     "scene" -> traits.filterIsInstance<Scene>().first().activateScene()
+                    "vacuum" -> vacuumCommand(traits, cmd)
                     else -> return@launch call.reject("unknown command")
                 }
                 call.resolve()
             } catch (e: Throwable) { fail(call, e, secret = cmd.has("pin")) }
         }
+    }
+
+    /** A robot vacuum's command (google-home.ts GoogleCommand "vacuum"): {action: "areas" + areas
+     *  (ids) | "run" / "clean" + mode | "pause" | "resume" | "home"}. A refusal the vacuum
+     *  answers with (an area it won't take, a mode it can't change to now) throws. */
+    private suspend fun vacuumCommand(traits: List<Trait>, cmd: JSObject) {
+        when (cmd.getString("action")) {
+            "areas" -> {
+                val ids = cmd.getJSONArray("areas").let { a -> List(a.length()) { a.getLong(it).toUInt() } }
+                val r = traits.filterIsInstance<ServiceArea>().first().selectAreas(ids)
+                if (r.status != ServiceAreaTrait.SelectAreasStatus.Success) throw IllegalStateException("areas refused: ${r.status} ${r.statusText}")
+            }
+            "run" -> traits.filterIsInstance<RvcRunMode>().first().changeToMode(cmd.getInt("mode").toUByte()).let { r ->
+                if (r.status.toInt() != 0) throw IllegalStateException("run mode refused: ${r.status} ${r.statusText}")
+            }
+            "clean" -> traits.filterIsInstance<RvcCleanMode>().first().changeToMode(cmd.getInt("mode").toUByte()).let { r ->
+                if (r.status.toInt() != 0) throw IllegalStateException("clean mode refused: ${r.status} ${r.statusText}")
+            }
+            "pause" -> opCheck(traits.filterIsInstance<RvcOperationalState>().first().pause().commandResponseState.errorStateId.toInt(), "pause")
+            "resume" -> opCheck(traits.filterIsInstance<RvcOperationalState>().first().resume().commandResponseState.errorStateId.toInt(), "resume")
+            "home" -> opCheck(traits.filterIsInstance<RvcOperationalState>().first().goHome().commandResponseState.errorStateId.toInt(), "home")
+            else -> throw IllegalArgumentException("unknown vacuum action")
+        }
+    }
+
+    private fun opCheck(error: Int, what: String) {
+        if (error != 0) throw IllegalStateException("$what refused: error $error")
     }
 
     /** The names the page knows (google-home.ts DOMAIN); another type: its own name, for diagnosis. */
@@ -357,6 +416,7 @@ class GoogleHomePlugin : Plugin() {
         LaundryDryerDevice to "LaundryDryer",
         DishwasherDevice to "Dishwasher",
         GoogleSceneDevice to "Scene",
+        RoboticVacuumCleanerDevice to "RoboticVacuumCleaner",
         ContactSensorDevice to "ContactSensor",
         GoogleDoorDevice to "Door",
         GoogleWindowDevice to "Window",
@@ -449,11 +509,43 @@ class GoogleHomePlugin : Plugin() {
             }
             t.put("operational", o)
         }
+        traits.filterIsInstance<RvcOperationalState>().firstOrNull()?.let { op ->
+            val v = JSObject()
+            op.operationalState?.let { v.put("state", it.toInt()) }
+            op.operationalError?.let { e -> v.put("error", e.errorStateId.toInt()) }
+            op.acceptedCommandList?.let { v.put("accepts", JSArray(it.map { c -> c.toLong() })) }
+            val modes = { list: List<Pair<Int, Pair<String, List<Int>>>> ->
+                JSArray(list.map { (m, lt) -> JSObject().put("mode", m).put("label", lt.first).put("tags", JSArray(lt.second)) })
+            }
+            traits.filterIsInstance<RvcRunMode>().firstOrNull()?.let { r ->
+                r.currentMode?.let { v.put("run", it.toInt()) }
+                r.supportedModes?.let { l -> v.put("runModes", modes(l.map { it.mode.toInt() to (it.label to it.modeTags.map { t -> t.value.toInt() }) })) }
+            }
+            traits.filterIsInstance<RvcCleanMode>().firstOrNull()?.let { r ->
+                r.currentMode?.let { v.put("clean", it.toInt()) }
+                r.supportedModes?.let { l -> v.put("cleanModes", modes(l.map { it.mode.toInt() to (it.label to it.modeTags.map { t -> t.value.toInt() }) })) }
+            }
+            traits.filterIsInstance<ServiceArea>().firstOrNull()?.let { a ->
+                a.supportedAreas?.let { l ->
+                    v.put("areas", JSArray(l.map { x ->
+                        val o = JSObject().put("id", x.areaId.toLong()).put("name", x.areaInfo.locationInfo?.locationName ?: "")
+                        x.mapId?.let { o.put("map", it.toLong()) }
+                        o
+                    }))
+                }
+                a.supportedMaps?.let { l -> v.put("maps", JSArray(l.map { m -> JSObject().put("id", m.mapId.toLong()).put("name", m.name) })) }
+                a.selectedAreas?.let { l -> v.put("selected", JSArray(l.map { it.toLong() })) }
+                a.currentArea?.let { v.put("current", it.toLong()) }
+            }
+            traits.filterIsInstance<PowerSource>().firstOrNull()?.batPercentRemaining?.let { v.put("battery", it.toInt() / 2) }
+            t.put("vacuum", v)
+        }
         val online = d.sourceConnectivity.connectivityState != ConnectivityState.OFFLINE
         return JSObject()
             .put("id", d.id.id)
             .put("name", d.name)
             .put("roomId", d.roomId?.id)
+            .also { o -> traits.filterIsInstance<BasicInformation>().firstOrNull()?.vendorName?.let { if (it.isNotBlank()) o.put("manufacturer", it) } }
             .put("type", primary?.let { p -> typeNames[p.factory] ?: p.factory.toString() } ?: "")
             .put("online", online)
             .put("traits", t)

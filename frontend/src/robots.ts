@@ -13,6 +13,9 @@ import { t } from "./i18n";
 import { host } from "./host/host";
 import { BLUEPRINT_NAMES, BLUEPRINTS_PATH, hasBlueprint, importPath, type VacuumBlueprint } from "./vacuum-links";
 import { shared } from "./data/current";
+import { feature } from "./host/host";
+import type { MapData } from "./map";
+import { roomsOf } from "./vacqueue";
 
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA
 
@@ -44,7 +47,6 @@ export class RtRobotEditor extends LitElement {
   private _confirmRemove = false;
   private _busy = false;
   private _error = "";
-  private _opened = Date.now();
   /** the tag blueprint is in HA already: "Add a tag" (HA's blueprint list),
    *  else "Set up" (HA's import); asked once when the group shows */
   private _tagReady = false;
@@ -114,9 +116,21 @@ export class RtRobotEditor extends LitElement {
   }
 
   private _save(): Promise<void> {
+    return this._run(() => this._store());
+  }
+
+  private _store(): Promise<unknown> {
     const p = this._view;
-    const robot = { id: p.id, name: p.name.trim() || this.profile!.name, vacuum: p.vacuum, error: p.error, preset: p.preset };
-    return this._run(() => setUpDevice(this, "set_robot", { robot }, robot.name));
+    const robot = {
+      id: p.id,
+      name: p.name.trim() || this.profile!.name,
+      vacuum: p.vacuum,
+      error: p.error,
+      preset: p.preset,
+      // (rooms matched here - Google homes; HA matches them itself)
+      ...(p.rooms ? { rooms: p.rooms } : {}),
+    };
+    return setUpDevice(this, "set_robot", { robot }, robot.name);
   }
 
   private _remove(): void {
@@ -129,6 +143,87 @@ export class RtRobotEditor extends LitElement {
     );
   }
 
+  /** The vacuum's areas drawn on the maps (Google homes): choices too. */
+  private get _drawnAreas(): { id: string; name: string }[] {
+    return this.doc?.vacuums?.[this._view.vacuum]?.zones ?? [];
+  }
+
+  /** A vacuum room's choice in the draft: a room id, one of the vacuum
+   *  areas on the maps, or "none" (not picked, or what was picked is gone:
+   *  what it's matched to now - the room with its name, else "none"). */
+  private _choice(room: { id: string; to: string }): string {
+    const chosen = this._view.rooms?.[room.id];
+    if (chosen === "none" || (chosen && (this.hass?.areas?.[chosen] || this._drawnAreas.some((z) => z.id === chosen)))) return chosen;
+    return room.to;
+  }
+
+  /** A vacuum room that needs a look (in the draft - the dot): not matched
+   *  and not set to None on purpose, or matched to a room that isn't on any
+   *  map (vacqueue.ts roomsOf) - the queue can't clean it. */
+  private _waiting(room: { id: string; to: string }): boolean {
+    const c = this._choice(room);
+    if (c === "none") return !this._view.rooms?.[room.id];
+    if (this._drawnAreas.some((z) => z.id === c)) return false;
+    const vacuum = this._view.vacuum;
+    return !((this.doc?.maps ?? []) as MapData[]).some((m) => roomsOf(m, c, vacuum).length);
+  }
+
+  /** Save, then the map editor in this vacuum's view (to draw its vacuum
+   *  areas): nothing to save - straight there. */
+  private async _draw(): Promise<void> {
+    const go = () => this.dispatchEvent(new CustomEvent("draw-vacuum-areas", { bubbles: true, composed: true, detail: { vacuum: this._view.vacuum } }));
+    if (!this._dirty) {
+      go();
+      this._close();
+      return;
+    }
+    this._busy = true;
+    this._error = "";
+    try {
+      await this._store();
+      go();
+      this._close();
+    } catch (err) {
+      this._error = saveError(err);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  /** The vacuum's rooms: where Room Tiles matches them (Google homes), each
+   *  matched to a room or kept as a vacuum area (Home Assistant maps them in
+   *  its own settings) - and drawing the vacuum areas on the map. */
+  private _rooms() {
+    const vac = this.doc?.vacuums?.[this._view.vacuum];
+    if (!this._cleanArea || !(vac?.rooms?.length || vac?.areas.length)) return nothing;
+    const homeRooms = Object.values(this.hass?.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+    const set = (id: string, to: string) => {
+      const p = this._view;
+      this._draft = { ...p, rooms: { ...(p.rooms ?? {}), [id]: to } };
+    };
+    return html`<div class="group">
+      <div class="group-head"><ha-icon icon="mdi:floor-plan"></ha-icon>${t("robot.rooms_title")}</div>
+      ${vac.rooms?.length
+        ? html`<div class="info">${t("robot.rooms_info")}</div>
+            ${vac.rooms.map((r) => {
+              const v = this._choice(r);
+              return html`<div class="setting">
+                <span class="label">${this._waiting(r) ? html`<span class="dot" aria-label=${t("common.needs_attention")}></span>` : nothing}${r.name}</span>
+                <select aria-label=${r.name} @change=${(e: Event) => set(r.id, (e.target as HTMLSelectElement).value)}>
+                  <option value="none" ?selected=${v === "none"}>${t("common.none")}</option>
+                  ${homeRooms.map((a) => html`<option value=${a.area_id} ?selected=${v === a.area_id}>${a.name}</option>`)}
+                  ${this._drawnAreas.map((z) => html`<option value=${z.id} ?selected=${v === z.id}>${z.name}</option>`)}
+                </select>
+              </div>`;
+            })}`
+        : nothing}
+      <div class="setting">
+        <span class="label">${t("robot.draw_info")}</span>
+        <button class="btn draw" ?disabled=${this._busy} @click=${this._draw}>${t("menu.map_editor")}</button>
+      </div>
+    </div>`;
+  }
+
   private get _cleanArea(): boolean {
     const st = this.hass?.states[this._view.vacuum];
     return !!(Number(st?.attributes.supported_features ?? 0) & CLEAN_AREA);
@@ -138,7 +233,7 @@ export class RtRobotEditor extends LitElement {
     const p = this._view;
     const name = (e: string | null) => (e && (this.hass?.states[e]?.attributes.friendly_name as string | undefined)) || e || "";
     return html`
-      <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._tryClose()}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("common.settings_of", { name: p.name })}>
         <div class="head">
           <div class="title">${this.adding ? t("common.add_name", { name: this.profile!.name }) : this.profile!.name}</div>
@@ -165,16 +260,20 @@ export class RtRobotEditor extends LitElement {
           ${(() => {
             const vac = this.doc?.vacuums?.[p.vacuum];
             if (!this._cleanArea) return html`<div class="info">${t("robot.rooms_not_supported")}</div>`;
+            // Room Tiles matches them (the list below): its own words, as the draft has them
+            if (vac?.rooms) return vac.rooms.some((r) => this._waiting(r)) ? html`<div class="info warn">${t("robot.rooms_not_matched")}</div>` : html`<div class="info">${t("robot.rooms_supported")}</div>`;
             // none mapped, or a room it reports isn't: one message, no list
             return !(vac?.areas ?? []).length || vac?.unmapped
               ? html`<div class="info warn">${t("robot.rooms_not_set_up")}</div>`
               : html`<div class="info">${t("robot.rooms_supported")}</div>`;
           })()}
           </div>
+          ${this._rooms()}
           ${(() => {
             const vac = this.doc?.vacuums?.[p.vacuum];
             const rooms = vac?.areas ?? [];
-            return !this.adding && this._cleanArea && rooms.length && !vac?.unmapped ? this._tags() : nothing;
+            // (NFC tags: Home Assistant's automations - not in other smart homes)
+            return feature("robots") === "full" && !this.adding && this._cleanArea && rooms.length && !vac?.unmapped ? this._tags() : nothing;
           })()}
           ${!this.adding
             ? html`<div class="group">
@@ -228,6 +327,19 @@ export class RtRobotEditor extends LitElement {
       }
       input:not([type]) {
         width: 11em;
+      }
+      select {
+        max-width: 12em;
+        min-height: 48px;
+      }
+      .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--rt-light);
+        margin-right: 8px;
+        vertical-align: middle;
       }
       .btn {
         min-height: 48px;

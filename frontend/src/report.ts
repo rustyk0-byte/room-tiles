@@ -149,7 +149,7 @@ export class RtReport extends LitElement {
           ? t("report.check_title")
           : t("report.account_title");
     return html`
-      <div class="scrim" @click=${() => !String(this.draft?.description ?? "").trim() && this._close()}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${title}>
         <div class="head">
           <div class="title">${title}</div>
@@ -170,7 +170,7 @@ export class RtReport extends LitElement {
     const close = () => (this._raw = false);
     return html`
       <div class="sent-layer">
-        <div class="scrim" @click=${close}></div>
+        <div class="scrim"></div>
         <div class="dialog sent" role="dialog" aria-label=${t("report.sent")}>
           <div class="head">
             <div class="title">${t("report.sent")}</div>

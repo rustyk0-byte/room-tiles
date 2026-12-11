@@ -45,7 +45,6 @@ export class RtAreaSettings extends LitElement {
   private _auto?: boolean;
   private _busy = false;
   private _error = "";
-  private _opened = Date.now();
 
   private get _current(): Row[] {
     return (this.doc?.areas ?? []).map((a: Area) => ({ id: a.id, name: a.name, short: a.short_name, hidden: a.hidden }));
@@ -111,9 +110,6 @@ export class RtAreaSettings extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._tryClose();
-  }
 
   private get _dirty(): boolean {
     const auto = this._auto !== undefined && this._auto !== this.doc?.settings.auto_add_areas;
@@ -164,7 +160,7 @@ export class RtAreaSettings extends LitElement {
     const rows = this._view;
     const auto = this._auto ?? this.doc?.settings.auto_add_areas ?? false;
     return html`
-      <div class="scrim" @click=${this._scrimClick}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${t("areas.title")}>
         <div class="head">
           <div class="title">${t("areas.title")}</div>
@@ -343,7 +339,6 @@ export class RtAreaLights extends LitElement {
   private _exclude?: string[];
   private _busy = false;
   private _error = "";
-  private _opened = Date.now();
 
   private get _a(): Area | undefined {
     return this.doc?.areas.find((x) => x.id === this.area);
@@ -384,9 +379,6 @@ export class RtAreaLights extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._tryClose();
-  }
 
   private async _save(): Promise<void> {
     const a = this._a;
@@ -425,7 +417,7 @@ export class RtAreaLights extends LitElement {
       .sort((x, y) => this._name(x).localeCompare(this._name(y)));
     const dirty = this._mode !== undefined || this._entity !== undefined || this._exclude !== undefined;
     return html`
-      <div class="scrim" style="--z:30" @click=${this._scrimClick}></div>
+      <div class="scrim" style="--z:30"></div>
       <div class="dialog" style="--z:30" role="dialog" aria-label=${t("area_lights.dialog")}>
         <div class="head">
           <div class="title">${t("area_lights.title", { area: a.short_name })}</div>

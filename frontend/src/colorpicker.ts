@@ -226,7 +226,7 @@ export class RtColorPicker extends LitElement {
     const kMin = a.min_color_temp_kelvin ?? 2000;
     const kMax = a.max_color_temp_kelvin ?? 6500;
     return html`
-      <div class="scrim" @click=${this._close}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${t("color.dialog", { name: this.name })}>
         <div class="head">
           <div class="title">${this.name}</div>

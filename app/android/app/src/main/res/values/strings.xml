@@ -9,4 +9,6 @@
     <string name="webview_missing">Room Tiles needs %1$s, which is missing or turned off on this device.</string>
     <string name="webview_update">Update</string>
     <string name="webview_install">Install</string>
+    <!-- QueueService: the vacuum queue's notification channel (Android settings) -->
+    <string name="queue_channel">Vacuum queue</string>
 </resources>

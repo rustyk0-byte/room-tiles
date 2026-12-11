@@ -319,6 +319,31 @@ export function applianceFrom(d: Record<string, any>): Record<string, any> {
   return { id: req(d, "id"), name: req(d, "name"), units };
 }
 
+// ---- robot vacuum profiles (model.py RobotProfile) ------------------------------
+
+export const ROBOT_ANSWERS = ["attention", "error", "none"]; // (model.py)
+
+/** model.py RobotProfile.from_dict + as_dict: a robot vacuum's profile, or HouseError. */
+export function robotFrom(d: Record<string, any>): Record<string, any> {
+  const vacuum = entityOf(get(d, "vacuum"), "robot vacuum", true)!;
+  if (!vacuum.startsWith("vacuum.")) err("a robot vacuum profile needs a vacuum entity");
+  const raw = pyBool(get(d, "overrides")) ? d.overrides : {};
+  if (!isDict(raw) || Object.values(raw).some((v) => !ROBOT_ANSWERS.includes(v as string))) err(`a robot vacuum's answers are ${[...ROBOT_ANSWERS].sort().join(", ")}`);
+  const rooms = pyBool(get(d, "rooms")) ? d.rooms : {};
+  if (!isDict(rooms) || Object.entries(rooms).some(([k, v]) => !k || typeof v !== "string" || !v)) err("a robot vacuum's rooms are its room ids, each to a room, zone or none");
+  const out: Record<string, any> = {
+    id: req(d, "id"),
+    name: req(d, "name"),
+    vacuum,
+    error: entityOf(get(d, "error"), "robot error sensor"),
+    preset: pyBool(get(d, "preset")) ? pyStr(d.preset) : "vacuum",
+  };
+  const overrides = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.trim().toLowerCase(), v as string]));
+  if (Object.keys(overrides).length) out.overrides = overrides;
+  if (Object.keys(rooms).length) out.rooms = { ...rooms };
+  return out;
+}
+
 // ---- the whole house (model.py RoomTilesData.validate) -------------------------
 
 function unique(ids: unknown[], what: string): void {
@@ -355,7 +380,8 @@ export function validateHouse(h: { areas: any[]; maps?: any[]; markers?: any[]; 
   const mapIds = new Set(maps.map((m) => m.id));
   for (const m of maps) {
     unique(m.zones.map((z: any) => z.id), `zone in map '${m.id}'`);
-    for (const z of m.zones) if (z.area != null && !areaIds.has(z.area)) err(`zone '${z.id}' links to unknown area '${z.area}'`);
+    // (a vacuum zone can be one of its vacuum's own rooms that has no room: "<vacuum entity>#<its id>")
+    for (const z of m.zones) if (z.area != null && !areaIds.has(z.area) && !(z.vacuum != null && String(z.area).startsWith(`${z.vacuum}#`))) err(`zone '${z.id}' links to unknown area '${z.area}'`);
     for (const lk of m.links) if (!mapIds.has(lk.to)) err(`link in map '${m.id}' goes to unknown map '${lk.to}'`);
   }
   const byId = new Map(maps.map((m) => [m.id, m]));
@@ -385,4 +411,24 @@ export function validateHouse(h: { areas: any[]; maps?: any[]; markers?: any[]; 
   }
   const places = photos.flatMap((p) => (p.tiles ?? []).map((t: any) => `${t.area}\u0000${t.layout}\u0000${t.slot}`));
   if (places.length !== new Set(places).size) err("two photo tiles in one slot");
+}
+
+/** A Google home's vacuum areas are every vacuum's: drawn in any vacuum's
+ *  view, shown in all of them; each vacuum's rooms are matched to them in its
+ *  settings (Home Assistant's vacuum zones are one vacuum's - its entity id). */
+export const ANY_VACUUM = "vacuum.*";
+
+/** Is a zone with this `vacuum` in `vacuum`'s view (its own, or every vacuum's)? */
+export function vacuumOn(zoneVacuum: string | null | undefined, vacuum: string | null | undefined): boolean {
+  return !!zoneVacuum && (zoneVacuum === vacuum || zoneVacuum === ANY_VACUUM);
+}
+
+/** Is `area` a vacuum area of a Google home (one that stands for itself)? */
+export function isVacuumArea(area: string | null | undefined): boolean {
+  return !!area && area.startsWith(`${ANY_VACUUM}#`);
+}
+
+/** A new vacuum area's own id (the map editor, when one is drawn). */
+export function newVacuumArea(): string {
+  return `${ANY_VACUUM}#${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }

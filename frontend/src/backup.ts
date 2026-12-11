@@ -127,7 +127,7 @@ export class RtBackup extends LitElement {
   render(): TemplateResult {
     const title = t("backup.title");
     return html`
-      <div class="scrim" @click=${this._close}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${title}>
         <div class="head">
           <div class="title">${this._step === "confirm" ? t("backup.confirm_title") : title}</div>

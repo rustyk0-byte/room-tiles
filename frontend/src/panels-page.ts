@@ -49,15 +49,11 @@ export class RtPanels extends LitElement {
   private _message = "";
   private _error = "";
   private _more = false; // "More": Upload firmware shown (few need it)
-  private _opened = Date.now();
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
 
-  private _scrimClick(): void {
-    if (Date.now() - this._opened > 400) this._close();
-  }
 
   private _setAuto(on: boolean): void {
     saveQuietly(shared().edit("set_settings", { auto_update_panels: on }));
@@ -122,7 +118,7 @@ export class RtPanels extends LitElement {
     const auto = this.doc?.settings.auto_update_panels ?? true;
     const admin = this.hass?.user?.is_admin !== false;
     return html`
-      <div class="scrim" @click=${this._scrimClick}></div>
+      <div class="scrim"></div>
       <div class="dialog" role="dialog" aria-label=${t("panels.title")}>
         <div class="head">
           <div class="title">${t("panels.title")}</div>

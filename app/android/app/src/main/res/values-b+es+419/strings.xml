@@ -5,4 +5,5 @@
     <string name="webview_missing">Room Tiles necesita %1$s, que falta o está desactivado en este dispositivo.</string>
     <string name="webview_update">Actualizar</string>
     <string name="webview_install">Instalar</string>
+    <string name="queue_channel">Cola del robot</string>
 </resources>

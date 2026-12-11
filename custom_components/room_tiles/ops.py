@@ -1262,11 +1262,15 @@ def remove_pool(data: RoomTilesData, pool_id: str) -> tuple[str, ...]:
 # ---- robot vacuum profiles ------------------------------------------------------
 
 
+# MIRRORED: frontend/src/core/house.ts setRobot - a change here must be made
+# there too (tests/vectors/house.json checks both).
 def set_robot(data: RoomTilesData, robot: dict[str, Any]) -> tuple[str, ...]:
     rb = RobotProfile.from_dict(robot)
     i = next((k for k, r in enumerate(data.robots) if r.id == rb.id), None)
     if i is not None and "overrides" not in robot:
         rb.overrides = dict(data.robots[i].overrides)  # (an edit without them keeps the answers)
+    if i is not None and "rooms" not in robot:
+        rb.rooms = dict(data.robots[i].rooms)  # (and its rooms as matched)
     if i is None:
         data.robots.append(rb)
     else:

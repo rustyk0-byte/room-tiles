@@ -1596,6 +1596,19 @@ APPLIANCE_NAMES = ["Washer", "Dryer", "Laundry", "Dishwasher", "Kitchen Dishwash
 APPLIANCE_KEYS = ("areas", "catalog", "settings", "maps", "markers", "photos", "appliances", "pools", "robots", "ignored")
 POOL = {"id": "pool", "name": "Pool", "layout": "pool", "pool": {"temp": "sensor.pool_temp"}}
 ROBOT = {"id": "robo", "name": "Robo", "vacuum": "vacuum.robo"}
+ROBOT_FULL = {**ROBOT, "error": "sensor.robo_error", "preset": "matter", "overrides": {"odd_code": "attention"}, "rooms": {"135852919": "a0", "1472772133": "zone", "9": "none"}}
+# set_robot input the model refuses / takes tidied (each a change to a good profile)
+BAD_ROBOTS = [
+    lambda p: p.update(vacuum="sensor.robo"), lambda p: p.pop("vacuum"), lambda p: p.update(vacuum=""), lambda p: p.update(vacuum=5),
+    lambda p: p.update(overrides={"x": "maybe"}), lambda p: p.update(overrides=["x"]), lambda p: p.update(rooms={"1": ""}),
+    lambda p: p.update(rooms={"1": 5}), lambda p: p.update(rooms=["1"]), lambda p: p.update(rooms={"": "a0"}), lambda p: p.pop("id"),
+    lambda p: p.update(id=5), lambda p: p.update(name=None), lambda p: p.update(error="nodot"),
+]
+ODD_ROBOTS = [
+    lambda p: p.update(preset=None), lambda p: p.update(preset=""), lambda p: p.update(error=""), lambda p: p.update(overrides=None),
+    lambda p: p.update(overrides={" Odd_Code ": "none"}), lambda p: p.update(rooms=None), lambda p: p.update(rooms={}),
+    lambda p: p.update(notes=[{"k": "x"}], clean_area=True), lambda p: p.update(name=""), lambda p: p.update(extra="kept out"),
+]
 
 
 def _unit(rng: random.Random, uid: str, kind: str, n: int, found: bool = False) -> dict:
@@ -1669,7 +1682,7 @@ def _appliance_house(rng: random.Random, lang: str) -> tuple[RoomTilesData, dict
     if rng.random() < 0.3:
         data.pools.append(PoolSystem.from_dict(POOL))
     if rng.random() < 0.3:
-        data.robots.append(RobotProfile.from_dict(ROBOT))
+        data.robots.append(RobotProfile.from_dict(rng.choice([ROBOT, ROBOT_FULL])))
     data.maps = [Map.from_dict({"id": "home", "name": "Home", "bounds": [0, 0, 400, 240]})]
     if rng.random() < 0.4:
         data.photos.append(Photo.from_dict({"id": "photo_0", "name": "Photo 0", "file": "photo_0-00000000.jpg", "size": [800, 600], "area": areas[0]}))
@@ -1714,6 +1727,7 @@ APPLIANCE_ACTIONS = {
     "combine_appliances": ("COMBINE_APPLIANCES_SCHEMA", "_combine_appliances"),
     "split_appliance": ("SPLIT_APPLIANCE_SCHEMA", "_split_appliance"),
     "ignore_device": ("IGNORE_SCHEMA", "_ignore_device"),
+    "set_robot": ("SET_ROBOT_SCHEMA", "_set_robot"),
 }
 
 
@@ -1736,6 +1750,7 @@ def _appliance_case(data: RoomTilesData, home: dict, edit: str, args: dict, lang
     schema, handler = (getattr(services, n) for n in APPLIANCE_ACTIONS[edit])
     patched = [
         (services, "_appliance_entity", lambda hass, aid: f"sensor.room_tiles_{aid}"),
+        (services, "_robot_entity", lambda hass, rid: f"sensor.room_tiles_{rid}"),
         (services, "found_appliances", lambda hass, w: {}),
         (defaults, "place_new", lambda hass, w, new, found: defaults.place_new_items(w, new, area_of, items_of)),
     ]
@@ -1801,6 +1816,22 @@ def _appliance_args(rng: random.Random, data: RoomTilesData, home: dict, edit: s
         return d
     if edit == "remove_appliance":
         return {"appliance": some}
+    if edit == "set_robot":
+        p = json.loads(json.dumps(rng.choice([ROBOT, ROBOT_FULL, {"id": "other", "name": "Other Vac", "vacuum": "vacuum.other"}])))
+        if rng.random() < 0.3:
+            for k in ("overrides", "rooms"):
+                p.pop(k, None)  # (an edit without them: the ones it had stay)
+        if rng.random() < 0.3:
+            p["rooms"] = rng.choice([{"1": "a0"}, {"1": areas[-1], "2": "zone"}, {"7": "none"}])
+        if rng.random() < 0.2:
+            rng.choice(BAD_ROBOTS)(p)
+        elif rng.random() < 0.2:
+            rng.choice(ODD_ROBOTS)(p)
+        if isinstance(p.get("vacuum"), str) and rng.random() < 0.7:
+            home["areas"][p["vacuum"]] = rng.choice([*areas, "elsewhere"])
+        if isinstance(p.get("vacuum"), str) and rng.random() < 0.15 and data.ignored is not None:
+            data.ignored.append(p["vacuum"])  # (it was ignored: setting it up takes it back)
+        return {"robot": p}
     if edit == "combine_appliances":
         other = rng.choice(ids) if ids and rng.random() < 0.9 else "nope"
         d = {"appliance": some, "with": other}
@@ -1837,7 +1868,7 @@ def _appliance_args(rng: random.Random, data: RoomTilesData, home: dict, edit: s
 
 APPLIANCE_EDITS = [
     "set_appliance", "set_appliance", "set_appliance", "set_appliance", "remove_appliance", "combine_appliances", "combine_appliances",
-    "split_appliance", "split_appliance", "ignore_device", "ignore_device",
+    "split_appliance", "split_appliance", "ignore_device", "ignore_device", "set_robot", "set_robot",
 ]
 
 
@@ -1942,6 +1973,18 @@ def appliance_sweep_cases(rng: random.Random) -> list[dict]:
         data.pools, data.robots = [PoolSystem.from_dict(POOL)], [RobotProfile.from_dict(ROBOT)]
         d = {"kind": kind, "device": device, **({"set_up_id": set_up} if set_up else {})}
         cases.append(_appliance_case(data, home, "ignore_device", d, "en"))
+    # robot vacuums: every bad and odd profile, new and over one set up (its
+    # answers and rooms kept when the edit leaves them out)
+    from custom_components.room_tiles.model import RobotProfile
+
+    for i, change in enumerate([*BAD_ROBOTS, *ODD_ROBOTS, lambda p: p.pop("rooms"), lambda p: p.pop("overrides"), lambda p: None]):
+        for existing in (None, ROBOT_FULL):
+            data, home = house("en")
+            data.robots = [RobotProfile.from_dict(existing)] if existing else []
+            p = json.loads(json.dumps(ROBOT_FULL))
+            change(p)
+            home["areas"]["vacuum.robo"] = data.areas[i % len(data.areas)].id
+            cases.append(_appliance_case(data, home, "set_robot", {"robot": p}, "en"))
     return cases
 
 
