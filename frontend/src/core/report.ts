@@ -23,6 +23,8 @@ export const OUTCOMES = new Set(["works", "partly", "broken"]);
 const FEATURE_ANSWERS = new Set(["works", "partly", "broken", "not_tried"]);
 const KINDS = new Set(["model", "unknown_state", "recording", "problem", "bug", "idea", "question"]);
 export const FEEDBACK = new Set(["bug", "idea", "question"]);
+/** Send feedback with device data: the most devices one report takes (report.py MAX_PICKED) */
+export const MAX_PICKED = 20;
 const WHERE = new Set(["dashboard", "panel", "device", "other"]);
 const CYCLE_FROM = new Set(["history", "window", "recorded"]);
 const CYCLE_ENDS = new Set(["quiet", "stopped", "limit", "no_cycle", "history"]);
@@ -181,10 +183,11 @@ const oneOf =
   (v) =>
     typeof v === "string" && options.has(v) ? [v, ""] : [null, "not one of the choices"];
 
-/** A map whose keys are checked words (attributes, a checklist). */
+/** A map whose keys are checked words (attributes, a checklist); its values
+ *  another AnyKey: a map of such maps (a Google device's traits). */
 class AnyKey {
   constructor(
-    readonly value: Leaf,
+    readonly value: Leaf | AnyKey,
     readonly maxItems = MAX_ATTRS,
   ) {}
 }
@@ -193,6 +196,19 @@ type Spec = Leaf | AnyKey | Spec[] | { [key: string]: Spec };
 // ---- the report layout (the allow-list) ------------------------------------------------
 
 const STATE_ROW = { role, state, attributes: new AnyKey(state) };
+// Send feedback - a bug or a question: the devices the user picked (never
+// their names or ids): what the smart home says of each - Home Assistant: its
+// state and attributes; a Google home: its traits, as Google reports them
+const DEVICE_ROW = {
+  domain,
+  type: model, // (a Google device's type: "DimmableLight", "LaundryWasher"...)
+  integration: { domain, version },
+  device: { manufacturer: model, model, model_id: model, hw_version: version, sw_version: version },
+  online: bool,
+  state,
+  attributes: new AnyKey(state),
+  traits: new AnyKey(new AnyKey(state)),
+};
 const REPORT: Spec = {
   kind: oneOf(KINDS),
   room_tiles: version,
@@ -229,6 +245,7 @@ const REPORT: Spec = {
   },
   browser: { name: role, version, os: role, window: size },
   errors: [{ ago_s: amount, message: errorText, where: codeAt }],
+  devices: [DEVICE_ROW],
 };
 
 // ---- times: deltas from the report's earliest ---------------------------------------------
@@ -303,6 +320,11 @@ function walk(value: Json, spec: Spec, path: string, secrets: ReadonlySet<string
         dropped.push([where, "too many"]);
         continue;
       }
+      if (spec.value instanceof AnyKey) {
+        const [kept, ok] = walk(item, spec.value, where, secrets, dropped);
+        if (ok && !empty(kept)) out[key] = kept;
+        continue;
+      }
       const [kept, why] = spec.value(item, secrets);
       if (why) {
         dropped.push([where, why]);
@@ -373,6 +395,7 @@ export function summary(doc: Record<string, any>): string[] {
   if (yes(doc.panel)) out.push("report.has.panel");
   if (yes(doc.browser)) out.push("report.has.browser");
   if (yes(doc.errors)) out.push("report.has.errors");
+  if (yes(doc.devices)) out.push("report.has.devices");
   return out;
 }
 
@@ -600,7 +623,8 @@ export interface Preview {
  *  Assistant: the draft scrubbed with this home's words, Room Tiles' version
  *  and the smart home added. */
 export function feedbackPreview(kind: string, draft: Record<string, Json>, secrets: Iterable<string>, extra: Record<string, Json>): Preview {
-  const { panel_device: _panel, ...rest } = draft; // (an ESP32 panel: HA's to describe)
+  // (an ESP32 panel: HA's to describe; the devices picked: described by the caller, as `devices`)
+  const { panel_device: _panel, devices_picked: _picked, ...rest } = draft;
   const all = [...secrets];
   const done = scrub({ ...rest, kind, ...extra }, all);
   return {

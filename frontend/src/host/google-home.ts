@@ -482,7 +482,32 @@ export interface GoogleHassOptions {
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
-export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): Promise<{ hass: HomeAssistant; stop(): void; refresh(): void }> {
+/** A device picked for a bug or a question (core/report.ts DEVICE_ROW): its
+ *  state and attributes as the dashboard sees them, and what Google reports -
+ *  its type, whether it's online, its traits (keys in snake_case: the
+ *  report's keys are; "onOff" -> "on_off"). Names and ids: the scrubber's. */
+export function deviceRow(entity: string, state: HassEntity | undefined, raw: GoogleDevice | undefined): Record<string, unknown> | null {
+  if (!state && !raw) return null;
+  const snake = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  const traits = raw
+    ? Object.fromEntries(
+        Object.entries(raw.traits ?? {}).map(([name, fields]) => [
+          snake(name),
+          fields && typeof fields === "object" && !Array.isArray(fields) ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [snake(k), v])) : fields,
+        ]),
+      )
+    : undefined;
+  return {
+    domain: entity.split(".")[0],
+    ...(raw ? { type: raw.type, ...(raw.online !== undefined ? { online: raw.online } : {}), ...(raw.manufacturer ? { device: { manufacturer: raw.manufacturer } } : {}), traits } : {}),
+    ...(state ? { state: state.state, attributes: state.attributes } : {}),
+  };
+}
+
+export async function googleHass(
+  bridge: GoogleBridge,
+  opt: GoogleHassOptions,
+): Promise<{ hass: HomeAssistant; stop(): void; refresh(): void; raw(entity: string): GoogleDevice | undefined }> {
   // listening from the start: the plugin's watch reports each device's current
   // self as soon as it starts - fresher than the read (Google's cache: a washer
   // read as stopped that is running) - and that can come before the home is
@@ -585,7 +610,7 @@ export async function googleHass(bridge: GoogleBridge, opt: GoogleHassOptions): 
     publish();
   };
   // (the appliances set up changed: their sensors again)
-  return { hass, stop, refresh: publish };
+  return { hass, stop, refresh: publish, raw: (entity) => byId.get(device.get(entity) ?? "") };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------

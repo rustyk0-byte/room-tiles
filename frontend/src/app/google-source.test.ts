@@ -189,6 +189,26 @@ describe("Send feedback from a Google home (no Home Assistant to build it)", () 
     await expect(ask("model", {})).rejects.toThrow();
   });
 
+  it("a question with device data: what Google reports of each device picked - its type, state and traits, never its name", async () => {
+    const home: GoogleHome = {
+      structure: { id: "struct-123", name: "Maplewood" },
+      rooms: [{ id: "r", name: "Office" }],
+      devices: [{ id: "dev-abc", name: "Edith Lamp", roomId: "r", type: "OnOffLight", manufacturer: "Acme", traits: { onOff: { on: true }, basicInformation: { vendorName: "Acme", productName: "Edith Lamp" } } }],
+    };
+    let hass: HomeAssistant | undefined;
+    await googleSource(fakePlugin(home).plugin, "static", stores().of).connect((h) => (hass = h));
+    const ask = (kind: string, draft: Record<string, unknown>) =>
+      hass!.connection.sendMessagePromise!<any>({ type: "room_tiles/report_preview", kind, draft });
+    const p = await ask("question", { description: "Why is it on?", devices_picked: ["light.edith_lamp", "light.gone"] });
+    expect(p.report.devices).toHaveLength(1);
+    const d = p.report.devices[0];
+    expect(d).toMatchObject({ domain: "light", type: "OnOffLight", state: "on", device: { manufacturer: "Acme" }, traits: { on_off: { on: true } } });
+    expect(JSON.stringify(p.report)).not.toMatch(/Edith|dev-abc|edith_lamp|Office/);
+    expect(p.report.devices_picked).toBeUndefined();
+    // an idea carries none
+    expect((await ask("idea", { description: "x", devices_picked: ["light.edith_lamp"] })).report.devices).toBeUndefined();
+  });
+
   it("Google access taken back: this device's Google homes are deleted - an error or no answer deletes nothing", async () => {
     const pins = await import("../pin-store");
     const forgetPins = vi.spyOn(pins, "forgetPins").mockImplementation(() => {});

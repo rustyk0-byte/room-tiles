@@ -27,7 +27,8 @@ export type TipScreen =
   | "areas"
   | "short-names"
   | "appliances"
-  | "idle";
+  | "idle"
+  | "feedback";
 
 export const TIP_SCREENS: TipScreen[] = [
   "tiles",
@@ -47,6 +48,7 @@ export const TIP_SCREENS: TipScreen[] = [
   "short-names",
   "appliances",
   "idle",
+  "feedback",
 ];
 
 /** The first element matching each selector in turn, going into the shadow
@@ -257,5 +259,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         // (once Go idle after isn't Never)
         { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) [data-tip=idle-mode]") },
       ];
+    case "feedback":
+      return [{ id: "feedback.devices", anchor: at("rt-feedback", ".devices:not(.off) [data-tip=feedback-devices]") }];
   }
 }

@@ -98,7 +98,7 @@ export class RtAppliances extends LitElement {
   private _report?: Told;
   /** "Report a problem" open for an appliance / pool / vacuum (problem.ts) */
   private _problem?: { subject: ProblemSubject; id: string; name: string; units: { id: string; label: string }[] };
-  /** Report how it went: a beta one (its beta units) */
+  /** Report how this model works: a beta one (its beta units) */
   private _model?: { subject: ProblemSubject; id: string; name: string; units: { id: string; label: string }[] };
   /** a set-up appliance being edited */
   private _edit?: string;
@@ -214,7 +214,7 @@ export class RtAppliances extends LitElement {
   }
 
   /** A beta one (not confirmed on real hardware - the feed's "beta"): says
-   *  so, with Report how it went (model-report.ts). */
+   *  so, with Report how this model works (model-report.ts). */
   private _betaRow(subject: ProblemSubject, id: string, name: string, units: { id: string; label: string }[] = []) {
     const beta = this.doc?.beta?.[`${subject}:${id}`];
     if (!beta?.length) return nothing;

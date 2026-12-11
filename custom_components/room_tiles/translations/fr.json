@@ -39,27 +39,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles : lumières des pièces modifiées",
-      "description": "L'entité qu'utilisait le bouton des lumières de ces pièces a été supprimée ; il allume maintenant toutes leurs lumières : {areas}. Tu peux en choisir une autre dans Room Tiles."
+      "description": "L'entité qu'utilisait le bouton des lumières de ces pièces a été supprimée ; le bouton des lumières allume maintenant toutes les lumières de chaque pièce : {areas}. Vous pouvez choisir une autre entité dans Room Tiles."
     },
     "appliance_question": {
       "title": "{name} indique un état que Room Tiles ne connaît pas",
-      "description": "Dans Room Tiles, ouvre Appareils et indique ce qu'il signifie.\n\n{states}"
+      "description": "Dans Room Tiles, ouvrez Appareils et indiquez ce que signifie chaque état.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Mettre à jour le firmware de {name}",
-      "description": "Le firmware de {name} est plus ancien que cette version de Room Tiles, il n'affiche donc qu'un avis de mise à jour. Il se met à jour tout seul d'ici quelques minutes ; sinon, réinstalle le firmware avec un câble USB."
+      "description": "Le firmware de {name} est plus ancien que cette version de Room Tiles, le panneau n'affiche donc qu'un avis de mise à jour. Le panneau se met à jour tout seul d'ici quelques minutes ; si la mise à jour ne se fait pas, réinstallez le firmware avec un câble USB."
     },
     "panel_needs_integration": {
       "title": "Mettre à jour Room Tiles pour {name}",
-      "description": "{name} a un firmware Room Tiles plus récent que cette version de Room Tiles, il n'affiche donc qu'un avis de mise à jour. Mets à jour Room Tiles dans Home Assistant."
+      "description": "{name} a un firmware Room Tiles plus récent que cette version de Room Tiles, le panneau n'affiche donc qu'un avis de mise à jour. Mettez à jour Room Tiles dans Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Réinstaller le firmware de {name}",
-      "description": "{name} a un firmware de Room Tiles 0.1.6, qui ne peut pas se mettre à jour vers cette version. Réinstallez le firmware une fois avec un câble USB, depuis la page d'installation : {url} - ensuite il se met à jour seul comme d'habitude."
+      "description": "{name} a un firmware de Room Tiles 0.1.6, qui ne peut pas se mettre à jour vers cette version. Réinstallez le firmware une fois avec un câble USB, depuis la page d'installation : {url} - ensuite, le panneau se met à jour seul comme d'habitude."
     },
     "theme_problem": {
       "title": "Room Tiles ne peut pas utiliser le thème {theme}",
-      "description": "Corrigez-le dans le dossier room_tiles_themes :\n\n{problems}"
+      "description": "Corrigez ces problèmes dans le dossier room_tiles_themes :\n\n{problems}"
     }
   },
   "entity": {
@@ -120,7 +120,7 @@
         },
         "photo": {
           "name": "Photo",
-          "description": "La photo d'une tuile photo (type photo) : la tuile l'ouvre."
+          "description": "La photo d'une tuile photo (type photo) : la tuile ouvre cette photo."
         }
       }
     },
@@ -160,7 +160,7 @@
         },
         "to_slot": {
           "name": "Vers l'emplacement",
-          "description": "Où elle va."
+          "description": "Où va la tuile."
         }
       }
     },
@@ -218,7 +218,7 @@
         },
         "map": {
           "name": "Carte",
-          "description": "Le déplacer vers une autre carte."
+          "description": "Déplacer le repère vers une autre carte."
         },
         "x": {
           "name": "X",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Ajouter au catalogue",
-      "description": "Propose une entité dans le sélecteur de tuiles de Room Tiles. Son type de tuile est déduit de Home Assistant s'il n'est pas indiqué ; son nom court est proposé d'après son nom complet s'il n'est pas indiqué (et signalé pour vérification s'il a fallu l'abréger).",
+      "description": "Propose une entité dans le sélecteur de tuiles de Room Tiles. Le type de tuile est déduit de Home Assistant s'il n'est pas indiqué ; le nom court est proposé d'après le nom complet de l'entité s'il n'est pas indiqué (et signalé pour vérification s'il a fallu abréger le nom).",
       "fields": {
         "entity": {
           "name": "Entité",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Type",
-          "description": "Type de tuile. Laissez vide pour le déduire."
+          "description": "Type de tuile. Laissez vide pour déduire le type depuis Home Assistant."
         },
         "short_name": {
           "name": "Nom court",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Retirer du catalogue",
-      "description": "Retire une entité du sélecteur de tuiles de Room Tiles. Les tuiles qui l'utilisent déjà restent.",
+      "description": "Retire une entité du sélecteur de tuiles de Room Tiles. Les tuiles qui utilisent déjà l'entité restent.",
       "fields": {
         "entity": {
           "name": "Entité",
@@ -352,7 +352,7 @@
     },
     "set_area": {
       "name": "Définir la zone",
-      "description": "Affiche ou masque une zone Room Tiles, ou la déplace dans l'ordre des zones.",
+      "description": "Affiche ou masque une zone Room Tiles, ou déplace la zone dans l'ordre des zones.",
       "fields": {
         "area": {
           "name": "Zone",
@@ -364,7 +364,7 @@
         },
         "position": {
           "name": "Position",
-          "description": "Sa place dans l'ordre (0 = première)."
+          "description": "La place de la zone dans l'ordre (0 = première)."
         }
       }
     },
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Étage",
-          "description": "L'étage qu'elle montre, le cas échéant."
+          "description": "L'étage que la carte montre, le cas échéant."
         }
       }
     },
     "remove_map": {
       "name": "Retirer une carte",
-      "description": "Supprime une carte avec ses repères (et les liens vers elle). La dernière carte ne peut pas être retirée.",
+      "description": "Supprime une carte avec les repères de la carte (et les liens vers la carte). La dernière carte ne peut pas être retirée.",
       "fields": {
         "map": {
           "name": "Carte",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Retirer une photo",
-      "description": "Supprime une photo avec son image et ses repères (et les liens vers elle).",
+      "description": "Supprime une photo avec l'image et les repères de la photo (et les liens vers la photo).",
       "fields": {
         "photo": {
           "name": "Photo",
@@ -582,7 +582,7 @@
         },
         "with": {
           "name": "Avec",
-          "description": "L'appareil qui le rejoint."
+          "description": "L'appareil qui rejoint le premier appareil."
         },
         "name": {
           "name": "Nom",
@@ -665,8 +665,8 @@
           "description": "Marche ou arrêt."
         },
         "with_heater": {
-          "name": "Avec son chauffage",
-          "description": "Son chauffage suit : allumé avec lui, éteint quand il s'éteint. Par défaut : le réglage propre au spa (activé sauf s'il est désactivé dans ses réglages)."
+          "name": "Avec le chauffage",
+          "description": "Le chauffage suit la piscine ou le spa : allumé avec la piscine ou le spa, éteint quand la piscine ou le spa s'éteint. Par défaut : le réglage propre au spa (activé sauf s'il est désactivé dans les réglages du spa)."
         }
       }
     },
@@ -704,21 +704,21 @@
         },
         "set_up_id": {
           "name": "ID de configuration",
-          "description": "S'il est configuré : son ID ; il est retiré de Room Tiles."
+          "description": "Si l'appareil est configuré : l'ID Room Tiles de l'appareil ; l'appareil est retiré de Room Tiles."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Entité des lumières de la zone",
-      "description": "Si Room Tiles crée sa lumière « Lumières » pour une zone (p. ex. Lumières Cuisine) (toutes les lumières de la zone ensemble, comme le bouton des lumières). Désactivé la retire, avec ses tuiles et repères.",
+      "description": "Si Room Tiles crée une lumière « Lumières » pour une zone (p. ex. Lumières Cuisine) : toutes les lumières de la zone ensemble, comme le bouton des lumières. Désactivé retire la lumière, avec les tuiles et repères de la lumière.",
       "fields": {
         "area": {
           "name": "Zone",
           "description": "La zone."
         },
         "enabled": {
-          "name": "La créer",
-          "description": "Activé : le bouton des lumières de la zone (et la lumière Room Tiles correspondante), créés dès que la zone a une lumière. Désactivé : aucun pour cette zone."
+          "name": "Créer la lumière",
+          "description": "Activé : le bouton des lumières de la zone (et la lumière Room Tiles de la zone), créés dès que la zone a une lumière. Désactivé : aucun pour cette zone."
         }
       }
     },
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Position",
-          "description": "Où la déplacer dans la file (0 = la suivante)."
+          "description": "Où déplacer la pièce dans la file (0 = la suivante)."
         },
         "start": {
           "name": "Lancer le nettoyage",
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Créer de nouvelles cartes de départ",
-      "description": "Donne à chaque carte liée à un étage (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule l'opération. Les cartes sans étage restent telles quelles.",
+      "description": "Donne à chaque carte liée à un étage (et aux cartes de départ Maison et Autres) un nouveau dessin de départ : un carré par pièce, des murs, des passages et un marqueur de lumières par pièce. Chaque carte est d'abord sauvegardée - Paramètres de la carte > Sauvegardes > Restaurer annule la modification. Les cartes sans étage restent telles quelles.",
       "fields": {
         "maps": {
           "name": "Cartes",
@@ -794,7 +794,7 @@
     },
     "restore_map_backup": {
       "name": "Restaurer une sauvegarde de carte",
-      "description": "Remet une sauvegarde sur sa carte. La carte telle qu'elle est maintenant est d'abord sauvegardée, sauf si c'est désactivé ou si la carte est déjà l'une de ses sauvegardes.",
+      "description": "Remet une sauvegarde sur la carte de cette sauvegarde. La carte actuelle est d'abord sauvegardée, sauf si backup_first est désactivé ou si la carte est elle-même une sauvegarde.",
       "fields": {
         "backup": {
           "name": "Sauvegarde",
@@ -802,7 +802,7 @@
         },
         "backup_first": {
           "name": "Sauvegarder d'abord",
-          "description": "Sauvegardez la carte telle qu'elle est maintenant avant de restaurer (ignoré si la carte est déjà l'une de ses sauvegardes)."
+          "description": "Sauvegardez la carte actuelle avant de restaurer (ignoré si la carte est elle-même une sauvegarde)."
         }
       }
     },

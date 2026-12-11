@@ -96,7 +96,7 @@ describe("rt-plan-editor map backups", () => {
     await el.updateComplete;
     const dialog = asked(el)!;
     expect(dialog.textContent).toContain("Restore the backup from");
-    expect(dialog.textContent).toContain("Back up the map as it is now first");
+    expect(dialog.textContent).toContain("Back up the current map first");
     el._restoreFirst = false; // (the switch turned off: changes thrown away)
     await el._restoreBackup();
     expect(sent).toEqual([{ backup: "b1", backup_first: false }]);
@@ -109,7 +109,7 @@ describe("rt-plan-editor map backups", () => {
     const el = await editor(async (_e, data) => void sent.push(data), true);
     el._askRestore("b1");
     await el.updateComplete;
-    expect(asked(el)!.textContent).not.toContain("Back up the map as it is now first");
+    expect(asked(el)!.textContent).not.toContain("Back up the current map first");
     await el._restoreBackup();
     expect(sent).toEqual([{ backup: "b1", backup_first: true }]);
     el.remove();

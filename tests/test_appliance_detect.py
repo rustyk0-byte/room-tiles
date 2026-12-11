@@ -74,7 +74,7 @@ def test_ge_single_dishwasher():
     from custom_components.room_tiles.wording import render
 
     assert render(s["notes"][0], "en").startswith("Dishwasher: beta - GDT isn't confirmed with Room Tiles yet.")
-    assert "Report how it went" in render(s["notes"][0], "en")
+    assert "Report how this model works" in render(s["notes"][0], "en")
     assert (u["id"], u["label"], u["preset"], u["drawer"], u["door"]) == (
         "dishwasher",
         "Dishwasher",

@@ -373,3 +373,29 @@ async def test_feedback_preview(hass: HomeAssistant, hass_ws_client) -> None:
     res = msg["result"]
     assert res["report"]["kind"] == "question" and res["report"]["description"] == "Can a tile show two lights?"
     assert res["issue"]["template"] == "question.yml" and res["issue"]["title"] == "Question: Can a tile show two lights?"
+
+
+async def test_feedback_with_device_data(hass: HomeAssistant, hass_ws_client) -> None:
+    """A question with devices picked: each one's state and attributes as HA
+    has them, scrubbed - no names, no ids; an idea carries none."""
+    from custom_components.room_tiles.const import DOMAIN
+
+    e = MockConfigEntry(domain=DOMAIN)
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    hass.states.async_set("light.edith_lamp", "on", {"friendly_name": "Edith Lamp", "brightness": 128, "supported_color_modes": ["brightness"]})
+    ws = await hass_ws_client(hass)
+
+    async def ask(i: int, kind: str) -> dict:
+        await ws.send_json({"id": i, "type": "room_tiles/report_preview", "kind": kind,
+                            "draft": {"description": "Why is it on?", "devices_picked": ["light.edith_lamp", "light.gone"]}})
+        msg = await ws.receive_json()
+        assert msg["success"], msg
+        return msg["result"]["report"]
+
+    report = await ask(1, "question")
+    assert report["devices"] == [{"domain": "light", "state": "on", "attributes": {"brightness": 128, "supported_color_modes": ["brightness"]}}]
+    assert "Edith" not in str(report) and "edith_lamp" not in str(report)
+    assert "devices_picked" not in report
+    assert "devices" not in await ask(2, "idea")

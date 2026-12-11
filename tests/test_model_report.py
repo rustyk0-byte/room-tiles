@@ -1,4 +1,4 @@
-"""Report how it went (model_report.py): what's beta, the features to
+"""Report how this model works (model_report.py): what's beta, the features to
 check, and the report HA builds."""
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ async def _dryer(hass: HomeAssistant, model: str) -> MockConfigEntry:
 
 async def test_beta_and_the_report(hass: HomeAssistant, hass_ws_client) -> None:
     e = await _dryer(hass, "DLEX3900W (DEVICE_DRYER)")
-    # not a confirmed model: beta - its card offers Report how it went
+    # not a confirmed model: beta - its card offers Report how this model works
     assert e.runtime_data.payload()["beta"] == {"appliance:a1": ["u1"]}
     ws = await hass_ws_client(hass)
     who = {"subject": "appliance", "target": "a1", "unit": "u1"}

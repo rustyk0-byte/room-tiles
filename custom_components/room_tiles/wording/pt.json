@@ -75,7 +75,7 @@
     "robot.alert.unable_to_complete_operation": "Não consegue terminar",
     "robot.alert.command_invalid_in_state": "Comando recusado",
     "removed.title": "Room Tiles: entidade removida",
-    "removed.message": "**{entity}** foi excluído no Home Assistant, então o Room Tiles o removeu de:",
+    "removed.message": "**{entity}** foi excluído no Home Assistant, então o Room Tiles removeu a entidade de:",
     "removed.tiles.one": "{name}: {n} bloco",
     "removed.tiles.other": "{name}: {n} blocos",
     "removed.area_lights": "{name}: luzes da área",
@@ -106,13 +106,14 @@
     "recording.ready_message": "A gravação está pronta para rever e enviar. **[Abrir Eletrodomésticos]({url})**",
     "recording.none_title": "Room Tiles: nenhum ciclo gravado",
     "recording.none_message": "{name} não arrancou dentro de uma semana, por isso a gravação parou. **[Abrir Eletrodomésticos]({url})**",
-    "setup_note.beta": "{unit}: beta - {model} ainda não está confirmado com o Room Tiles. Deve funcionar - depois de configurado, conte-nos como foi com Contar como foi no seu cartão.",
+    "setup_note.beta": "{unit}: beta - {model} ainda não está confirmado com o Room Tiles. O modelo deve funcionar. Depois que o dispositivo estiver configurado, conte-nos como o modelo funciona com Relatar como este modelo funciona no cartão do dispositivo.",
     "setup_note.this_model": "este modelo",
     "setup_note.rooms_yes": "A limpeza por divisões é suportada.",
     "setup_note.rooms_no": "Este aspirador ainda não suporta limpeza por divisões.",
-    "setup_note.alerts": "Avisa quando precisa de si (encher, esvaziar, recolocar) e em caso de avaria.",
+    "setup_note.alerts": "O aspirador avisa quando o aspirador precisa de atenção (reabastecer, esvaziar, recolocar) e sobre falhas.",
     "setup_note.hayward_heat": "O aquecimento não está disponível para a Hayward: os mosaicos mostram a temperatura e ligam as bombas.",
-    "setup_note.no_heater_pool": "Nenhum aquecedor encontrado para a piscina. Escolha um abaixo se tiver.",
-    "setup_note.no_heater_spa": "Nenhum aquecedor encontrado para o spa. Escolha um abaixo se tiver."
+    "setup_note.no_heater_pool": "Nenhum aquecedor encontrado para a piscina. Se a piscina tiver um aquecedor, escolha o aquecedor abaixo.",
+    "setup_note.no_heater_spa": "Nenhum aquecedor encontrado para o spa. Se o spa tiver um aquecedor, escolha o aquecedor abaixo.",
+    "robot.queue.paused_message": "{alert} - durante a limpeza de {room}. A fila de cômodos está pausada; toque em Iniciar quando o problema for resolvido."
   }
 }

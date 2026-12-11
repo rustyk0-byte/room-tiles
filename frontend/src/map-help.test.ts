@@ -9,7 +9,7 @@ describe("rt-map-help", () => {
     await el.updateComplete;
     const root = el.shadowRoot!;
     expect(root.querySelectorAll("table").length).toBe(2);
-    expect(root.textContent).toContain("Shift / Ctrl / Cmd + drag: add to it");
+    expect(root.textContent).toContain("Shift / Ctrl / Cmd + drag: add to the selection");
     let closed = false;
     el.addEventListener("close", () => (closed = true));
     (root.querySelector("button.x") as HTMLButtonElement).click();
@@ -68,7 +68,7 @@ describe("rt-map-help", () => {
       el.remove();
       return text;
     };
-    const ROWS = ["Home Assistant card", "Pool / spa heater", "Robot vacuum", "Full screen (when"];
+    const ROWS = ["Home Assistant card", "Pool / spa heater", "Robot vacuum", "Full screen (while"];
     setHost(IN_HA);
     const ha = await tilesHelp();
     for (const r of ROWS) expect(ha).toContain(r);
@@ -77,6 +77,24 @@ describe("rt-map-help", () => {
     const google = await tilesHelp();
     for (const r of [...ROWS, "Appliance"]) expect(google).not.toContain(r);
     expect(google).toContain("Scene, script");
+    setHost(IN_HA);
+  });
+
+  it("the vacuum queue's help: the Home Assistant card button only inside Home Assistant", async () => {
+    const queueHelp = async () => {
+      const el = document.createElement("rt-map-help") as HTMLElement & { mode: string; updateComplete: Promise<boolean> };
+      el.mode = "queue";
+      document.body.append(el);
+      await el.updateComplete;
+      const text = el.shadowRoot!.textContent!;
+      el.remove();
+      return text;
+    };
+    setHost(IN_HA);
+    expect(await queueHelp()).toContain("Home Assistant card");
+    // the app (a Home Assistant home too): no Home Assistant cards
+    setHost({ ownScreen: true });
+    expect(await queueHelp()).not.toContain("Home Assistant card");
     setHost(IN_HA);
   });
 });

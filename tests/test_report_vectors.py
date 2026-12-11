@@ -48,6 +48,40 @@ SCRUB = [
         {"kind": "idea", "description": "  Bigger clock please  ", "room_tiles": "0.1.13", "smart_home": "google_home", "secret": "x"},
         SECRETS,
     ),
+    (
+        "a question with device data: Home Assistant's attributes, a Google device's traits",
+        {
+            "kind": "question",
+            "description": "Why does the washer show stopped?",
+            "room_tiles": "0.1.16",
+            "devices": [
+                {
+                    "domain": "light",
+                    "state": "on",
+                    "attributes": {"friendly_name": "Edith's Lamp", "brightness": 180, "supported_color_modes": ["xy", "color_temp"], "effect": {"x": 1}},
+                    "integration": {"domain": "hue", "version": "2026.12.0"},
+                    "device": {"manufacturer": "Signify", "model": "LCA001", "serial_number": "ABC123456789", "sw_version": "1.104.2"},
+                    "entity_id": "light.ediths_lamp",
+                },
+                {
+                    "domain": "sensor",
+                    "type": "LaundryWasher",
+                    "online": True,
+                    "state": "running",
+                    "device": {"manufacturer": "GE Appliances"},
+                    "traits": {
+                        "operational": {"state": "running", "phases": ["Pre-wash", "Main wash", "Rinse"], "phase": 1, "countdown": 1800},
+                        "on_off": {"on": True},
+                        "basic": {"name": "Edith's washer", "vendor": "GE"},
+                        "onOff": {"on": True},
+                        "empty": {},
+                    },
+                    "name": "Edith's washer",
+                },
+            ],
+        },
+        SECRETS,
+    ),
     ("a smart home that isn't one", {"kind": "question", "smart_home": "home_assistant", "description": "Why?"}, []),
     (
         "a recording: times, attributes, a preset",

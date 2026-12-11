@@ -467,7 +467,7 @@ class RoomTilesStore:
             "panel_firmware": firmware_rows(self.hass, self),
             # "Report a problem" recordings: appliance id -> its status
             "recordings": self.recordings.doc,
-            # what's beta ("Report how it went"): "<kind>:<id>" -> its beta units
+            # what's beta ("Report how this model works"): "<kind>:<id>" -> its beta units
             "beta": beta_units(self.hass, self.data),
             # the installed themes (user_themes.py): ready ones, getting ready, can't be used
             "themes": self.user_themes.for_dashboard() if self.user_themes is not None else {"themes": [], "building": [], "problems": []},

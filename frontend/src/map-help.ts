@@ -20,7 +20,7 @@ function forHome<T extends string[]>(rows: T[]): T[] {
   const h = host();
   const hidden = new Set<string>([
     ...(h.ownScreen ? ["help.common.full_screen_when_it_s_on_the_m"] : []),
-    ...(h.moreInfo ? [] : ["help.tile_controls.ha_card.what"]),
+    ...(h.moreInfo ? [] : ["help.tile_controls.ha_card.what", "help.queue_buttons.home_assistant.text"]),
     ...(feature("pool") === "none" ? ["help.tile_controls.pool_spa_heater.what"] : []),
     ...(feature("robots") === "none" ? ["help.tile_controls.robot_vacuum.what"] : []),
     // (its row is about clearing Done - only where appliances are remembered)
@@ -31,7 +31,7 @@ function forHome<T extends string[]>(rows: T[]): T[] {
 
 // the map itself (map.ts header: what a tap / long press does per kind)
 const VIEW_MARKERS: [string, string, string][] = [
-  ["help.view_markers.switch_it.what", "help.view_markers.switch_it.touch", "help.common.click_it"],
+  ["help.view_markers.switch_it.what", "help.view_markers.switch_it.touch", "help.view_markers.switch_it.mouse"],
   ["help.view_markers.full_controls.what", "help.view_markers.full_controls.touch", "help.view_markers.full_controls.mouse"],
   ["help.view_markers.close_the_tile.what", "help.view_markers.close_the_tile.touch", "help.view_markers.close_the_tile.mouse"],
 ];
@@ -56,13 +56,13 @@ const VIEW_BUTTONS: [string, string][] = [
 const TILE_CONTROLS: [string, string, string][] = [
   ["help.tile_controls.on_off.what", "help.tile_controls.on_off.touch", "help.tile_controls.on_off.mouse"],
   ["help.tile_controls.brightness_position_speed_te.what", "help.tile_controls.brightness_position_speed_te.touch", "help.tile_controls.brightness_position_speed_te.mouse"],
-  ["help.tile_controls.color.what", "help.tile_controls.color.touch", "help.common.click_it"],
-  ["help.tile_controls.pool_spa_heater.what", "help.tile_controls.pool_spa_heater.touch", "help.common.click_it"],
-  ["help.tile_controls.ha_card.what", "help.tile_controls.ha_card.touch", "help.common.click_it"],
-  ["help.tile_controls.appliance.what", "help.tile_controls.appliance.touch", "help.common.click_it"],
-  ["help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch", "help.common.click_it"],
-  ["help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch", "help.common.click_it"],
-  ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.common.click_it"],
+  ["help.tile_controls.color.what", "help.tile_controls.color.touch", "help.tile_controls.color.mouse"],
+  ["help.tile_controls.pool_spa_heater.what", "help.tile_controls.pool_spa_heater.touch", "help.tile_controls.pool_spa_heater.mouse"],
+  ["help.tile_controls.ha_card.what", "help.tile_controls.ha_card.touch", "help.tile_controls.ha_card.mouse"],
+  ["help.tile_controls.appliance.what", "help.tile_controls.appliance.touch", "help.tile_controls.appliance.mouse"],
+  ["help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch", "help.tile_controls.robot_vacuum.mouse"],
+  ["help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch", "help.tile_controls.scene_script.mouse"],
+  ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.tile_controls.photo.mouse"],
 ];
 
 const TILE_BUTTONS: [string, string][] = [
@@ -77,9 +77,9 @@ const TILE_BUTTONS: [string, string][] = [
 
 // the tile editor (room-tiles-panel.ts _editTap / long press)
 const TILE_EDIT: [string, string, string][] = [
-  ["help.tile_edit.change_a_tile.what", "help.tile_edit.change_a_tile.touch", "help.common.click_it"],
+  ["help.tile_edit.change_a_tile.what", "help.tile_edit.change_a_tile.touch", "help.tile_edit.change_a_tile.mouse"],
   ["help.tile_edit.move_a_tile.what", "help.tile_edit.move_a_tile.touch", "help.tile_edit.move_a_tile.mouse"],
-  ["help.tile_edit.put_it_back.what", "help.common.tap_it_again", "help.common.click_it_again"],
+  ["help.tile_edit.put_it_back.what", "help.tile_edit.put_it_back.touch", "help.tile_edit.put_it_back.mouse"],
   ["help.tile_edit.start_over.what", "help.tile_edit.start_over.touch", "help.same"],
   ["help.tile_edit.finish.what", "help.tile_edit.finish.touch", "help.same"],
 ];
@@ -233,8 +233,8 @@ const KEYS: [string, string][] = [
 
 // the vacuum's room queue (room-tiles-panel.ts _renderQueueBar)
 const QUEUE_ROOMS: [string, string, string][] = [
-  ["help.queue_rooms.add_a_room.what", "help.queue_rooms.add_a_room.touch", "help.common.click_it"],
-  ["help.queue_rooms.take_it_off.what", "help.common.tap_it_again", "help.common.click_it_again"],
+  ["help.queue_rooms.add_a_room.what", "help.queue_rooms.add_a_room.touch", "help.queue_rooms.add_a_room.mouse"],
+  ["help.queue_rooms.take_it_off.what", "help.queue_rooms.take_it_off.touch", "help.queue_rooms.take_it_off.mouse"],
   ["help.queue_rooms.change_the_order.what", "help.queue_rooms.change_the_order.touch", "help.same"],
   ["help.queue_rooms.rooms_on_another_map.what", "help.queue_rooms.rooms_on_another_map.touch", "help.same"],
 ];

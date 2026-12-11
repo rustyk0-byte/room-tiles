@@ -56,3 +56,58 @@ describe("a tap waiting for the device", () => {
     expect(draw().querySelector(".tile-wait")).toBeNull();
   });
 });
+
+// A vacuum queue command (add a room, start...) shows when the robot sensor
+// changes; past a usual answer, the queue bar and the tapped room show the
+// stopwatch until the queue or the vacuum changes.
+describe("a vacuum queue command waiting for the vacuum", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("the stopwatch after a second, gone once the queue shows the change", () => {
+    vi.useFakeTimers();
+    const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
+    const sensor = (queue: string[]) => ({ entity_id: "sensor.room_tiles_matic", state: "docked", attributes: { robot: "matic", vacuum: "vacuum.matic", clean_area: true, queue, current: "", tile: "docked|Docked||" } });
+    panel.hass = {
+      states: { "sensor.room_tiles_matic": sensor([]), "vacuum.matic": { entity_id: "vacuum.matic", state: "docked", attributes: {} } },
+      callService: async () => {},
+      connection: { subscribeMessage: async () => async () => {} },
+    } as unknown as HomeAssistant;
+    panel._doc = { areas: [{ id: "kitchen", name: "Kitchen" }], catalog: { entries: [], hidden: [] }, vacuums: { "vacuum.matic": { areas: ["kitchen"] } } };
+    const q = () => ({ robot: "matic", sensor: "sensor.room_tiles_matic", vacuum: "vacuum.matic", name: "Matic", queue: panel.hass.states["sensor.room_tiles_matic"].attributes.queue, current: null, cleanable: ["kitchen"], cls: "docked" });
+    const draw = () => {
+      const el = document.createElement("div");
+      render(panel._renderQueueBar(q()), el);
+      return el;
+    };
+    panel._queueTap(q(), "kitchen");
+    expect(draw().querySelector(".rt-stopwatch")).toBeNull(); // (a usual answer: none)
+    vi.advanceTimersByTime(1100);
+    const el = draw();
+    expect(el.querySelector(".qstatus .rt-stopwatch")).not.toBeNull();
+    expect(el.querySelector(".qarea .rt-stopwatch")).not.toBeNull();
+    panel.hass = { ...panel.hass, states: { ...panel.hass.states, "sensor.room_tiles_matic": sensor(["kitchen"]) } };
+    expect(draw().querySelector(".rt-stopwatch")).toBeNull();
+  });
+});
+
+// Not in step with Home Assistant (reconnecting, back from sleep) past a
+// usual moment: a stopwatch over the screen.
+describe("waiting for Home Assistant", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("the stopwatch after a second of hass.connected false, gone once in step", () => {
+    vi.useFakeTimers();
+    const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
+    panel.hass = { states: {}, connected: false } as unknown as HomeAssistant;
+    const draw = () => {
+      const el = document.createElement("div");
+      render(panel._syncWait(), el);
+      return el.querySelector(".sync-wait .rt-stopwatch");
+    };
+    expect(draw()).toBeNull();
+    vi.advanceTimersByTime(1100);
+    expect(draw()).not.toBeNull();
+    panel.hass = { states: {}, connected: true } as unknown as HomeAssistant;
+    expect(draw()).toBeNull();
+  });
+});

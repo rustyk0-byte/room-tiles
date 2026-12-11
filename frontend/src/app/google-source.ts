@@ -5,14 +5,14 @@
 // (data/local-shared.ts) by the integration's rules (host/google-doc.ts).
 
 import type { HomeSource } from "./app";
-import { ApplianceMemory, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
+import { ApplianceMemory, deviceRow, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
 import { deviceIds, deviceRooms, homeView, houseHome, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "../host/google-doc";
 import { LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import { DriveHouse, type DriveToken } from "../data/drive";
 import type { HouseSync, SyncTarget } from "./app";
 import type { SharedData } from "../data/shared-data";
 import { toggleAreaLights } from "../core/area-lights";
-import { FEEDBACK, feedbackPreview, homeSecrets } from "../core/report";
+import { FEEDBACK, MAX_PICKED, feedbackPreview, homeSecrets } from "../core/report";
 import manifest from "../../../custom_components/room_tiles/manifest.json";
 import { language, t } from "../i18n";
 import { forgetPins } from "../pin-store";
@@ -215,6 +215,7 @@ export function googleSource(
       // the appliances' memory (finished cycles), this device's, per home
       const memoryKey = () => homeKey("room-tiles:appliance-memory");
       let refresh = () => {}; // (the appliances' tiles again: googleHass's)
+      let rawOf: (entity: string) => GoogleDevice | undefined = () => undefined; // (each device as Google reports it now)
       const memory = new ApplianceMemory({
         load: () => {
           try {
@@ -268,6 +269,10 @@ export function googleSource(
         const report = (kind: string, draft: Record<string, unknown>) => {
           if (!FEEDBACK.has(kind)) throw new Error(`${kind}: not in a Google home`);
           const states = (now ?? hass)?.states ?? {};
+          // devices picked for a bug or a question: what Google reports of each (HA's own: report.py picked_devices)
+          const picked = Array.isArray(draft.devices_picked) ? [...new Set(draft.devices_picked.map(String))].slice(0, MAX_PICKED) : [];
+          if ((kind === "bug" || kind === "question") && picked.length)
+            draft = { ...draft, devices: picked.map((e) => deviceRow(e, states[e], rawOf(e))).filter((r) => r) };
           const doc = house && !house.newer ? house.data : undefined;
           const secrets = homeSecrets({
             names: [
@@ -285,6 +290,7 @@ export function googleSource(
           return feedbackPreview(kind, draft, secrets, { room_tiles: manifest.version, smart_home: "google_home" });
         };
         hass = g.hass;
+        rawOf = g.raw;
         stopHass = g.stop;
         refresh = g.refresh;
         now ??= hass;

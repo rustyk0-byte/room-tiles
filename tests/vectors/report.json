@@ -277,6 +277,174 @@
    ]
   },
   {
+   "name": "a question with device data: Home Assistant's attributes, a Google device's traits",
+   "doc": {
+    "kind": "question",
+    "description": "Why does the washer show stopped?",
+    "room_tiles": "0.1.16",
+    "devices": [
+     {
+      "domain": "light",
+      "state": "on",
+      "attributes": {
+       "friendly_name": "Edith's Lamp",
+       "brightness": 180,
+       "supported_color_modes": [
+        "xy",
+        "color_temp"
+       ],
+       "effect": {
+        "x": 1
+       }
+      },
+      "integration": {
+       "domain": "hue",
+       "version": "2026.12.0"
+      },
+      "device": {
+       "manufacturer": "Signify",
+       "model": "LCA001",
+       "serial_number": "ABC123456789",
+       "sw_version": "1.104.2"
+      },
+      "entity_id": "light.ediths_lamp"
+     },
+     {
+      "domain": "sensor",
+      "type": "LaundryWasher",
+      "online": true,
+      "state": "running",
+      "device": {
+       "manufacturer": "GE Appliances"
+      },
+      "traits": {
+       "operational": {
+        "state": "running",
+        "phases": [
+         "Pre-wash",
+         "Main wash",
+         "Rinse"
+        ],
+        "phase": 1,
+        "countdown": 1800
+       },
+       "on_off": {
+        "on": true
+       },
+       "basic": {
+        "name": "Edith's washer",
+        "vendor": "GE"
+       },
+       "onOff": {
+        "on": true
+       },
+       "empty": {}
+      },
+      "name": "Edith's washer"
+     }
+    ]
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "question",
+    "description": "Why does the washer show stopped?",
+    "room_tiles": "0.1.16",
+    "devices": [
+     {
+      "domain": "light",
+      "state": "on",
+      "attributes": {
+       "brightness": 180,
+       "supported_color_modes": [
+        "xy",
+        "color_temp"
+       ]
+      },
+      "integration": {
+       "domain": "hue",
+       "version": "2026.12.0"
+      },
+      "device": {
+       "manufacturer": "Signify",
+       "model": "LCA001",
+       "sw_version": "1.104.2"
+      }
+     },
+     {
+      "domain": "sensor",
+      "type": "LaundryWasher",
+      "online": true,
+      "state": "running",
+      "device": {
+       "manufacturer": "GE Appliances"
+      },
+      "traits": {
+       "operational": {
+        "state": "running",
+        "phases": [
+         "Pre-wash",
+         "Main wash",
+         "Rinse"
+        ],
+        "phase": 1,
+        "countdown": 1800
+       },
+       "on_off": {
+        "on": true
+       },
+       "basic": {
+        "vendor": "GE"
+       }
+      }
+     }
+    ]
+   },
+   "dropped": [
+    [
+     "devices[0].attributes.friendly_name",
+     "a name, place, id or time"
+    ],
+    [
+     "devices[0].attributes.effect",
+     "not text"
+    ],
+    [
+     "devices[0].device.serial_number",
+     "not something reports send"
+    ],
+    [
+     "devices[0].entity_id",
+     "not something reports send"
+    ],
+    [
+     "devices[1].traits.basic.name",
+     "a name, place, id or time"
+    ],
+    [
+     "devices[1].traits.onOff",
+     "a name, place, id or time"
+    ],
+    [
+     "devices[1].name",
+     "not something reports send"
+    ]
+   ],
+   "summary": [
+    "report.has.version",
+    "report.has.description",
+    "report.has.devices"
+   ]
+  },
+  {
    "name": "a smart home that isn't one",
    "doc": {
     "kind": "question",

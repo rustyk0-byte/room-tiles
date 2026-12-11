@@ -100,6 +100,8 @@ interface Pending {
 // MIRRORED: firmware/components/room_tiles/board.cpp WAIT_SHOW_MS / tap_waiting_ - a change here must be made there too.
 /** a tap not answered this long: the tile's stopwatch (a usual one never shows it) */
 const WAIT_SHOW_MS = 1000;
+/** a queue command not seen this long: no more stopwatch (the queue shows what HA has) */
+const QUEUE_WAIT_MAX_MS = 15000;
 
 /** Roller placement on a 5x2 panel tile (tile.yaml): x offset from the
  *  centre and width, design px; selected-value font size. */
@@ -267,6 +269,7 @@ export class RoomTilesPanel extends LitElement {
     _help: { state: true },
     _mapPick: { state: true },
     _vacQueue: { state: true },
+    _queueWait: { state: true },
     _bandPreview: { state: true },
     _askUnsaved: { state: true },
     _photosFull: { state: true },
@@ -385,6 +388,9 @@ export class RoomTilesPanel extends LitElement {
   private _help?: "tiles" | "tile-edit"; // the tiles' / tile editor's Help page
   private _mapPick = false; // the map title's room picker
   private _vacQueue?: string; // a vacuum's room queue on the map: its robot sensor
+  /** a queue command sent and not seen yet: the queue as it was then (the
+   *  stopwatch after WAIT_SHOW_MS, until the queue or the vacuum changes) */
+  private _queueWait?: { sensor: string; area?: string; was: string; since: number };
   /** the Layer Editor to go back to after its layer settings link (the map editor) */
   private _returnTo?: { map: string; layer: string; layers: string[]; cam?: Camera };
   private _mapStartView?: Camera; // the map's view when it opens again (back from an editor)
@@ -716,6 +722,7 @@ export class RoomTilesPanel extends LitElement {
     if (this._dialog === "areas") return this._areaLightsFor ? undefined : "areas";
     if (this._dialog === "short-names") return "short-names";
     if (this._dialog === "appliances") return "appliances";
+    if (this._dialog === "feedback") return "feedback";
     if (this._dialog || this._help || this._mapHelp || this._areaLightsFor) return undefined;
     if (this._picker) return "picker";
     if (this._photoArea) return this._photoMode === "view" ? "photo" : "photo-edit";
@@ -830,6 +837,23 @@ export class RoomTilesPanel extends LitElement {
 
   /** The bar on top after an update: restart HA to finish (the backend is
    *  behind - admins get a Restart button), else reload onto the new build. */
+  /** Not in step with Home Assistant (reconnecting, back from sleep) past a
+   *  usual moment: a stopwatch - what's shown may be old. */
+  private _syncSince?: number;
+  private _syncWait(): TemplateResult | typeof nothing {
+    if (this.hass?.connected !== false) {
+      this._syncSince = undefined;
+      return nothing;
+    }
+    const now = Date.now();
+    if (this._syncSince === undefined) {
+      this._syncSince = now;
+      window.setTimeout(() => this.requestUpdate(), WAIT_SHOW_MS + 20);
+    }
+    if (now - this._syncSince < WAIT_SHOW_MS) return nothing;
+    return html`<div class="sync-wait" role="status">${stopwatch(t("common.waiting"))}</div>`;
+  }
+
   private _updateBar(): unknown {
     if (this._doc?.restart_needed || this._restarting) {
       const admin = !!this.hass?.user?.is_admin;
@@ -1320,7 +1344,26 @@ export class RoomTilesPanel extends LitElement {
     }
   }
 
+  /** What a queue command changes: the queue, the room in progress and what
+   *  the vacuum is doing. */
+  private _queueNow(q: QueueInfo): string {
+    return JSON.stringify([q.queue, q.current, q.cls, this.hass?.states[q.vacuum]?.state]);
+  }
+
+  // MIRRORED: firmware/components/room_tiles/map_queue.cpp queue_wait_loop_ - a change here must be made there too.
+  /** The queue command still waiting to show (the stopwatch): sent more than
+   *  WAIT_SHOW_MS ago, the queue as it was, for at most QUEUE_WAIT_MAX_MS. */
+  private _queueWaiting(q: QueueInfo): { area?: string } | undefined {
+    const w = this._queueWait;
+    if (!w || w.sensor !== q.sensor || w.was !== this._queueNow(q)) return undefined;
+    const age = Date.now() - w.since;
+    return age >= WAIT_SHOW_MS && age < QUEUE_WAIT_MAX_MS ? { area: w.area } : undefined;
+  }
+
   private _queue(q: QueueInfo, action: string, area?: string, index?: number, start = false): void {
+    this._queueWait = { sensor: q.sensor, area, was: this._queueNow(q), since: Date.now() };
+    window.setTimeout(() => this.requestUpdate(), WAIT_SHOW_MS + 20);
+    window.setTimeout(() => this.requestUpdate(), QUEUE_WAIT_MAX_MS + 20);
     void this.hass?.callService("room_tiles", "vacuum_queue", {
       robot: q.robot,
       action,
@@ -1372,8 +1415,9 @@ export class RoomTilesPanel extends LitElement {
     const running = vac === "cleaning";
     const paused = vac === "paused";
     const n = q.queue.length;
+    const waiting = this._queueWaiting(q);
     return html`<div class="editbar queuebar">
-        <span class="qstatus vac-${status.cls}">${status.text}</span>
+        <span class="qstatus vac-${status.cls}">${waiting ? html`<span class="qwait">${stopwatch(t("common.waiting"))}</span>` : nothing}${status.text}</span>
         <button class="pill primary" ?disabled=${!n && !paused && !(st?.attributes.alert !== "none" && q.current)} @click=${() => this._queue(q, "start")}>
           <ha-icon icon="mdi:play"></ha-icon> ${paused ? t("queue.resume") : t("queue.start")}
         </button>
@@ -1392,7 +1436,9 @@ export class RoomTilesPanel extends LitElement {
           }, t("queue.auto_start"), this.theme)}
         </span>
         <span class="grow"></span>
-        <button class="pill" title=${t("queue.ha_card_tip")} @click=${() => this._moreInfo(q.vacuum)}>${t("queue.ha_card")}</button>
+        ${host().moreInfo
+          ? html`<button class="pill" title=${t("queue.ha_card_tip")} @click=${() => this._moreInfo(q.vacuum)}>${t("queue.ha_card")}</button>`
+          : nothing /* (an app: no Home Assistant cards) */}
       </div>
       <div class="context queue-areas">
         <span class="tool-name"><ha-icon icon="mdi:floor-plan"></ha-icon>${t("queue.rooms")}</span>
@@ -1406,7 +1452,13 @@ export class RoomTilesPanel extends LitElement {
               title=${cur ? t("queue.being_cleaned") : k >= 0 ? t("queue.take_off") : t("queue.add_to")}
               @click=${() => this._queueTap(q, a)}
             >
-              ${cur ? html`<ha-icon icon="mdi:play"></ha-icon>` : k >= 0 ? html`<b>${k + 1}</b>` : nothing}${this._areaLabel(a)}
+              ${waiting && waiting.area === a
+                ? html`<span class="qwait">${stopwatch(t("common.waiting"))}</span>`
+                : cur
+                  ? html`<ha-icon icon="mdi:play"></ha-icon>`
+                  : k >= 0
+                    ? html`<b>${k + 1}</b>`
+                    : nothing}${this._areaLabel(a)}
             </button>`;
           })}
         </span>
@@ -2966,6 +3018,7 @@ export class RoomTilesPanel extends LitElement {
       ${this._renderIndicator(cols, rows, tileW)}
       ${this._mapOpen ? (this._planEdit ? this._renderPlanEditor() : this._renderMapScreen()) : nothing}
       ${this._photoArea ? this._renderPhotoScreen() : nothing}
+      ${this._syncWait()}
       ${this._menu ? this._renderMenu() : nothing}
       ${this._help ? html`<rt-map-help mode=${this._help} @close=${() => (this._help = undefined)}></rt-map-help>` : nothing}
       ${this._editSlot !== undefined
@@ -5257,6 +5310,31 @@ export class RoomTilesPanel extends LitElement {
       font-size: 0.85rem;
       color: var(--rt-text-secondary);
       margin-left: 6px;
+    }
+    .sync-wait {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      padding: 8px;
+      border-radius: 50%;
+      background: var(--rt-dialog);
+      box-shadow: 0 2px 8px var(--rt-page);
+      pointer-events: none;
+    }
+    .sync-wait .rt-stopwatch {
+      width: 28px;
+    }
+    .qwait {
+      display: inline-flex;
+      width: 18px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .qwait .rt-stopwatch {
+      width: 100%;
     }
     .queuebar .qstatus {
       font-size: 0.95rem;

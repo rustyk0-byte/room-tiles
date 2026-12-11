@@ -39,27 +39,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles: luzes da área alteradas",
-      "description": "A entidade usada pelo botão de luzes destas áreas foi excluída, então agora ele liga todas as luzes delas: {areas}. Você pode escolher outra no Room Tiles."
+      "description": "A entidade usada pelo botão de luzes destas áreas foi excluída, então agora o botão de luzes aciona todas as luzes de cada área: {areas}. Você pode escolher outra entidade no Room Tiles."
     },
     "appliance_question": {
       "title": "{name} informou um estado que o Room Tiles não conhece",
-      "description": "No Room Tiles, abra Aparelhos e diga o que ele significa.\n\n{states}"
+      "description": "No Room Tiles, abra Eletrodomésticos e diga o que cada estado significa.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Atualize o firmware de {name}",
-      "description": "O firmware de {name} é mais antigo que esta versão do Room Tiles, então ele só mostra um aviso de atualização. Ele se atualiza sozinho em alguns minutos; se não, instale o firmware de novo com um cabo USB."
+      "description": "O firmware de {name} é mais antigo que esta versão do Room Tiles, então o painel só mostra um aviso de atualização. O painel se atualiza sozinho em alguns minutos; se a atualização não acontecer, instale o firmware de novo com um cabo USB."
     },
     "panel_needs_integration": {
       "title": "Atualize o Room Tiles para {name}",
-      "description": "{name} tem um firmware do Room Tiles mais novo que esta versão do Room Tiles, então ele só mostra um aviso de atualização. Atualize o Room Tiles no Home Assistant."
+      "description": "{name} tem um firmware do Room Tiles mais novo que esta versão do Room Tiles, então o painel só mostra um aviso de atualização. Atualize o Room Tiles no Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Reinstale o firmware de {name}",
-      "description": "{name} tem firmware do Room Tiles 0.1.6, que não consegue atualizar-se sozinho para esta versão. Instale o firmware de novo uma vez com um cabo USB, a partir da página de instalação: {url} - depois atualiza-se sozinho como de costume."
+      "description": "{name} tem firmware do Room Tiles 0.1.6, que não consegue se atualizar sozinho para esta versão. Instale o firmware de novo uma vez com um cabo USB, a partir da página de instalação: {url} - depois disso, o painel se atualiza sozinho como de costume."
     },
     "theme_problem": {
       "title": "O Room Tiles não pode usar o tema {theme}",
-      "description": "Corrija-o na pasta room_tiles_themes:\n\n{problems}"
+      "description": "Corrija estes problemas na pasta room_tiles_themes:\n\n{problems}"
     }
   },
   "entity": {
@@ -120,7 +120,7 @@
         },
         "photo": {
           "name": "Foto",
-          "description": "A foto de um bloco de foto (tipo photo): o bloco abre-a."
+          "description": "A foto de um bloco de foto (tipo photo): o bloco abre esta foto."
         }
       }
     },
@@ -160,7 +160,7 @@
         },
         "to_slot": {
           "name": "Para a posição",
-          "description": "Para onde vai."
+          "description": "Para onde o bloco vai."
         }
       }
     },
@@ -218,7 +218,7 @@
         },
         "map": {
           "name": "Mapa",
-          "description": "Movê-lo para outro mapa."
+          "description": "Mover o marcador para outro mapa."
         },
         "x": {
           "name": "X",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Adicionar ao catálogo",
-      "description": "Oferece uma entidade no seletor de blocos do Room Tiles. O tipo de bloco é deduzido do Home Assistant se não for indicado; o nome curto é sugerido a partir do nome completo se não for indicado (e assinalado para revisão se teve de ser encurtado).",
+      "description": "Oferece uma entidade no seletor de blocos do Room Tiles. O tipo de bloco é deduzido do Home Assistant se não for indicado; o nome curto é sugerido a partir do nome completo da entidade se não for indicado (e marcado para revisão se o nome precisou ser encurtado).",
       "fields": {
         "entity": {
           "name": "Entidade",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "Tipo de bloco. Deixe vazio para o deduzir."
+          "description": "Tipo de bloco. Deixe vazio para deduzir o tipo a partir do Home Assistant."
         },
         "short_name": {
           "name": "Nome curto",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Remover do catálogo",
-      "description": "Retira uma entidade do seletor de blocos do Room Tiles. Os blocos que já a usam ficam.",
+      "description": "Retira uma entidade do seletor de blocos do Room Tiles. Os blocos que já usam a entidade ficam.",
       "fields": {
         "entity": {
           "name": "Entidade",
@@ -352,7 +352,7 @@
     },
     "set_area": {
       "name": "Definir área",
-      "description": "Mostra ou oculta uma área do Room Tiles, ou move-a na ordem das áreas.",
+      "description": "Mostra ou oculta uma área do Room Tiles, ou move a área na ordem das áreas.",
       "fields": {
         "area": {
           "name": "Área",
@@ -364,7 +364,7 @@
         },
         "position": {
           "name": "Posição",
-          "description": "Onde fica na ordem (0 = primeira)."
+          "description": "Onde a área fica na ordem (0 = primeira)."
         }
       }
     },
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Piso",
-          "description": "O andar que mostra, se houver."
+          "description": "O andar que o mapa mostra, se houver."
         }
       }
     },
     "remove_map": {
       "name": "Remover mapa",
-      "description": "Elimina um mapa com os seus marcadores (e as ligações para ele). O último mapa não pode ser removido.",
+      "description": "Exclui um mapa com os marcadores do mapa (e os links para o mapa). O último mapa não pode ser removido.",
       "fields": {
         "map": {
           "name": "Mapa",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Remover foto",
-      "description": "Elimina uma foto com a sua imagem e os seus marcadores (e as ligações para ela).",
+      "description": "Exclui uma foto com a imagem e os marcadores da foto (e os links para a foto).",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -582,7 +582,7 @@
         },
         "with": {
           "name": "Com",
-          "description": "O eletrodoméstico que se junta."
+          "description": "O eletrodoméstico que se junta ao primeiro eletrodoméstico."
         },
         "name": {
           "name": "Nome",
@@ -665,8 +665,8 @@
           "description": "Ligado ou desligado."
         },
         "with_heater": {
-          "name": "Com o seu aquecedor",
-          "description": "O aquecedor acompanha-o: liga-se com ele e desliga-se quando ele se desliga. Predefinição: a definição própria do spa (ligada, a menos que desativada nas suas definições)."
+          "name": "Com o aquecedor",
+          "description": "O aquecedor acompanha a piscina ou o spa: liga com a piscina ou o spa e desliga quando a piscina ou o spa desliga. Padrão: a configuração própria do spa (ligado, a menos que desativado nas configurações do spa)."
         }
       }
     },
@@ -704,21 +704,21 @@
         },
         "set_up_id": {
           "name": "ID de configuração",
-          "description": "Se estiver configurado: o seu ID; é removido do Room Tiles."
+          "description": "Se o dispositivo estiver configurado: o ID do dispositivo no Room Tiles - o dispositivo é removido do Room Tiles."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Entidade de luzes da área",
-      "description": "Se o Room Tiles cria a sua luz «Luzes» para uma área (p. ex. Luzes Cozinha) (todas as luzes da área juntas, como o botão de luzes). Desligado remove-a, com os seus blocos e marcadores.",
+      "description": "Se o Room Tiles cria uma luz “Luzes” para uma área (por ex., Luzes Cozinha): todas as luzes da área juntas, como o botão de luzes. Desligado remove a luz, com os blocos e marcadores da luz.",
       "fields": {
         "area": {
           "name": "Área",
           "description": "A área."
         },
         "enabled": {
-          "name": "Criá-la",
-          "description": "Ligado: o botão de luzes da área (e a luz do Room Tiles para ela), criados assim que a área tiver uma luz. Desligado: nenhum para esta área."
+          "name": "Criar a luz",
+          "description": "Ligado: o botão de luzes da área (e a luz do Room Tiles para a área), criados assim que a área tiver uma luz. Desligado: nenhum para esta área."
         }
       }
     },
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Posição",
-          "description": "Para onde a mover na fila (0 = a seguinte)."
+          "description": "Para onde mover o cômodo na fila (0 = o próximo)."
         },
         "start": {
           "name": "Iniciar limpeza",
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Criar mapas iniciais novos",
-      "description": "Dá a cada mapa com um andar (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por cômodo. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a operação. Os mapas sem andar ficam como estão.",
+      "description": "Dá a cada mapa com um andar (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por cômodo. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a mudança. Os mapas sem andar ficam como estão.",
       "fields": {
         "maps": {
           "name": "Mapas",
@@ -794,7 +794,7 @@
     },
     "restore_map_backup": {
       "name": "Restaurar cópia do mapa",
-      "description": "Repõe uma cópia de segurança no seu mapa. Antes é feita uma cópia do mapa como está agora, a menos que isso esteja desativado ou o mapa já seja uma das suas cópias.",
+      "description": "Restaura uma cópia de segurança no mapa de onde a cópia veio. Antes é feita uma cópia do mapa atual, a menos que backup_first esteja desativado ou o próprio mapa seja uma cópia.",
       "fields": {
         "backup": {
           "name": "Cópia",
@@ -802,7 +802,7 @@
         },
         "backup_first": {
           "name": "Fazer cópia antes",
-          "description": "Faça uma cópia do mapa como está agora antes de restaurar (ignorado se o mapa já for uma das suas cópias)."
+          "description": "Faça uma cópia do mapa atual antes de restaurar (ignorado se o próprio mapa for uma cópia)."
         }
       }
     },

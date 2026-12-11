@@ -493,7 +493,7 @@ nothing that ties it back to the user or their home.**
     sent is deleted after 30 days.
   - **Too long to paste** (GitHub takes about 65,000 characters in an
     issue): the report is saved as a file to attach to the issue instead.
-- **Model reports** ("Report how it went"; model_report.py,
+- **Model reports** ("Report how this model works"; model_report.py,
   frontend/src/model-report.ts): a set-up appliance, pool or robot vacuum
   that's beta - an appliance unit whose device model isn't in its preset's
   `confirmed_models`, a robot whose preset + model isn't in
@@ -534,6 +534,17 @@ nothing that ties it back to the user or their home.**
     with why: its cycle data makes the problem much easier to find;
     "Send without the data" goes on as a bug), or somewhere else.
   - **Suggest an idea / Ask a question:** the user's words.
+  - **Include device data to help troubleshoot** (a bug or a question; off
+    by default, dimmed while a bug goes to an appliance's Report a problem):
+    ticking it opens the entity picker (up to 20); the draft carries
+    `devices_picked` (entity ids, never sent). Each becomes a `devices` row:
+    domain, state and attributes, plus - from HA (report.py
+    `picked_devices`) - its device's brand, model and versions and its
+    integration; from a Google home (google-source.ts, google-home.ts
+    `deviceRow`) - its Google type, online, manufacturer and traits (keys in
+    snake_case). The allow-list keeps an attribute or trait field only if
+    its key is a plain word and its value a short value (a nested one: one
+    level); names, ids and serial numbers go.
   Then the three steps above (kinds `bug` / `idea` / `question`): the words
   checked the same way, the versions added. No text guessing: the user
   picks where a problem belongs.

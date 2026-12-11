@@ -75,7 +75,7 @@
     "robot.alert.unable_to_complete_operation": "Kan niet afmaken",
     "robot.alert.command_invalid_in_state": "Opdracht geweigerd",
     "removed.title": "Room Tiles: entiteit verwijderd",
-    "removed.message": "**{entity}** is in Home Assistant verwijderd, dus Room Tiles heeft het weggehaald uit:",
+    "removed.message": "**{entity}** is in Home Assistant verwijderd, dus Room Tiles heeft de entiteit weggehaald uit:",
     "removed.tiles.one": "{name}: {n} tegel",
     "removed.tiles.other": "{name}: {n} tegels",
     "removed.area_lights": "{name}: ruimteverlichting",
@@ -106,13 +106,14 @@
     "recording.ready_message": "De opname is klaar om te bekijken en te versturen. **[Apparaten openen]({url})**",
     "recording.none_title": "Room Tiles: geen programma opgenomen",
     "recording.none_message": "{name} is binnen een week niet gestart, dus de opname is gestopt. **[Apparaten openen]({url})**",
-    "setup_note.beta": "{unit}: bèta - {model} is nog niet bevestigd met Room Tiles. Het zou moeten werken - laat ons zodra het is ingesteld weten hoe het ging met Laat weten hoe het ging op de kaart.",
+    "setup_note.beta": "{unit}: bèta - {model} is nog niet bevestigd met Room Tiles. Het model zou moeten werken. Laat ons, zodra het apparaat is ingesteld, graag weten hoe het model werkt met Laten weten hoe dit model werkt op de kaart van het apparaat.",
     "setup_note.this_model": "dit model",
     "setup_note.rooms_yes": "Schoonmaken per kamer wordt ondersteund.",
     "setup_note.rooms_no": "Schoonmaken per kamer wordt nog niet ondersteund door deze stofzuiger.",
-    "setup_note.alerts": "Hij meldt zich als hij u nodig heeft (bijvullen, legen, terugzetten) en bij storingen.",
+    "setup_note.alerts": "De stofzuiger waarschuwt u als het apparaat aandacht nodig heeft (bijvullen, legen, terugzetten) en bij storingen.",
     "setup_note.hayward_heat": "Verwarmen is niet beschikbaar voor Hayward: de tegels tonen de temperatuur en schakelen de pompen.",
-    "setup_note.no_heater_pool": "Geen verwarming gevonden voor het zwembad. Kies er hieronder een als het er een heeft.",
-    "setup_note.no_heater_spa": "Geen verwarming gevonden voor de spa. Kies er hieronder een als die er een heeft."
+    "setup_note.no_heater_pool": "Geen verwarming gevonden voor het zwembad. Heeft het zwembad een verwarming, kies de verwarming dan hieronder.",
+    "setup_note.no_heater_spa": "Geen verwarming gevonden voor de spa. Heeft de spa een verwarming, kies de verwarming dan hieronder.",
+    "robot.queue.paused_message": "{alert} - tijdens het schoonmaken van {room}. De kamerwachtrij is gepauzeerd; druk op Start zodra het probleem is opgelost."
   }
 }

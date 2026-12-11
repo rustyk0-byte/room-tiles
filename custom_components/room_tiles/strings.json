@@ -72,7 +72,7 @@
         },
         "photo": {
           "name": "Photo",
-          "description": "A photo tile's photo (kind photo): the tile opens it."
+          "description": "A photo tile's photo (kind photo): the tile opens this photo."
         }
       }
     },
@@ -112,7 +112,7 @@
         },
         "to_slot": {
           "name": "To slot",
-          "description": "Where it goes."
+          "description": "Where the tile goes."
         }
       }
     },
@@ -170,7 +170,7 @@
         },
         "map": {
           "name": "Map",
-          "description": "Move it to another map."
+          "description": "Move the marker to another map."
         },
         "x": {
           "name": "X",
@@ -276,7 +276,7 @@
     },
     "catalog_add": {
       "name": "Add to catalog",
-      "description": "Offers an entity in the Room Tiles tile picker. Its tile type is worked out from Home Assistant unless given; its short name is suggested from its full name unless given (and flagged for review if it had to be shortened).",
+      "description": "Offers an entity in the Room Tiles tile picker. The tile type is worked out from Home Assistant unless given; the short name is suggested from the entity's full name unless given (and flagged for review if the name had to be shortened).",
       "fields": {
         "entity": {
           "name": "Entity",
@@ -284,7 +284,7 @@
         },
         "kind": {
           "name": "Kind",
-          "description": "Tile type. Leave empty to work it out."
+          "description": "Tile type. Leave empty to work out the type from Home Assistant."
         },
         "short_name": {
           "name": "Short name",
@@ -294,7 +294,7 @@
     },
     "catalog_remove": {
       "name": "Remove from catalog",
-      "description": "Takes an entity out of the Room Tiles tile picker. Tiles already using it stay.",
+      "description": "Takes an entity out of the Room Tiles tile picker. Tiles already using the entity stay.",
       "fields": {
         "entity": {
           "name": "Entity",
@@ -304,7 +304,7 @@
     },
     "set_area": {
       "name": "Set area",
-      "description": "Shows or hides a Room Tiles area, or moves it in the area order.",
+      "description": "Shows or hides a Room Tiles area, or moves the area in the area order.",
       "fields": {
         "area": {
           "name": "Area",
@@ -316,7 +316,7 @@
         },
         "position": {
           "name": "Position",
-          "description": "Where it goes in the order (0 = first)."
+          "description": "Where the area goes in the order (0 = first)."
         }
       }
     },
@@ -416,13 +416,13 @@
         },
         "ha_floor": {
           "name": "Floor",
-          "description": "The floor it shows, if any."
+          "description": "The floor the map shows, if any."
         }
       }
     },
     "remove_map": {
       "name": "Remove map",
-      "description": "Deletes a map with its markers (and links to it). The last map can't be removed.",
+      "description": "Deletes a map with the map's markers (and links to the map). The last map can't be removed.",
       "fields": {
         "map": {
           "name": "Map",
@@ -472,7 +472,7 @@
     },
     "remove_photo": {
       "name": "Remove photo",
-      "description": "Deletes a photo with its picture and markers (and links to it).",
+      "description": "Deletes a photo with the photo's picture and markers (and links to the photo).",
       "fields": {
         "photo": {
           "name": "Photo",
@@ -534,7 +534,7 @@
         },
         "with": {
           "name": "With",
-          "description": "The appliance joining it."
+          "description": "The appliance that joins the first appliance."
         },
         "name": {
           "name": "Name",
@@ -617,8 +617,8 @@
           "description": "On or off."
         },
         "with_heater": {
-          "name": "With its heater",
-          "description": "Its heater follows: on with it, off when it goes off. Default: the spa's own setting (on unless turned off in its settings)."
+          "name": "With the heater",
+          "description": "The heater follows the pool or spa: on with the pool or spa, off when the pool or spa goes off. Default: the spa's own setting (on unless turned off in the spa's settings)."
         }
       }
     },
@@ -656,21 +656,21 @@
         },
         "set_up_id": {
           "name": "Set up id",
-          "description": "When it's set up: its id - it's removed from Room Tiles."
+          "description": "When the device is set up: the device's Room Tiles id - the device is removed from Room Tiles."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Area lights entity",
-      "description": "Whether Room Tiles makes its \"Lights\" light for an area (e.g. Kitchen Lights) (all the area's lights together, like the lights button). Off removes it, with its tiles and markers.",
+      "description": "Whether Room Tiles makes a \"Lights\" light for an area (e.g. Kitchen Lights): all the area's lights together, like the lights button. Off removes the light, with the light's tiles and markers.",
       "fields": {
         "area": {
           "name": "Area",
           "description": "The area."
         },
         "enabled": {
-          "name": "Make it",
-          "description": "On: the area's lights button (and Room Tiles' light for it) - made once the area has a light. Off: none for this area."
+          "name": "Make the light",
+          "description": "On: the area's lights button (and Room Tiles' light for the area) - made once the area has a light. Off: none for this area."
         }
       }
     },
@@ -706,7 +706,7 @@
         },
         "index": {
           "name": "Position",
-          "description": "Where to move it in the queue (0 = next)."
+          "description": "Where to move the room in the queue (0 = next)."
         },
         "start": {
           "name": "Start cleaning",
@@ -736,7 +736,7 @@
     },
     "regenerate_maps": {
       "name": "Make new starter maps",
-      "description": "Gives each map with a floor (and the starter Home and Other maps) a new starter drawing: a square per area, walls, doorways and a lights marker per room. Each map is backed up first - Map settings > Backups > Restore undoes it. Maps without a floor stay as they are.",
+      "description": "Gives each map with a floor (and the starter Home and Other maps) a new starter drawing: a square per area, walls, doorways and a lights marker per room. Each map is backed up first - Map settings > Backups > Restore undoes the change. Maps without a floor stay as they are.",
       "fields": {
         "maps": {
           "name": "Maps",
@@ -746,7 +746,7 @@
     },
     "restore_map_backup": {
       "name": "Restore map backup",
-      "description": "Puts a backup back on its map. The map as it is now is backed up first, unless that is turned off or the map is already one of its backups.",
+      "description": "Puts a backup back on the backup's map. The current map is backed up first, unless backup_first is off or the map is itself a backup.",
       "fields": {
         "backup": {
           "name": "Backup",
@@ -754,7 +754,7 @@
         },
         "backup_first": {
           "name": "Back up first",
-          "description": "Back up the map as it is now before restoring (skipped when the map is already one of its backups)."
+          "description": "Back up the current map before restoring (skipped when the map is itself a backup)."
         }
       }
     },
@@ -787,27 +787,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles area lights changed",
-      "description": "The entity these areas' lights button used was deleted, so it now switches all their lights: {areas}. You can pick another in Room Tiles."
+      "description": "The entity these areas' lights button used was deleted, so the lights button now switches all of each area's lights: {areas}. You can pick another entity in Room Tiles."
     },
     "appliance_question": {
       "title": "{name} reported a state Room Tiles doesn't know",
-      "description": "In Room Tiles, open Appliances and say what it means.\n\n{states}"
+      "description": "In Room Tiles, open Appliances and say what each state means.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Update {name}'s firmware",
-      "description": "{name}'s firmware is older than this version of Room Tiles, so it only shows an update notice. It updates itself in a few minutes; if it doesn't, install the firmware again with a USB cable."
+      "description": "{name}'s firmware is older than this version of Room Tiles, so the panel only shows an update notice. The panel updates itself in a few minutes; if the update doesn't happen, install the firmware again with a USB cable."
     },
     "panel_needs_integration": {
       "title": "Update Room Tiles for {name}",
-      "description": "{name} has newer Room Tiles firmware than this version of Room Tiles, so it only shows an update notice. Update Room Tiles in Home Assistant."
+      "description": "{name} has newer Room Tiles firmware than this version of Room Tiles, so the panel only shows an update notice. Update Room Tiles in Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Reinstall {name}'s firmware",
-      "description": "{name} has firmware from Room Tiles 0.1.6, which can't update itself to this version. Install the firmware again once with a USB cable, from the install page: {url} - after that it updates itself as usual."
+      "description": "{name} has firmware from Room Tiles 0.1.6, which can't update itself to this version. Install the firmware again once with a USB cable, from the install page: {url} - after that, the panel updates itself as usual."
     },
     "theme_problem": {
       "title": "Room Tiles can't use the theme {theme}",
-      "description": "Fix it in the room_tiles_themes folder:\n\n{problems}"
+      "description": "Fix these problems in the room_tiles_themes folder:\n\n{problems}"
     }
   },
   "entity": {

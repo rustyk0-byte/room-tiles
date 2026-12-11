@@ -39,27 +39,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles: Bereichslichter geändert",
-      "description": "Die Entität, die der Lichtknopf dieser Bereiche verwendet hat, wurde gelöscht. Er schaltet jetzt alle ihre Lichter: {areas}. Sie können in Room Tiles eine andere wählen."
+      "description": "Die Entität, die der Lichtknopf dieser Bereiche verwendet hat, wurde gelöscht. Der Lichtknopf schaltet jetzt alle Lichter des jeweiligen Bereichs: {areas}. Sie können in Room Tiles eine andere Entität wählen."
     },
     "appliance_question": {
       "title": "{name} meldet einen Zustand, den Room Tiles nicht kennt",
-      "description": "In Room Tiles die Geräte öffnen und angeben, was er bedeutet.\n\n{states}"
+      "description": "In Room Tiles die Geräte öffnen und angeben, was jeder Zustand bedeutet.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Firmware von {name} aktualisieren",
-      "description": "Die Firmware von {name} ist älter als diese Version von Room Tiles, darum zeigt es nur einen Update-Hinweis. Es aktualisiert sich in ein paar Minuten selbst; wenn nicht, installiere die Firmware noch einmal per USB-Kabel."
+      "description": "Die Firmware von {name} ist älter als diese Version von Room Tiles, darum zeigt das Panel nur einen Update-Hinweis. Das Panel aktualisiert sich in ein paar Minuten selbst; falls das Update nicht erfolgt, die Firmware noch einmal per USB-Kabel installieren."
     },
     "panel_needs_integration": {
       "title": "Room Tiles für {name} aktualisieren",
-      "description": "{name} hat neuere Room Tiles-Firmware als diese Version von Room Tiles, darum zeigt es nur einen Update-Hinweis. Bitte Room Tiles in Home Assistant aktualisieren."
+      "description": "{name} hat neuere Room Tiles-Firmware als diese Version von Room Tiles, darum zeigt das Panel nur einen Update-Hinweis. Bitte Room Tiles in Home Assistant aktualisieren."
     },
     "panel_needs_reinstall": {
       "title": "Firmware von {name} neu installieren",
-      "description": "{name} hat Firmware aus Room Tiles 0.1.6, die sich nicht selbst auf diese Version aktualisieren kann. Bitte die Firmware einmal per USB-Kabel neu installieren, über die Installationsseite: {url} – danach aktualisiert sie sich wie gewohnt selbst."
+      "description": "{name} hat Firmware aus Room Tiles 0.1.6, die sich nicht selbst auf diese Version aktualisieren kann. Bitte die Firmware einmal per USB-Kabel neu installieren, über die Installationsseite: {url} – danach aktualisiert sich das Panel wie gewohnt selbst."
     },
     "theme_problem": {
       "title": "Room Tiles kann das Design {theme} nicht verwenden",
-      "description": "Korrigiere es im Ordner room_tiles_themes:\n\n{problems}"
+      "description": "Diese Probleme im Ordner room_tiles_themes beheben:\n\n{problems}"
     }
   },
   "entity": {
@@ -120,7 +120,7 @@
         },
         "photo": {
           "name": "Foto",
-          "description": "Das Foto einer Foto-Kachel (Typ photo): Die Kachel öffnet es."
+          "description": "Das Foto einer Foto-Kachel (Typ photo): Die Kachel öffnet dieses Foto."
         }
       }
     },
@@ -160,7 +160,7 @@
         },
         "to_slot": {
           "name": "Zu Platz",
-          "description": "Wohin sie kommt."
+          "description": "Wohin die Kachel kommt."
         }
       }
     },
@@ -218,7 +218,7 @@
         },
         "map": {
           "name": "Karte",
-          "description": "Auf eine andere Karte verschieben."
+          "description": "Die Markierung auf eine andere Karte verschieben."
         },
         "x": {
           "name": "X",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Zum Katalog hinzufügen",
-      "description": "Bietet eine Entität in der Kachelauswahl von Room Tiles an. Ihr Kacheltyp wird aus Home Assistant ermittelt, sofern nicht angegeben; ihr Kurzname wird aus dem vollen Namen vorgeschlagen, sofern nicht angegeben (und zur Prüfung markiert, wenn er gekürzt werden musste).",
+      "description": "Bietet eine Entität in der Kachelauswahl von Room Tiles an. Der Kacheltyp wird aus Home Assistant ermittelt, sofern nicht angegeben; der Kurzname wird aus dem vollen Namen der Entität vorgeschlagen, sofern nicht angegeben (und zur Prüfung markiert, wenn der Name gekürzt werden musste).",
       "fields": {
         "entity": {
           "name": "Entität",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Typ",
-          "description": "Kacheltyp. Leer lassen, um ihn ermitteln zu lassen."
+          "description": "Kacheltyp. Leer lassen, um den Typ aus Home Assistant ermitteln zu lassen."
         },
         "short_name": {
           "name": "Kurzname",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Aus dem Katalog entfernen",
-      "description": "Nimmt eine Entität aus der Kachelauswahl von Room Tiles. Kacheln, die sie schon verwenden, bleiben.",
+      "description": "Nimmt eine Entität aus der Kachelauswahl von Room Tiles. Kacheln, die die Entität schon verwenden, bleiben.",
       "fields": {
         "entity": {
           "name": "Entität",
@@ -352,7 +352,7 @@
     },
     "set_area": {
       "name": "Bereich einstellen",
-      "description": "Zeigt oder verbirgt einen Room-Tiles-Bereich oder verschiebt ihn in der Reihenfolge der Bereiche.",
+      "description": "Zeigt oder verbirgt einen Room-Tiles-Bereich oder verschiebt den Bereich in der Reihenfolge der Bereiche.",
       "fields": {
         "area": {
           "name": "Bereich",
@@ -364,7 +364,7 @@
         },
         "position": {
           "name": "Position",
-          "description": "Wohin er in der Reihenfolge kommt (0 = zuerst)."
+          "description": "Wohin der Bereich in der Reihenfolge kommt (0 = zuerst)."
         }
       }
     },
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Etage",
-          "description": "Die Etage, die sie zeigt, falls vorhanden."
+          "description": "Die Etage, die die Karte zeigt, falls vorhanden."
         }
       }
     },
     "remove_map": {
       "name": "Karte entfernen",
-      "description": "Löscht eine Karte mit ihren Markierungen (und Verknüpfungen zu ihr). Die letzte Karte kann nicht entfernt werden.",
+      "description": "Löscht eine Karte mit ihren Markierungen (und Verknüpfungen zu dieser Karte). Die letzte Karte kann nicht entfernt werden.",
       "fields": {
         "map": {
           "name": "Karte",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Foto entfernen",
-      "description": "Löscht ein Foto mit seinem Bild und seinen Markierungen (und Verknüpfungen zu ihm).",
+      "description": "Löscht ein Foto mit seinem Bild und seinen Markierungen (und Verknüpfungen zu diesem Foto).",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -582,7 +582,7 @@
         },
         "with": {
           "name": "Mit",
-          "description": "Das hinzukommende Gerät."
+          "description": "Das Gerät, das zum ersten Gerät hinzukommt."
         },
         "name": {
           "name": "Name",
@@ -665,8 +665,8 @@
           "description": "Ein oder aus."
         },
         "with_heater": {
-          "name": "Mit seiner Heizung",
-          "description": "Seine Heizung folgt: an mit ihm, aus, wenn es ausgeht. Standard: die eigene Einstellung des Whirlpools (an, außer in seinen Einstellungen ausgeschaltet)."
+          "name": "Mit der Heizung",
+          "description": "Die Heizung folgt dem Pool oder Whirlpool: an mit dem Pool oder Whirlpool, aus, wenn der Pool oder Whirlpool ausgeht. Standard: die eigene Einstellung des Whirlpools (an, außer in den Einstellungen des Whirlpools ausgeschaltet)."
         }
       }
     },
@@ -704,21 +704,21 @@
         },
         "set_up_id": {
           "name": "ID der Einrichtung",
-          "description": "Wenn es eingerichtet ist: seine ID – es wird aus Room Tiles entfernt."
+          "description": "Wenn das Gerät eingerichtet ist: die Room-Tiles-ID des Geräts – das Gerät wird aus Room Tiles entfernt."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Bereichslicht-Entität",
-      "description": "Ob Room Tiles sein „Licht“ für einen Bereich anlegt (z. B. Küche Licht) (alle Lichter des Bereichs zusammen, wie die Licht-Taste). Aus entfernt es mit seinen Kacheln und Markierungen.",
+      "description": "Ob Room Tiles ein „Licht“ für einen Bereich anlegt (z. B. Küche Licht): alle Lichter des Bereichs zusammen, wie die Licht-Taste. Aus entfernt das Licht mit seinen Kacheln und Markierungen.",
       "fields": {
         "area": {
           "name": "Bereich",
           "description": "Der Bereich."
         },
         "enabled": {
-          "name": "Anlegen",
-          "description": "Ein: die Licht-Taste des Bereichs (und das Licht von Room Tiles dafür) – angelegt, sobald der Bereich ein Licht hat. Aus: keines für diesen Bereich."
+          "name": "Licht anlegen",
+          "description": "Ein: die Licht-Taste des Bereichs (und das Licht von Room Tiles für den Bereich) – angelegt, sobald der Bereich ein Licht hat. Aus: keines für diesen Bereich."
         }
       }
     },
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Position",
-          "description": "Wohin er in der Warteschlange kommt (0 = als Nächstes)."
+          "description": "Wohin der Raum in der Warteschlange kommt (0 = als Nächstes)."
         },
         "start": {
           "name": "Reinigung starten",
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Neue Startkarten erstellen",
-      "description": "Gibt jeder Karte mit einem Stockwerk (und den Startkarten „Zuhause“ und „Andere“) eine neue Startzeichnung: ein Quadrat je Bereich, Wände, Durchgänge und eine Lichtmarkierung je Raum. Jede Karte wird vorher gesichert – Karteneinstellungen > Sicherungen > Wiederherstellen macht es rückgängig. Karten ohne Stockwerk bleiben unverändert.",
+      "description": "Gibt jeder Karte mit einem Stockwerk (und den Startkarten „Zuhause“ und „Andere“) eine neue Startzeichnung: ein Quadrat je Bereich, Wände, Durchgänge und eine Lichtmarkierung je Raum. Jede Karte wird vorher gesichert – Karteneinstellungen > Sicherungen > Wiederherstellen macht die Änderung rückgängig. Karten ohne Stockwerk bleiben unverändert.",
       "fields": {
         "maps": {
           "name": "Karten",
@@ -794,7 +794,7 @@
     },
     "restore_map_backup": {
       "name": "Kartensicherung wiederherstellen",
-      "description": "Stellt eine Sicherung auf ihrer Karte wieder her. Die Karte wird vorher in ihrem jetzigen Zustand gesichert, außer dies ist ausgeschaltet oder die Karte ist bereits eine ihrer Sicherungen.",
+      "description": "Stellt eine Sicherung auf der zugehörigen Karte wieder her. Die aktuelle Karte wird vorher gesichert, außer backup_first ist ausgeschaltet oder die Karte ist selbst eine Sicherung.",
       "fields": {
         "backup": {
           "name": "Sicherung",
@@ -802,7 +802,7 @@
         },
         "backup_first": {
           "name": "Vorher sichern",
-          "description": "Die Karte in ihrem jetzigen Zustand vor dem Wiederherstellen sichern (entfällt, wenn die Karte bereits eine ihrer Sicherungen ist)."
+          "description": "Die aktuelle Karte vor dem Wiederherstellen sichern (entfällt, wenn die Karte selbst eine Sicherung ist)."
         }
       }
     },

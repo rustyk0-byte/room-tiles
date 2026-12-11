@@ -337,7 +337,7 @@ static const HelpBtn TILE_BTNS[] = {
 static const HelpRow EDIT_ROWS[] = {
     {"help.tile_edit.change_a_tile.what", "help.tile_edit.change_a_tile.touch"},
     {"help.tile_edit.move_a_tile.what", "help.tile_edit.move_a_tile.touch"},
-    {"help.tile_edit.put_it_back.what", "help.common.tap_it_again"},
+    {"help.tile_edit.put_it_back.what", "help.tile_edit.put_it_back.touch"},
     {"help.tile_edit.finish.what", "help.tile_edit.finish.touch"},
 };
 static const HelpRow MARKER_ROWS[] = {
@@ -373,7 +373,7 @@ static const HelpBtn VIEW_BTNS[] = {
 };
 static const HelpRow QUEUE_ROWS[] = {
     {"help.queue_rooms.add_a_room.what", "help.queue_rooms.add_a_room.panel"},
-    {"help.queue_rooms.take_it_off.what", "help.common.tap_it_again"},
+    {"help.queue_rooms.take_it_off.what", "help.queue_rooms.take_it_off.touch"},
     {"help.queue_rooms.rooms_on_another_map.what", "help.queue_rooms.rooms_on_another_map.touch"},
 };
 static const HelpBtn QUEUE_BTNS[] = {

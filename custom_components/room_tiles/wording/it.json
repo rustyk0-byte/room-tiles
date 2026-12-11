@@ -75,7 +75,7 @@
     "robot.alert.unable_to_complete_operation": "Non riesce a finire",
     "robot.alert.command_invalid_in_state": "Comando rifiutato",
     "removed.title": "Room Tiles: entità rimossa",
-    "removed.message": "**{entity}** è stato eliminato in Home Assistant, quindi Room Tiles l'ha rimosso da:",
+    "removed.message": "**{entity}** è stato eliminato in Home Assistant, quindi Room Tiles ha rimosso l'entità da:",
     "removed.tiles.one": "{name}: {n} riquadro",
     "removed.tiles.other": "{name}: {n} riquadri",
     "removed.area_lights": "{name}: luci dell'area",
@@ -106,13 +106,14 @@
     "recording.ready_message": "La registrazione è pronta da controllare e inviare. **[Apri Elettrodomestici]({url})**",
     "recording.none_title": "Room Tiles: nessun ciclo registrato",
     "recording.none_message": "{name} non si è avviato entro una settimana, quindi la registrazione si è fermata. **[Apri Elettrodomestici]({url})**",
-    "setup_note.beta": "{unit}: beta - {model} non è ancora confermato con Room Tiles. Dovrebbe funzionare: una volta configurato, raccontaci com'è andata con Racconta com'è andata sulla sua scheda.",
+    "setup_note.beta": "{unit}: beta - {model} non è ancora confermato con Room Tiles. Il modello dovrebbe funzionare. Una volta configurato il dispositivo, comunicarci come funziona il modello con Segnala come funziona questo modello sulla scheda del dispositivo.",
     "setup_note.this_model": "questo modello",
     "setup_note.rooms_yes": "La pulizia per stanze è supportata.",
     "setup_note.rooms_no": "Questo robot non supporta ancora la pulizia per stanze.",
-    "setup_note.alerts": "Avvisa quando ha bisogno di te (riempire, svuotare, rimettere a posto) e in caso di guasti.",
+    "setup_note.alerts": "L'aspirapolvere avvisa quando richiede un intervento (riempire, svuotare, rimettere a posto) e in caso di guasti.",
     "setup_note.hayward_heat": "Il riscaldamento non è disponibile per Hayward: i riquadri mostrano la temperatura e azionano le pompe.",
-    "setup_note.no_heater_pool": "Nessun riscaldatore trovato per la piscina. Scegline uno qui sotto se ce l'ha.",
-    "setup_note.no_heater_spa": "Nessun riscaldatore trovato per la spa. Scegline uno qui sotto se ce l'ha."
+    "setup_note.no_heater_pool": "Nessun riscaldatore trovato per la piscina. Se la piscina ha un riscaldatore, scegliere il riscaldatore qui sotto.",
+    "setup_note.no_heater_spa": "Nessun riscaldatore trovato per la spa. Se la spa ha un riscaldatore, scegliere il riscaldatore qui sotto.",
+    "robot.queue.paused_message": "{alert} - durante la pulizia di {room}. La coda delle stanze è in pausa; premere Avvia una volta risolto il problema."
   }
 }

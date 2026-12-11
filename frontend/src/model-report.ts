@@ -1,4 +1,4 @@
-// <rt-model-report>: "Report how it went" for a beta appliance, pool or
+// <rt-model-report>: "Report how this model works" for a beta appliance, pool or
 // robot vacuum (DESIGN.md "Privacy: what reports send" > Model reports).
 // One step of its own: which unit (two on one tile, only the beta ones), how
 // it went overall (works / partly / doesn't work), each feature of its kind

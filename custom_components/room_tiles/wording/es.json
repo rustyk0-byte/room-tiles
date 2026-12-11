@@ -75,7 +75,7 @@
     "robot.alert.unable_to_complete_operation": "No puede terminar",
     "robot.alert.command_invalid_in_state": "Orden rechazada",
     "removed.title": "Room Tiles: entidad quitada",
-    "removed.message": "**{entity}** se eliminó en Home Assistant, así que Room Tiles lo quitó de:",
+    "removed.message": "**{entity}** se eliminó en Home Assistant, así que Room Tiles quitó la entidad de:",
     "removed.tiles.one": "{name}: {n} mosaico",
     "removed.tiles.other": "{name}: {n} mosaicos",
     "removed.area_lights": "{name}: luces del área",
@@ -106,13 +106,14 @@
     "recording.ready_message": "La grabación está lista para revisar y enviar. **[Abrir Electrodomésticos]({url})**",
     "recording.none_title": "Room Tiles: ningún ciclo grabado",
     "recording.none_message": "{name} no arrancó en una semana, así que la grabación se detuvo. **[Abrir Electrodomésticos]({url})**",
-    "setup_note.beta": "{unit}: beta - {model} aún no está confirmado con Room Tiles. Debería funcionar: cuando esté configurado, cuéntanos cómo fue con Informar cómo fue en su tarjeta.",
+    "setup_note.beta": "{unit}: beta - {model} aún no está confirmado con Room Tiles. El modelo debería funcionar. Cuando el dispositivo esté configurado, cuéntenos cómo funciona el modelo con «Contar cómo funciona este modelo» en la tarjeta del dispositivo.",
     "setup_note.this_model": "este modelo",
     "setup_note.rooms_yes": "Se puede limpiar por habitaciones.",
     "setup_note.rooms_no": "Este robot aún no permite limpiar por habitaciones.",
-    "setup_note.alerts": "Avisa cuando le necesita (rellenar, vaciar, volver a colocar) y cuando hay fallos.",
+    "setup_note.alerts": "El aspirador le avisa cuando necesita atención (rellenar, vaciar, volver a colocar) y cuando hay fallos.",
     "setup_note.hayward_heat": "La calefacción no está disponible con Hayward: las fichas muestran la temperatura y encienden las bombas.",
-    "setup_note.no_heater_pool": "No se encontró calentador para la piscina. Elija uno abajo si lo tiene.",
-    "setup_note.no_heater_spa": "No se encontró calentador para el spa. Elija uno abajo si lo tiene."
+    "setup_note.no_heater_pool": "No se encontró calentador para la piscina. Si la piscina tiene calentador, elija el calentador abajo.",
+    "setup_note.no_heater_spa": "No se encontró calentador para el spa. Si el spa tiene calentador, elija el calentador abajo.",
+    "robot.queue.paused_message": "{alert} - mientras limpiaba {room}. La cola de habitaciones está en pausa; pulse Iniciar cuando el problema esté resuelto."
   }
 }

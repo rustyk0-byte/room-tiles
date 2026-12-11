@@ -39,27 +39,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles: ruimteverlichting gewijzigd",
-      "description": "De entiteit die de lichtknop van deze ruimtes gebruikte is verwijderd, dus die schakelt nu al hun lampen: {areas}. U kunt in Room Tiles een andere kiezen."
+      "description": "De entiteit die de lichtknop van deze ruimtes gebruikte is verwijderd, dus de lichtknop schakelt nu alle lampen van elke ruimte: {areas}. U kunt in Room Tiles een andere entiteit kiezen."
     },
     "appliance_question": {
       "title": "{name} meldt een toestand die Room Tiles niet kent",
-      "description": "Open in Room Tiles de apparaten en geef aan wat het betekent.\n\n{states}"
+      "description": "Open in Room Tiles de apparaten en geef aan wat elke status betekent.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Firmware van {name} bijwerken",
-      "description": "De firmware van {name} is ouder dan deze versie van Room Tiles, dus het toont alleen een updatemelding. Het werkt zichzelf binnen een paar minuten bij; zo niet, installeer de firmware opnieuw met een USB-kabel."
+      "description": "De firmware van {name} is ouder dan deze versie van Room Tiles, dus het paneel toont alleen een updatemelding. Het paneel werkt zichzelf binnen een paar minuten bij; gebeurt de update niet, installeer de firmware dan opnieuw met een USB-kabel."
     },
     "panel_needs_integration": {
       "title": "Room Tiles bijwerken voor {name}",
-      "description": "{name} heeft nieuwere Room Tiles-firmware dan deze versie van Room Tiles, dus het toont alleen een updatemelding. Werk Room Tiles bij in Home Assistant."
+      "description": "{name} heeft nieuwere Room Tiles-firmware dan deze versie van Room Tiles, dus het paneel toont alleen een updatemelding. Werk Room Tiles bij in Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Firmware van {name} opnieuw installeren",
-      "description": "{name} heeft firmware van Room Tiles 0.1.6, die zichzelf niet naar deze versie kan bijwerken. Installeer de firmware één keer opnieuw met een USB-kabel, via de installatiepagina: {url} - daarna werkt hij zichzelf weer bij."
+      "description": "{name} heeft firmware van Room Tiles 0.1.6, die zichzelf niet naar deze versie kan bijwerken. Installeer de firmware één keer opnieuw met een USB-kabel, via de installatiepagina: {url} - daarna werkt het paneel zichzelf weer gewoon bij."
     },
     "theme_problem": {
       "title": "Room Tiles kan het thema {theme} niet gebruiken",
-      "description": "Herstel het in de map room_tiles_themes:\n\n{problems}"
+      "description": "Herstel deze problemen in de map room_tiles_themes:\n\n{problems}"
     }
   },
   "entity": {
@@ -120,7 +120,7 @@
         },
         "photo": {
           "name": "Foto",
-          "description": "De foto van een fototegel (type photo): de tegel opent hem."
+          "description": "De foto van een fototegel (type photo): de tegel opent deze foto."
         }
       }
     },
@@ -160,7 +160,7 @@
         },
         "to_slot": {
           "name": "Naar plek",
-          "description": "Waar hij heen gaat."
+          "description": "Waar de tegel heen gaat."
         }
       }
     },
@@ -218,7 +218,7 @@
         },
         "map": {
           "name": "Kaart",
-          "description": "Naar een andere kaart verplaatsen."
+          "description": "De markering naar een andere kaart verplaatsen."
         },
         "x": {
           "name": "X",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Aan catalogus toevoegen",
-      "description": "Biedt een entiteit aan in de tegelkiezer van Room Tiles. Het tegeltype wordt uit Home Assistant afgeleid als het niet is opgegeven; de korte naam wordt uit de volledige naam voorgesteld als die niet is opgegeven (en gemarkeerd voor controle als hij ingekort moest worden).",
+      "description": "Biedt een entiteit aan in de tegelkiezer van Room Tiles. Het tegeltype wordt uit Home Assistant afgeleid als het type niet is opgegeven; de korte naam wordt uit de volledige naam van de entiteit voorgesteld als de korte naam niet is opgegeven (en gemarkeerd voor controle als de naam ingekort moest worden).",
       "fields": {
         "entity": {
           "name": "Entiteit",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Type",
-          "description": "Tegeltype. Laat leeg om het af te leiden."
+          "description": "Tegeltype. Laat leeg om het type uit Home Assistant af te leiden."
         },
         "short_name": {
           "name": "Korte naam",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Uit catalogus verwijderen",
-      "description": "Haalt een entiteit uit de tegelkiezer van Room Tiles. Tegels die haar al gebruiken blijven.",
+      "description": "Haalt een entiteit uit de tegelkiezer van Room Tiles. Tegels die de entiteit al gebruiken blijven.",
       "fields": {
         "entity": {
           "name": "Entiteit",
@@ -352,7 +352,7 @@
     },
     "set_area": {
       "name": "Ruimte instellen",
-      "description": "Toont of verbergt een Room Tiles-ruimte, of verplaatst haar in de volgorde van de ruimtes.",
+      "description": "Toont of verbergt een Room Tiles-ruimte, of verplaatst de ruimte in de volgorde van de ruimtes.",
       "fields": {
         "area": {
           "name": "Ruimte",
@@ -364,7 +364,7 @@
         },
         "position": {
           "name": "Positie",
-          "description": "Waar ze in de volgorde komt (0 = eerst)."
+          "description": "Waar de ruimte in de volgorde komt (0 = eerst)."
         }
       }
     },
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Verdieping",
-          "description": "De verdieping die ze toont, indien van toepassing."
+          "description": "De verdieping die de kaart toont, indien van toepassing."
         }
       }
     },
     "remove_map": {
       "name": "Kaart verwijderen",
-      "description": "Verwijdert een kaart met haar markeringen (en koppelingen ernaartoe). De laatste kaart kan niet worden verwijderd.",
+      "description": "Verwijdert een kaart met de markeringen op de kaart (en koppelingen naar de kaart). De laatste kaart kan niet worden verwijderd.",
       "fields": {
         "map": {
           "name": "Kaart",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Foto verwijderen",
-      "description": "Verwijdert een foto met de afbeelding en markeringen (en koppelingen ernaartoe).",
+      "description": "Verwijdert een foto met de afbeelding en markeringen van de foto (en koppelingen naar de foto).",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -582,7 +582,7 @@
         },
         "with": {
           "name": "Met",
-          "description": "Het apparaat dat erbij komt."
+          "description": "Het apparaat dat bij het eerste apparaat komt."
         },
         "name": {
           "name": "Naam",
@@ -666,7 +666,7 @@
         },
         "with_heater": {
           "name": "Met de verwarming",
-          "description": "De verwarming volgt: aan ermee, uit als het uitgaat. Standaard: de eigen instelling van de spa (aan, tenzij uitgezet in de instellingen)."
+          "description": "De verwarming volgt het zwembad of de spa: aan met het zwembad of de spa, uit als het zwembad of de spa uitgaat. Standaard: de eigen instelling van de spa (aan, tenzij uitgezet in de instellingen van de spa)."
         }
       }
     },
@@ -704,21 +704,21 @@
         },
         "set_up_id": {
           "name": "Instellings-ID",
-          "description": "Als het is ingesteld: de ID; het wordt uit Room Tiles verwijderd."
+          "description": "Als het apparaat is ingesteld: de Room Tiles-ID van het apparaat; het apparaat wordt uit Room Tiles verwijderd."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Ruimteverlichtingsentiteit",
-      "description": "Of Room Tiles zijn 'verlichting'-lamp voor een ruimte maakt (bijv. Keuken verlichting) (alle lampen van de ruimte samen, zoals de lichtknop). Uit verwijdert haar, met haar tegels en markeringen.",
+      "description": "Of Room Tiles een 'verlichting'-lamp voor een ruimte maakt (bijv. Keuken verlichting): alle lampen van de ruimte samen, zoals de lichtknop. Uit verwijdert de lamp, met de tegels en markeringen van de lamp.",
       "fields": {
         "area": {
           "name": "Ruimte",
           "description": "De ruimte."
         },
         "enabled": {
-          "name": "Aanmaken",
-          "description": "Aan: de lichtknop van de ruimte (en de Room Tiles-lamp ervoor), aangemaakt zodra de ruimte een lamp heeft. Uit: geen voor deze ruimte."
+          "name": "De lamp aanmaken",
+          "description": "Aan: de lichtknop van de ruimte (en de Room Tiles-lamp voor de ruimte), aangemaakt zodra de ruimte een lamp heeft. Uit: geen voor deze ruimte."
         }
       }
     },
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Positie",
-          "description": "Waar ze in de wachtrij komt (0 = als volgende)."
+          "description": "Waar de kamer in de wachtrij komt (0 = als volgende)."
         },
         "start": {
           "name": "Schoonmaken starten",
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Nieuwe startkaarten maken",
-      "description": "Geeft elke kaart met een verdieping (en de startkaarten Thuis en Overig) een nieuwe starttekening: een vierkant per ruimte, muren, doorgangen en een lichtmarkering per kamer. Van elke kaart wordt eerst een back-up gemaakt - Kaartinstellingen > Back-ups > Terugzetten maakt het ongedaan. Kaarten zonder verdieping blijven zoals ze zijn.",
+      "description": "Geeft elke kaart met een verdieping (en de startkaarten Thuis en Overig) een nieuwe starttekening: een vierkant per ruimte, muren, doorgangen en een lichtmarkering per kamer. Van elke kaart wordt eerst een back-up gemaakt - Kaartinstellingen > Back-ups > Terugzetten maakt de wijziging ongedaan. Kaarten zonder verdieping blijven zoals ze zijn.",
       "fields": {
         "maps": {
           "name": "Kaarten",
@@ -794,7 +794,7 @@
     },
     "restore_map_backup": {
       "name": "Kaartback-up terugzetten",
-      "description": "Zet een back-up terug op de kaart. De kaart zoals die nu is wordt eerst geback-upt, tenzij dat is uitgeschakeld of de kaart al een van de back-ups is.",
+      "description": "Zet een back-up terug op de kaart van de back-up. Van de huidige kaart wordt eerst een back-up gemaakt, tenzij backup_first uit staat of de kaart zelf een back-up is.",
       "fields": {
         "backup": {
           "name": "Back-up",
@@ -802,7 +802,7 @@
         },
         "backup_first": {
           "name": "Eerst back-up maken",
-          "description": "Maak een back-up van de kaart zoals die nu is voordat u terugzet (overgeslagen als de kaart al een van de back-ups is)."
+          "description": "Maak een back-up van de huidige kaart voordat u terugzet (overgeslagen als de kaart zelf een back-up is)."
         }
       }
     },

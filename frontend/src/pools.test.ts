@@ -77,7 +77,7 @@ describe("rt-pool-editor", () => {
     ed._change((p) => (p.spa!.temp = null));
     expect(ed._missing).toBe(""); // its heater reads it
     ed._change((p) => (p.spa!.heater = null));
-    expect(ed._missing).toBe("Choose the spa's water temperature sensor (or a heater that reads it).");
+    expect(ed._missing).toBe("Choose the spa's water temperature sensor (or a heater that reads the water temperature).");
     el.remove();
   });
 });

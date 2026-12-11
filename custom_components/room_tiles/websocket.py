@@ -239,6 +239,12 @@ async def ws_report_preview(
             if store is None:
                 return
             draft["panel"] = await panel_facts(hass, store, str(panel_device))
+        # devices picked for a bug or a question: HA describes them
+        picked = draft.pop("devices_picked", None)
+        if kind in ("bug", "question") and picked:
+            from .report import picked_devices
+
+            draft["devices"] = await picked_devices(hass, picked)
     draft["room_tiles"] = VERSION
     draft["home_assistant"] = HA_VERSION
     secrets = secrets_from_hass(hass)

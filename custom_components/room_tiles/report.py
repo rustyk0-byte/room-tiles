@@ -310,7 +310,8 @@ def _enum(options: frozenset[str]) -> Leaf:
 
 @dataclass(frozen=True)
 class AnyKey:
-    """A map whose keys are checked words (attributes, a checklist)."""
+    """A map whose keys are checked words (attributes, a checklist); its
+    values another AnyKey: a map of such maps (a Google device's traits)."""
 
     value: Any
     max_items: int = MAX_ATTRS
@@ -319,6 +320,19 @@ class AnyKey:
 # ---- the report layout (the allow-list) ----------------------------------------------
 
 _STATE_ROW = {"role": _role, "state": _state, "attributes": AnyKey(_state)}
+# Send feedback - a bug or a question: the devices the user picked (never
+# their names or ids): what the smart home says of each - Home Assistant: its
+# state and attributes; a Google home: its traits, as Google reports them
+_DEVICE_ROW = {
+    "domain": _domain,
+    "type": _model,  # (a Google device's type: "DimmableLight", "LaundryWasher"...)
+    "integration": {"domain": _domain, "version": _version},
+    "device": {"manufacturer": _model, "model": _model, "model_id": _model, "hw_version": _version, "sw_version": _version},
+    "online": _bool,
+    "state": _state,
+    "attributes": AnyKey(_state),
+    "traits": AnyKey(AnyKey(_state)),
+}
 REPORT: dict[str, Any] = {
     "kind": _enum(KINDS),
     "room_tiles": _version,
@@ -358,6 +372,7 @@ REPORT: dict[str, Any] = {
     "browser": {"name": _role, "version": _version, "os": _role, "window": _size},
     # ... and Room Tiles' own recent errors there (frontend errors.ts)
     "errors": [{"ago_s": _amount, "message": _error_text, "where": _code_at}],
+    "devices": [_DEVICE_ROW],
 }
 
 
@@ -466,6 +481,11 @@ def _walk(value: Any, spec: Any, path: str, secrets: Collection[str], dropped: l
             if len(out_map) >= spec.max_items:
                 dropped.append((where, "too many"))
                 continue
+            if isinstance(spec.value, AnyKey):
+                kept, ok = _walk(item, spec.value, where, secrets, dropped)
+                if ok and kept:
+                    out_map[key] = kept
+                continue
             kept, why = spec.value(item, secrets)
             if why:
                 dropped.append((where, why))
@@ -532,6 +552,8 @@ def summary(doc: dict[str, Any]) -> list[str]:
         out.append("report.has.browser")
     if doc.get("errors"):
         out.append("report.has.errors")
+    if doc.get("devices"):
+        out.append("report.has.devices")
     return out
 
 
@@ -823,6 +845,27 @@ def sample_report() -> dict[str, Any]:
 # (and unit), the state and the answer; HA builds the report from the device
 # itself - its brand and model, the integration and its version - and the
 # scrubber still checks all of it.
+
+# Send feedback with device data: the most devices one report takes
+MAX_PICKED = 20
+
+
+async def picked_devices(hass: Any, entity_ids: Any) -> list[dict[str, Any]]:
+    """The devices picked for a bug or a question: each one's domain, state
+    and attributes, its device (brand, model, versions) and integration - in
+    the order picked; names and ids are left out by the scrubber."""
+    if not isinstance(entity_ids, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for entity_id in list(dict.fromkeys(str(e) for e in entity_ids))[:MAX_PICKED]:
+        state = hass.states.get(entity_id)
+        if state is None:
+            continue
+        row: dict[str, Any] = {"domain": state.domain, "state": state.state, "attributes": dict(state.attributes)}
+        row.update(await device_facts(hass, entity_id))
+        out.append(row)
+    return out
+
 
 # an answer on the Appliances page (the phase it saved) -> what the report says
 _PHASE_ANSWER = {"washing": "running", "drying": "running", "running": "running", "paused": "paused", "off": "off", "error": "error"}

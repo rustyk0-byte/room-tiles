@@ -210,6 +210,10 @@ void MapView::theme_changed() {
     this->root_ = nullptr;
     this->qbar_ = nullptr;  // (it was in the root)
     this->q_auto_ = nullptr;
+    this->q_busy_ = nullptr;
+    this->q_busy_icons_.clear();
+    this->q_wait_since_ = 0;
+    this->q_wait_shown_ = false;
     this->rooms_scrim_ = nullptr;
     this->queue_mode_ = false;
     this->photo_mode_ = false;  // (its picture, arrows, note were in the root)
@@ -1736,6 +1740,7 @@ void MapView::loop() {
     this->make_zoom_picture_();
   BusyIcons::show(this->busy_, this->revealing_ || (this->missing_ > 0 && millis() - this->missing_since_ > BUSY_AFTER_MS));
   this->busy_icons_.animate(millis());
+  this->queue_wait_loop_();
 }
 
 void MapView::found_seen() {

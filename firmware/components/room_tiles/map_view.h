@@ -207,6 +207,14 @@ class MapView {
   lv_obj_t *q_status_{nullptr}, *q_start_{nullptr}, *q_start_text_{nullptr};
   lv_obj_t *q_pause_{nullptr}, *q_skip_{nullptr}, *q_stop_{nullptr}, *q_clear_{nullptr};
   lv_obj_t *q_auto_{nullptr};  // "Start queue automatically"'s switch
+  // a queue command sent and not seen yet (the bar's stopwatch): when, and the queue as it was then
+  uint32_t q_wait_since_{0};
+  std::string q_wait_was_;
+  bool q_wait_shown_{false};
+  lv_obj_t *q_busy_{nullptr};
+  BusyIcons q_busy_icons_;  // (the bar's own: deleted with the bar)
+  std::string queue_now_() const;
+  void queue_wait_loop_();
   static constexpr int QBAR_H = 60;
   static constexpr int Q_STATUS_W = 240;  // (the queue bar's status, left of Start)
   void queue_read_();

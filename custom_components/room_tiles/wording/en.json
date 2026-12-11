@@ -80,7 +80,7 @@
     "robot.alert.command_invalid_in_state": "Command refused",
     "robot.queue.needs_you_title": "{name} needs you",
     "robot.queue.error_title": "{name}: vacuum error",
-    "robot.queue.paused_message": "{alert} - while cleaning {room}. The room queue is paused; press Start once it's sorted.",
+    "robot.queue.paused_message": "{alert} - while cleaning {room}. The room queue is paused; press Start once the problem is fixed.",
     "robot.queue.cancelled_title": "{name}: room queue cancelled",
     "robot.queue.cancelled_message": "The room queue was cleared because \"{alert}\" wasn't resolved.",
     "found.message": "**[Complete appliance setup]({url})**",
@@ -88,7 +88,7 @@
     "short_names.message": "**[Review short names]({url})**",
     "found.title": "Room Tiles found compatible appliances",
     "removed.title": "Room Tiles: entity removed",
-    "removed.message": "**{entity}** was deleted in Home Assistant, so Room Tiles removed it from:",
+    "removed.message": "**{entity}** was deleted in Home Assistant, so Room Tiles removed the entity from:",
     "removed.tiles.one": "{name}: {n} tile",
     "removed.tiles.other": "{name}: {n} tiles",
     "removed.area_lights": "{name}: area lights",
@@ -119,13 +119,13 @@
     "recording.ready_message": "The recording is ready to review and send. **[Open Appliances]({url})**",
     "recording.none_title": "Room Tiles: no cycle recorded",
     "recording.none_message": "{name} didn't start within a week, so the recording stopped. **[Open Appliances]({url})**",
-    "setup_note.beta": "{unit}: beta - {model} isn't confirmed with Room Tiles yet. It should work - once it's set up, tell us how it went with Report how it went on its card.",
+    "setup_note.beta": "{unit}: beta - {model} isn't confirmed with Room Tiles yet. The model should work. Once the device is set up, please tell us how the model works with Report how this model works on the device's card.",
     "setup_note.this_model": "this model",
     "setup_note.rooms_yes": "Room cleaning is supported.",
     "setup_note.rooms_no": "Room cleaning isn't supported by this vacuum yet.",
-    "setup_note.alerts": "It alerts you when it needs you (refill, empty, put back) and on faults.",
+    "setup_note.alerts": "The vacuum alerts you when the vacuum needs attention (refill, empty, put back) and on faults.",
     "setup_note.hayward_heat": "Heating isn't available for Hayward: the tiles show the temperature and run the pumps.",
-    "setup_note.no_heater_pool": "No heater found for the pool. Pick one below if it has one.",
-    "setup_note.no_heater_spa": "No heater found for the spa. Pick one below if it has one."
+    "setup_note.no_heater_pool": "No heater found for the pool. If the pool has a heater, pick the heater below.",
+    "setup_note.no_heater_spa": "No heater found for the spa. If the spa has a heater, pick the heater below."
   }
 }

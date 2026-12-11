@@ -301,6 +301,11 @@ function byKey<T extends Record<string, any>>(list: T[] | null | undefined, key:
   return Object.fromEntries((list ?? []).map((x) => [x[key], x]));
 }
 
+/** In the background this long: on coming back, check that HA still answers */
+const AWAY_CHECK_MS = 5_000;
+/** HA's answer to a ping, at most (else: connect again) */
+const PING_MS = 3_000;
+
 type Registries = Pick<HomeAssistant, "entities" | "devices" | "areas" | "floors">;
 const REGISTRIES: { part: keyof Registries; type: string; event: string; read: (res: any) => unknown }[] = [
   { part: "entities", type: "config/entity_registry/list_for_display", event: "entity_registry_updated", read: displayEntities },
@@ -347,6 +352,7 @@ export async function connectHass(
     const language = profile?.value?.language || config?.language || navigator.language?.split("-")[0] || "en";
     return {
       states,
+      connected: !syncing,
       ...reg,
       services,
       user: user ? { is_admin: user.is_admin } : undefined,
@@ -368,6 +374,39 @@ export async function connectHass(
       fetchWithAuth,
     };
   };
+
+  // not in step with HA right now: `connected` false - from a lost
+  // connection until the states come again, and after the app was away (in
+  // the background: the socket may be dead without knowing it) until HA
+  // answers a ping; no answer in PING_MS: connect again now
+  let syncing = false;
+  const setSyncing = (on: boolean) => {
+    if (syncing === on) return;
+    syncing = on;
+    changed();
+  };
+  conn.addEventListener("disconnected", () => setSyncing(true));
+  let hiddenAt = 0;
+  const onVisible = async () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      return;
+    }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (away < AWAY_CHECK_MS || !conn.connected) return; // (a lost connection reconnects itself)
+    setSyncing(true);
+    const answered = await Promise.race([
+      conn.ping().then(
+        () => true,
+        () => false,
+      ),
+      new Promise<boolean>((r) => window.setTimeout(() => r(false), PING_MS)),
+    ]);
+    if (answered) setSyncing(false);
+    else conn.reconnect(true); // (in step again when the states come: subscribeEntities)
+  };
+  document.addEventListener("visibilitychange", onVisible);
 
   // one new `hass` a frame at the most (a busy home sends many states a second)
   let ready = false;
@@ -413,6 +452,7 @@ export async function connectHass(
       subscribeEntities(conn, (s) => {
         states = s as unknown as Record<string, HassEntity>;
         resolve();
+        syncing = false; // (the states, fresh: also after a reconnect)
         changed();
       }),
     );
@@ -434,6 +474,7 @@ export async function connectHass(
           /* closing anyway */
         }
       });
+      document.removeEventListener("visibilitychange", onVisible);
       conn.close();
     },
   };

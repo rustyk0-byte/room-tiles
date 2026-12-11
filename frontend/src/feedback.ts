@@ -7,6 +7,9 @@
 //     pool or vacuum (handed to its Report a problem as above, the words
 //     kept; "Send without the data" goes on as a bug), somewhere else.
 //   - Suggest an idea / Ask a question: the user's words.
+//   - A bug or a question can carry device data: the devices picked (up to
+//     MAX_PICKED), what the smart home says about each - added and scrubbed
+//     by HA (report.py picked_devices) or the app (google-source.ts).
 // Then the usual report steps (<rt-report>, kind bug / idea / question).
 // Names (a panel's, a device's) are shown here only, never sent.
 
@@ -18,6 +21,9 @@ import { t } from "./i18n";
 import { problemText, type ProblemSubject } from "./problem";
 import { recentErrors } from "./errors";
 import type { FeedbackKind } from "./report";
+import { MAX_PICKED } from "./core/report";
+import { fullName } from "./picker";
+import "./picker";
 import "./problem";
 import "./report";
 
@@ -87,6 +93,9 @@ export class RtFeedback extends LitElement {
     _device: { state: true },
     _problem: { state: true },
     _report: { state: true },
+    _withDevices: { state: true },
+    _devices: { state: true },
+    _choosing: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -105,6 +114,18 @@ export class RtFeedback extends LitElement {
   private _problem?: FeedbackDevice;
   /** the report steps, with what to build it from */
   private _report?: { kind: FeedbackKind; draft: Record<string, unknown> };
+  /** "Include device data to help troubleshoot" (a bug or a question) */
+  private _withDevices = false;
+  /** the devices picked for it (entity ids) */
+  private _devices: string[] = [];
+  /** the device picker is open */
+  private _choosing = false;
+
+  /** Device data can go with it: a bug or a question - not a bug handed to
+   *  an appliance's Report a problem (that sends its own data). */
+  private _devicesFit(kind: FeedbackKind): boolean {
+    return (kind === "bug" && this._where !== "device") || kind === "question";
+  }
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -122,6 +143,7 @@ export class RtFeedback extends LitElement {
     const kind = this._kind;
     if (!kind) return;
     const draft: Record<string, unknown> = { description: this._words.trim() };
+    if (this._withDevices && this._devices.length && this._devicesFit(kind)) draft.devices_picked = [...this._devices];
     if (kind === "bug" && this._where) {
       draft.where = this._where;
       if (this._where === "dashboard") {
@@ -179,6 +201,29 @@ export class RtFeedback extends LitElement {
         </div>
         ${this._kind ? this._renderWrite(this._kind) : this._picking ? this._renderPickDevice() : this._renderStart()}
       </div>
+      <div class="over">${this._choosing
+        ? html`<rt-entity-picker
+            .hass=${this.hass}
+            .doc=${this.doc}
+            .multiple=${true}
+            .max=${MAX_PICKED}
+            .z=${50}
+            .selected=${this._devices}
+            heading=${t("feedback.choose_devices")}
+            doneLabel=${t("common.done")}
+            @pick-many=${(e: CustomEvent) => {
+              e.stopPropagation();
+              this._devices = e.detail.entities;
+              this._withDevices = this._devices.length > 0;
+              this._choosing = false;
+            }}
+            @close=${(e: Event) => {
+              e.stopPropagation();
+              if (!this._devices.length) this._withDevices = false;
+              this._choosing = false;
+            }}
+          ></rt-entity-picker>`
+        : nothing}</div>
     `;
   }
 
@@ -263,7 +308,9 @@ export class RtFeedback extends LitElement {
         ${bug ? this._renderWhere() : nothing}
         ${panelsToPick ? this._renderPanels() : nothing}
         ${toDevice ? this._renderToDevice() : nothing}
+        ${bug || kind === "question" ? this._renderDevices(kind) : nothing}
       </div>
+
       <div class="buttons end">
         ${toDevice
           ? html`<button class="plain-link" ?disabled=${!words} @click=${this._next}>${t("feedback.without_data")}</button>`
@@ -312,6 +359,37 @@ export class RtFeedback extends LitElement {
         ${feedbackDevices(this.doc).map((d) => this._deviceChoice(d, () => (this._device = d), true))}
       </div>
     `;
+  }
+
+  /** "Include device data to help troubleshoot": ticking it opens the
+   *  picker; the devices picked show below it (tap to change). Dimmed while
+   *  the bug goes to an appliance's Report a problem. */
+  private _renderDevices(kind: FeedbackKind): TemplateResult {
+    const fits = this._devicesFit(kind);
+    const on = fits && this._withDevices;
+    const names = this._devices.map((e) => fullName(this.hass, e));
+    return html`<div class="devices ${fits ? "" : "off"}" ?inert=${!fits}>
+      <button
+        class="choice"
+        data-tip="feedback-devices"
+        role="checkbox"
+        aria-checked=${on ? "true" : "false"}
+        @click=${() => {
+          if (on) this._withDevices = false;
+          else {
+            this._withDevices = true;
+            if (!this._devices.length) this._choosing = true;
+          }
+        }}
+      >
+        <ha-icon icon=${on ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"}></ha-icon><span class="grow">${t("feedback.device_data")}</span>
+      </button>
+      ${on && names.length
+        ? html`<button class="picked" @click=${() => (this._choosing = true)}>
+            <span class="grow">${names.join(", ")}</span><span class="change">${t("feedback.change_devices")}</span>
+          </button>`
+        : nothing}
+    </div>`;
   }
 
   private _radio(on: boolean, label: string, go: () => void): TemplateResult {
@@ -409,6 +487,34 @@ export class RtFeedback extends LitElement {
       }
       .chev {
         color: var(--rt-text-secondary);
+      }
+      .over {
+        display: contents; /* (the device picker, over the dialog) */
+      }
+      .devices {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .devices.off {
+        opacity: 0.5;
+      }
+      .picked {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 6px 12px 6px 44px;
+        border: none;
+        background: none;
+        color: var(--rt-text-secondary);
+        text-align: left;
+        font: inherit;
+        font-size: 0.92rem;
+      }
+      .picked .change {
+        color: var(--rt-accent);
+        white-space: nowrap;
       }
       .buttons {
         display: flex;

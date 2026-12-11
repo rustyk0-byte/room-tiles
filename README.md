@@ -92,7 +92,7 @@ Everything is in the settings menu (the gear):
 - **Appliances** - set up the washers, dryers, dishwashers, pools and robot
   vacuums Room Tiles found. Something wrong with one? Its **Report a
   problem** sends what went wrong with a recent cycle, pump run or clean,
-  or records the next one; a beta one also has **Report how it went** -
+  or records the next one; a beta one also has **Report how this model works** -
   you check everything before it goes to GitHub.
 - **Map editor** - draw your home: walls, rooms, doors, windows, a yard - or
   trace a photo of your floor plan.
@@ -173,7 +173,7 @@ more in Settings › Automations & scenes.
   or clean, or for a pool the last 6 or 24 hours. Or choose **Record the
   next cycle**: Home Assistant records it, and lets you know when it's
   ready to send.
-- **Report how it went** (Appliances, on a card marked "Beta") - for a
+- **Report how this model works** (Appliances, on a card marked "Beta") - for a
   model, or a pool setup, not confirmed yet: how it went, which features
   work, and a recent cycle's data. That's how a beta model gets confirmed.
 - **Unknown states** - when an appliance shows a state Room Tiles doesn't
@@ -182,7 +182,9 @@ more in Settings › Automations & scenes.
 
 A bug report adds what helps find it: on this dashboard, your browser and
 Room Tiles' recent errors on the page; on an ESP32 panel, its model,
-firmware, memory and recent restarts.
+firmware, memory and recent restarts. A bug or a question can also
+**include device data**: choose the devices involved, and the report adds
+what your smart home says about each (its state, settings and model).
 
 Everything goes to Room Tiles as a public GitHub issue, posted from your
 own GitHub account, and you see exactly what it holds first. Reports never

@@ -1,8 +1,8 @@
-"""Report how it went: a model report (DESIGN.md "Privacy: what reports
+"""Report how this model works: a model report (DESIGN.md "Privacy: what reports
 send" > Model reports; docs/SUPPORTED.md "Help confirm a beta model").
 
 A beta device - a model (or a pool setup) not confirmed on real hardware -
-has "Report how it went" on its card: how it went overall (works / partly /
+has "Report how this model works" on its card: how it went overall (works / partly /
 doesn't work), each feature of its kind as works / partly / broken / not
 tried (SUPPORTED.md's "Features by model" rows), the user's own words, and -
 with their OK - what it did over a recent cycle, pump run or clean (the

@@ -265,6 +265,9 @@ export class RtEntityPicker extends LitElement {
     multiple: { type: Boolean },
     max: { type: Number },
     placed: { attribute: false },
+    selected: { attribute: false },
+    doneLabel: { type: String },
+    z: { type: Number },
     _ticked: { state: true },
     _hideGroups: { state: true },
     _query: { state: true },
@@ -286,6 +289,12 @@ export class RtEntityPicker extends LitElement {
   max = 37;
   /** already on the layer being edited (shown as such; may go on again) */
   placed?: Set<string>;
+  /** with `multiple`: ticked when it opens (chosen earlier) */
+  selected?: string[];
+  /** with `multiple`: the button's word instead of Insert (and it may confirm none) */
+  doneLabel = "";
+  /** stacked above a dialog that opened it */
+  z = 30;
   private _ticked: string[] = [];
   /** groups left out of the list (remembered in this browser) */
   private _hideGroups = readHideGroups();
@@ -304,6 +313,10 @@ export class RtEntityPicker extends LitElement {
   protected firstUpdated(): void {
     if (typeof matchMedia !== "function" || !matchMedia("(pointer: fine)").matches) return;
     this.renderRoot.querySelector<HTMLInputElement>('.search input[type="search"]')?.focus({ preventScroll: true });
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("selected") && this.selected) this._ticked = this.selected.slice(0, this.max);
   }
 
   protected updated(changed: PropertyValues): void {
@@ -404,8 +417,8 @@ export class RtEntityPicker extends LitElement {
     const full = n >= this.max;
     const allShown = found.length > 0 && found.every((c) => this._ticked.includes(c.entity));
     return html`
-      <div class="scrim" style="--z:30" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
-      <div class="dialog ${this._typing ? "typing" : ""}" style="--z:30" role="dialog" aria-label=${this.heading || t("picker.choose")}>
+      <div class="scrim" style="--z:${this.z}" @click=${() => Date.now() - this._opened > 400 && this._close()}></div>
+      <div class="dialog ${this._typing ? "typing" : ""}" style="--z:${this.z}" role="dialog" aria-label=${this.heading || t("picker.choose")}>
         <div class="head">
           <div class="title">${this.heading || t("picker.choose")}</div>
           <button class="x" aria-label=${t("common.cancel")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
@@ -496,8 +509,8 @@ export class RtEntityPicker extends LitElement {
         ${this.multiple
           ? html`<div class="footer">
               <span class="hint">${full ? t("picker.max", { n: this.max }) : n ? t("picker.n_selected", { n }) : t("picker.select_what")}</span>
-              <button class="primary" ?disabled=${!n} @click=${() => this._insert()}>
-                ${n ? (full ? t("picker.insert_n_max", { n }) : t("picker.insert_n", { n })) : t("picker.insert")}
+              <button class="primary" ?disabled=${!n && !this.doneLabel} @click=${() => this._insert()}>
+                ${this.doneLabel || (n ? (full ? t("picker.insert_n_max", { n }) : t("picker.insert_n", { n })) : t("picker.insert"))}
               </button>
             </div>`
           : ""}

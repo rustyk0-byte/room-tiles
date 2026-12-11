@@ -134,7 +134,7 @@ async def test_deleted_override_falls_back_and_tells(hass: HomeAssistant, setup)
     assert store.data.area(k).lights is None
     assert setup["den_light"] not in store.area_lights[k]
     assert "area lights" in notify.call_args.args[1]  # (worded: wording/en.json removed.area_lights)
-    assert "Room Tiles removed it from" in notify.call_args.args[1]
+    assert "Room Tiles removed the entity from" in notify.call_args.args[1]
 
 
 async def test_vanished_override_without_delete_event_is_reported(hass: HomeAssistant, setup) -> None:
@@ -191,7 +191,7 @@ async def test_deleted_entity_is_removed_everywhere_and_reported(hass: HomeAssis
     assert store.data.area(k).tiles["5x2"][0].kind == "blank"
     assert not any(m.entity == own for m in store.data.markers)
     assert notify.called
-    assert "Room Tiles removed it from" in notify.call_args.args[1]
+    assert "Room Tiles removed the entity from" in notify.call_args.args[1]
 
 
 async def test_disabled_entity_is_kept_but_reported(hass: HomeAssistant, setup) -> None:

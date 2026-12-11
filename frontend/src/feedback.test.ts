@@ -67,7 +67,7 @@ describe("rt-feedback", () => {
     await el.updateComplete;
     return el;
   };
-  const choices = (el: El) => [...el.shadowRoot!.querySelectorAll("button.choice")].map((b) => b.textContent!.trim());
+  const choices = (el: El) => [...el.shadowRoot!.querySelectorAll('button.choice[role="radio"]')].map((b) => b.textContent!.trim());
   const next = (el: El) => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.primary")].at(-1)!;
 
   it("a home with only the web dashboard: no ESP32 panel choice, the dashboard is enough", async () => {
@@ -76,7 +76,7 @@ describe("rt-feedback", () => {
     const words = el.shadowRoot!.querySelector("textarea")!;
     words.value = "The map editor froze.";
     words.dispatchEvent(new Event("input"));
-    el.shadowRoot!.querySelector<HTMLButtonElement>("button.choice")!.click();
+    el.shadowRoot!.querySelector<HTMLButtonElement>('button.choice[role="radio"]')!.click();
     await el.updateComplete;
     expect(next(el).disabled).toBe(false);
     el.remove();
@@ -86,6 +86,52 @@ describe("rt-feedback", () => {
     const doc = { panel_firmware: { panels: [{ device_id: "d1", name: "Kitchen", board: "elecrow-p4", running: "1" }, { device_id: "d2", name: "Office", board: "elecrow-p4", running: "1" }], images: [] } } as unknown as RoomTilesDoc;
     const el = await openBug(doc);
     expect(choices(el)).toEqual(["This dashboard", "An ESP32 panel", "Somewhere else"]);
+    el.remove();
+  });
+
+  it("device data: ticking it opens the picker; the devices picked go with the report, until it's unticked", async () => {
+    const home = { catalog: { entries: [] } } as unknown as RoomTilesDoc;
+    const el = (await openBug(home)) as El & { _report?: { draft: Record<string, unknown> } };
+    el.hass = { states: { "light.desk": { entity_id: "light.desk", state: "on", attributes: { friendly_name: "Desk Lamp" } } } };
+    const root = el.shadowRoot!;
+    const words = root.querySelector("textarea")!;
+    words.value = "The lamp shows off.";
+    words.dispatchEvent(new Event("input"));
+    root.querySelector<HTMLButtonElement>('button.choice[role="radio"]')!.click();
+    const box = () => root.querySelector<HTMLButtonElement>('[data-tip="feedback-devices"]')!;
+    box().click();
+    await el.updateComplete;
+    const picker = root.querySelector("rt-entity-picker")!;
+    expect(picker).not.toBeNull();
+    picker.dispatchEvent(new CustomEvent("pick-many", { detail: { entities: ["light.desk"] } }));
+    await el.updateComplete;
+    expect(root.querySelector("rt-entity-picker")).toBeNull();
+    expect(box().getAttribute("aria-checked")).toBe("true");
+    expect(root.querySelector(".picked")!.textContent).toContain("Desk Lamp");
+    next(el).click();
+    await el.updateComplete;
+    expect(el._report!.draft.devices_picked).toEqual(["light.desk"]);
+    el.remove();
+
+    // picker closed with nothing picked: the box goes back off
+    const el2 = await openBug(home);
+    el2.shadowRoot!.querySelector<HTMLButtonElement>('[data-tip="feedback-devices"]')!.click();
+    await el2.updateComplete;
+    el2.shadowRoot!.querySelector("rt-entity-picker")!.dispatchEvent(new CustomEvent("close"));
+    await el2.updateComplete;
+    expect(el2.shadowRoot!.querySelector('[data-tip="feedback-devices"]')!.getAttribute("aria-checked")).toBe("false");
+    el2.remove();
+  });
+
+  it("device data stays in view but dimmed while the bug goes to an appliance's Report a problem", async () => {
+    const doc = { appliances: [{ id: "a1", name: "Washer", units: [] }] } as unknown as RoomTilesDoc;
+    const el = await openBug(doc);
+    const root = el.shadowRoot!;
+    [...root.querySelectorAll<HTMLButtonElement>('button.choice[role="radio"]')].find((b) => b.textContent!.includes("appliance"))!.click();
+    await el.updateComplete;
+    const row = root.querySelector(".devices")!;
+    expect(row.classList.contains("off")).toBe(true);
+    expect(row.hasAttribute("inert")).toBe(true);
     el.remove();
   });
 });

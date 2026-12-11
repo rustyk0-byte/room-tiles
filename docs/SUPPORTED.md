@@ -43,7 +43,7 @@ Something wrong with an appliance, pool or vacuum - beta or not? Use
 menu): it sends what went wrong with a whole cycle, pump run or clean.
 
 Have a beta model? Its card on the Appliances page says "Beta" and has
-**Report how it went**: say how it went, mark each feature of this page's
+**Report how this model works**: say how it went, mark each feature of this page's
 "Features by model" table as works, partly, doesn't work or not tried, and
 add a recent cycle's data (a pool: a pump run or the last hours; a vacuum:
 a clean). The brand, model, integration and versions are filled in for you,

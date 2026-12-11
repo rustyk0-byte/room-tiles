@@ -219,6 +219,10 @@ void MapView::leave_queue_() {
     lv_obj_delete(this->qbar_);
     this->qbar_ = nullptr;
     this->q_auto_ = nullptr;
+    this->q_busy_ = nullptr;
+    this->q_busy_icons_.clear();
+    this->q_wait_since_ = 0;
+    this->q_wait_shown_ = false;
   }
   lv_obj_clean(this->badges_layer_);
   this->set_area_(BAR_H, AREA_H);
@@ -311,7 +315,45 @@ void MapView::build_badges_() {
 
 // ---- taps -----------------------------------------------------------------------------
 
+// What a queue command changes: the queue, the room in progress and what the vacuum is doing
+std::string MapView::queue_now_() const {
+  std::string s = this->q_current_ + "|" + this->q_cls_ + "|" + this->rt_->states().get(this->q_.vacuum) + "|";
+  for (const auto &a : this->q_queue_)
+    s += a + ",";
+  return s;
+}
+
+// MIRRORED: frontend/src/room-tiles-panel.ts _queueWaiting / QUEUE_WAIT_MAX_MS - a change here must be made there too.
+// A queue command not seen after a usual answer (WAIT_SHOW_MS): the bar's
+// stopwatch, left of the status, until the queue or the vacuum changes (at
+// most QUEUE_WAIT_MAX_MS). (The dashboard also marks the tapped room's button.)
+static const uint32_t WAIT_SHOW_MS = 1000;
+static const uint32_t QUEUE_WAIT_MAX_MS = 15000;
+
+void MapView::queue_wait_loop_() {
+  if (this->q_busy_ == nullptr)
+    return;
+  bool on = false;
+  if (this->q_wait_since_ != 0) {
+    const uint32_t age = millis() - this->q_wait_since_;
+    if (age >= QUEUE_WAIT_MAX_MS || this->queue_now_() != this->q_wait_was_)
+      this->q_wait_since_ = 0;
+    else
+      on = age >= WAIT_SHOW_MS;
+  }
+  if (on != this->q_wait_shown_) {
+    this->q_wait_shown_ = on;
+    BusyIcons::show(this->q_busy_, on);
+    lv_obj_set_width(this->q_status_, on ? Q_STATUS_W - 34 : Q_STATUS_W);
+    lv_obj_align(this->q_status_, LV_ALIGN_LEFT_MID, on ? 54 : 20, 0);
+  }
+  if (on)
+    this->q_busy_icons_.animate(millis());
+}
+
 void MapView::queue_action_(const char *action, const std::string &area, bool start) {
+  this->q_wait_since_ = millis() | 1u;  // (0: none)
+  this->q_wait_was_ = this->queue_now_();
   std::string data = std::string("{\"robot\":\"") + this->q_.robot + "\",\"action\":\"" + action + "\"";
   if (!area.empty())
     data += ",\"area\":\"" + area + "\"";
@@ -349,6 +391,8 @@ void MapView::build_queue_bar_() {
   lv_obj_set_width(this->q_status_, Q_STATUS_W);
   lv_obj_set_style_text_font(this->q_status_, this->fonts_->name, 0);
   lv_obj_align(this->q_status_, LV_ALIGN_LEFT_MID, 20, 0);
+  this->q_busy_ = this->q_busy_icons_.make(bar, 28, this->rt_->color("accent", 0x4B9EF3));
+  lv_obj_align(this->q_busy_, LV_ALIGN_LEFT_MID, 18, 0);
 
   const uint32_t text = this->rt_->color("text", 0xFFFFFF);
   auto button = [&](int x, int w, const char *action, bool primary) {
@@ -457,7 +501,7 @@ void MapView::paint_queue_bar_() {
   const bool two = one.find('\n') != std::string::npos;
   lv_obj_set_style_text_font(this->q_status_, two ? this->fonts_->name_s : this->fonts_->name, 0);
   lv_label_set_text(this->q_status_, two ? fit_lines(this->q_text_, this->fonts_->name_s, Q_STATUS_W).c_str() : one.c_str());
-  lv_obj_align(this->q_status_, LV_ALIGN_LEFT_MID, 20, 0);
+  lv_obj_align(this->q_status_, LV_ALIGN_LEFT_MID, this->q_wait_shown_ ? 54 : 20, 0);
   lv_obj_set_style_text_color(this->q_status_, lv_color_hex(colour), 0);
   lv_label_set_text(this->q_start_text_, this->rt_->t(paused ? "queue.resume" : "queue.start").c_str());
   auto enable = [](lv_obj_t *b, bool on) {

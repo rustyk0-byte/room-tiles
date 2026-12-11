@@ -92,7 +92,7 @@ export interface RoomTilesDoc {
   max_photos?: number; // the most photos a home can have (const.py MAX_PHOTOS)
   home_id?: string; // which home this is, hashed (transfer.py home_tag) - Back up and restore warns before another home's copy
   recordings?: Record<string, RecordingView>; // "Report a problem": appliance id -> its recording
-  /** what's beta ("Report how it went"): "<kind>:<id>" -> its beta units ("" for a pool / vacuum) */
+  /** what's beta ("Report how this model works"): "<kind>:<id>" -> its beta units ("" for a pool / vacuum) */
   beta?: Record<string, string[]>;
   /** the themes the user installed (user_themes.py): ready ones, getting ready, can't be used */
   themes?: { themes: InstalledTheme[]; building: string[]; problems: { theme: string; problems: string[] }[] };
@@ -239,6 +239,9 @@ export interface PanelFirmwareRow {
 
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
+  /** false: not in step with Home Assistant right now (reconnecting, back
+   *  from sleep) - the states may be old (HA's own frontend sets it too) */
+  connected?: boolean;
   /** HA's registries as the frontend sees them (entity -> area / device) */
   entities?: Record<string, HassEntityEntry>;
   devices?: Record<string, { area_id?: string | null; manufacturer?: string | null }>;

@@ -7,6 +7,6 @@ body:
     id: report
     attributes:
       label: "Report"
-      description: "Send this from Room Tiles: Appliances, then Report how it went."
+      description: "Send this from Room Tiles: Appliances, then Report how this model works."
     validations:
       required: true

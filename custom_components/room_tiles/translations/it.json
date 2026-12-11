@@ -39,27 +39,27 @@
     },
     "area_lights_override_removed": {
       "title": "Room Tiles: luci dell'area cambiate",
-      "description": "L'entità usata dal pulsante luci di queste aree è stata eliminata, quindi ora accende tutte le loro luci: {areas}. Puoi sceglierne un'altra in Room Tiles."
+      "description": "L'entità usata dal pulsante luci di queste aree è stata eliminata, quindi ora il pulsante luci accende e spegne tutte le luci di ciascuna area: {areas}. È possibile scegliere un'altra entità in Room Tiles."
     },
     "appliance_question": {
       "title": "{name} ha segnalato uno stato che Room Tiles non conosce",
-      "description": "In Room Tiles, apri Elettrodomestici e indica cosa significa.\n\n{states}"
+      "description": "In Room Tiles, aprire Elettrodomestici e indicare cosa significa ciascuno stato.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Aggiornare il firmware di {name}",
-      "description": "Il firmware di {name} è più vecchio di questa versione di Room Tiles, quindi mostra solo un avviso di aggiornamento. Si aggiorna da solo entro pochi minuti; altrimenti reinstalla il firmware con un cavo USB."
+      "description": "Il firmware di {name} è più vecchio di questa versione di Room Tiles, quindi il pannello mostra solo un avviso di aggiornamento. Il pannello si aggiorna da solo entro pochi minuti; se l'aggiornamento non avviene, reinstallare il firmware con un cavo USB."
     },
     "panel_needs_integration": {
       "title": "Aggiornare Room Tiles per {name}",
-      "description": "{name} ha un firmware Room Tiles più recente di questa versione di Room Tiles, quindi mostra solo un avviso di aggiornamento. Aggiornare Room Tiles in Home Assistant."
+      "description": "{name} ha un firmware Room Tiles più recente di questa versione di Room Tiles, quindi il pannello mostra solo un avviso di aggiornamento. Aggiornare Room Tiles in Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Reinstalla il firmware di {name}",
-      "description": "{name} ha il firmware di Room Tiles 0.1.6, che non può aggiornarsi da solo a questa versione. Reinstalla il firmware una volta con un cavo USB, dalla pagina di installazione: {url} - poi si aggiorna da solo come sempre."
+      "description": "{name} ha il firmware di Room Tiles 0.1.6, che non può aggiornarsi da solo a questa versione. Reinstallare il firmware una volta con un cavo USB, dalla pagina di installazione: {url} - poi il pannello si aggiorna da solo come sempre."
     },
     "theme_problem": {
       "title": "Room Tiles non può usare il tema {theme}",
-      "description": "Correggilo nella cartella room_tiles_themes:\n\n{problems}"
+      "description": "Correggere questi problemi nella cartella room_tiles_themes:\n\n{problems}"
     }
   },
   "entity": {
@@ -120,7 +120,7 @@
         },
         "photo": {
           "name": "Foto",
-          "description": "La foto di un riquadro foto (tipo photo): il riquadro la apre."
+          "description": "La foto di un riquadro foto (tipo photo): il riquadro apre questa foto."
         }
       }
     },
@@ -160,7 +160,7 @@
         },
         "to_slot": {
           "name": "Alla posizione",
-          "description": "Dove va."
+          "description": "Dove va il riquadro."
         }
       }
     },
@@ -218,7 +218,7 @@
         },
         "map": {
           "name": "Mappa",
-          "description": "Spostalo su un'altra mappa."
+          "description": "Spostare l'indicatore su un'altra mappa."
         },
         "x": {
           "name": "X",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Aggiungi al catalogo",
-      "description": "Offre un'entità nel selettore di riquadri di Room Tiles. Il tipo di riquadro viene ricavato da Home Assistant se non indicato; il nome breve viene suggerito dal nome completo se non indicato (e segnalato per la revisione se è stato necessario abbreviarlo).",
+      "description": "Offre un'entità nel selettore di riquadri di Room Tiles. Il tipo di riquadro viene ricavato da Home Assistant se non indicato; il nome breve viene suggerito dal nome completo dell'entità se non indicato (e segnalato per la revisione se è stato necessario abbreviare il nome).",
       "fields": {
         "entity": {
           "name": "Entità",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "Tipo di riquadro. Lascia vuoto per ricavarlo."
+          "description": "Tipo di riquadro. Lasciare vuoto per ricavare il tipo da Home Assistant."
         },
         "short_name": {
           "name": "Nome breve",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Rimuovi dal catalogo",
-      "description": "Toglie un'entità dal selettore di riquadri di Room Tiles. I riquadri che già la usano restano.",
+      "description": "Toglie un'entità dal selettore di riquadri di Room Tiles. I riquadri che già usano l'entità restano.",
       "fields": {
         "entity": {
           "name": "Entità",
@@ -352,7 +352,7 @@
     },
     "set_area": {
       "name": "Imposta area",
-      "description": "Mostra o nasconde un'area di Room Tiles, o la sposta nell'ordine delle aree.",
+      "description": "Mostra o nasconde un'area di Room Tiles, o sposta l'area nell'ordine delle aree.",
       "fields": {
         "area": {
           "name": "Area",
@@ -364,7 +364,7 @@
         },
         "position": {
           "name": "Posizione",
-          "description": "Dove va nell'ordine (0 = prima)."
+          "description": "Dove va l'area nell'ordine (0 = prima)."
         }
       }
     },
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Piano",
-          "description": "Il piano che mostra, se c'è."
+          "description": "Il piano mostrato dalla mappa, se c'è."
         }
       }
     },
     "remove_map": {
       "name": "Rimuovi mappa",
-      "description": "Elimina una mappa con i suoi indicatori (e i collegamenti verso di essa). L'ultima mappa non si può rimuovere.",
+      "description": "Elimina una mappa con gli indicatori della mappa (e i collegamenti alla mappa). L'ultima mappa non si può rimuovere.",
       "fields": {
         "map": {
           "name": "Mappa",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Rimuovi foto",
-      "description": "Elimina una foto con la sua immagine e i suoi indicatori (e i collegamenti verso di essa).",
+      "description": "Elimina una foto con l'immagine e gli indicatori della foto (e i collegamenti alla foto).",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -582,7 +582,7 @@
         },
         "with": {
           "name": "Con",
-          "description": "L'elettrodomestico che si aggiunge."
+          "description": "L'elettrodomestico che si unisce al primo elettrodomestico."
         },
         "name": {
           "name": "Nome",
@@ -665,8 +665,8 @@
           "description": "Acceso o spento."
         },
         "with_heater": {
-          "name": "Con il suo riscaldatore",
-          "description": "Il suo riscaldatore la segue: acceso con lei, spento quando si spegne. Predefinito: l'impostazione propria della spa (attiva salvo che sia disattivata nelle sue impostazioni)."
+          "name": "Con il riscaldatore",
+          "description": "Il riscaldatore segue la piscina o la spa: acceso con la piscina o la spa, spento quando la piscina o la spa si spegne. Predefinito: l'impostazione propria della spa (attiva salvo che sia disattivata nelle impostazioni della spa)."
         }
       }
     },
@@ -704,21 +704,21 @@
         },
         "set_up_id": {
           "name": "ID di configurazione",
-          "description": "Se è configurato: il suo ID; viene rimosso da Room Tiles."
+          "description": "Se il dispositivo è configurato: l'ID Room Tiles del dispositivo; il dispositivo viene rimosso da Room Tiles."
         }
       }
     },
     "set_area_light_entity": {
       "name": "Entità luci dell'area",
-      "description": "Se Room Tiles crea la sua luce «Luci» per un'area (es. Luci Cucina) (tutte le luci dell'area insieme, come il pulsante luci). Disattivato la rimuove, con i suoi riquadri e indicatori.",
+      "description": "Se Room Tiles crea una luce «Luci» per un'area (es. Luci Cucina): tutte le luci dell'area insieme, come il pulsante luci. Disattivato rimuove la luce, con i riquadri e gli indicatori della luce.",
       "fields": {
         "area": {
           "name": "Area",
           "description": "L'area."
         },
         "enabled": {
-          "name": "Crearla",
-          "description": "Attivato: il pulsante luci dell'area (e la luce di Room Tiles per essa), creati appena l'area ha una luce. Disattivato: nessuno per quest'area."
+          "name": "Creare la luce",
+          "description": "Attivato: il pulsante luci dell'area (e la luce di Room Tiles per l'area), creati appena l'area ha una luce. Disattivato: nessuno per quest'area."
         }
       }
     },
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Posizione",
-          "description": "Dove spostarla nella coda (0 = la prossima)."
+          "description": "Dove spostare la stanza nella coda (0 = la prossima)."
         },
         "start": {
           "name": "Avvia la pulizia",
@@ -784,7 +784,7 @@
     },
     "regenerate_maps": {
       "name": "Creare nuove mappe iniziali",
-      "description": "Dà a ogni mappa con un piano (e alle mappe iniziali Casa e Altri) un nuovo disegno iniziale: un quadrato per area, muri, passaggi e un indicatore delle luci per stanza. Prima viene fatto un backup di ogni mappa: Impostazioni della mappa > Backup > Ripristina annulla l'operazione. Le mappe senza piano restano invariate.",
+      "description": "Dà a ogni mappa con un piano (e alle mappe iniziali Casa e Altri) un nuovo disegno iniziale: un quadrato per area, muri, passaggi e un indicatore delle luci per stanza. Prima viene fatto un backup di ogni mappa: Impostazioni della mappa > Backup > Ripristina annulla la modifica. Le mappe senza piano restano invariate.",
       "fields": {
         "maps": {
           "name": "Mappe",
@@ -794,7 +794,7 @@
     },
     "restore_map_backup": {
       "name": "Ripristina backup della mappa",
-      "description": "Ripristina un backup sulla sua mappa. Prima viene salvato un backup della mappa così com'è ora, a meno che sia disattivato o la mappa sia già uno dei suoi backup.",
+      "description": "Ripristina un backup sulla mappa del backup. Prima viene salvato un backup della mappa attuale, a meno che backup_first sia disattivato o la mappa sia essa stessa un backup.",
       "fields": {
         "backup": {
           "name": "Backup",
@@ -802,7 +802,7 @@
         },
         "backup_first": {
           "name": "Prima fare un backup",
-          "description": "Fare un backup della mappa così com'è ora prima del ripristino (saltato se la mappa è già uno dei suoi backup)."
+          "description": "Fare un backup della mappa attuale prima del ripristino (saltato se la mappa è essa stessa un backup)."
         }
       }
     },
