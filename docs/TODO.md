@@ -303,6 +303,27 @@ settings). Nothing left.
   appliance unit's name - both fixed). ~20 more labels set DOTS with an
   automatic height (settings rows, pickers, lists, tile names): give each its
   font's line height where one line is meant.
+- **Devices that flood a voice assistant's updates** - only where it slows
+  what Room Tiles shows (a Google home's tiles read Google's copy of the
+  states). HA Cloud sends Google one state report at a time; a few shared
+  entities that change constantly (a robot vacuum's clean mode flipping
+  while it cleans, a mock thermostat's humidity jitter) back the queue up,
+  HA logs "Error reporting state - timeout" and Google's states lag by
+  minutes. Room Tiles (in HA) can see both sides: how often each entity
+  shared with the assistant changes (exposed_entities), and the timeout
+  warnings in HA's log. Only when both show for a while: a Repair listing
+  the busiest shared entities with their change counts - Fix stops sharing
+  the ones ticked, Ignore silences it. Never automatic (unsharing removes
+  a device from the assistant, its routines and voice control).
+  - Google (HA Cloud's report state) first.
+  - Alexa: the same for HA Cloud's change reports to Alexa (its own
+    warnings in HA's log).
+  - Apple Home (HA's HomeKit Bridge): only if there's a symptom to watch -
+    HomeKit is local, with no timeout of its own known yet; the bridge
+    chooses its entities by its own filter, not exposed_entities.
+  - The log check reads HA's warning text: when HA rewords it, the check
+    goes quiet (never a wrong Repair). Test against a home where it
+    happens.
 - A way to see a tile's full name (long-press / tooltip - not designed yet).
 - Shared C++ / TypeScript test vectors (tile behavior).
 
