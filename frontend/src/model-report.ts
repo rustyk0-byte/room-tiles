@@ -131,7 +131,7 @@ export class RtModelReport extends LitElement {
     }
     const title = t("model.title");
     return html`
-      <div class="scrim" @click=${this._close}></div>
+      <div class="scrim" @click=${() => !this._words.trim() && this._close()}></div>
       <div class="dialog" role="dialog" aria-label=${title}>
         <div class="head">
           <div class="title">${title}</div>

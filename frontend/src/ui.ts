@@ -10,6 +10,45 @@ import { t } from "./i18n";
 import { shared } from "./data/current";
 import { SharedDataError } from "./data/shared-data";
 
+// ---- a tap outside a dialog while typing: only the keyboard closes ----------
+// On a touch screen the way to put the keyboard away is a tap somewhere else -
+// often the dim backdrop (.scrim) around a dialog, which closes the dialog and
+// what was typed with it. So a backdrop tap while a text field has the focus
+// (when the finger came down: the tap itself takes the focus away first) only
+// closes the keyboard - one place, every dialog alike.
+
+/** The focused element, inside shadow roots too. */
+function deepActive(): Element | null {
+  let el: Element | null = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/** A field the keyboard types into (not a checkbox, slider, button...). */
+export function isTextField(el: Element | null): boolean {
+  if (!el) return false;
+  if (el instanceof HTMLTextAreaElement) return true;
+  if (el instanceof HTMLInputElement) return !/^(checkbox|radio|range|button|submit|reset|color|file|hidden|image)$/.test(el.type);
+  return (el as HTMLElement).isContentEditable === true;
+}
+
+let typingAtDown = false;
+if (typeof window !== "undefined" && !(window as { __rtScrimGuard?: boolean }).__rtScrimGuard) {
+  (window as { __rtScrimGuard?: boolean }).__rtScrimGuard = true;
+  window.addEventListener("pointerdown", () => (typingAtDown = isTextField(deepActive())), true);
+  window.addEventListener(
+    "click",
+    (e) => {
+      const target = e.composedPath()[0];
+      if (!typingAtDown || !(target instanceof HTMLElement) || !target.classList.contains("scrim")) return;
+      typingAtDown = false;
+      e.stopPropagation(); // (the backdrop's own close never hears it)
+      (deepActive() as HTMLElement | null)?.blur?.();
+    },
+    true,
+  );
+}
+
 /** Dialog layers: a dialog 20/21; a dialog opened from a dialog 30/31. */
 export const dialogStyles = css`
   /* MIRRORED: firmware/components/room_tiles/board_edit.cpp dialog_ + picker.cpp build_ (the scrim) - a change here must be made there too. */

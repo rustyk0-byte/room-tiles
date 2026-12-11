@@ -481,7 +481,7 @@ def test_language_names_match_the_dashboards():
 
     ts = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "i18n.ts").read_text(encoding="utf-8")
     block = re.search(r"export const LANG_NAMES[^{]*\{(.*?)\};", ts, re.S).group(1)
-    assert dict(re.findall(r'(\w+):\s*"([^"]+)"', block)) == LANG_NAMES
+    assert dict(re.findall(r'"?([\w-]+)"?:\s*"([^"]+)"', block)) == LANG_NAMES
 
 
 def test_payload_names_the_themes_in_the_panels_language():

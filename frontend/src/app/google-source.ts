@@ -252,7 +252,7 @@ export function googleSource(
             },
             change: (x) => change((now = x)),
             fahrenheit: fahrenheit(),
-            language: navigator.language.split("-")[0],
+            language: navigator.language,
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             memory,

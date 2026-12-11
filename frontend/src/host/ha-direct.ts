@@ -349,7 +349,7 @@ export async function connectHass(
   };
 
   const hassNow = (): HomeAssistant => {
-    const language = profile?.value?.language || config?.language || navigator.language?.split("-")[0] || "en";
+    const language = profile?.value?.language || config?.language || navigator.language || "en";
     return {
       states,
       connected: !syncing,

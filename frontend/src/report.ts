@@ -9,7 +9,8 @@
 //   3. "Check before sending" - the report from room_tiles/report_preview
 //      (scrubbed in HA with this home's own words): which device it's about
 //      (its name in this home: shown here only, never sent), what it holds,
-//      what it never holds, the exact payload on request; Cancel / Open
+//      what it never holds, the exact payload on request (its own big
+//      dialog); Cancel / Open
 //      GitHub. Open GitHub opens a new issue with it filled in - the user
 //      reviews it there and submits it themselves.
 
@@ -148,7 +149,7 @@ export class RtReport extends LitElement {
           ? t("report.check_title")
           : t("report.account_title");
     return html`
-      <div class="scrim" @click=${this._close}></div>
+      <div class="scrim" @click=${() => !String(this.draft?.description ?? "").trim() && this._close()}></div>
       <div class="dialog" role="dialog" aria-label=${title}>
         <div class="head">
           <div class="title">${title}</div>
@@ -158,6 +159,25 @@ export class RtReport extends LitElement {
         ${this._step === "account" ? this._renderAccount() : nothing}
         ${this._step === "how" ? this._renderHow() : nothing}
         ${this._step === "check" ? this._renderCheck() : nothing}
+      </div>
+      ${this._raw && this._step === "check" && this._preview ? this._renderSent(this._preview) : nothing}
+    `;
+  }
+
+  /** Exactly what's sent: its own dialog over the report, as big as the
+   *  screen allows - easy to read through. */
+  private _renderSent(p: ReportPreview): TemplateResult {
+    const close = () => (this._raw = false);
+    return html`
+      <div class="sent-layer">
+        <div class="scrim" @click=${close}></div>
+        <div class="dialog sent" role="dialog" aria-label=${t("report.sent")}>
+          <div class="head">
+            <div class="title">${t("report.sent")}</div>
+            <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
+          </div>
+          <pre>${JSON.stringify(p.report, null, 2)}</pre>
+        </div>
       </div>
     `;
   }
@@ -207,10 +227,9 @@ export class RtReport extends LitElement {
           ${p.summary.map((key) => html`<li>${t(key)}</li>`)}
         </ul>
         <p>${p.report.description ? t("report.never_data") : t("report.never")}</p>
-        <button class="link" aria-expanded=${this._raw ? "true" : "false"} @click=${() => (this._raw = !this._raw)}>
-          <ha-icon icon=${this._raw ? "mdi:chevron-down" : "mdi:chevron-right"}></ha-icon>${t("report.show")}
+        <button class="link" aria-haspopup="dialog" @click=${() => (this._raw = true)}>
+          <ha-icon icon="mdi:chevron-right"></ha-icon>${t("report.show")}
         </button>
-        ${this._raw ? html`<pre>${JSON.stringify(p.report, null, 2)}</pre>` : nothing}
         <p class="note">${t("report.github_note")}</p>
         ${this._opened === "url" ? html`<p class="done">${t("report.opened")}</p>` : nothing}
         ${this._opened === "copied" ? html`<p class="done">${t("report.copied")}</p>` : nothing}
@@ -321,11 +340,20 @@ export class RtReport extends LitElement {
         overflow-y: auto;
         min-height: 0;
       }
+      /* (over the report dialog: above its z) */
+      .sent-layer {
+        --z: 44;
+      }
+      .dialog.sent {
+        --dialog-w: 960px;
+        height: calc(100vh - var(--top) - var(--bottom) - 24px); /* (a WebView before 108) */
+        height: calc(100dvh - var(--top) - var(--bottom) - 24px);
+      }
       pre {
+        flex: 1;
+        min-height: 0;
         margin: 0;
         padding: 10px;
-        max-height: 40vh; /* (a WebView before 108) */
-        max-height: 40dvh;
         overflow: auto;
         border-radius: 10px;
         background: var(--rt-panel-dark);

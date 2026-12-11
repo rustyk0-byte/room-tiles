@@ -179,7 +179,7 @@ export class RtProblem extends LitElement {
     const title = t("problem.title");
     const ready = !!this._words.trim() && (!!this.recording || this._pick !== "");
     return html`
-      <div class="scrim" @click=${this._close}></div>
+      <div class="scrim" @click=${() => !this._words.trim() && this._close()}></div>
       <div class="dialog" role="dialog" aria-label=${title}>
         <div class="head">
           <div class="title">${title}</div>

@@ -65,6 +65,17 @@ describe("t / tn", () => {
     expect(deviceLanguage(["pl-PL", "cs"])).toBeUndefined();
     expect(deviceLanguage([])).toBeUndefined();
   });
+
+  it("maps regions to the Spanish and Portuguese variants", () => {
+    // MIRRORED: tests/test_wording.py test_regional_variants - the same cases
+    const cases: [string, string][] = [
+      ["es", "es"], ["es-ES", "es"], ["es_ES", "es"], ["es-MX", "es-419"], ["es-419", "es-419"],
+      ["es-AR", "es-419"], ["es-US", "es-419"], ["pt", "pt"], ["pt-PT", "pt"], ["pt-AO", "pt"],
+      ["pt-BR", "pt-BR"], ["pt_br", "pt-BR"], ["de-AT", "de"], ["zh-Hant-TW", "en"],
+    ];
+    for (const [code, want] of cases) expect(baseLanguage(code), code).toBe(want);
+    expect(deviceLanguage(["pl", "es-MX"])).toBe("es-419");
+  });
 });
 
 describe("th / thn (sentences with markup)", () => {

@@ -326,7 +326,7 @@ class RoomTiles : public Component {
   // the language picked on a new panel's first start: a record of its own;
   // `sent` once it's the panel's language in HA (or HA's was the same)
   struct BootLang {
-    char code[4];
+    char code[8];  // ("es-419", "pt-BR")
     uint8_t sent;
   } boot_lang_{};
   ESPPreferenceObject boot_lang_pref_;

@@ -84,8 +84,9 @@ def read(folder: Path, where: str | None = None) -> dict:
 
 
 def name(doc: dict, lang: str) -> str:
-    """Its name in that language, else the English one."""
-    return doc["name"].get(lang) or doc["name"]["en"]
+    """Its name in that language (a regional variant without its own name:
+    its base language's), else the English one."""
+    return doc["name"].get(lang) or doc["name"].get(lang.split("-")[0]) or doc["name"]["en"]
 
 
 def colours(doc: dict, base: dict) -> dict[str, str]:

@@ -98,6 +98,10 @@ dishwashers and vacuums so far.
   "usted"; Italian - instructions in the infinitive ("Toccare"), "Lei"
   elsewhere; French - "vous"; Portuguese - "você". Button labels follow
   each language's usual style.
+- **Language variants:** Spanish and Portuguese each have two files that
+  are complete on their own: `es` (Spain) and `es-419` (Latin America),
+  `pt` (Portugal) and `pt-BR` (Brazil). A change to one goes into its
+  twin too, in that variant's own words.
 - **Panels and dashboard behave alike:** logic that exists on both sides is
   marked `MIRRORED` in both places; change both.
 - **Privacy:** no personal details in code, tests, screenshots or commit

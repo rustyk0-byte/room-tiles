@@ -151,7 +151,7 @@ export function demoHass(data: DemoData, on: DemoEvents): HomeAssistant {
     services: {},
     user: { is_admin: true },
     language: "en",
-    locale: { language: navigator.language?.split("-")[0] || "en", time_format: "language", time_zone: "local" },
+    locale: { language: navigator.language || "en", time_format: "language", time_zone: "local" },
     config: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     async callService(domain, service, svcData, target) {
       if (domain === "room_tiles" && service === "area_lights") {

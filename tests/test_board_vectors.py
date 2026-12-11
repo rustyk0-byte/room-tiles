@@ -75,7 +75,7 @@ NAMES = [
     "the living room", "of the night", "Lights", "Light", "Lighting", "lights out", "Office",
     "ofc", "OFFICE CEILING FAN", "Großkitchen Island Lights", "Kitchenä Island Lights Over", "Ékitchen Island Pendant", "Kitchen", "KITCHEN island", "Bathroom bathroom BATHROOM",
 ]
-LANGS = ["en", "de", "es", "fr", "it", "nl", "pt", "ja", "en-GB", "pt-BR"]
+LANGS = ["en", "de", "es", "fr", "it", "nl", "pt", "ja", "en-GB", "pt-BR", "es-419", "es-MX", "pt-PT"]
 
 # (id, name, floor)
 AREA_CASES = [

@@ -247,8 +247,9 @@ tools › Actions) with the copy's name, like
 
 ## Languages
 
-Room Tiles follows Home Assistant's language: English, Deutsch, Español,
-Français, Italiano, Nederlands and Português. A panel can have its own
+Room Tiles follows Home Assistant's language: English, Deutsch, Español
+(España and Latinoamérica), Français, Italiano, Nederlands and Português
+(Portugal and Brasil). A panel can have its own
 (its settings › **Language**). The translations are drafts - corrections are
 very welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 

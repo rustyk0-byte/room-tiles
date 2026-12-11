@@ -180,7 +180,7 @@ void RoomTiles::setup() {
   if (!this->assets_.begin())
     ESP_LOGE(TAG, "No asset area - this panel needs the new flash layout (one USB flash)");
   // the language picked on the first start (a new panel's boot screen)
-  this->boot_lang_pref_ = global_preferences->make_preference<BootLang>(0x52544C47u /* "RTLG" */);
+  this->boot_lang_pref_ = global_preferences->make_preference<BootLang>(0x52544C38u /* "RTL8": 8-character codes */);
   if (!this->boot_lang_pref_.load(&this->boot_lang_))
     this->boot_lang_ = BootLang{};
   this->boot_lang_.code[sizeof(this->boot_lang_.code) - 1] = 0;
@@ -836,8 +836,9 @@ void RoomTiles::attach_language_picker(lv_obj_t *root) {
   this->lang_root_ = root;
   const Fonts &f = this->board_.fonts();
   const bool round = this->strip_;
-  const int cols = round ? 2 : 4;
-  const int bw = round ? 170 : 220, bh = round ? 52 : 60, gap = round ? 10 : 12;
+  // (9 languages: 2 rows of 5; the round one 5 rows of 2)
+  const int cols = round ? 2 : 5;
+  const int bw = round ? 170 : 184, bh = round ? 56 : 64, gap = round ? 8 : 12;
   const int rows = (BOOT_LANG_COUNT + cols - 1) / cols;
   const int grid_h = rows * bh + (rows - 1) * gap;
   // (the screen's height: at boot the page's own isn't laid out yet)
@@ -874,11 +875,23 @@ void RoomTiles::attach_language_picker(lv_obj_t *root) {
           self->pick_language_((int) (intptr_t) lv_obj_get_user_data(btn));
         },
         LV_EVENT_CLICKED, this);
+    // "Español (Latinoamérica)": the language, its region on a smaller line under it
+    const std::string name = BOOT_LANG_NAMES[i];
+    const size_t paren = name.find(" (");
     lv_obj_t *l = lv_label_create(b);
-    lv_label_set_text(l, BOOT_LANG_NAMES[i]);
+    lv_label_set_text(l, name.substr(0, paren).c_str());
     lv_obj_set_style_text_font(l, f.bar, 0);
     lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_center(l);
+    if (paren == std::string::npos) {
+      lv_obj_center(l);
+      continue;
+    }
+    lv_obj_align(l, LV_ALIGN_CENTER, 0, -10);
+    lv_obj_t *r = lv_label_create(b);
+    lv_label_set_text(r, name.substr(paren + 2, name.size() - paren - 3).c_str());
+    lv_obj_set_style_text_font(r, f.name_s, 0);
+    lv_obj_set_style_text_color(r, lv_color_hex(0xCCCCCC), 0);
+    lv_obj_align(r, LV_ALIGN_CENTER, 0, 14);
   }
   this->show_language_picker_();
 }

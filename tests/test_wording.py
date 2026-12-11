@@ -72,7 +72,8 @@ def test_accents_and_special_characters_survive_the_pipeline():
         ("de", "Fährt zur Station"),
         ("fr", "Retour à la base"),
         ("es", "Volviendo a la base"),
-        ("pt", "Voltando à base"),
+        ("pt", "A voltar à base"),
+        ("pt-BR", "Voltando à base"),
     ):
         wording.set_language(lang)
         try:
@@ -119,7 +120,7 @@ def test_panel_pack_tables_never_share_a_key():
     """The panels' string packs hold the dashboard's strings AND this wording
     (assets/build_panel.py): one key, one meaning."""
     root = Path(wording.__file__).parents[2]
-    for code in ("en", "de", "fr", "es", "it", "nl", "pt"):
+    for code in ("en", "de", "fr", "es", "es-419", "it", "nl", "pt", "pt-BR"):
         ui = json.loads((root / "frontend" / "i18n" / f"{code}.json").read_text(encoding="utf-8"))["strings"]
         words = json.loads((DIR / f"{code}.json").read_text(encoding="utf-8"))["strings"]
         assert not set(ui) & set(words), code
@@ -140,7 +141,7 @@ def test_panel_string_packs_are_up_to_date():
     import build_panel
 
     wanted = build_panel.panel_keys()
-    for code in ("en", "de", "fr", "es", "it", "nl", "pt"):
+    for code in ("en", "de", "fr", "es", "es-419", "it", "nl", "pt", "pt-BR"):
         want: dict = {}
         for folder in (root / "frontend" / "i18n", DIR):
             part = json.loads((folder / "en.json").read_text(encoding="utf-8"))["strings"]
@@ -199,3 +200,16 @@ def test_panel_string_packs_stay_small():
     for f in sorted((root / "custom_components" / "room_tiles" / "panel_packs").glob("strings-*.rtp.gz")):
         size = len(gzip.decompress(f.read_bytes()))
         assert size < 40_000, f"{f.name}: {size} bytes - a string pack this big may stop a round panel from starting"
+
+
+def test_regional_variants():
+    """Regions map to the Spanish / Portuguese variants (MIRRORED:
+    frontend/src/i18n.test.ts - the same cases)."""
+    cases = [
+        ("es", "es"), ("es-ES", "es"), ("es_ES", "es"), ("es-MX", "es-419"), ("es-419", "es-419"),
+        ("es-AR", "es-419"), ("es-US", "es-419"), ("pt", "pt"), ("pt-PT", "pt"), ("pt-AO", "pt"),
+        ("pt-BR", "pt-BR"), ("pt_br", "pt-BR"), ("de-AT", "de"), (None, "en"),
+    ]
+    for code, want in cases:
+        assert wording.base(code) == want, code
+    assert wording.t("robot.queue.needs_you_title", "es-MX", name="X") == wording.t("robot.queue.needs_you_title", "es-419", name="X")

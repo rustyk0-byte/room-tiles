@@ -20,7 +20,7 @@ describe("model report wording", () => {
     const keys = new Set([...block.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((k) => !["washer", "dryer", "dishwasher", "pool", "vacuum"].includes(k)));
     keys.add("laundry_pair");
     expect(keys.size).toBeGreaterThan(15);
-    for (const lang of ["en", "de", "es", "fr", "it", "nl", "pt"]) {
+    for (const lang of ["en", "de", "es", "es-419", "fr", "it", "nl", "pt", "pt-BR"]) {
       const strings = JSON.parse(readFileSync(join(__dirname, "..", "i18n", `${lang}.json`), "utf8")).strings;
       for (const k of keys) expect(strings[`model.feature.${k}`], `${lang} ${k}`).toBeTruthy();
     }

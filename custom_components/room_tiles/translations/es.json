@@ -17,8 +17,8 @@
       "single_instance_allowed": "Room Tiles ya está configurado."
     },
     "create_entry": {
-      "default": "Room Tiles está configurado para {areas} habitaciones, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\n**[Abrir Room Tiles]({url})** cuando quieras desde la barra lateral.",
-      "found": "Room Tiles está configurado para {areas} habitaciones, con una página de mosaicos para cada una y un mapa inicial para cada planta.\n\nRoom Tiles encontró electrodomésticos compatibles; se muestran cuando **[complete su configuración]({url}?open=appliances)**.\n\nAbra Room Tiles cuando quiera desde la barra lateral."
+      "default": "Room Tiles se ha configurado para {areas} habitaciones, con un tablero de mosaicos para cada una y un mapa inicial para cada planta.\n\n**[Abrir Room Tiles]({url})** cuando quiera desde la barra lateral.",
+      "found": "Room Tiles se ha configurado para {areas} habitaciones, con un tablero de mosaicos para cada una y un mapa inicial para cada planta.\n\nRoom Tiles ha encontrado electrodomésticos compatibles; se mostrarán cuando **[complete su configuración]({url}?open=appliances)**.\n\nAbra Room Tiles cuando quiera desde la barra lateral."
     }
   },
   "issues": {
@@ -28,21 +28,21 @@
         "step": {
           "confirm": {
             "title": "Reiniciar Home Assistant",
-            "description": "Room Tiles se actualizó. ¿Reiniciar Home Assistant ahora para terminar la actualización?"
+            "description": "Room Tiles se ha actualizado. ¿Reiniciar Home Assistant ahora para terminar la actualización?"
           }
         }
       }
     },
     "missing_entities": {
       "title": "Room Tiles usa {count} entidades que ya no existen",
-      "description": "Se usan en Room Tiles pero ya no existen en Home Assistant. Reemplázalas o quítalas en Room Tiles, o restáuralas.\n\n{entities}"
+      "description": "Estas entidades se usan en Room Tiles, pero ya no existen en Home Assistant. Reemplácelas o quítelas en Room Tiles, o restáurelas.\n\n{entities}"
     },
     "area_lights_override_removed": {
-      "title": "Room Tiles: cambiaron las luces del área",
-      "description": "Se eliminó la entidad que usaba el botón de luces de estas áreas, así que ahora el botón de luces enciende y apaga todas las luces de cada área: {areas}. Puede elegir otra entidad en Room Tiles."
+      "title": "Room Tiles: han cambiado las luces del área",
+      "description": "Se ha eliminado la entidad que usaba el botón de luces de estas áreas, así que ahora el botón de luces enciende y apaga todas las luces de cada área: {areas}. Puede elegir otra entidad en Room Tiles."
     },
     "appliance_question": {
-      "title": "{name} informó un estado que Room Tiles no conoce",
+      "title": "{name} ha indicado un estado que Room Tiles no conoce",
       "description": "En Room Tiles, abra Electrodomésticos e indique qué significa cada estado.\n\n{states}"
     },
     "panel_needs_firmware": {
@@ -54,7 +54,7 @@
       "description": "{name} tiene un firmware de Room Tiles más nuevo que esta versión de Room Tiles, así que el panel solo muestra un aviso de actualización. Actualice Room Tiles en Home Assistant."
     },
     "panel_needs_reinstall": {
-      "title": "Reinstala el firmware de {name}",
+      "title": "Reinstale el firmware de {name}",
       "description": "{name} tiene firmware de Room Tiles 0.1.6, que no puede actualizarse solo a esta versión. Instale el firmware de nuevo una vez con un cable USB, desde la página de instalación: {url} - después, el panel se actualiza solo como siempre."
     },
     "theme_problem": {
@@ -112,11 +112,11 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "Tipo de mosaico. Déjalo vacío para usar el del catálogo."
+          "description": "Tipo de mosaico. Déjelo vacío para usar el del catálogo."
         },
         "name": {
           "name": "Nombre",
-          "description": "El nombre corto propio de este mosaico (15 caracteres como máximo). Déjalo vacío para usar el nombre corto de la entidad."
+          "description": "El nombre corto propio de este mosaico (15 caracteres como máximo). Déjelo vacío para usar el nombre corto de la entidad."
         },
         "photo": {
           "name": "Foto",
@@ -170,11 +170,11 @@
       "fields": {
         "area": {
           "name": "Área",
-          "description": "ID del área de Room Tiles (p. ej., kitchen). Déjalo vacío para todas las áreas."
+          "description": "ID del área de Room Tiles (p. ej., kitchen). Déjelo vacío para todas las áreas."
         },
         "layout": {
           "name": "Diseño",
-          "description": "Cuadrícula: 5x2 (10 mosaicos) o 6x3 (18 mosaicos). Déjalo vacío para ambas."
+          "description": "Cuadrícula: 5x2 (10 mosaicos) o 6x3 (18 mosaicos). Déjelo vacío para ambas."
         }
       }
     },
@@ -250,11 +250,11 @@
     },
     "reset_short_names": {
       "name": "Restablecer nombres cortos",
-      "description": "Devuelve los nombres cortos de las entidades del catálogo a los que Room Tiles sugiere a partir de sus nombres completos, como al configurar. De todas las entidades o solo de las indicadas. Devuelve cuántos cambiaron.",
+      "description": "Devuelve los nombres cortos de las entidades del catálogo a los que Room Tiles sugiere a partir de sus nombres completos, como al configurar. De todas las entidades o solo de las indicadas. Devuelve cuántos han cambiado.",
       "fields": {
         "entities": {
           "name": "Entidades",
-          "description": "Solo estas entidades (déjalo vacío para todas las del catálogo)."
+          "description": "Solo estas entidades (déjelo vacío para todas las del catálogo)."
         }
       }
     },
@@ -264,11 +264,11 @@
       "fields": {
         "area": {
           "name": "Área",
-          "description": "El área que se renombra (indica un área o una entidad)."
+          "description": "El área que se renombra (indique un área o una entidad)."
         },
         "entity": {
           "name": "Entidad",
-          "description": "La entidad que se renombra (indica un área o una entidad)."
+          "description": "La entidad que se renombra (indique un área o una entidad)."
         },
         "short_name": {
           "name": "Nombre corto",
@@ -282,11 +282,11 @@
       "fields": {
         "area": {
           "name": "Área",
-          "description": "El área (indica un área o una entidad)."
+          "description": "El área (indique un área o una entidad)."
         },
         "entity": {
           "name": "Entidad",
-          "description": "La entidad (indica un área o una entidad)."
+          "description": "La entidad (indique un área o una entidad)."
         }
       }
     },
@@ -300,7 +300,7 @@
         },
         "entity": {
           "name": "Usar esta entidad",
-          "description": "Opcional: encender solo esta entidad (p. ej., un grupo de luces). Déjalo vacío para todas las luces del área."
+          "description": "Opcional: encender y apagar solo esta entidad (p. ej., un grupo de luces). Déjelo vacío para todas las luces del área."
         },
         "exclude": {
           "name": "Excluir",
@@ -336,7 +336,7 @@
         },
         "short_name": {
           "name": "Nombre corto",
-          "description": "15 caracteres como máximo. Déjalo vacío para una sugerencia."
+          "description": "15 caracteres como máximo. Déjelo vacío para una sugerencia."
         }
       }
     },
@@ -433,11 +433,11 @@
           "description": "Segmentos de ventana [x1, y1, x2, y2]."
         },
         "openings": {
-          "name": "Aberturas",
+          "name": "Pasos",
           "description": "Pasos / límites abiertos [x1, y1, x2, y2] (discontinuos)."
         },
         "shapes": {
-          "name": "Formas",
+          "name": "Superficies",
           "description": "Superficies rellenas, cada una con un estilo (floor, water, grass, deck o paving) y sus puntos."
         },
         "zones": {
@@ -470,7 +470,7 @@
     },
     "remove_map": {
       "name": "Quitar mapa",
-      "description": "Elimina un mapa con los marcadores del mapa (y los enlaces al mapa). El último mapa no se puede quitar.",
+      "description": "Elimina un mapa con los marcadores del mapa (y los enlaces al mapa). El último mapa no se puede eliminar.",
       "fields": {
         "map": {
           "name": "Mapa",
@@ -490,7 +490,7 @@
     },
     "set_photo": {
       "name": "Poner foto",
-      "description": "Cambia el nombre, la zona, el recorte, los enlaces o los pines de una foto. Los campos no indicados se mantienen.",
+      "description": "Cambia el nombre, el área, el recorte, los enlaces o los pines de una foto. Los campos no indicados se mantienen.",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -501,8 +501,8 @@
           "description": "El nombre de la foto."
         },
         "area": {
-          "name": "Zona",
-          "description": "La zona que muestra la foto."
+          "name": "Área",
+          "description": "El área que muestra la foto."
         },
         "crop": {
           "name": "Recorte",
@@ -530,7 +530,7 @@
     },
     "order_photos": {
       "name": "Ordenar fotos",
-      "description": "Pone el orden de las fotos (las fotos de una zona se recorren deslizando en este orden).",
+      "description": "Pone el orden de las fotos (las fotos de un área se recorren deslizando en este orden).",
       "fields": {
         "order": {
           "name": "Orden",
@@ -692,7 +692,7 @@
     },
     "ignore_device": {
       "name": "Ignorar dispositivo",
-      "description": "Ignora un electrodoméstico, piscina / spa o aspirador encontrado (o saca de Room Tiles uno configurado), de modo que espera en Ignorados en la página de electrodomésticos.",
+      "description": "Ignora un electrodoméstico, piscina / spa o robot aspirador encontrado (o saca de Room Tiles uno configurado), de modo que espera en Ignorados en la página de electrodomésticos.",
       "fields": {
         "kind": {
           "name": "Tipo",
@@ -728,17 +728,17 @@
       "fields": {
         "entities": {
           "name": "Entidades",
-          "description": "Opcional: solo estos. Déjalo vacío para todos."
+          "description": "Opcional: solo estas. Déjelo vacío para todas."
         }
       }
     },
     "vacuum_queue": {
-      "name": "Cola de habitaciones del aspirador",
+      "name": "Cola de habitaciones del robot aspirador",
       "description": "La cola de habitaciones de un robot aspirador: añadir, quitar o mover una habitación (un área), vaciar la cola, empezar, pausar, saltar a la siguiente habitación, o parar y vaciar.",
       "fields": {
         "robot": {
           "name": "Robot aspirador (ID de Room Tiles)",
-          "description": "El ID de Room Tiles del robot aspirador, o elige el aspirador."
+          "description": "El ID de Room Tiles del robot aspirador, o elija el robot aspirador."
         },
         "vacuum": {
           "name": "Robot aspirador",
@@ -758,12 +758,12 @@
         },
         "start": {
           "name": "Empezar a limpiar",
-          "description": "Con add: empieza la cola si el aspirador está inactivo (nunca reanuda uno en pausa)."
+          "description": "Con add: empieza la cola si el robot está inactivo (nunca reanuda uno en pausa)."
         }
       }
     },
     "backup_map": {
-      "name": "Copia de seguridad del mapa",
+      "name": "Hacer copia de seguridad del mapa",
       "description": "Guarda una copia del dibujo, las capas y los marcadores de un mapa.",
       "fields": {
         "map": {

@@ -222,6 +222,10 @@ system; Option on a Mac means "duplicate" elsewhere).
   like "Now tap where it should go" while moving a tile, is fine).
 - **Dialog backdrops ignore the tap that opened them** (touch screens deliver
   that click after the finger lifts).
+- **A backdrop tap while typing only closes the keyboard** (ui.ts, every
+  dialog), and a dialog holding typed words (feedback, a problem report)
+  never closes from its backdrop: only X or Cancel. Tapping outside is how
+  touch screens put the keyboard away.
 - **A dialog opened from a dialog** sits on the next layer (`--z: 30`); the one
   underneath keeps its draft.
 - **Show full names next to short names** wherever a short name is edited or

@@ -31,8 +31,8 @@ import pyphen
 
 ROOT = Path(__file__).resolve().parents[1]
 FONT_CACHE = Path.home() / ".cache" / "room-tiles" / "fonts"
-LANGS = ["en", "de", "es", "fr", "it", "nl", "pt"]
-PYPHEN = {"en": "en_US", "de": "de_DE", "es": "es", "fr": "fr", "it": "it_IT", "nl": "nl_NL", "pt": "pt_PT"}
+LANGS = ["en", "de", "es", "es-419", "fr", "it", "nl", "pt", "pt-BR"]
+PYPHEN = {"en": "en_US", "de": "de_DE", "es": "es", "fr": "fr", "it": "it_IT", "nl": "nl_NL", "pt": "pt_PT", "es-419": "es", "pt-BR": "pt_BR"}
 SHY = "­"
 
 # ---- fonts (firmware/room_tiles.yaml: id -> weight, px) ----------------------------------

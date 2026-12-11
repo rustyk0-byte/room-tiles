@@ -1218,7 +1218,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   Settings › This device › Language overrides it on this device (stored in
   the browser). English is in the bundle; every other language is its own
   small file (its text + the status wording, ~20 KB gzip), loaded when a
-  device shows it - a page downloads one language, not seven (i18n.ts).
+  device shows it - a page downloads one language, not all of them (i18n.ts).
 - **Download size:** every .js the dashboard loads has a .gz copy beside it
   (build.mjs) - HA sends that to any browser that takes gzip, about a
   quarter of the size (HA doesn't compress these files on its own); a page

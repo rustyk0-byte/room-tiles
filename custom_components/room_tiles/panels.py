@@ -60,6 +60,7 @@ from .const import DOMAIN, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
 from .ha_device import device_attr, parent_id
 from .model import Panel, RoomTilesData
 from .packs import Pack, header as pack_header, pack_file
+from . import wording
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,18 +108,21 @@ def all_themes() -> tuple[str, ...]:
 
 
 def theme_name(theme: str, language: str) -> str:
-    """A theme's name in that language (its theme.json), else English, else its id."""
+    """A theme's name in that language (its theme.json; a regional variant
+    without its own name: its base language's), else English, else its id."""
     names = _THEME_INFO.get(theme) or _INSTALLED.get(theme) or {}
-    return names.get(language) or names.get("en") or theme
+    return names.get(language) or names.get(language.split("-")[0]) or names.get("en") or theme
 # each language's own name (frontend/src/i18n.ts LANG_NAMES - a test keeps them the same)
 LANG_NAMES = {
     "en": "English",
     "de": "Deutsch",
-    "es": "Español",
+    "es": "Español (España)",
+    "es-419": "Español (Latinoamérica)",
     "fr": "Français",
     "it": "Italiano",
     "nl": "Nederlands",
-    "pt": "Português",
+    "pt": "Português (Portugal)",
+    "pt-BR": "Português (Brasil)",
 }
 
 
@@ -876,7 +880,7 @@ def resolve(data: RoomTilesData, panel: Panel, dev: PanelDevice, ha_language: st
         "area_set": area_set,
         "layout": layout if layout in LAYOUTS else "5x2",
         "theme": panel.theme if panel.theme in all_themes() else THEMES[0],
-        "language": (panel.language or ha_language or "en").replace("_", "-").split("-")[0].lower(),
+        "language": wording.base(panel.language or ha_language),
     }
 
 

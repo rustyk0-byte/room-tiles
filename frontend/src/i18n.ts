@@ -11,7 +11,7 @@
 // back to English, an unknown key to itself (so a typo shows, never a blank).
 // English is in the bundle; every other language is its own small file
 // (src/langs/<code>.ts: these strings + the status wording), loaded when a
-// device shows it - the page downloads one language, not seven. Opening the
+// device shows it - the page downloads one language, not all of them. Opening the
 // language setting loads the rest, so switching stays instant; until a new
 // language is in, the old one stays on screen.
 // ADDING A LANGUAGE = its i18n file, src/langs/<code>.ts, LOADERS and
@@ -46,17 +46,21 @@ const LOADERS: Record<string, () => Promise<LangModule>> = {
   it: () => import("./langs/it"),
   nl: () => import("./langs/nl"),
   pt: () => import("./langs/pt"),
+  "pt-BR": () => import("./langs/pt-BR"),
+  "es-419": () => import("./langs/es-419"),
 };
 
 /** Each language's own name (the per-device language setting). */
 export const LANG_NAMES: Record<string, string> = {
   en: "English",
   de: "Deutsch",
-  es: "Español",
+  es: "Español (España)",
+  "es-419": "Español (Latinoamérica)",
   fr: "Français",
   it: "Italiano",
   nl: "Nederlands",
-  pt: "Português",
+  pt: "Português (Portugal)",
+  "pt-BR": "Português (Brasil)",
 };
 
 let lang = "en";
@@ -67,7 +71,8 @@ let first = true;
 const loading: Record<string, Promise<void>> = {};
 const listeners = new Set<() => void>();
 
-/** "de-AT" -> "de"; "pt-BR" stays "pt-BR" if there's a file for it. */
+/** "de-AT" -> "de"; "pt-BR" -> "pt-BR", other Portuguese -> "pt";
+ *  "es-ES" -> "es", other Spanish ("es-MX", "es-AR", "es-US") -> "es-419". */
 export function baseLanguage(code?: string | null): string {
   return deviceLanguage([code || "en"]) ?? "en";
 }
@@ -76,12 +81,25 @@ export function baseLanguage(code?: string | null): string {
  *  undefined: none of them. */
 export function deviceLanguage(codes: readonly string[]): string | undefined {
   for (const code of codes) {
-    const c = code.replace("_", "-");
+    const c = regional(code);
     if (c in LANG_NAMES) return c;
-    const base = c.split("-")[0].toLowerCase();
+    const base = c.split("-")[0];
     if (base in LANG_NAMES) return base;
   }
   return undefined;
+}
+
+// MIRRORED: wording.py regional() - the same codes for the same input.
+/** A language code to Room Tiles' spelling of it, regions that share a
+ *  variant mapped to it ("es-MX" -> "es-419", "pt-PT" -> "pt"). */
+function regional(code: string): string {
+  const [lang, ...rest] = code.replace(/_/g, "-").split("-");
+  const base = lang.toLowerCase();
+  // a script part ("zh-Hant-TW") isn't a region: skip 4-letter parts
+  const region = rest.find((p) => p.length !== 4)?.toUpperCase() ?? "";
+  if (base === "es") return region && region !== "ES" ? "es-419" : "es";
+  if (base === "pt") return region === "BR" ? "pt-BR" : "pt";
+  return region ? `${base}-${region}` : base;
 }
 
 /** Loads a language's file (once). A file that can't be had - a page left

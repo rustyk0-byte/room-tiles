@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Room Tiles",
-        "description": "Escolha os cômodos que o Room Tiles vai mostrar. Você pode mudar isso depois.",
+        "description": "Escolha as divisões que o Room Tiles vai mostrar. Pode alterar isto mais tarde.",
         "data": {
-          "areas": "Cômodos",
-          "auto_add_areas": "Incluir novos cômodos automaticamente"
+          "areas": "Divisões",
+          "auto_add_areas": "Incluir novas divisões automaticamente"
         },
         "data_description": {
-          "auto_add_areas": "Os cômodos que você adicionar depois ao Home Assistant também aparecem no Room Tiles."
+          "auto_add_areas": "As divisões que adicionar mais tarde ao Home Assistant também aparecem no Room Tiles."
         }
       }
     },
@@ -17,8 +17,8 @@
       "single_instance_allowed": "O Room Tiles já está configurado."
     },
     "create_entry": {
-      "default": "O Room Tiles foi configurado para {areas} cômodos, com uma página de blocos para cada um e um mapa inicial para cada andar.\n\n**[Abrir o Room Tiles]({url})** quando quiser pela barra lateral.",
-      "found": "O Room Tiles foi configurado para {areas} cômodos, com uma página de blocos para cada um e um mapa inicial para cada andar.\n\nO Room Tiles encontrou aparelhos compatíveis; eles aparecem quando você **[concluir a configuração deles]({url}?open=appliances)**.\n\nAbra o Room Tiles quando quiser pela barra lateral."
+      "default": "O Room Tiles foi configurado para {areas} divisões, com uma página de mosaicos para cada uma e um mapa inicial para cada piso.\n\n**[Abrir o Room Tiles]({url})** quando quiser, a partir da barra lateral.",
+      "found": "O Room Tiles foi configurado para {areas} divisões, com uma página de mosaicos para cada uma e um mapa inicial para cada piso.\n\nO Room Tiles encontrou eletrodomésticos compatíveis; estes aparecem quando **[concluir a configuração dos eletrodomésticos]({url}?open=appliances)**.\n\nAbra o Room Tiles quando quiser, a partir da barra lateral."
     }
   },
   "issues": {
@@ -34,28 +34,28 @@
       }
     },
     "missing_entities": {
-      "title": "O Room Tiles usa {count} entidades que não existem mais",
-      "description": "Elas são usadas no Room Tiles, mas não existem mais no Home Assistant. Substitua-as ou remova-as no Room Tiles, ou restaure-as.\n\n{entities}"
+      "title": "O Room Tiles usa {count} entidades que já não existem",
+      "description": "Estas entidades são usadas no Room Tiles, mas já não existem no Home Assistant. Substitua-as ou remova-as no Room Tiles, ou restaure-as.\n\n{entities}"
     },
     "area_lights_override_removed": {
-      "title": "Room Tiles: luzes da área alteradas",
-      "description": "A entidade usada pelo botão de luzes destas áreas foi excluída, então agora o botão de luzes aciona todas as luzes de cada área: {areas}. Você pode escolher outra entidade no Room Tiles."
+      "title": "Room Tiles: luzes da divisão alteradas",
+      "description": "A entidade usada pelo botão de luzes destas divisões foi eliminada, por isso o botão de luzes passa a controlar todas as luzes de cada divisão: {areas}. Pode escolher outra entidade no Room Tiles."
     },
     "appliance_question": {
-      "title": "{name} informou um estado que o Room Tiles não conhece",
-      "description": "No Room Tiles, abra Eletrodomésticos e diga o que cada estado significa.\n\n{states}"
+      "title": "{name} indicou um estado que o Room Tiles não conhece",
+      "description": "No Room Tiles, abra Eletrodomésticos e indique o que significa cada estado.\n\n{states}"
     },
     "panel_needs_firmware": {
       "title": "Atualize o firmware de {name}",
-      "description": "O firmware de {name} é mais antigo que esta versão do Room Tiles, então o painel só mostra um aviso de atualização. O painel se atualiza sozinho em alguns minutos; se a atualização não acontecer, instale o firmware de novo com um cabo USB."
+      "description": "O firmware de {name} é mais antigo do que esta versão do Room Tiles, por isso o painel mostra apenas um aviso de atualização. O painel atualiza-se sozinho dentro de alguns minutos; se a atualização não acontecer, instale novamente o firmware com um cabo USB."
     },
     "panel_needs_integration": {
       "title": "Atualize o Room Tiles para {name}",
-      "description": "{name} tem um firmware do Room Tiles mais novo que esta versão do Room Tiles, então o painel só mostra um aviso de atualização. Atualize o Room Tiles no Home Assistant."
+      "description": "{name} tem um firmware do Room Tiles mais recente do que esta versão do Room Tiles, por isso o painel mostra apenas um aviso de atualização. Atualize o Room Tiles no Home Assistant."
     },
     "panel_needs_reinstall": {
       "title": "Reinstale o firmware de {name}",
-      "description": "{name} tem firmware do Room Tiles 0.1.6, que não consegue se atualizar sozinho para esta versão. Instale o firmware de novo uma vez com um cabo USB, a partir da página de instalação: {url} - depois disso, o painel se atualiza sozinho como de costume."
+      "description": "{name} tem o firmware 0.1.6 do Room Tiles, que não consegue atualizar-se sozinho para esta versão. Instale novamente o firmware uma vez com um cabo USB, a partir da página de instalação: {url} - depois disso, o painel atualiza-se sozinho como habitualmente."
     },
     "theme_problem": {
       "title": "O Room Tiles não pode usar o tema {theme}",
@@ -72,7 +72,7 @@
   "services": {
     "export_data": {
       "name": "Exportar dados",
-      "description": "Escreve toda a configuração do Room Tiles (cômodos, blocos, catálogo, mapas, marcadores) num ficheiro JSON em room_tiles_backups/ na sua pasta de configuração.",
+      "description": "Escreve toda a configuração do Room Tiles (áreas, mosaicos, catálogo, mapas, marcadores) num ficheiro JSON em room_tiles_backups/ na sua pasta de configuração.",
       "fields": {
         "file": {
           "name": "Ficheiro",
@@ -91,8 +91,8 @@
       }
     },
     "set_tile": {
-      "name": "Definir bloco",
-      "description": "Coloca um bloco na grelha de uma área. Só com uma entidade, o tipo e o nome vêm do catálogo; sem entidade nem tipo, a posição é esvaziada; o tipo 'map' não precisa de entidade; o tipo 'photo' precisa de uma foto.",
+      "name": "Definir mosaico",
+      "description": "Coloca um mosaico na grelha de uma área. Só com uma entidade, o tipo e o nome vêm do catálogo; sem entidade nem tipo, a posição é esvaziada; o tipo 'map' não precisa de entidade; o tipo 'photo' precisa de uma foto.",
       "fields": {
         "area": {
           "name": "Área",
@@ -100,32 +100,32 @@
         },
         "layout": {
           "name": "Disposição",
-          "description": "Grelha: 5x2 (10 blocos) ou 6x3 (18 blocos)."
+          "description": "Grelha: 5x2 (10 mosaicos) ou 6x3 (18 mosaicos)."
         },
         "slot": {
           "name": "Posição",
-          "description": "Posição do bloco, contada a partir de 0, linha a linha."
+          "description": "Posição do mosaico, contada a partir de 0, linha a linha."
         },
         "entity": {
           "name": "Entidade",
-          "description": "A entidade que o bloco controla."
+          "description": "A entidade que o mosaico controla."
         },
         "kind": {
           "name": "Tipo",
-          "description": "Tipo de bloco. Deixe vazio para usar o do catálogo."
+          "description": "Tipo de mosaico. Deixe vazio para usar o do catálogo."
         },
         "name": {
           "name": "Nome",
-          "description": "O nome curto próprio deste bloco (15 caracteres no máximo). Deixe vazio para usar o nome curto da entidade."
+          "description": "O nome curto próprio deste mosaico (15 caracteres no máximo). Deixe vazio para usar o nome curto da entidade."
         },
         "photo": {
           "name": "Foto",
-          "description": "A foto de um bloco de foto (tipo photo): o bloco abre esta foto."
+          "description": "A foto de um mosaico de foto (tipo photo): o mosaico abre esta foto."
         }
       }
     },
     "clear_tile": {
-      "name": "Esvaziar bloco",
+      "name": "Esvaziar mosaico",
       "description": "Esvazia uma posição da grelha de uma área.",
       "fields": {
         "area": {
@@ -134,16 +134,16 @@
         },
         "layout": {
           "name": "Disposição",
-          "description": "Grelha: 5x2 (10 blocos) ou 6x3 (18 blocos)."
+          "description": "Grelha: 5x2 (10 mosaicos) ou 6x3 (18 mosaicos)."
         },
         "slot": {
           "name": "Posição",
-          "description": "Posição do bloco, contada a partir de 0, linha a linha."
+          "description": "Posição do mosaico, contada a partir de 0, linha a linha."
         }
       }
     },
     "move_tile": {
-      "name": "Mover bloco",
+      "name": "Mover mosaico",
       "description": "Troca duas posições da grelha de uma área (para uma posição vazia é uma deslocação).",
       "fields": {
         "area": {
@@ -152,7 +152,7 @@
         },
         "layout": {
           "name": "Disposição",
-          "description": "Grelha: 5x2 (10 blocos) ou 6x3 (18 blocos)."
+          "description": "Grelha: 5x2 (10 mosaicos) ou 6x3 (18 mosaicos)."
         },
         "from_slot": {
           "name": "Da posição",
@@ -160,13 +160,13 @@
         },
         "to_slot": {
           "name": "Para a posição",
-          "description": "Para onde o bloco vai."
+          "description": "Para onde o mosaico vai."
         }
       }
     },
     "auto_board": {
       "name": "Configurar painéis automaticamente",
-      "description": "Substitui os painéis pelos seus blocos automáticos; novos eletrodomésticos, robôs aspiradores e piscinas são depois acrescentados sozinhos.",
+      "description": "Substitui os painéis pelos seus mosaicos automáticos; novos eletrodomésticos, robôs aspiradores e piscinas são depois acrescentados sozinhos.",
       "fields": {
         "area": {
           "name": "Área",
@@ -174,7 +174,7 @@
         },
         "layout": {
           "name": "Disposição",
-          "description": "Grelha: 5x2 (10 blocos) ou 6x3 (18 blocos). Deixe vazio para ambas."
+          "description": "Grelha: 5x2 (10 mosaicos) ou 6x3 (18 mosaicos). Deixe vazio para ambas."
         }
       }
     },
@@ -260,15 +260,15 @@
     },
     "set_short_name": {
       "name": "Definir nome curto",
-      "description": "Define o nome curto (15 caracteres no máximo) que uma área ou entidade mostra nos blocos e no mapa. Os seletores e diálogos mantêm o nome completo.",
+      "description": "Define o nome curto (15 caracteres no máximo) que uma área ou entidade mostra nos mosaicos e no mapa. Os seletores e diálogos mantêm o nome completo.",
       "fields": {
         "area": {
           "name": "Área",
-          "description": "A área a renomear (indique uma área ou uma entidade)."
+          "description": "A área cujo nome alterar (indique uma área ou uma entidade)."
         },
         "entity": {
           "name": "Entidade",
-          "description": "A entidade a renomear (indique uma área ou uma entidade)."
+          "description": "A entidade cujo nome alterar (indique uma área ou uma entidade)."
         },
         "short_name": {
           "name": "Nome curto",
@@ -324,7 +324,7 @@
     },
     "catalog_add": {
       "name": "Adicionar ao catálogo",
-      "description": "Oferece uma entidade no seletor de blocos do Room Tiles. O tipo de bloco é deduzido do Home Assistant se não for indicado; o nome curto é sugerido a partir do nome completo da entidade se não for indicado (e marcado para revisão se o nome precisou ser encurtado).",
+      "description": "Oferece uma entidade no seletor de mosaicos do Room Tiles. O tipo de mosaico é deduzido do Home Assistant se não for indicado; o nome curto é sugerido a partir do nome completo da entidade se não for indicado (e marcado para revisão se o nome teve de ser encurtado).",
       "fields": {
         "entity": {
           "name": "Entidade",
@@ -332,7 +332,7 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "Tipo de bloco. Deixe vazio para deduzir o tipo a partir do Home Assistant."
+          "description": "Tipo de mosaico. Deixe vazio para deduzir o tipo a partir do Home Assistant."
         },
         "short_name": {
           "name": "Nome curto",
@@ -342,7 +342,7 @@
     },
     "catalog_remove": {
       "name": "Remover do catálogo",
-      "description": "Retira uma entidade do seletor de blocos do Room Tiles. Os blocos que já usam a entidade ficam.",
+      "description": "Retira uma entidade do seletor de mosaicos do Room Tiles. Os mosaicos que já usam a entidade ficam.",
       "fields": {
         "entity": {
           "name": "Entidade",
@@ -360,7 +360,7 @@
         },
         "hidden": {
           "name": "Oculta",
-          "description": "Ocultar a área no Room Tiles (os seus blocos são mantidos)."
+          "description": "Ocultar a área no Room Tiles (os seus mosaicos são mantidos)."
         },
         "position": {
           "name": "Posição",
@@ -418,7 +418,7 @@
         },
         "ha_floor": {
           "name": "Piso",
-          "description": "O andar que este mapa mostra, se houver."
+          "description": "O piso que este mapa mostra, se houver."
         },
         "wall_width": {
           "name": "Espessura das paredes",
@@ -456,7 +456,7 @@
     },
     "add_map": {
       "name": "Adicionar mapa",
-      "description": "Adiciona um mapa novo e vazio (um andar, um jardim...). Devolve o seu ID.",
+      "description": "Adiciona um mapa novo e vazio (um piso, um jardim...). Devolve o seu ID.",
       "fields": {
         "name": {
           "name": "Nome",
@@ -464,13 +464,13 @@
         },
         "ha_floor": {
           "name": "Piso",
-          "description": "O andar que o mapa mostra, se houver."
+          "description": "O piso que o mapa mostra, se houver."
         }
       }
     },
     "remove_map": {
       "name": "Remover mapa",
-      "description": "Exclui um mapa com os marcadores do mapa (e os links para o mapa). O último mapa não pode ser removido.",
+      "description": "Elimina um mapa com os marcadores do mapa (e as ligações para o mapa). O último mapa não pode ser removido.",
       "fields": {
         "map": {
           "name": "Mapa",
@@ -520,7 +520,7 @@
     },
     "remove_photo": {
       "name": "Remover foto",
-      "description": "Exclui uma foto com a imagem e os marcadores da foto (e os links para a foto).",
+      "description": "Elimina uma foto com a imagem e os marcadores da foto (e as ligações para a foto).",
       "fields": {
         "photo": {
           "name": "Foto",
@@ -540,7 +540,7 @@
     },
     "set_appliance": {
       "name": "Definir eletrodoméstico",
-      "description": "Adiciona ou substitui o perfil de um eletrodoméstico: o sensor que o seu bloco lê.",
+      "description": "Adiciona ou substitui o perfil de um eletrodoméstico: o sensor que o seu mosaico lê.",
       "fields": {
         "appliance": {
           "name": "Eletrodoméstico",
@@ -560,7 +560,7 @@
     },
     "clear_appliance": {
       "name": "Esvaziar eletrodoméstico",
-      "description": "Marca um eletrodoméstico concluído como esvaziado (o que faz um toque no seu bloco).",
+      "description": "Marca um eletrodoméstico concluído como esvaziado (o que faz um toque no seu mosaico).",
       "fields": {
         "appliance": {
           "name": "Eletrodoméstico",
@@ -574,7 +574,7 @@
     },
     "combine_appliances": {
       "name": "Combinar eletrodomésticos",
-      "description": "Coloca dois eletrodomésticos individuais num bloco (o primeiro em cima); os blocos e marcadores do segundo passam para o combinado.",
+      "description": "Coloca dois eletrodomésticos individuais num mosaico (o primeiro em cima); os mosaicos e marcadores do segundo passam para o combinado.",
       "fields": {
         "appliance": {
           "name": "Eletrodoméstico",
@@ -586,13 +586,13 @@
         },
         "name": {
           "name": "Nome",
-          "description": "Nome do eletrodoméstico combinado (predefinição: Lavanderia, Lava-louças ou ambos os nomes)."
+          "description": "Nome do eletrodoméstico combinado (predefinição: Lavandaria, Máquinas de lavar loiça ou ambos os nomes)."
         }
       }
     },
     "split_appliance": {
       "name": "Separar eletrodoméstico",
-      "description": "Dá a uma unidade de um eletrodoméstico de duas unidades o seu próprio bloco.",
+      "description": "Dá a uma unidade de um eletrodoméstico de duas unidades o seu próprio mosaico.",
       "fields": {
         "appliance": {
           "name": "Eletrodoméstico",
@@ -600,13 +600,13 @@
         },
         "unit": {
           "name": "Unidade",
-          "description": "A unidade que recebe o seu próprio bloco."
+          "description": "A unidade que recebe o seu próprio mosaico."
         }
       }
     },
     "set_pool": {
       "name": "Definir piscina / spa",
-      "description": "Adiciona ou substitui um sistema de piscina / spa: os sensores que os seus blocos Piscina, Spa e Piscina / Spa leem.",
+      "description": "Adiciona ou substitui um sistema de piscina / spa: os sensores que os seus mosaicos Piscina, Spa e Piscina / Spa leem.",
       "fields": {
         "pool": {
           "name": "Piscina / spa",
@@ -626,7 +626,7 @@
     },
     "pool_set_target": {
       "name": "Definir temperatura da piscina / spa",
-      "description": "Define a temperatura pretendida do aquecedor de um tanque.",
+      "description": "Define a temperatura pretendida do aquecimento de um tanque.",
       "fields": {
         "entity": {
           "name": "Entidade",
@@ -639,15 +639,15 @@
       }
     },
     "pool_set_heater": {
-      "name": "Aquecedor da piscina / spa ligado / desligado",
-      "description": "Liga (aquecer) ou desliga o aquecedor de um tanque.",
+      "name": "Aquecimento da piscina / spa ligado / desligado",
+      "description": "Liga (aquecer) ou desliga o aquecimento de um tanque.",
       "fields": {
         "entity": {
           "name": "Entidade",
           "description": "Um sensor de piscina / spa do Room Tiles (o combinado atua no tanque ativo)."
         },
         "heater": {
-          "name": "Aquecedor",
+          "name": "Aquecimento",
           "description": "Ligado ou desligado."
         }
       }
@@ -665,14 +665,14 @@
           "description": "Ligado ou desligado."
         },
         "with_heater": {
-          "name": "Com o aquecedor",
-          "description": "O aquecedor acompanha a piscina ou o spa: liga com a piscina ou o spa e desliga quando a piscina ou o spa desliga. Padrão: a configuração própria do spa (ligado, a menos que desativado nas configurações do spa)."
+          "name": "Com o aquecimento",
+          "description": "O aquecimento acompanha a piscina ou o spa: liga com a piscina ou o spa e desliga quando a piscina ou o spa desliga. Predefinição: a definição própria do spa (ligado, a menos que desativado nas definições do spa)."
         }
       }
     },
     "set_robot": {
       "name": "Definir robô aspirador",
-      "description": "Adiciona ou substitui o perfil de um robô aspirador: o sensor que o seu bloco lê.",
+      "description": "Adiciona ou substitui o perfil de um robô aspirador: o sensor que o seu mosaico lê.",
       "fields": {
         "robot": {
           "name": "Robô aspirador",
@@ -710,7 +710,7 @@
     },
     "set_area_light_entity": {
       "name": "Entidade de luzes da área",
-      "description": "Se o Room Tiles cria uma luz “Luzes” para uma área (por ex., Luzes Cozinha): todas as luzes da área juntas, como o botão de luzes. Desligado remove a luz, com os blocos e marcadores da luz.",
+      "description": "Se o Room Tiles cria uma luz «Luzes» para uma área (p. ex., Luzes Cozinha): todas as luzes da área juntas, como o botão de luzes. Desligado remove a luz, com os mosaicos e marcadores da luz.",
       "fields": {
         "area": {
           "name": "Área",
@@ -724,7 +724,7 @@
     },
     "accept_short_names": {
       "name": "Aceitar nomes curtos",
-      "description": "Confirma tal como estão os nomes curtos à espera de revisão (de áreas e entidades). Os demasiado largos para um bloco continuam à espera (a resposta lista-os).",
+      "description": "Confirma tal como estão os nomes curtos à espera de revisão (de áreas e entidades). Os demasiado largos para um mosaico continuam à espera (a resposta lista-os).",
       "fields": {
         "entities": {
           "name": "Entidades",
@@ -733,8 +733,8 @@
       }
     },
     "vacuum_queue": {
-      "name": "Fila de cômodos do aspirador",
-      "description": "A fila de cômodos de um robô aspirador: adicionar, remover ou mover um cômodo (uma área), esvaziar a fila, iniciar, pausar, pular para o próximo cômodo, ou parar e esvaziar.",
+      "name": "Fila de divisões do aspirador",
+      "description": "A fila de divisões de um robô aspirador: adicionar, remover ou mover uma divisão (uma área), esvaziar a fila, iniciar, pausar, saltar para a divisão seguinte, ou parar e esvaziar.",
       "fields": {
         "robot": {
           "name": "Robô aspirador (ID do Room Tiles)",
@@ -754,7 +754,7 @@
         },
         "index": {
           "name": "Posição",
-          "description": "Para onde mover o cômodo na fila (0 = o próximo)."
+          "description": "Para onde mover a divisão na fila (0 = a seguinte)."
         },
         "start": {
           "name": "Iniciar limpeza",
@@ -783,12 +783,12 @@
       }
     },
     "regenerate_maps": {
-      "name": "Criar mapas iniciais novos",
-      "description": "Dá a cada mapa com um andar (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por cômodo. Antes é feita uma cópia de cada mapa: Configurações do mapa > Cópias > Restaurar desfaz a mudança. Os mapas sem andar ficam como estão.",
+      "name": "Criar novos mapas iniciais",
+      "description": "Dá a cada mapa com um piso (e aos mapas iniciais Casa e Outros) um novo desenho inicial: um quadrado por área, paredes, passagens e um marcador de luzes por divisão. Antes é feita uma cópia de cada mapa: Definições do mapa > Cópias > Restaurar anula a alteração. Os mapas sem piso ficam como estão.",
       "fields": {
         "maps": {
           "name": "Mapas",
-          "description": "Apenas estes mapas (ids). Deixe vazio para todos; um andar sem mapa recebe então um."
+          "description": "Apenas estes mapas (ids). Deixe vazio para todos; um piso sem mapa recebe então um."
         }
       }
     },
@@ -807,8 +807,8 @@
       }
     },
     "delete_map_backup": {
-      "name": "Apagar cópia do mapa",
-      "description": "Apaga uma cópia de um mapa.",
+      "name": "Eliminar cópia do mapa",
+      "description": "Elimina uma cópia de um mapa.",
       "fields": {
         "backup": {
           "name": "Cópia",

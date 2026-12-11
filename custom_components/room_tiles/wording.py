@@ -35,13 +35,32 @@ _language = "en"
 
 
 def set_language(lang: str | None) -> None:
-    """HA's language ("en", "de", "pt-BR"...), set at setup."""
+    """HA's language ("en", "de", "pt-BR", "es-419"...), set at setup."""
     global _language
     _language = base(lang)
 
 
+def regional(lang: str | None) -> str:
+    """A language code in Room Tiles' spelling, regions that share a variant
+    mapped to it: "es-MX" -> "es-419", "es-ES" -> "es", "pt-BR" -> "pt-BR",
+    "pt-PT" -> "pt", "de-AT" -> "de-AT"."""
+    # MIRRORED: frontend/src/i18n.ts regional() - the same codes for the same input.
+    lang_, *rest = (lang or "en").replace("_", "-").split("-")
+    code = lang_.lower() or "en"
+    # a script part ("zh-Hant-TW") isn't a region: skip 4-letter parts
+    region = next((p for p in rest if len(p) != 4), "").upper()
+    if code == "es":
+        return "es-419" if region and region != "ES" else "es"
+    if code == "pt":
+        return "pt-BR" if region == "BR" else "pt"
+    return f"{code}-{region}" if region else code
+
+
 def base(lang: str | None) -> str:
-    return (lang or "en").replace("_", "-").split("-")[0].lower() or "en"
+    """The wording file for a language code: its regional variant when there
+    is one ("pt-BR", "es-419"), else its base language ("de-AT" -> "de")."""
+    code = regional(lang)
+    return code if code in LANGUAGES else code.split("-")[0]
 
 
 def language() -> str:
