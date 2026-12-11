@@ -309,6 +309,9 @@ h2 {
   grid-template-columns: repeat(4, 1fr);
   gap: 22px;
 }
+.facts.three {
+  grid-template-columns: repeat(3, 1fr);
+}
 .fact h3 {
   margin: 0 0 6px;
   font-size: 1.1rem;
@@ -349,13 +352,15 @@ footer .support {
     padding-top: 40px;
   }
   .features,
-  .facts {
+  .facts,
+  .facts.three {
     grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 600px) {
   .features,
-  .facts {
+  .facts,
+  .facts.three {
     grid-template-columns: 1fr;
   }
   .feature.wide {

@@ -1,8 +1,9 @@
 # Room Tiles
 
 Room-by-room control tiles, an interactive floorplan and tap-to-control room
-photos for Home Assistant: a dashboard for phones, tablets and computers, and
-firmware for ESP32 touch panels (on a wall or a desk).
+photos for your smart home: a Home Assistant dashboard for phones, tablets
+and computers, firmware for ESP32 touch panels (on a wall or a desk), and an
+Android app for Home Assistant and Google Home (in testing).
 
 > **Early days (0.x):** it works and it's changing fast - feedback is very
 > welcome (see [Feedback and reports](#feedback-and-reports)).
@@ -17,6 +18,7 @@ lamp, and doorways and stairs take you into the next room.
 <img src="tools/site/img/photo.jpg" width="640" alt="A living room photo with a marker on each lamp, the fan, the blinds and the thermostat, and links to the kitchen and the entry">
 
 - See it and try it: [rustyk0-byte.github.io/room-tiles](https://rustyk0-byte.github.io/room-tiles/) - a demo in your browser, and Room Tiles in real homes
+- **New: the Android app** for Home Assistant and Google Home is in testing - [try it](#android-app-testing)
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
 - For contributors: [docs/DESIGN.md](docs/DESIGN.md) · [docs/UI.md](docs/UI.md)
 
@@ -424,6 +426,19 @@ for about a minute and restarts once more. Leave it plugged in.
   half. (Not added to Home Assistant yet? Do that first.)
 
 ## Support
+
+Questions or problems: email [room-tiles-support@googlegroups.com](mailto:room-tiles-support@googlegroups.com), or
+[open an issue](https://github.com/rustyk0-byte/room-tiles/issues).
+
+### Android app (testing)
+
+To try the Room Tiles app for Android, email
+[room-tiles-support@googlegroups.com](mailto:room-tiles-support@googlegroups.com) and ask to be added as a tester.
+It works with Home Assistant (Android with Google Play, or Go edition) and
+Google Home (Android with Google Play only, not Go edition). It's a test
+build: things may still change, and there's no release date yet.
+
+### Help cover its costs
 
 Room Tiles is free. If you'd like to help cover its development costs:
 [GitHub Sponsors](https://github.com/sponsors/rustyk0-byte) or
