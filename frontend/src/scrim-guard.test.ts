@@ -1,5 +1,8 @@
 // A tap on a dialog's backdrop while typing only closes the keyboard (ui.ts);
 // dialogs never close from their backdrop - only their X or their buttons.
+// MIRRORED: firmware board_edit.cpp dialog_ / board_strip.cpp strip_page_ /
+// picker.cpp build_ (the panels' dialogs, the same rule; the room and
+// language lists are pickers there) - a change here must be made there too.
 import { describe, expect, it, vi } from "vitest";
 import { isTextField } from "./ui";
 import "./feedback";

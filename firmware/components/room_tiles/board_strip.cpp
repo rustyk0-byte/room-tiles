@@ -194,17 +194,19 @@ void Board::knob_press() {
 }
 
 // A round page over everything (the area list, settings): the page's
-// colour, a title on top, a column that scrolls in the middle; a tap beside
-// the column closes it. Returns the column.
-lv_obj_t *Board::strip_page_(const std::string &title) {
+// colour, a title on top, a column that scrolls in the middle. A picker (the
+// area list) also closes from a tap beside the column; the others only from
+// their own X / Cancel. Returns the column.
+lv_obj_t *Board::strip_page_(const std::string &title, bool outside_closes) {
   this->close_dialog_();
   this->scrim_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->scrim_);
   lv_obj_set_size(this->scrim_, ROUND, ROUND);
   lv_obj_set_style_bg_color(this->scrim_, lv_color_hex(this->color_("page", 0x000000)), 0);
   lv_obj_set_style_bg_opa(this->scrim_, LV_OPA_COVER, 0);
-  lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(
+  lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);  // (taps outside never reach the screen under it)
+  if (outside_closes)
+    lv_obj_add_event_cb(
       this->scrim_,
       [](lv_event_t *e) {
         if (lv_event_get_target(e) == lv_event_get_current_target(e))
@@ -232,7 +234,7 @@ void Board::open_strip_areas_() {
   if (this->model_ == nullptr)
     return;
   const PanelModel &m = *this->model_;
-  lv_obj_t *list = this->strip_page_(this->rt_->t("areas.title"));
+  lv_obj_t *list = this->strip_page_(this->rt_->t("areas.title"), true);
   const uint32_t text = this->color_("text", 0xFFFFFF), on_accent = this->color_("onAccent", 0xFFFFFF);
   int y = 0;
   for (auto &a : m.areas) {

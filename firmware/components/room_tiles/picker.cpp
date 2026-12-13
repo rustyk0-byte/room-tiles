@@ -167,7 +167,8 @@ void ColorPicker::build_() {
   // fall off the circle) - the title on top, the controls in a column that
   // scrolls, close at the bottom
   const bool round = rt->round();
-  // the scrim: a tap outside closes
+  // the scrim: taps outside do nothing (closes only from its X, like every
+  // dialog - MIRRORED: frontend/src/scrim-guard.test.ts - a change here must be made there too)
   this->scrim_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->scrim_);
   lv_obj_set_size(this->scrim_, round ? 480 : 1024, round ? 480 : 600);
@@ -175,7 +176,6 @@ void ColorPicker::build_() {
   lv_obj_set_style_bg_color(this->scrim_, lv_color_hex(rt->color("page", 0x000000)), 0);
   lv_obj_set_style_bg_opa(this->scrim_, round ? LV_OPA_COVER : LV_OPA_60, 0);
   lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(this->scrim_, &ColorPicker::on_close_, LV_EVENT_CLICKED, this);
 
   lv_obj_t *d = lv_obj_create(this->scrim_);
   this->dialog_ = d;
@@ -389,7 +389,7 @@ void ColorPicker::paint_() {
 
 void ColorPicker::on_close_(lv_event_t *e) {
   auto *self = static_cast<ColorPicker *>(lv_event_get_user_data(e));
-  // (a tap inside the dialog bubbles to nothing; only the scrim itself closes)
+  // (the X itself, not a tap that bubbled up from inside it)
   if (lv_event_get_target(e) != lv_event_get_current_target(e))
     return;
   self->close();

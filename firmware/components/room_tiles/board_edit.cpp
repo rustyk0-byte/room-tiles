@@ -219,7 +219,7 @@ void Board::close_dialog_() {
   this->pick_slot_ = -1;
 }
 
-lv_obj_t *Board::dialog_(int w, int h, const std::string &title) {
+lv_obj_t *Board::dialog_(int w, int h, const std::string &title, bool outside_closes) {
   this->close_dialog_();
   this->scrim_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->scrim_);
@@ -229,10 +229,14 @@ lv_obj_t *Board::dialog_(int w, int h, const std::string &title) {
   // over white tiles made a mid gray that shimmered on the 10.1" screen)
   lv_obj_set_style_bg_color(this->scrim_, lv_color_hex(this->color_("page", 0x000000)), 0);
   lv_obj_set_style_bg_opa(this->scrim_, LV_OPA_60, 0);
-  lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);
-  // a tap on the scrim itself (not the dialog) closes - not one just past
-  // the dialog's edge (a near miss of a button there: Assign, Cancel)
-  lv_obj_add_event_cb(
+  lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);  // (taps outside never reach the screen under it)
+  // MIRRORED: frontend/src/scrim-guard.test.ts (dialogs close only from their own X / Done /
+  // Cancel; pickers - the room and language lists - also from a tap outside)
+  // - a change here must be made there too.
+  // A picker: a tap on the scrim itself (not the dialog) closes - not one
+  // just past the dialog's edge (a near miss of a button there)
+  if (outside_closes)
+    lv_obj_add_event_cb(
       this->scrim_,
       [](lv_event_t *e) {
         auto *scrim = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
@@ -854,7 +858,7 @@ void Board::open_languages_() {
   const int H = std::min(560, 80 + n * 62);
   const bool scrolls = n * 62 > H - 76;  // (then wider: the scroll bar's strip beside the buttons)
   const int W = 420 + (scrolls ? 36 : 0);
-  lv_obj_t *d = this->dialog_(W, H, this->rt_->t("menu.language"));
+  lv_obj_t *d = this->dialog_(W, H, this->rt_->t("menu.language"), true);
   static std::vector<std::string> codes;  // (the buttons' choices: this dialog's)
   codes.clear();
   codes.push_back("");
@@ -1152,7 +1156,7 @@ void Board::open_area_picker_() {
   if (this->model_ == nullptr)
     return;
   const PanelModel &m = *this->model_;
-  lv_obj_t *d = this->dialog_(760, 500, this->rt_->t("areas.title"));
+  lv_obj_t *d = this->dialog_(760, 500, this->rt_->t("areas.title"), true);
   lv_obj_t *list = lv_obj_create(d);
   lv_obj_remove_style_all(list);
   lv_obj_set_size(list, 740, 420);
