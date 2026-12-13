@@ -1439,6 +1439,36 @@ show and use what the integration holds; nothing about a house is compiled in.
   entry cover is offered. tests/test_blueprints.py runs it in a test HA.
   Shortcut links (HA's webhook trigger): see TODO.md.
 
+### Vacuums in Google homes (the app)
+
+- **The same interface as Home Assistant's:** google-vacuum.ts gives the
+  dashboard the same robot data (the robot sensor's attributes) and the same
+  queue actions as the integration's `vacuum_queue` service. core/robot.ts is
+  robot.py's twin (MIRRORED; shared cases in tests/vectors/robot.json).
+- **The vacuum's areas** are the rooms Google reports for the robot (Matter
+  Service Area). Each one is mapped in the vacuum's settings (Settings ›
+  Appliances › the vacuum) to **None**, a Room Tiles room, or a **vacuum
+  area** drawn on a map. By default an area whose name matches a room's
+  (ignoring case, apostrophes and punctuation) goes to that room; the rest
+  start at None.
+- **Vacuum areas in Google homes** are shared by every vacuum
+  (`Zone.vacuum` = `vacuum.*`, area `vacuum.*#<id>`): any name, no Room
+  (the Room select shows None, disabled), shown only in the vacuum view. A
+  tap in one queues the areas of that vacuum mapped to it (the queue is per
+  vacuum). The map editor warns on one no vacuum maps to, with the path to
+  the setting.
+- **The Appliances dot** shows while a vacuum's area has no choice yet, or
+  is mapped to a room that isn't on any map. Choosing None on purpose clears
+  it.
+- **The queue lives in the house data** (key `queues`), one room at a time:
+  the device that sends the next room writes it first (advance by write), so
+  two devices never both send. While the queue runs the Android app keeps a
+  foreground service (a notification) so it can move on to the next room in
+  the background. Without Home Assistant there are no phone notifications;
+  the tile still shows when the vacuum needs you.
+- The raw vacuum is never a tile of its own in a Google home (as defaults.py
+  `owned_devices` in HA): a set-up robot gets the vacuum tile.
+
 ## Room photos
 
 A photo of a room with markers on what's in it: the lamp's marker on the

@@ -30,7 +30,7 @@
 
     <main class="wrap policy">
       <h1>Privacy policy</h1>
-      <p class="sub">Effective December 11, 2026</p>
+      <p class="sub">Effective December 13, 2026</p>
 
       <p>
         Room Tiles is a dashboard for your smart home: the Room Tiles integration for Home Assistant, the Room
@@ -64,8 +64,10 @@
         use. The app then reads your home's rooms and devices and their states from Google, and sends your
         commands (turn on a light, set a thermostat) through Google. This happens on your device, between the
         app and Google; nothing goes to us. The app keeps your Room Tiles setup for that home - rooms, short
-        names, tile layouts, maps, photos, appliance settings, a short log of recent map changes, and the names
-        and ids of the devices it shows - in a file on your device.
+        names, tile layouts, maps, photos, appliance settings, a robot vacuum's room queue, a short log of recent
+        map changes, and the names and ids of the devices it shows - in a file on your device. While a robot
+        vacuum's room queue runs, the app keeps working in the background, with a notification that says so, to
+        send the next room; it stops when the queue ends.
       </p>
       <p>
         You can remove Room Tiles' access to your Google home at any time in the Google Home app or your
@@ -112,8 +114,8 @@
       <p>
         Room Tiles can help you send a report - a bug, an idea, a question, or how an appliance behaved. A
         report is never sent automatically. Room Tiles first removes names, addresses, ids, serial numbers and
-        times of day, and shows you exactly what is left. A bug report or a question can also include the state of
-        devices you pick, without their names or ids. It then opens a new issue on Room Tiles' public GitHub
+        times of day, and shows you exactly what is left. A bug report or a question can also include the state,
+        brand and model of devices you pick, without their names or ids. It then opens a new issue on Room Tiles' public GitHub
         page; you post it from your own GitHub account, and can edit or cancel it first. Posted issues are
         public, under GitHub's own
         <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy

@@ -85,7 +85,8 @@ helps too.
 
 ## Android phones and tablets (Room Tiles app)
 
-The Android app is not released yet. What a phone or tablet needs depends on
+The Android app is in testing (to try it, see the README's Support
+section). What a phone or tablet needs depends on
 the smart home you use it with. **Check this before buying a tablet for
 Google Home.**
 
@@ -97,7 +98,8 @@ Google Home.**
 | Also needed | The Room Tiles integration in Home Assistant | A home in the Google Home app; Google Play services up to date |
 
 **What a Google home shows:** lights, plugs and switches, fans, blinds and
-shades, locks, thermostats, washers, dryers and dishwashers. Google doesn't
+shades, locks, thermostats, washers, dryers and dishwashers, and robot
+vacuums (see Robot vacuums). Pools and spas need Home Assistant. Google doesn't
 give apps the scenes other services share with Google Home, and lets an app
 run only the routines that app made, so neither can be a tile.
 
@@ -231,6 +233,13 @@ gets the tile, but room cleaning is turned off for it.
 Several vacuums, on one floor or several, are supported. Each vacuum can have
 its own cleaning zones drawn on the house map.
 
+**In Google homes** (the Android app): vacuums Google Home shares with apps
+that report their rooms (Matter robots, such as Matic) get the tile and the
+room queue. Each of the vacuum's areas is mapped to a room or a vacuum area
+on the map in the vacuum's settings. While the queue runs, the app shows a
+notification so it can send the next room in the background. "Needs you"
+phone alerts need Home Assistant; the tile still shows it.
+
 ### Brands and models
 
 | Brand | Integration | Status | Confirmed models | Based on |
@@ -269,6 +278,8 @@ its own cleaning zones drawn on the house map.
    recent clean helps add a brand.
 
 ## Pools and spas
+
+Pools and spas need Home Assistant (there's no pool tile in Google homes yet).
 
 Setup asks how the equipment is laid out:
 - **Shared:** the spa sits on the pool, and one pump and one heater switch

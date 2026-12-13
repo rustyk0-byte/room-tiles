@@ -26,7 +26,7 @@ state that has to be read rather than seen - rethink it.
 without reading docs (visible buttons, a brief ? help), few steps, direct
 manipulation (drag, tap to select), and safe without slowing you down - drafts
 with Save changes / Cancel and undo instead of "are you sure?" prompts.
-The one prompt allowed: closing (X, backdrop, closing the map) with unsaved
+The one prompt allowed: closing (X, closing the map) with unsaved
 changes (`rt-unsaved`: Save changes / Discard / Keep editing - one tap each),
 since closing is the one loss a draft and undo can't protect. Never shown
 without changes, never on Cancel.
@@ -132,8 +132,8 @@ system; Option on a Mac means "duplicate" elsewhere).
   editor has no session Cancel (Save changes / X), marker editing's Cancel
   asks when there are changes. A **Cancel next to Done** while drawing drops
   only the unfinished piece (a Cancel at the top reads as "cancel this
-  polygon"). **X and the backdrop close; with unsaved
-  changes they ask first** (`rt-unsaved`: Save changes / Discard / Keep
+  polygon"). **X closes; with unsaved
+  changes it asks first** (`rt-unsaved`: Save changes / Discard / Keep
   editing) - never lose work silently, same everywhere.
   Save is disabled until something changed. **X in an editor leaves the
   editor, not the screen it was opened from**: the map editor's and marker
@@ -220,12 +220,15 @@ system; Option on a Mac means "duplicate" elsewhere).
 - **Every screen and editor has a Help page** behind its ? button; how-to
   text doesn't sit on the screen itself (a line that says what happens next,
   like "Now tap where it should go" while moving a tile, is fine).
-- **Dialog backdrops ignore the tap that opened them** (touch screens deliver
+- **Dialogs close only from their own X, Done or Cancel** - never from a tap
+  on the backdrop (a stray tap never loses a dialog). The same on the
+  dashboard, the app and the panels (scrim-guard.test.ts; the panels'
+  `dialog_` / `strip_page_`). Pickers, menus and popups (the room and
+  language lists, the nav, a marker's popup) still close from a tap outside.
+- **Picker backdrops ignore the tap that opened them** (touch screens deliver
   that click after the finger lifts).
 - **A backdrop tap while typing only closes the keyboard** (ui.ts, every
-  dialog), and a dialog holding typed words (feedback, a problem report)
-  never closes from its backdrop: only X or Cancel. Tapping outside is how
-  touch screens put the keyboard away.
+  dialog). Tapping outside is how touch screens put the keyboard away.
 - **A dialog opened from a dialog** sits on the next layer (`--z: 30`); the one
   underneath keeps its draft.
 - **Show full names next to short names** wherever a short name is edited or
