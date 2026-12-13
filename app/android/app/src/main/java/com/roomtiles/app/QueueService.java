@@ -19,7 +19,8 @@ import androidx.core.app.NotificationCompat;
  * vacuum heads home, so it has to run with the screen off or another app in
  * front. A foreground service (Android's way: a notification says so) only
  * while a queue runs - the page starts and stops it (GoogleHomePlugin
- * queueRunning). Nothing runs here itself: it only keeps the app alive.
+ * queueRunning). Nothing runs here itself: it only keeps the app alive, and
+ * its page awake (KeepAwakeWebView).
  */
 public class QueueService extends Service {
     private static final String CHANNEL = "vacuum_queue";
@@ -50,6 +51,7 @@ public class QueueService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         running = this;
+        KeepAwakeWebView.keepAwake(true); // (the page has to run to send the next room)
         String text = intent != null ? intent.getStringExtra(TEXT) : null;
         Notification n = notification(text);
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
@@ -88,6 +90,7 @@ public class QueueService extends Service {
     @Override
     public void onDestroy() {
         running = null;
+        KeepAwakeWebView.keepAwake(false);
         if (wake != null && wake.isHeld()) wake.release();
         wake = null;
         super.onDestroy();
