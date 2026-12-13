@@ -290,6 +290,8 @@ export interface VacuumRunnerHost {
   /** the queue runs (the app keeps going in the background meanwhile) */
   running?(on: boolean, rooms: number): void;
   now?(): number;
+  /** runs `fn` in `ms` (setTimeout) */
+  later?(fn: () => void, ms: number): void;
 }
 
 /** The room queue of every robot set up in a Google home (one per home open). */
@@ -382,7 +384,11 @@ export class VacuumRunner {
       const was = this.seen.get(rb.vacuum);
       const selected = JSON.stringify([...(d.traits.vacuum?.selected ?? [])].sort((a, b) => a - b));
       this.seen.set(rb.vacuum, { state: st.state, selected });
-      if (!was) continue; // (the first look: nothing changed yet)
+      if (!was) {
+        // (the first look: a room that ended while this device wasn't watching)
+        this.catchUp(rb);
+        continue;
+      }
       void this.moved(rb, was, st.state, selected).catch((e) => console.warn("Room Tiles: the vacuum queue didn't move on", (e as Error)?.message ?? e));
     }
   }
@@ -408,9 +414,31 @@ export class VacuumRunner {
     if (step) await this.send(rb, step, true);
   }
 
+  /** A room in progress that ended unseen - while this device was closed, or
+   *  in the minute after it went out, when the vacuum's moves don't count
+   *  (stopped, or never taken): the queue does what it would have done
+   *  watching. Nothing while the vacuum still cleans. */
+  private catchUp(rb: RobotProfile): void {
+    const st = this.h.state(rb.vacuum);
+    if (!st) return;
+    const alert = this.alertOf(rb);
+    const idleStops = idleIsAStop(this.h.device(rb.vacuum)?.manufacturer);
+    const t = this.now();
+    void this.change(rb.id, (q, k) => {
+      if (!q.current || t - k.claimed_at < SETTLE_MS) return false;
+      const s = q.onState("cleaning", st.state, alert, false, idleStops);
+      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
+      return s;
+    })
+      .then((step) => (step ? this.send(rb, step, true) : undefined))
+      .catch((e) => console.warn("Room Tiles: the vacuum queue didn't catch up", (e as Error)?.message ?? e));
+  }
+
   /** Sends a step to the vacuum (`next`: the queue moving on by itself - a
    *  room the vacuum won't take is left out, the one behind it tried). */
   private async send(rb: RobotProfile, step: QueueStep, next = false): Promise<void> {
+    // (a room going out: looked at again once its first minute is over)
+    if (step.action === "clean") (this.h.later ?? ((fn, ms) => void setTimeout(fn, ms)))(() => this.catchUp(rb), SETTLE_MS + 1000);
     const d = this.h.device(rb.vacuum);
     const v = d?.traits.vacuum;
     if (!d || !v) throw new Error("the vacuum isn't in the home");

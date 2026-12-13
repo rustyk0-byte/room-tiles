@@ -205,6 +205,7 @@ function home() {
   let shared: Record<string, unknown> = {};
   let clock = 1_000_000;
   const sent: GoogleCommand[] = [];
+  const timers: (() => void)[] = [];
   const robot: RobotProfile = { id: "matic", name: "Matic", vacuum: "vacuum.matic", error: null, preset: "matter", rooms: { [HALLWAY]: "hall", [BAR]: BAR_AREA } };
   const device = (): GoogleDevice => fake.devices.get("m")!;
   const runner = () =>
@@ -225,6 +226,7 @@ function home() {
         await fake.command(id, cmd);
       },
       now: () => clock,
+      later: (fn) => void timers.push(fn),
     });
   const a = runner();
   const b = runner();
@@ -246,7 +248,23 @@ function home() {
     await fake.command("m", cmd);
     await new Promise((r) => setTimeout(r, 0));
   };
-  return { a, b, sent, vacuum, other, queue: () => keptQueue(shared.matic), tick: (ms: number) => (clock += ms) };
+  /** a device opening now (it hasn't seen the vacuum yet) */
+  const open = async () => {
+    const c = runner();
+    c.onDevice(device());
+    await new Promise((r) => setTimeout(r, 0));
+    return c;
+  };
+  /** the vacuum's state changed unseen (no device watching) */
+  const quietly = (state: number) => {
+    device().traits.vacuum!.state = state;
+  };
+  /** the timers due now (the minute after a room went out) */
+  const due = async () => {
+    for (const fn of timers.splice(0)) fn();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { a, b, sent, vacuum, other, open, quietly, due, queue: () => keptQueue(shared.matic), tick: (ms: number) => (clock += ms) };
 }
 
 describe("the room queue (one room at a time, any device moves it on)", () => {
@@ -318,6 +336,71 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
     expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+  });
+
+  it("a room that ended while no device watched: the next one goes out when a device opens", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(30 * 60_000);
+    h.quietly(66); // (the kitchen done, back on its dock - seen by no one)
+    h.sent.length = 0;
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+  });
+
+  it("the last room ended unseen: the queue is done; still cleaning: nothing changes", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.vacuum(1);
+    h.tick(30 * 60_000);
+    h.sent.length = 0;
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: "kitchen" });
+    h.quietly(66);
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: null, queue: [], taken_over: false });
+    expect(h.sent).toEqual([]);
+  });
+
+  it("stopped in its own app while no device watched (the Matic idle): the queue lets go", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(30 * 60_000);
+    h.quietly(0);
+    h.sent.length = 0;
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: null, queue: [], taken_over: true });
+    expect(h.sent).toEqual([]);
+  });
+
+  it("stopped in the room's first minute: seen once the minute is over", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(20_000);
+    await h.vacuum(0); // (stopped in its own app: inside the minute, not counted yet)
+    expect(h.queue().current).toBe("kitchen");
+    h.tick(SETTLE_MS);
+    await h.due();
+    expect(h.queue()).toMatchObject({ current: null, queue: [], taken_over: true });
+  });
+
+  it("still cleaning once the minute is over: the timer changes nothing", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(SETTLE_MS + 1000);
+    h.sent.length = 0;
+    await h.due();
+    expect(h.queue()).toMatchObject({ current: "kitchen", queue: ["hall"] });
+    expect(h.sent).toEqual([]);
   });
 
   it("stop clears the queue and sends it home", async () => {

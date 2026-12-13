@@ -1466,6 +1466,11 @@ show and use what the integration holds; nothing about a house is compiled in.
   foreground service (a notification) so it can move on to the next room in
   the background. Without Home Assistant there are no phone notifications;
   the tile still shows when the vacuum needs you.
+- **A room that ended unseen** (the app closed, or the vacuum stopped or
+  refused the room in its first minute, when its moves don't count): when a
+  device opens, and again a minute after each room goes out, the queue looks
+  at the vacuum and does what it would have done watching - the next room,
+  done, or let go (a stop in the vacuum's own app).
 - The raw vacuum is never a tile of its own in a Google home (as defaults.py
   `owned_devices` in HA): a set-up robot gets the vacuum tile.
 
