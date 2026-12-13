@@ -373,3 +373,43 @@ async def test_a_room_the_vacuum_refuses_never_blocks_the_rest(hass: HomeAssista
     await hass.async_block_till_done()
     assert sent == [["kitchen"], ["hall"]]
     assert (q()["queue"], q()["current"]) == ([], "hall")
+
+
+async def test_a_refused_clean_mode_change_still_sends_the_room(hass: HomeAssistant, entry) -> None:
+    """A vacuum mid-job may refuse a clean mode change (Matter's
+    CleaningInProgress): the room goes in the mode it has.
+    MIRRORED: google-vacuum.test.ts "a clean mode change refused mid-job"."""
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "matic")})
+    reg = er.async_get(hass)
+    reg.async_get_or_create("vacuum", "test", "matic_vac", device_id=dev.id, suggested_object_id="matic")
+    sel = reg.async_get_or_create("select", "test", "matic_mode", device_id=dev.id, suggested_object_id="matic_clean_mode", translation_key="clean_mode")
+    modes = ["Vacuum", "Mop", "Vacuum+Mop"]
+    hass.states.async_set(sel.entity_id, "Mop", {"options": modes})
+    sent: list = []
+
+    async def select_option(call):
+        sent.append(("select_option", call.data["option"]))
+        raise HomeAssistantError("CleaningInProgress")
+
+    async def clean_area(call):
+        sent.append(("clean_area", call.data["cleaning_area_id"]))
+
+    async def plain(call):
+        pass
+
+    hass.services.async_register("select", "select_option", select_option)
+    hass.services.async_register("vacuum", "clean_area", clean_area)
+    for name in ("start", "pause", "return_to_base"):
+        hass.services.async_register("vacuum", name, plain)
+    hass.states.async_set("vacuum.matic", "docked", {"supported_features": 29212})
+    await _call(hass, "set_robot", robot={"id": "matic", "name": "Matic", "vacuum": "vacuum.matic", "preset": "matter"})
+    await hass.async_block_till_done()
+    q = lambda: hass.states.get("sensor.room_tiles_matic").attributes  # noqa: E731
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="kitchen")
+    await _call(hass, "vacuum_queue", robot="matic", action="start")
+    await hass.async_block_till_done()
+    assert sent == [("select_option", "Vacuum+Mop"), ("clean_area", ["kitchen"])]
+    assert q()["current"] == "kitchen"

@@ -133,9 +133,9 @@ class GoogleHomePlugin : Plugin() {
 
     /** `secret`: the call carried a lock's PIN - only the error's kind is
      *  logged and handed back, never its message (it might quote the call) */
-    private fun fail(call: PluginCall, e: Throwable, secret: Boolean = false) {
+    private fun fail(call: PluginCall, e: Throwable, secret: Boolean = false, what: String = "") {
         val said = if (secret) null else e.message
-        android.util.Log.w("RoomTilesGoogle", "${call.methodName} failed: ${e.javaClass.name}" + (said?.let { ": $it" } ?: ""))
+        android.util.Log.w("RoomTilesGoogle", "${call.methodName}${if (what.isEmpty()) "" else " ($what)"} failed: ${e.javaClass.name}" + (said?.let { ": $it" } ?: ""))
         call.reject(said ?: e.javaClass.simpleName)
     }
 
@@ -368,7 +368,10 @@ class GoogleHomePlugin : Plugin() {
                     else -> return@launch call.reject("unknown command")
                 }
                 call.resolve()
-            } catch (e: Throwable) { fail(call, e, secret = cmd.has("pin")) }
+            } catch (e: Throwable) {
+                // (which command: trait + action, never its values - a lock's pin)
+                fail(call, e, secret = cmd.has("pin"), what = listOfNotNull(cmd.getString("trait"), cmd.getString("action")).joinToString(" "))
+            }
         }
     }
 

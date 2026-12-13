@@ -206,6 +206,8 @@ function home() {
   let clock = 1_000_000;
   const sent: GoogleCommand[] = [];
   const timers: (() => void)[] = [];
+  /** the commands the vacuum refuses now */
+  let refuse: (cmd: GoogleCommand) => boolean = () => false;
   const robot: RobotProfile = { id: "matic", name: "Matic", vacuum: "vacuum.matic", error: null, preset: "matter", rooms: { [HALLWAY]: "hall", [BAR]: BAR_AREA } };
   const device = (): GoogleDevice => fake.devices.get("m")!;
   const runner = () =>
@@ -223,6 +225,7 @@ function home() {
       },
       command: async (id, cmd) => {
         sent.push(cmd);
+        if (refuse(cmd)) throw new Error("Command errors encountered");
         await fake.command(id, cmd);
       },
       now: () => clock,
@@ -264,7 +267,7 @@ function home() {
     for (const fn of timers.splice(0)) fn();
     await new Promise((r) => setTimeout(r, 0));
   };
-  return { a, b, sent, vacuum, other, open, quietly, due, queue: () => keptQueue(shared.matic), tick: (ms: number) => (clock += ms) };
+  return { a, b, sent, vacuum, other, open, quietly, due, refuse: (fn: (cmd: GoogleCommand) => boolean) => (refuse = fn), device, queue: () => keptQueue(shared.matic), tick: (ms: number) => (clock += ms) };
 }
 
 describe("the room queue (one room at a time, any device moves it on)", () => {
@@ -401,6 +404,58 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     await h.due();
     expect(h.queue()).toMatchObject({ current: "kitchen", queue: ["hall"] });
     expect(h.sent).toEqual([]);
+  });
+
+  it("a clean mode change refused mid-job: the next room still goes out", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(SETTLE_MS + 1000);
+    h.device().traits.vacuum!.clean = 4; // (it switched to Mop by itself)
+    h.refuse((c) => c.trait === "vacuum" && c.action === "clean");
+    h.sent.length = 0;
+    await h.vacuum(64);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+    expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+  });
+
+  it("the next room refused on the way home: sent again once it's docked", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(SETTLE_MS + 1000);
+    h.refuse((c) => c.trait === "vacuum" && c.action === "areas");
+    h.sent.length = 0;
+    await h.vacuum(64);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+    // (a minute on, still heading home: the room isn't taken for done)
+    h.tick(SETTLE_MS + 1000);
+    await h.due();
+    expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+    h.refuse(() => false);
+    h.sent.length = 0;
+    await h.vacuum(66);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+    expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+  });
+
+  it("refused at the dock too: left out of the queue", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(SETTLE_MS + 1000);
+    h.refuse((c) => c.trait === "vacuum" && c.action === "areas");
+    await h.vacuum(64);
+    await new Promise((r) => setTimeout(r, 0));
+    await h.vacuum(66);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.queue()).toMatchObject({ current: null, queue: [] });
   });
 
   it("stop clears the queue and sends it home", async () => {

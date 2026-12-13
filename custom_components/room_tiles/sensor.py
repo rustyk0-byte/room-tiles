@@ -20,6 +20,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -725,7 +726,6 @@ class RobotSensor(SensorEntity, RestoreEntity):
         """The queue moving on by itself (no one waits for it): a refusal is
         logged - the room stays queued, as a refused Start leaves it."""
         import voluptuous as vol
-        from homeassistant.exceptions import HomeAssistantError
 
         while True:
             try:
@@ -806,9 +806,14 @@ class RobotSensor(SensorEntity, RestoreEntity):
         st = self.hass.states.get(sel) if sel else None
         option = mode_option(list(st.attributes.get("options") or []), mode) if st else None
         if option and st.state != option:
-            await self.hass.services.async_call(
-                "select", "select_option", {"entity_id": sel, "option": option}, blocking=True, context=ctx
-            )
+            # (a vacuum mid-job may refuse a clean mode change - Matter's
+            # CleaningInProgress: the room goes in the mode it has. MIRRORED: google-vacuum.ts send)
+            try:
+                await self.hass.services.async_call(
+                    "select", "select_option", {"entity_id": sel, "option": option}, blocking=True, context=ctx
+                )
+            except HomeAssistantError as err:
+                _LOGGER.warning("%s: clean mode not changed: %s", self._rb.name, err)
 
     async def queue_action(self, action: str, area: str | None = None, index: int | None = None, start: bool = False) -> None:
         """The room queue's service (services.py vacuum_queue)."""

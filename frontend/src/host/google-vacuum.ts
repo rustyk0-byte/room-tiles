@@ -298,6 +298,8 @@ export interface VacuumRunnerHost {
 export class VacuumRunner {
   /** each vacuum's state when last seen here (its changes move the queue) */
   private seen = new Map<string, { state: string; selected: string }>();
+  /** each robot's room refused while it headed home: sent again once it's there */
+  private retry = new Map<string, QueueStep>();
   constructor(private h: VacuumRunnerHost) {}
 
   private now(): number {
@@ -384,6 +386,14 @@ export class VacuumRunner {
       const was = this.seen.get(rb.vacuum);
       const selected = JSON.stringify([...(d.traits.vacuum?.selected ?? [])].sort((a, b) => a - b));
       this.seen.set(rb.vacuum, { state: st.state, selected });
+      const again = this.retry.get(rb.id);
+      if (again && st.state !== "returning") {
+        this.retry.delete(rb.id);
+        if (st.state === "docked" || st.state === "idle") {
+          void this.sendAgain(rb, again).catch((e) => console.warn("Room Tiles: the vacuum queue didn't move on", (e as Error)?.message ?? e));
+          continue;
+        }
+      }
       if (!was) {
         // (the first look: a room that ended while this device wasn't watching)
         this.catchUp(rb);
@@ -420,7 +430,7 @@ export class VacuumRunner {
    *  watching. Nothing while the vacuum still cleans. */
   private catchUp(rb: RobotProfile): void {
     const st = this.h.state(rb.vacuum);
-    if (!st) return;
+    if (!st || this.retry.has(rb.id)) return;
     const alert = this.alertOf(rb);
     const idleStops = idleIsAStop(this.h.device(rb.vacuum)?.manufacturer);
     const t = this.now();
@@ -432,6 +442,18 @@ export class VacuumRunner {
     })
       .then((step) => (step ? this.send(rb, step, true) : undefined))
       .catch((e) => console.warn("Room Tiles: the vacuum queue didn't catch up", (e as Error)?.message ?? e));
+  }
+
+  /** The room refused on the way home, sent again now it's there (still the
+   *  room in progress: nothing changed it meanwhile). */
+  private async sendAgain(rb: RobotProfile, step: QueueStep): Promise<void> {
+    const t = this.now();
+    const s = await this.change(rb.id, (q, k) => {
+      if (q.current !== step.area) return false;
+      k.sent_at = k.claimed_at = t;
+      return step;
+    });
+    if (s) await this.send(rb, s, true);
   }
 
   /** Sends a step to the vacuum (`next`: the queue moving on by itself - a
@@ -448,7 +470,10 @@ export class VacuumRunner {
         if (!areas.length) throw new Error(`room ${step.area} has none of the vacuum's rooms`);
         const want = step.mode && v.cleanModes ? modeOption(v.cleanModes.map((m) => m.label), step.mode) : undefined;
         const clean = want !== undefined ? v.cleanModes!.find((m) => m.label === want)?.mode : undefined;
-        if (clean !== undefined && clean !== v.clean) await this.h.command(d.id, { trait: "vacuum", action: "clean", mode: clean });
+        // (a vacuum mid-job may refuse a clean mode change - Matter's
+        // CleaningInProgress: the room goes in the mode it has. MIRRORED: sensor.py _set_clean_mode)
+        if (clean !== undefined && clean !== v.clean)
+          await this.h.command(d.id, { trait: "vacuum", action: "clean", mode: clean }).catch((e) => console.warn(`Room Tiles: ${rb.name}: clean mode not changed:`, (e as Error)?.message ?? e));
         await this.h.command(d.id, { trait: "vacuum", action: "areas", areas });
         const cleaning = modeWith(v.runModes, TAG_CLEANING);
         if (vacuumState(v) === "paused") await this.h.command(d.id, { trait: "vacuum", action: "resume" });
@@ -458,6 +483,12 @@ export class VacuumRunner {
       else if (step.action === "dock") await this.h.command(d.id, { trait: "vacuum", action: "home" });
     } catch (e) {
       if (step.action !== "clean" || !step.area) throw e;
+      // (refused while it heads home: sent again once it's there - once)
+      if (next && vacuumState(v) === "returning" && !this.retry.has(rb.id)) {
+        console.warn(`Room Tiles: ${rb.name}: room ${step.area} refused on the way home - sent again at the dock:`, (e as Error)?.message ?? e);
+        this.retry.set(rb.id, step);
+        return;
+      }
       console.warn(`Room Tiles: ${rb.name}: room ${step.area} wasn't sent - left out of the queue:`, (e as Error)?.message ?? e);
       // (it never blocks the rooms behind it: off the queue, the next one tried)
       const again = await this.change(rb.id, (q, k) => {
