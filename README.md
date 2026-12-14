@@ -401,7 +401,7 @@ To update a panel now, while it's in use, press **Install** - on the
 ESP32 Panels page, or on its card under Settings › **Updates** - it starts right
 away. With automatic updates turned off, a panel waits for that
 **Install**. The card is **Room Tiles firmware**, with the Room Tiles
-version it brings, like 0.1.15. (A panel too old to work with your Room
+version it brings, like 0.1.16. (A panel too old to work with your Room
 Tiles at all updates right away.)
 
 An update can bring a newer Wi-Fi chip firmware too (see the note under
