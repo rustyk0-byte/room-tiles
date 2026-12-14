@@ -1470,7 +1470,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   refused the room in its first minute, when its moves don't count): when a
   device opens, and again a minute after each room goes out, the queue looks
   at the vacuum and does what it would have done watching - the next room,
-  done, or let go (a stop in the vacuum's own app).
+  done, or let go (a stop in the vacuum's own app). A room sent more than
+  2 hours before and over by then: the queue is cleared instead (no vacuum
+  heading out hours after the rooms were picked).
 - **The clean mode is the job's:** set only as a job starts (the vacuum
   docked or idle), never between rooms - a vacuum mid-job refuses it
   (Matter's CleaningInProgress); refused anyway, the room goes in the mode

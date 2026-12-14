@@ -197,6 +197,11 @@ export interface KeptQueue extends QueueState {
  *  one - never a reason to move on again. */
 export const SETTLE_MS = 60_000;
 
+/** A room sent longer ago than this and over when a device opens: the queue
+ *  is old news - cleared, never picked up again (no vacuum heading out hours
+ *  after the rooms were picked). */
+export const CATCH_UP_MS = 2 * 60 * 60 * 1000;
+
 export function keptQueue(raw: unknown): KeptQueue {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -436,6 +441,15 @@ export class VacuumRunner {
     const t = this.now();
     void this.change(rb.id, (q, k) => {
       if (!q.current || t - k.claimed_at < SETTLE_MS) return false;
+      if (t - k.claimed_at > CATCH_UP_MS) {
+        // (still at it - cleaning, paused, an alert: left as it is)
+        if (!["docked", "idle", "returning"].includes(st.state)) return false;
+        q.queue = [];
+        q.current = null;
+        q.error_since = null;
+        q.gen += 1;
+        return null;
+      }
       const s = q.onState("cleaning", st.state, alert, false, idleStops);
       if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
       return s;

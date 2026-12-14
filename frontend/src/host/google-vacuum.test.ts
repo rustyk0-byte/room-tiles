@@ -3,7 +3,7 @@
 // robot sensors and the room queue - on two devices at once.
 import { describe, expect, it } from "vitest";
 import { fakeGoogle, stateOf, type GoogleCommand, type GoogleDevice, type GoogleVacuum } from "./google-home";
-import { SETTLE_MS, VacuumRunner, foundRobots, keptQueue, robotStates, vacuumAreaIds, vacuumAreas, vacuumError, vacuumState } from "./google-vacuum";
+import { CATCH_UP_MS, SETTLE_MS, VacuumRunner, foundRobots, keptQueue, robotStates, vacuumAreaIds, vacuumAreas, vacuumError, vacuumState } from "./google-vacuum";
 import type { HomeAssistant, RobotProfile } from "../types";
 import { homeVacuums } from "./google-doc";
 
@@ -352,6 +352,29 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     await h.open();
     expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
     expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+  });
+
+  it("ended unseen more than 2 hours after it went out: the queue is cleared, nothing sent", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(CATCH_UP_MS + 60_000);
+    h.quietly(66);
+    h.sent.length = 0;
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: null, queue: [], taken_over: false });
+    expect(h.sent).toEqual([]);
+  });
+
+  it("still cleaning more than 2 hours on: nothing changes", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(CATCH_UP_MS + 60_000);
+    await h.open();
+    expect(h.queue()).toMatchObject({ current: "kitchen", queue: ["hall"] });
   });
 
   it("the last room ended unseen: the queue is done; still cleaning: nothing changes", async () => {
