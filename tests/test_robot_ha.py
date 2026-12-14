@@ -375,10 +375,10 @@ async def test_a_room_the_vacuum_refuses_never_blocks_the_rest(hass: HomeAssista
     assert (q()["queue"], q()["current"]) == ([], "hall")
 
 
-async def test_a_refused_clean_mode_change_still_sends_the_room(hass: HomeAssistant, entry) -> None:
-    """A vacuum mid-job may refuse a clean mode change (Matter's
-    CleaningInProgress): the room goes in the mode it has.
-    MIRRORED: google-vacuum.test.ts "a clean mode change refused mid-job"."""
+async def test_the_clean_mode_is_set_as_a_job_starts_only(hass: HomeAssistant, entry) -> None:
+    """The clean mode is set as a job starts (refused: the room goes in the
+    mode it has), never between rooms (Matter's CleaningInProgress).
+    MIRRORED: google-vacuum.test.ts "the clean mode is set as a job starts"."""
     from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
@@ -413,3 +413,12 @@ async def test_a_refused_clean_mode_change_still_sends_the_room(hass: HomeAssist
     await hass.async_block_till_done()
     assert sent == [("select_option", "Vacuum+Mop"), ("clean_area", ["kitchen"])]
     assert q()["current"] == "kitchen"
+
+    # the next room, mid-job: only the room - the clean mode is the job's
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="hall")
+    hass.states.async_set("vacuum.matic", "cleaning", {"supported_features": 29212})
+    await hass.async_block_till_done()
+    sent.clear()
+    hass.states.async_set("vacuum.matic", "returning", {"supported_features": 29212})
+    await hass.async_block_till_done()
+    assert sent == [("clean_area", ["hall"])]

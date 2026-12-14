@@ -406,19 +406,32 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     expect(h.sent).toEqual([]);
   });
 
-  it("a clean mode change refused mid-job: the next room still goes out", async () => {
+  it("the clean mode is set as a job starts, never between rooms", async () => {
     const h = home();
+    h.device().traits.vacuum!.clean = 4; // (Mop at the dock)
     await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    expect(h.sent.slice(0, 2)).toEqual([
+      { trait: "vacuum", action: "clean", mode: 7 },
+      { trait: "vacuum", action: "areas", areas: [KITCHEN] },
+    ]);
     await h.a.action({ robot: "matic", action: "add", area: "hall" });
     await h.vacuum(1);
     h.tick(SETTLE_MS + 1000);
-    h.device().traits.vacuum!.clean = 4; // (it switched to Mop by itself)
-    h.refuse((c) => c.trait === "vacuum" && c.action === "clean");
+    h.device().traits.vacuum!.clean = 4; // (it switched to Mop by itself, mid-job)
     h.sent.length = 0;
     await h.vacuum(64);
     await new Promise((r) => setTimeout(r, 0));
-    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action !== "run")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
     expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
+  });
+
+  it("a clean mode change refused as a job starts: the room still goes out", async () => {
+    const h = home();
+    h.device().traits.vacuum!.clean = 4;
+    h.refuse((c) => c.trait === "vacuum" && c.action === "clean");
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([{ trait: "vacuum", action: "areas", areas: [KITCHEN] }]);
+    expect(h.queue().current).toBe("kitchen");
   });
 
   it("the next room refused on the way home: sent again once it's docked", async () => {

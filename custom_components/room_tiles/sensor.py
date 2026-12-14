@@ -801,13 +801,17 @@ class RobotSensor(SensorEntity, RestoreEntity):
 
     async def _set_clean_mode(self, mode: str, ctx: Context | None = None) -> None:
         """Before a room: the vacuum's clean mode for it (vacuum / mop / both),
-        when it has one and an option for that mode."""
+        when it has one and an option for that mode - only as a job starts
+        (docked or idle), never between rooms: the clean mode is the job's
+        (Matter's CleaningInProgress)."""
+        vac = self.hass.states.get(self._rb.vacuum)
+        if (vac.state if vac else "").lower() not in ("docked", "idle"):
+            return
         sel = self._clean_mode_select()
         st = self.hass.states.get(sel) if sel else None
         option = mode_option(list(st.attributes.get("options") or []), mode) if st else None
         if option and st.state != option:
-            # (a vacuum mid-job may refuse a clean mode change - Matter's
-            # CleaningInProgress: the room goes in the mode it has. MIRRORED: google-vacuum.ts send)
+            # (refused anyway: the room goes in the mode it has. MIRRORED: google-vacuum.ts send)
             try:
                 await self.hass.services.async_call(
                     "select", "select_option", {"entity_id": sel, "option": option}, blocking=True, context=ctx

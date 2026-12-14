@@ -1471,10 +1471,12 @@ show and use what the integration holds; nothing about a house is compiled in.
   device opens, and again a minute after each room goes out, the queue looks
   at the vacuum and does what it would have done watching - the next room,
   done, or let go (a stop in the vacuum's own app).
-- **A refused command:** a vacuum mid-job may refuse a clean mode change
-  (Matter's CleaningInProgress) - the room goes in the mode it has (HA's
-  queue too). A room refused while the vacuum heads home is sent again once
-  it docks; refused again, it's left out and the next one tried.
+- **The clean mode is the job's:** set only as a job starts (the vacuum
+  docked or idle), never between rooms - a vacuum mid-job refuses it
+  (Matter's CleaningInProgress); refused anyway, the room goes in the mode
+  it has (HA's queue too). A room refused while the vacuum heads home is
+  sent again once it docks; refused again, it's left out and the next one
+  tried.
 - The raw vacuum is never a tile of its own in a Google home (as defaults.py
   `owned_devices` in HA): a set-up robot gets the vacuum tile.
 

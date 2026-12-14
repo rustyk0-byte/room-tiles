@@ -470,9 +470,11 @@ export class VacuumRunner {
         if (!areas.length) throw new Error(`room ${step.area} has none of the vacuum's rooms`);
         const want = step.mode && v.cleanModes ? modeOption(v.cleanModes.map((m) => m.label), step.mode) : undefined;
         const clean = want !== undefined ? v.cleanModes!.find((m) => m.label === want)?.mode : undefined;
-        // (a vacuum mid-job may refuse a clean mode change - Matter's
-        // CleaningInProgress: the room goes in the mode it has. MIRRORED: sensor.py _set_clean_mode)
-        if (clean !== undefined && clean !== v.clean)
+        // (the clean mode is the job's: set when a job starts, never between
+        // rooms - Matter's CleaningInProgress; refused anyway: the room goes
+        // in the mode it has. MIRRORED: sensor.py _set_clean_mode)
+        const atRest = vacuumState(v) === "docked" || vacuumState(v) === "idle";
+        if (atRest && clean !== undefined && clean !== v.clean)
           await this.h.command(d.id, { trait: "vacuum", action: "clean", mode: clean }).catch((e) => console.warn(`Room Tiles: ${rb.name}: clean mode not changed:`, (e as Error)?.message ?? e));
         await this.h.command(d.id, { trait: "vacuum", action: "areas", areas });
         const cleaning = modeWith(v.runModes, TAG_CLEANING);
