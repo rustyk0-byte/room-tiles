@@ -121,6 +121,9 @@ def test_clean_mode_option():
     assert mode_option(matic, "vacuum") == "Vacuum"
     assert mode_option(matic, "mop") == "Mop"
     assert mode_option(["Auto", "Quiet"], "both") is None  # no such mode: left as it is
+    # no vacuum+mop: vacuum only (never its mop); mop only: left as it is
+    assert mode_option(["Mop", "Vacuum", "Deep Vacuum"], "both") == "Vacuum"
+    assert mode_option(["Mop", "Deep Mop"], "both") is None
 
 
 

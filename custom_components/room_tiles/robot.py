@@ -184,14 +184,18 @@ DEFAULT_CLEAN_MODE = "both"
 def mode_option(options: list[str], mode: str) -> str | None:
     """The vacuum's clean-mode option for vacuum / mop / both (Matter's RVC
     clean mode select: "Quick Vacuum", "Vacuum", "Deep Vacuum+Mop"...): by
-    the words in it - the plain one first (no Quick / Deep: the shortest)."""
+    the words in it - the plain one first (no Quick / Deep: the shortest).
+    Both where the vacuum can't do both at once: vacuum only.
+    MIRRORED: robot.ts modeOption"""
     def kind(o: str) -> str | None:
         low = o.lower()
         v, m = "vacuum" in low or "vac" in low or "sweep" in low, "mop" in low
         return "both" if v and m else "vacuum" if v else "mop" if m else None
 
     found = [o for o in options if kind(o) == mode]
-    return min(found, key=len) if found else None
+    if found:
+        return min(found, key=len)
+    return mode_option(options, "vacuum") if mode == "both" else None
 
 
 @dataclass

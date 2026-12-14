@@ -233,6 +233,9 @@ gets the tile, but room cleaning is turned off for it.
 Several vacuums, on one floor or several, are supported. Each vacuum can have
 its own cleaning zones drawn on the house map.
 
+Queued rooms are vacuumed and mopped when the vacuum offers that clean mode,
+otherwise just vacuumed. A vacuum without clean modes keeps its own setting.
+
 **In Google homes** (the Android app): vacuums Google Home shares with apps
 that report their rooms (Matter robots, such as Matic) get the tile and the
 room queue. Each of the vacuum's areas is mapped to a room or a vacuum area

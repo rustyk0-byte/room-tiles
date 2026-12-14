@@ -31,6 +31,8 @@ OPTIONS = [
     ["Quick Vacuum", "Vacuum", "Deep Vacuum", "Quick Mop", "Mop", "Deep Mop", "Quick Vacuum+Mop", "Vacuum+Mop", "Deep Vacuum+Mop"],
     ["Sweep", "Sweep and mop", "Mop only"],
     ["Auto", "Turbo"],
+    ["Mop", "Vacuum", "Deep Vacuum"],  # no vacuum+mop: both = vacuum only
+    ["Mop", "Deep Mop"],
     [],
 ]
 

@@ -107,7 +107,8 @@ export type CleanMode = "vacuum" | "mop" | "both";
 export const DEFAULT_CLEAN_MODE: CleanMode = "both";
 
 /** The vacuum's clean-mode option for vacuum / mop / both, by the words in
- *  it - the plain one first (the shortest). */
+ *  it - the plain one first (the shortest). Both where the vacuum can't do
+ *  both at once: vacuum only. MIRRORED: robot.py mode_option */
 export function modeOption(options: readonly string[], mode: CleanMode): string | undefined {
   const kind = (o: string): CleanMode | undefined => {
     const low = o.toLowerCase();
@@ -117,7 +118,7 @@ export function modeOption(options: readonly string[], mode: CleanMode): string 
   };
   let best: string | undefined;
   for (const o of options) if (kind(o) === mode && (best === undefined || o.length < best.length)) best = o;
-  return best;
+  return best ?? (mode === "both" ? modeOption(options, "vacuum") : undefined);
 }
 
 export interface QueueStep {
