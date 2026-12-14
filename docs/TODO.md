@@ -309,6 +309,20 @@ settings). Nothing left.
   - The clean mode stays the job's: set as a job starts, so a different
     mode for the next room (or the mop pass) means stopping between rooms
     first.
+  - **Our own time estimates:** Room Tiles times each room the queue
+    sends, per clean mode asked for (from the room going out to the vacuum
+    finishing it - most vacuums, the Matic among them, don't say which room
+    they're in or how long is left). After a cleaning or two of a room:
+    "about 12 min left" on the tile and the queue (each waiting room's time
+    added up). Rooms cleaned outside the queue aren't timed; pauses,
+    refills and alerts are left out of the time. Kept with the queue (HA's
+    store; the house data in Google homes). A vacuum's own estimate comes
+    first where it reports one (Matter Service Area's progress: each area's
+    estimated end time; the app reads it from Google - in HA only if HA's
+    Matter integration shows it, check then); ours only where it doesn't.
+    A reported estimate that's missing, 0, already past, or far off (more
+    than a few times ours) while the room still runs counts as none: ours
+    instead, until the vacuum's makes sense again.
 - **Music tile (Music Assistant):** a media player's tile showing what's
   playing (title, artist; the cover art if it fits the panels) with
   play / pause and skip (next track); off / idle: the player's name. Music
