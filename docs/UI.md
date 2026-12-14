@@ -220,11 +220,16 @@ system; Option on a Mac means "duplicate" elsewhere).
 - **Every screen and editor has a Help page** behind its ? button; how-to
   text doesn't sit on the screen itself (a line that says what happens next,
   like "Now tap where it should go" while moving a tile, is fine).
-- **Dialogs close only from their own X, Done or Cancel** - never from a tap
-  on the backdrop (a stray tap never loses a dialog). The same on the
-  dashboard, the app and the panels (scrim-guard.test.ts; the panels'
-  `dialog_` / `strip_page_`). Pickers, menus and popups (the room and
-  language lists, the nav, a marker's popup) still close from a tap outside.
+- **Anything with an X closes only from its X, Done, OK or Cancel** - never
+  from a tap on the backdrop (a stray tap never loses a dialog). The X is
+  Cancel: a dialog that holds changes until Done / Save drops them (an
+  editor asks first: Save changes / Discard / Keep editing); a dialog that
+  saves each change as it's made has nothing to drop - its X and Done both
+  just close. The same on the dashboard, the app and the panels
+  (scrim-guard.test.ts; the panels' `dialog_`, `strip_page_`, picker.cpp).
+  Only lists and menus with no X (the dashboard's room and photo lists, the
+  nav, a marker's popup, the round panel's room list) close from a tap
+  outside.
 - **Picker backdrops ignore the tap that opened them** (touch screens deliver
   that click after the finger lifts).
 - **A backdrop tap while typing only closes the keyboard** (ui.ts, every

@@ -142,7 +142,7 @@ class Board {
   void paint_dots_();
   void open_strip_areas_();
   void open_strip_settings_();
-  lv_obj_t *strip_page_(const std::string &title, bool outside_closes = false);
+  lv_obj_t *strip_page_(const std::string &title, bool outside_closes = false);  // (outside: only a page with no X)
   static void on_strip_scroll_end_(lv_event_t *e);
   static void on_strip_scroll_(lv_event_t *e);
   /// A tile on its own (the map's pop-up row), 5x2 size, at (x, y) in
@@ -318,7 +318,7 @@ class Board {
   void confirm_strip_wifi_();  // (the round panel's: a page, board_strip.cpp)
   void open_picker_(int slot);
   void close_dialog_();
-  lv_obj_t *dialog_(int w, int h, const std::string &title, bool outside_closes = false);
+  lv_obj_t *dialog_(int w, int h, const std::string &title);  // (closes from its X / buttons only)
   void picker_fill_();
   static void on_edit_tap_(lv_event_t *e);
   static void on_edit_hold_(lv_event_t *e);

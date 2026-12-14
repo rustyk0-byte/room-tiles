@@ -234,7 +234,7 @@ void Board::open_strip_areas_() {
   if (this->model_ == nullptr)
     return;
   const PanelModel &m = *this->model_;
-  lv_obj_t *list = this->strip_page_(this->rt_->t("areas.title"), true);
+  lv_obj_t *list = this->strip_page_(this->rt_->t("areas.title"), true);  // (no X: a tap outside closes)
   const uint32_t text = this->color_("text", 0xFFFFFF), on_accent = this->color_("onAccent", 0xFFFFFF);
   int y = 0;
   for (auto &a : m.areas) {

@@ -1,8 +1,12 @@
 // A tap on a dialog's backdrop while typing only closes the keyboard (ui.ts);
-// dialogs never close from their backdrop - only their X or their buttons.
+// anything with an X (or Cancel) never closes from its backdrop - only its X
+// or its buttons; only lists and menus with neither close from a tap outside.
 // MIRRORED: firmware board_edit.cpp dialog_ / board_strip.cpp strip_page_ /
-// picker.cpp build_ (the panels' dialogs, the same rule; the room and
-// language lists are pickers there) - a change here must be made there too.
+// picker.cpp build_ (the panels' dialogs, the same rule; only the round
+// panel's room list, with no X, closes from a tap outside) - a change here
+// must be made there too.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isTextField } from "./ui";
 import "./feedback";
@@ -51,5 +55,14 @@ describe("backdrop taps while typing", () => {
     scrim.click();
     expect(closed).not.toHaveBeenCalled();
     el.remove();
+  });
+});
+
+describe("the dashboard's own dialogs (the PIN pad, the restart question...)", () => {
+  it("their dimmed backdrops ignore taps - only Cancel or the dialog's buttons close them", () => {
+    const src = readFileSync(join(__dirname, "room-tiles-panel.ts"), "utf8");
+    const dim = src.match(/<div class="scrim dim"[^>]*>/g) ?? [];
+    expect(dim.length).toBeGreaterThan(3);
+    expect(dim.filter((d) => d.includes("@click"))).toEqual([]);
   });
 });

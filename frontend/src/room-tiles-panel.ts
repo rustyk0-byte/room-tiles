@@ -866,7 +866,7 @@ export class RoomTilesPanel extends LitElement {
             : nothing}
         </div>
         ${this._restartAsk
-          ? html`<div class="scrim dim" style="z-index:40" @click=${() => (this._restartAsk = false)}></div>
+          ? html`<div class="scrim dim" style="z-index:40"></div>
               <div class="notice" style="z-index:41" role="alertdialog" aria-labelledby="restart-title">
                 <div class="menu-title" id="restart-title">${t("screen.restart_title")}</div>
                 <div class="actions">
@@ -2769,7 +2769,7 @@ export class RoomTilesPanel extends LitElement {
     const digits = /\\d/.test(String(st?.attributes.code_format ?? "")); // (a digits-only code: the number pad)
     const submit = () => void this._sendWithPin((this.renderRoot.querySelector("#rt-pin") as HTMLInputElement | null)?.value ?? "");
     const locking = ask.service === "lock";
-    return html`<div class="scrim dim" style="z-index:40" @click=${() => this._cancelPin()}></div>
+    return html`<div class="scrim dim" style="z-index:40"></div>
       <div class="notice pin" style="z-index:41" role="dialog" aria-labelledby="pin-title">
         <div class="menu-title" id="pin-title">${t(locking ? "lock.pin_title_lock" : "lock.pin_title", { name })}</div>
         <input

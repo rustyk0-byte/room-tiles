@@ -19,8 +19,6 @@
 namespace esphome::room_tiles {
 
 static const char *const TAG = "room_tiles.edit";
-// a tap this close past a dialog's edge is a near miss of its buttons, not "close"
-static const int32_t DIALOG_NEAR_MISS_PX = 32;
 
 // the picker's categories: which kinds each shows, and its icon. The last
 // one, "..." (three dots, no icon), gathers the kinds a home has only a few
@@ -219,7 +217,7 @@ void Board::close_dialog_() {
   this->pick_slot_ = -1;
 }
 
-lv_obj_t *Board::dialog_(int w, int h, const std::string &title, bool outside_closes) {
+lv_obj_t *Board::dialog_(int w, int h, const std::string &title) {
   this->close_dialog_();
   this->scrim_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->scrim_);
@@ -230,33 +228,9 @@ lv_obj_t *Board::dialog_(int w, int h, const std::string &title, bool outside_cl
   lv_obj_set_style_bg_color(this->scrim_, lv_color_hex(this->color_("page", 0x000000)), 0);
   lv_obj_set_style_bg_opa(this->scrim_, LV_OPA_60, 0);
   lv_obj_add_flag(this->scrim_, LV_OBJ_FLAG_CLICKABLE);  // (taps outside never reach the screen under it)
-  // MIRRORED: frontend/src/scrim-guard.test.ts (dialogs close only from their own X / Done /
-  // Cancel; pickers - the room and language lists - also from a tap outside)
-  // - a change here must be made there too.
-  // A picker: a tap on the scrim itself (not the dialog) closes - not one
-  // just past the dialog's edge (a near miss of a button there)
-  if (outside_closes)
-    lv_obj_add_event_cb(
-      this->scrim_,
-      [](lv_event_t *e) {
-        auto *scrim = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
-        if (lv_event_get_target(e) != scrim)
-          return;
-        lv_point_t p{};
-        lv_indev_get_point(lv_indev_active(), &p);
-        if (lv_obj_t *d = lv_obj_get_child(scrim, 0)) {
-          lv_area_t a;
-          lv_obj_get_coords(d, &a);
-          const int32_t m = DIALOG_NEAR_MISS_PX;
-          if (p.x >= a.x1 - m && p.x <= a.x2 + m && p.y >= a.y1 - m && p.y <= a.y2 + m) {
-            ESP_LOGD(TAG, "Dialog: tap at %d,%d just outside - kept open", (int) p.x, (int) p.y);
-            return;
-          }
-        }
-        ESP_LOGD(TAG, "Dialog: tap at %d,%d outside - closed", (int) p.x, (int) p.y);
-        static_cast<Board *>(lv_event_get_user_data(e))->close_dialog_();
-      },
-      LV_EVENT_CLICKED, this);
+  // MIRRORED: frontend/src/scrim-guard.test.ts - a dialog (it has an X) closes only
+  // from its own X / Done / Cancel, never from a tap outside - a change here must be
+  // made there too.
   lv_obj_t *d = lv_obj_create(this->scrim_);
   lv_obj_remove_style_all(d);
   lv_obj_set_size(d, w, h);
@@ -858,7 +832,7 @@ void Board::open_languages_() {
   const int H = std::min(560, 80 + n * 62);
   const bool scrolls = n * 62 > H - 76;  // (then wider: the scroll bar's strip beside the buttons)
   const int W = 420 + (scrolls ? 36 : 0);
-  lv_obj_t *d = this->dialog_(W, H, this->rt_->t("menu.language"), true);
+  lv_obj_t *d = this->dialog_(W, H, this->rt_->t("menu.language"));
   static std::vector<std::string> codes;  // (the buttons' choices: this dialog's)
   codes.clear();
   codes.push_back("");
@@ -1156,7 +1130,7 @@ void Board::open_area_picker_() {
   if (this->model_ == nullptr)
     return;
   const PanelModel &m = *this->model_;
-  lv_obj_t *d = this->dialog_(760, 500, this->rt_->t("areas.title"), true);
+  lv_obj_t *d = this->dialog_(760, 500, this->rt_->t("areas.title"));
   lv_obj_t *list = lv_obj_create(d);
   lv_obj_remove_style_all(list);
   lv_obj_set_size(list, 740, 420);
