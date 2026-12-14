@@ -48,7 +48,7 @@
           <a href="demo/index.html">Demo</a>
           <a class="wide" href="#panels">Panels</a>
           <a class="wide" href="gallery/index.html">Gallery</a>
-          <a href="https://github.com/rustyk0-byte/room-tiles#install">Install</a>
+          <a href="#get">Install</a>
           <a class="wide" href="https://github.com/rustyk0-byte/room-tiles">GitHub</a>
         </nav>
       </div>
@@ -69,9 +69,9 @@
           </p>
           <div class="buttons">
             <a class="button primary" href="demo/index.html">Try it in your browser</a>
-            <a class="button" href="https://github.com/rustyk0-byte/room-tiles#install">Get Room Tiles</a>
+            <a class="button" href="#get">Get Room Tiles</a>
           </div>
-          <p class="small">Free and open source. For Home Assistant 2026.11 and newer - and Google Home in the new Android app, now in testing. <a href="#android">Try it</a></p>
+          <p class="small">Free and open source. For Home Assistant 2026.11 and newer - and Google Home in the new Android app, now in testing. <a href="#get">Get it</a></p>
         </div>
         <figure>
           <img src="img/panel.jpg" alt="A Room Tiles touch panel on its desk stand, showing a room's tiles" loading="eager"
@@ -205,26 +205,36 @@
         </div>
       </section>
 
-      <section id="android">
+      <section id="get">
         <div class="wrap">
-          <h2>Try the Android app</h2>
-          <p class="sub">
-            The Room Tiles app for Android phones and tablets is in testing. To try a test build, email
-            <a href="mailto:room-tiles-support@googlegroups.com">room-tiles-support@googlegroups.com</a> and ask to
-            be added as a tester.
-          </p>
-          <div class="facts three">
+          <h2>Get Room Tiles</h2>
+          <p class="sub">Two ways to use it - pick yours.</p>
+          <div class="facts two">
             <div class="fact">
               <h3>Home Assistant</h3>
-              <p>Android with Google Play, or Go edition.</p>
+              <p>The dashboard for every phone, tablet and computer, and the ESP32 touch panels. Needs Home Assistant 2026.11 or newer.</p>
+              <ol class="steps">
+                <li>Open Room Tiles in your Home Assistant's Marketplace and install it.</li>
+                <li>Restart Home Assistant.</li>
+                <li>Add the Room Tiles integration and choose your rooms.</li>
+              </ol>
+              <div class="buttons">
+                <a class="button primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=rustyk0-byte&amp;repository=room-tiles&amp;category=integration">Open in Home Assistant</a>
+                <a class="button" href="https://github.com/rustyk0-byte/room-tiles#home-assistant">Full instructions</a>
+              </div>
             </div>
-            <div class="fact">
-              <h3>Google Home</h3>
-              <p>Android with Google Play only (not Go edition).</p>
-            </div>
-            <div class="fact">
-              <h3>A test build</h3>
-              <p>Things may still change, and there's no release date yet.</p>
+            <div class="fact" id="android">
+              <h3>Android app - in testing</h3>
+              <p>For Android phones and tablets, with Home Assistant or Google Home. Google Home needs no Home Assistant.</p>
+              <ul class="steps">
+                <li>Home Assistant: Android with Google Play, or Go edition.</li>
+                <li>Google Home: Android with Google Play (not Go edition).</li>
+                <li>A test build: things may still change, and there's no release date yet.</li>
+              </ul>
+              <div class="buttons">
+                <a class="button primary" href="mailto:room-tiles-support@googlegroups.com?subject=Android%20app%20tester">Ask to be a tester</a>
+              </div>
+              <p class="small">Or email <a href="mailto:room-tiles-support@googlegroups.com">room-tiles-support@googlegroups.com</a> and ask to be added as a tester.</p>
             </div>
           </div>
         </div>
@@ -253,7 +263,7 @@
           </div>
           <div class="buttons" style="margin-top: 36px">
             <a class="button primary" href="demo/index.html">Try it in your browser</a>
-            <a class="button" href="https://github.com/rustyk0-byte/room-tiles#install">Get Room Tiles</a>
+            <a class="button" href="#get">Get Room Tiles</a>
           </div>
         </div>
       </section>

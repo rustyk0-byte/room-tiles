@@ -22,13 +22,21 @@ lamp, and doorways and stairs take you into the next room.
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
 - For contributors: [docs/DESIGN.md](docs/DESIGN.md) · [docs/UI.md](docs/UI.md)
 
-## What you need
+## Get Room Tiles
+
+Two ways to use it: in **Home Assistant** - the dashboard for every phone,
+tablet and computer, and the ESP32 touch panels - or in the **Android app**
+(in testing), with Home Assistant or Google Home.
+
+### Home Assistant
+
+#### What you need
 
 - Home Assistant **2026.11** or newer.
 - Your devices, scenes and scripts in Home Assistant **areas** - Room Tiles
   works room by room and lists only what's in the rooms it includes.
 
-## Install
+#### Install
 
 [![Open Room Tiles in your Home Assistant's Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rustyk0-byte&repository=room-tiles&category=integration)
 
@@ -47,7 +55,20 @@ Room Tiles' Marketplace page looks right away.
 (Or download `room_tiles.zip` from a release, unzip it into
 `config/custom_components/room_tiles`, and restart.)
 
+Then set it up - see [Set up](#set-up).
+
+### Android app (testing)
+
+To try the Room Tiles app for Android, email
+[room-tiles-support@googlegroups.com](mailto:room-tiles-support@googlegroups.com) and ask to be added as a tester.
+It works with Home Assistant (Android with Google Play, or Go edition) and
+Google Home (Android with Google Play only, not Go edition) - with Google
+Home you don't need Home Assistant. It's a test build: things may still
+change, and there's no release date yet.
+
 ## Set up
+
+In Home Assistant:
 
 1. Settings › **Devices & services** › **Add integration** › **Room Tiles**.
 2. Choose the rooms to include, and submit.
@@ -428,15 +449,8 @@ for about a minute and restarts once more. Leave it plugged in.
 ## Support
 
 Questions or problems: email [room-tiles-support@googlegroups.com](mailto:room-tiles-support@googlegroups.com), or
-[open an issue](https://github.com/rustyk0-byte/room-tiles/issues).
-
-### Android app (testing)
-
-To try the Room Tiles app for Android, email
-[room-tiles-support@googlegroups.com](mailto:room-tiles-support@googlegroups.com) and ask to be added as a tester.
-It works with Home Assistant (Android with Google Play, or Go edition) and
-Google Home (Android with Google Play only, not Go edition). It's a test
-build: things may still change, and there's no release date yet.
+[open an issue](https://github.com/rustyk0-byte/room-tiles/issues). To test the Android app, see
+[Android app (testing)](#android-app-testing).
 
 ### Help cover its costs
 

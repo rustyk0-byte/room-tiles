@@ -312,6 +312,30 @@ h2 {
 .facts.three {
   grid-template-columns: repeat(3, 1fr);
 }
+.facts.two {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px;
+}
+.facts.two .fact {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+.fact .steps {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  color: var(--dim);
+}
+.fact .steps li {
+  margin: 4px 0;
+}
+.fact .buttons {
+  margin-top: 18px;
+}
+.fact .small {
+  margin-top: 12px;
+  font-size: 0.92rem;
+}
 .fact h3 {
   margin: 0 0 6px;
   font-size: 1.1rem;
@@ -355,6 +379,9 @@ footer .support {
   .facts,
   .facts.three {
     grid-template-columns: 1fr 1fr;
+  }
+  .facts.two {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 600px) {
