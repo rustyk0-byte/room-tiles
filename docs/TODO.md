@@ -314,8 +314,10 @@ settings). Nothing left.
     finishing it - most vacuums, the Matic among them, don't say which room
     they're in or how long is left). After a cleaning or two of a room:
     "about 12 min left" on the tile and the queue (each waiting room's time
-    added up). Rooms cleaned outside the queue aren't timed; pauses,
-    refills and alerts are left out of the time. Kept with the queue (HA's
+    added up). Rooms cleaned outside the queue aren't timed; pauses and
+    refills are left out of the time. A run with an alert or error (stuck,
+    a full bin...) or one that didn't finish (stopped, skipped, taken over)
+    isn't used for estimates at all. Kept with the queue (HA's
     store; the house data in Google homes). A vacuum's own estimate comes
     first where it reports one (Matter Service Area's progress: each area's
     estimated end time; the app reads it from Google - in HA only if HA's
