@@ -37,7 +37,7 @@ from .appliance_presets import PRESETS
 from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
 from .const import KIND_WEATHER
-from .ops import SECTION_APPLIANCES, SECTION_CATALOG, SECTION_POOLS, SECTION_ROBOTS
+from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS
 from .panels import LINK_ENTITY
 from .robot import CLEAN_AREA, OURS_S, QueueStep, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
@@ -179,9 +179,17 @@ async def async_setup_entry(
 
     @callback
     def sync_weather(sections: tuple[str, ...] | None = None) -> None:
-        if sections is not None and SECTION_CATALOG not in sections:
+        # (a sensor only for the weather entities on a tile - none asks for a
+        # forecast nobody sees; placed again, it's made again)
+        if sections is not None and SECTION_AREAS not in sections:
             return
-        want = {e.entity for e in store.data.catalog.entries if e.kind == KIND_WEATHER}
+        want = {
+            t.entity
+            for a in store.data.areas
+            for grid in a.tiles.values()
+            for t in grid
+            if t.kind == KIND_WEATHER and t.entity
+        }
         reg = er.async_get(hass)
         for eid in [w for w in forecasts if w not in want]:
             ent = forecasts.pop(eid)

@@ -1242,7 +1242,10 @@ show and use what the integration holds; nothing about a house is compiled in.
   by Auto configure. Its texts come from Room Tiles' own hidden sensor for
   it (weather.py, sensor.WeatherSensor: `tile`, `hours`, `days`, `credit`
   attributes, unrecorded) - worked out once for the panels and the dashboard
-  alike, since panels get no entity values in their payload. The sensor asks
+  alike, since panels get no entity values in their payload. One sensor per
+  weather entity on at least one tile (any area, any layout - all its tiles
+  share it): made when the first is placed, removed with the last, so no
+  forecast is asked for that nobody sees. The sensor asks
   HA's `weather.get_forecasts` at start, after a weather change (at most every
   10 minutes) and every 30 minutes, and moves the texts on every hour; night
   pictures where the sun is down. Nothing leaves the house: the weather comes

@@ -1,5 +1,5 @@
 """Weather tiles in HA: weather entities join the catalog whatever their area,
-and each one in it gets Room Tiles' sensor with its texts (sensor.py
+and each one on a tile gets Room Tiles' sensor with its texts (sensor.py
 WeatherSensor, weather.py)."""
 
 import pytest
@@ -34,6 +34,15 @@ async def entry(hass: HomeAssistant):
     return await _setup(hass)
 
 
+async def _call(hass: HomeAssistant, service: str, **data) -> None:
+    await hass.services.async_call(DOMAIN, service, data, blocking=True)
+    await hass.async_block_till_done()
+
+
+async def _place(hass: HomeAssistant, eid: str, slot: int = 0, layout: str = "5x2") -> None:
+    await _call(hass, "set_tile", area="kitchen", layout=layout, slot=slot, entity=eid, kind="weather")
+
+
 async def test_a_new_weather_entity_joins_the_catalog(hass: HomeAssistant, entry) -> None:
     eid = await _weather(hass, "forecast_home")
     c = entry.runtime_data.data.catalog.get(eid)
@@ -42,7 +51,7 @@ async def test_a_new_weather_entity_joins_the_catalog(hass: HomeAssistant, entry
 
 async def test_its_sensor_has_the_texts(hass: HomeAssistant, entry) -> None:
     eid = await _weather(hass, "forecast_home")
-    await hass.async_block_till_done()
+    await _place(hass, eid)
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
     assert st is not None
     assert st.state == "sunny"
@@ -58,14 +67,22 @@ async def test_its_sensor_has_the_texts(hass: HomeAssistant, entry) -> None:
     assert reg is not None and reg.hidden_by is not None
 
 
-async def test_out_of_the_catalog_its_sensor_goes(hass: HomeAssistant, entry) -> None:
+async def test_only_a_placed_one_has_a_sensor(hass: HomeAssistant, entry) -> None:
+    """No tile: no sensor (no forecast asked for); placed: made; the last tile
+    gone: removed; placed again: made again."""
+    helper = "sensor.room_tiles_weather_forecast_home"
     eid = await _weather(hass, "forecast_home")
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is not None
-    await hass.services.async_call(DOMAIN, "catalog_remove", {"entity": eid}, blocking=True)
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is None
-    assert er.async_get(hass).async_get("sensor.room_tiles_weather_forecast_home") is None
+    assert hass.states.get(helper) is None
+    await _place(hass, eid, slot=0)
+    await _place(hass, eid, slot=1, layout="6x3")
+    assert hass.states.get(helper) is not None
+    await _call(hass, "clear_tile", area="kitchen", layout="5x2", slot=0)
+    assert hass.states.get(helper) is not None  # (still on the 6x3 board)
+    await _call(hass, "clear_tile", area="kitchen", layout="6x3", slot=1)
+    assert hass.states.get(helper) is None
+    assert er.async_get(hass).async_get(helper) is None
+    await _place(hass, eid)
+    assert hass.states.get(helper) is not None
 
 
 async def test_one_already_in_ha_joins_at_the_start(hass: HomeAssistant) -> None:
@@ -95,8 +112,9 @@ async def test_the_forecast_is_asked_for(hass: HomeAssistant, entry) -> None:
         return {e: {"forecast": fc} for e in ([ids] if isinstance(ids, str) else ids)}
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
-    await _weather(hass, "forecast_home", supported_features=3)
-    await hass.async_block_till_done()
+    eid = await _weather(hass, "forecast_home", supported_features=3)
+    assert asked == []  # (not on a tile yet)
+    await _place(hass, eid)
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
     assert sorted(asked) == ["daily", "hourly"]
     assert st.attributes["tile"].endswith("|80|60|°F")
