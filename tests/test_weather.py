@@ -99,3 +99,12 @@ def test_bad_entries_are_skipped() -> None:
               {"datetime": at(15, 12), "condition": "fog", "temperature": "warm"}]
     t = summarize("fog", ATTRS, [], hourly, NOW)
     assert t["hours"] == "12,fog,"
+
+
+def test_every_icon_has_its_pictures() -> None:
+    """The packer makes every icon's panel pictures; each has a master."""
+    from custom_components.room_tiles.themes.panel import MASTERS, WEATHER_ICONS
+
+    assert WEATHER_ICONS == ICON_NAMES
+    for n in ICON_NAMES:
+        assert (MASTERS / "ui" / f"weather_{n}.png").exists()

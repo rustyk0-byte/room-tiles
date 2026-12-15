@@ -63,6 +63,11 @@ OWN_SIZES = {
     "hue_ring": {"": 116},  # the colour picker's ring
     "swatch_ring": {"": None, "s": 41},  # a colour light tile's swatch: 5x2 / 6x3
 }
+# the weather tile's icons (weather.py ICON_NAMES): 5x2 tile, 6x3 tile, the
+# forecast's rows (drawn at 160)
+WEATHER_ICONS = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
+                 "snowy", "sleet", "lightning", "windy", "exceptional")
+OWN_SIZES.update({f"weather_{n}": {"": 80, "s": 56, "d": 40} for n in WEATHER_ICONS})
 
 # Off markers' gray per icon: every icon the same gray, whatever the art's
 # own brightness. MIRRORED: frontend/src/map.ts OFF_BRIGHTNESS (one table -
