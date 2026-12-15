@@ -330,19 +330,48 @@ settings). Nothing left.
   play / pause and skip (next track); off / idle: the player's name. Music
   Assistant's players first (any HA media_player should work the same);
   same on panels and the dashboard, a marker for it on maps / photos.
-- **Weather tile** - built in, no custom tile needed: now (condition icon,
-  temperature, high / low) and what's coming (the next hours or days, as
-  much as the tile size allows), on panels and the dashboard. Home
-  Assistant: its weather entities (any provider; the forecast through HA's
-  get_forecasts action). To work out:
-  - other smart homes: Google Home and Apple Home don't share weather with
-    apps - a weather service by the home's location (which one, privacy:
-    only the place, never more; said in the privacy policy) or only where
-    HA is;
-  - a marker for it on maps / photos (outside, the yard); the idle screen
-    (the clock with the weather);
-  - icons per theme (each theme draws its own), units from the home
-    (°F / °C).
+- **Weather tile** - built in, no custom tile needed, Home Assistant only
+  (Google Home and Apple Home don't share weather with apps; a weather
+  service of our own would send the home's location - not planned). Any HA
+  weather entity, any provider; the forecast through HA's get_forecasts
+  action (asked for when the weather changes, about hourly otherwise).
+  - The tile: a condition icon, the temperature now, today's high / low.
+  - A tap: a weather dialog - the next 12 hours (icon + temperature) and
+    the next 5-7 days (icon, high / low); closes from its X.
+  - Icons: HA's 15 conditions on about 10 icons (close ones share: rainy /
+    pouring); each theme draws its own; units from the weather entity.
+  - In the "Home" group of the catalog (tiles not tied to a room's
+    devices; any room can have them).
+  - Later: the idle screen (the clock with the weather, a setting) and a
+    marker on maps / photos (outside, the yard).
+- **Calendar tile** - built in. Works with no calendar picked: the day of
+  the week and the date, the moon phase, sunrise and sunset, and the tide
+  where the home has a tide sensor. With calendars picked (any HA calendar:
+  Google Calendar, Local Calendar, CalDAV, Holiday...; one or more per tile,
+  each with its own colored dot): the next event as well - its name and
+  "Today 3:00 PM" / "In 25 min", "Nothing today" when none.
+  - Events through HA's calendar get_events action (every ~15 min and when
+    a calendar changes); read only - no adding events.
+  - "Show event names" per tile, on by default; off: "Busy" and the time
+    (panels can be seen by anyone walking by).
+  - A tap: today and the next 7 days, grouped by day; with no calendar
+    picked, the week ahead with sunrise / sunset and the moon.
+  - Moon phase and sunrise / sunset are worked out by Room Tiles itself
+    (from the date, and for the sun the home's location in HA) - no
+    internet service; tides only from a tide sensor the home has.
+  - Panels: event names can hold any character (emoji, other alphabets) -
+    characters missing from the panel's font need a clean fallback, not
+    empty boxes.
+  - Google homes (the app): the version with no calendar picked, without
+    what needs a location - the date and the moon phase only (no sunrise /
+    sunset, no tide, no location permission). No personal calendars.
+  - In the "Home" group of the catalog, like the weather tile; moon icons
+    per theme.
+- **Both tiles:** the same on panels (7", 10.1", the round panel's
+  strip), the web dashboard and the app; a tip for each; SUPPORTED.md and
+  the README's "Panel or dashboard?" kept current.
+- Order: the weather tile, then the calendar tile (with the font fallback),
+  then weather on the idle screen and markers.
 - **Custom tiles (every smart home)** - a tile built by hand from any
   sensors, switches and other entities the home has, showing their text or
   state live (a switch can also be turned on and off from it). Room Tiles
