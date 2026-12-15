@@ -371,7 +371,26 @@ settings). Nothing left.
   strip), the web dashboard and the app; a tip for each; SUPPORTED.md and
   the README's "Panel or dashboard?" kept current.
 - Order: the weather tile, then the calendar tile (with the font fallback),
-  then weather on the idle screen and markers.
+  then weather on the idle screen and markers. First round: nothing that
+  needs an internet connection of Room Tiles' own or anything the user
+  has to enter.
+- **Later, maybe: a place for Google homes** (weather, sunrise / sunset
+  there). Scoped, not planned:
+  - an optional "City or ZIP code" per home, searched offline in a list
+    carried by the app (GeoNames towns, the US Census ZIP codes; ~2 MB) -
+    nothing sent to find the place, no location permission;
+  - sunrise / sunset / moon worked out on the device from it;
+  - weather from MET Norway (free for apps, worldwide, credit "Weather:
+    MET Norway"; no key, no server of ours): the place rounded, about
+    hourly while the app is open, only with a place entered - the only
+    outside contact;
+  - needs: privacy policy section, Google Play Data safety ("approximate
+    location", shared, optional), tools/privacy_check.py, the last
+    forecast with "Updated ... ago" when it can't be reached, °F from
+    metric;
+  - not online place search (more recipients, typed addresses, provider
+    rules, API keys can't be kept secret in open source).
+  - tides: US only (NOAA), its own setting.
 - **Custom tiles (every smart home)** - a tile built by hand from any
   sensors, switches and other entities the home has, showing their text or
   state live (a switch can also be turned on and off from it). Room Tiles
