@@ -28,7 +28,8 @@ export type TileKind =
   | "map"
   | "photo"
   | "scene"
-  | "script";
+  | "script"
+  | "weather";
 
 export interface Tile {
   kind: TileKind;

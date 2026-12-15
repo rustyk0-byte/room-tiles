@@ -48,6 +48,7 @@ KIND_CASES = [
     ("vacuum.a", {}),
     ("scene.a", {}),
     ("script.a", {}),
+    ("weather.a", {}),
     ("sensor.a", {"tile": "appliance"}),
     ("sensor.a", {"unit_of_measurement": "W"}),
     ("binary_sensor.a", {}),

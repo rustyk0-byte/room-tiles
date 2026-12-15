@@ -24,7 +24,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
+from homeassistant.helpers.sun import is_up
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
@@ -35,13 +36,15 @@ from .repairs import async_update_appliance_questions
 from .appliance_presets import PRESETS
 from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
-from .ops import SECTION_APPLIANCES, SECTION_POOLS, SECTION_ROBOTS
+from .const import KIND_WEATHER
+from .ops import SECTION_APPLIANCES, SECTION_CATALOG, SECTION_POOLS, SECTION_ROBOTS
 from .panels import LINK_ENTITY
 from .robot import CLEAN_AREA, OURS_S, QueueStep, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
 from .pool_ha import PoolRuntime
+from .weather import helper_entity, summarize
 
 ICONS = {"dishwasher": "mdi:dishwasher", "washer": "mdi:washing-machine", "dryer": "mdi:tumble-dryer"}
 # MIRRORED: frontend/src/host/google-home.ts BASE (an app's appliance tiles) - a change here must be made there too.
@@ -169,6 +172,31 @@ async def async_setup_entry(
     sync_robots()
     store.robot_entities = robots  # the room queue's service reaches them here
     entry.async_on_unload(store.async_add_listener(sync_robots))
+
+    # weather tiles: a sensor for each weather entity in the catalog - its
+    # forecast as the panels' and the dashboard's texts (weather.py)
+    forecasts: dict[str, WeatherSensor] = {}
+
+    @callback
+    def sync_weather(sections: tuple[str, ...] | None = None) -> None:
+        if sections is not None and SECTION_CATALOG not in sections:
+            return
+        want = {e.entity for e in store.data.catalog.entries if e.kind == KIND_WEATHER}
+        reg = er.async_get(hass)
+        for eid in [w for w in forecasts if w not in want]:
+            ent = forecasts.pop(eid)
+            if ent.entity_id and reg.async_get(ent.entity_id):
+                reg.async_remove(ent.entity_id)
+            elif ent.hass:
+                hass.async_create_task(ent.async_remove())
+        new = [WeatherSensor(eid) for eid in sorted(want) if eid not in forecasts]
+        for ent in new:
+            forecasts[ent.weather] = ent
+        if new:
+            async_add_entities(new)
+
+    sync_weather()
+    entry.async_on_unload(store.async_add_listener(sync_weather))
 
     @callback
     def stop_all() -> None:
@@ -922,3 +950,114 @@ class PanelLinkSensor(SensorEntity):
         except NoURLAvailableError:
             url = None
         return {"url": url}
+
+
+class WeatherSensor(SensorEntity):
+    """A weather tile's data (weather.py): for one HA weather entity, its
+    weather now, today's high / low and the forecast - attributes `tile`,
+    `hours`, `days` (the panels' and the dashboard's texts) and `weather` (the
+    weather entity); state = the icon now. The forecast is asked for with
+    HA's weather.get_forecasts: at the start, when the weather entity changes
+    (at most every 10 minutes) and every 30 minutes; the texts move on with
+    each hour in between."""
+
+    _attr_entity_registry_visible_default = False  # Room Tiles' own: hidden in HA
+    _attr_should_poll = False
+    _attr_icon = "mdi:weather-partly-cloudy"
+    # (the texts change every hour: not worth keeping in HA's history)
+    _unrecorded_attributes = frozenset({"weather", "tile", "hours", "days"})
+
+    ASK_EVERY = timedelta(minutes=30)
+    ASK_AFTER_CHANGE = timedelta(minutes=10)
+
+    def __init__(self, weather: str) -> None:
+        self.weather = weather
+        self._attr_unique_id = f"weather_{weather}"
+        self.entity_id = helper_entity(weather)
+        self._attr_name = f"Room Tiles {weather.split('.', 1)[-1].replace('_', ' ')}"
+        self._daily: list[dict[str, Any]] | None = None
+        self._hourly: list[dict[str, Any]] | None = None
+        self._asked: Any = None  # (when the forecast was last asked for)
+        self._asking = False
+        self._texts: dict[str, str] = {"tile": "", "hours": "", "days": ""}
+
+    @property
+    def native_value(self) -> str | None:
+        return self._texts["tile"].split("|", 1)[0] or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"weather": self.weather, **self._texts}
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.weather], self._weather_changed))
+        self.async_on_remove(async_track_time_interval(self.hass, self._every, self.ASK_EVERY))
+        self.async_on_remove(async_track_time_change(self.hass, self._hour, minute=0, second=5))
+        self._update()
+        self.hass.async_create_task(self._ask(), f"room_tiles weather {self.weather}")
+
+    @callback
+    def _weather_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self._update()
+        if self._asked is None or dt_util.utcnow() - self._asked >= self.ASK_AFTER_CHANGE:
+            self.hass.async_create_task(self._ask(), f"room_tiles weather {self.weather}")
+
+    @callback
+    def _every(self, _now: Any) -> None:
+        self.hass.async_create_task(self._ask(), f"room_tiles weather {self.weather}")
+
+    @callback
+    def _hour(self, _now: Any) -> None:
+        self._update()  # (the next 12 hours start an hour later)
+
+    async def _forecast(self, kind: str, feature: int) -> list[dict[str, Any]] | None:
+        """One kind of forecast (None: the entity has none of that kind, or
+        couldn't give it - the last one is kept then)."""
+        st = self.hass.states.get(self.weather)
+        if st is None or not int(st.attributes.get("supported_features") or 0) & feature:
+            return None
+        try:
+            res = await self.hass.services.async_call(
+                "weather", "get_forecasts", {"entity_id": self.weather, "type": kind},
+                blocking=True, return_response=True,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("%s: no %s forecast (%s)", self.weather, kind, err)
+            return None
+        got = ((res or {}).get(self.weather) or {}).get("forecast")
+        return got if isinstance(got, list) else None
+
+    async def _ask(self) -> None:
+        if self._asking:
+            return
+        self._asking = True
+        try:
+            self._asked = dt_util.utcnow()
+            # (WeatherEntityFeature: FORECAST_DAILY = 1, FORECAST_HOURLY = 2)
+            daily = await self._forecast("daily", 1)
+            hourly = await self._forecast("hourly", 2)
+            self._daily = daily if daily is not None else self._daily
+            self._hourly = hourly if hourly is not None else self._hourly
+        finally:
+            self._asking = False
+        self._update()
+
+    @callback
+    def _update(self) -> None:
+        st = self.hass.states.get(self.weather)
+        hass = self.hass
+
+        def night(t: Any) -> bool:
+            try:
+                return not is_up(hass, dt_util.as_utc(t))
+            except Exception:  # noqa: BLE001 - (no location: no night icons)
+                return False
+
+        texts = summarize(
+            st.state if st else None, dict(st.attributes) if st else {},
+            self._daily, self._hourly, dt_util.now(), night,
+        )
+        if texts != self._texts:
+            self._texts = texts
+            if self.hass and self.entity_id:
+                self.async_write_ha_state()

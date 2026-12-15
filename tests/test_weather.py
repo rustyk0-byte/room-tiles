@@ -1,0 +1,101 @@
+"""The weather tile's texts (weather.py summarize)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from custom_components.room_tiles.weather import ICON_NAMES, ICONS, NIGHT, helper_entity, icon, summarize
+
+TZ = timezone(timedelta(hours=-5))
+NOW = datetime(2026, 12, 15, 10, 20, tzinfo=TZ)  # a Tuesday
+
+
+def at(day: int, hour: int) -> str:
+    """A forecast time in UTC, as providers give it."""
+    return datetime(2026, 12, day, hour, tzinfo=TZ).astimezone(timezone.utc).isoformat()
+
+
+DAILY = [
+    {"datetime": at(15, 12), "condition": "rainy", "temperature": 74.4, "templow": 61.6},
+    {"datetime": at(16, 12), "condition": "partlycloudy", "temperature": 70, "templow": 55},
+    {"datetime": at(17, 12), "condition": "sunny", "temperature": 68.5, "templow": 50},
+]
+HOURLY = [{"datetime": at(15, h), "condition": "cloudy", "temperature": 60 + h} for h in range(10, 24)] + [
+    {"datetime": at(16, h), "condition": "clear-night", "temperature": 58} for h in range(0, 6)
+]
+ATTRS = {"temperature": 71.6, "temperature_unit": "°F"}
+
+
+def test_helper_entity() -> None:
+    assert helper_entity("weather.forecast_home") == "sensor.room_tiles_weather_forecast_home"
+
+
+def test_every_condition_has_an_icon() -> None:
+    assert set(ICONS.values()) | set(NIGHT.values()) == set(ICON_NAMES)
+    assert icon("pouring") == "rainy"
+    assert icon("sunny", night=True) == "clear_night"
+    assert icon("partlycloudy", night=True) == "partly_cloudy_night"
+    assert icon("rainy", night=True) == "rainy"
+    assert icon("something-new") == ""
+    assert icon(None) == ""
+
+
+def test_the_tile() -> None:
+    t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
+    assert t["tile"] == "rainy|72|74|62|°F"
+
+
+def test_the_next_12_hours_from_the_next_full_hour() -> None:
+    t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
+    hours = t["hours"].split(";")
+    assert len(hours) == 12
+    assert hours[0] == "11,cloudy,71"
+    assert hours[-1] == "22,cloudy,82"
+
+
+def test_night_icons_where_the_sun_is_down() -> None:
+    night = lambda t: t.hour >= 17 or t.hour < 7  # noqa: E731
+    t = summarize("sunny", ATTRS, DAILY, HOURLY, NOW.replace(hour=18), night)
+    assert t["tile"].startswith("clear_night|")
+    assert t["hours"].split(";")[0] == "19,cloudy,79"  # (cloudy has no night icon)
+    assert "0,clear_night,58" in t["hours"]
+
+
+def test_days_from_today() -> None:
+    t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
+    assert t["days"] == "1,rainy,74,62;2,partly_cloudy,70,55;3,sunny,68,50"  # (68.5 rounds to even)
+
+
+def test_past_days_are_left_out() -> None:
+    t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW + timedelta(days=1))
+    assert t["days"].startswith("2,partly_cloudy,")
+
+
+def test_no_daily_forecast_today_from_the_hours_and_now() -> None:
+    t = summarize("cloudy", ATTRS, None, HOURLY, NOW)
+    # today's hours run 60+10 .. 60+23; the temperature now (71.6) is in that range
+    assert t["tile"] == "cloudy|72|83|70|°F"
+    assert t["days"] == ""
+
+
+def test_a_daily_forecast_without_a_low() -> None:
+    daily = [{"datetime": at(15, 12), "condition": "sunny", "temperature": 90}]
+    t = summarize("sunny", ATTRS, daily, HOURLY, NOW)
+    assert t["tile"] == "sunny|72|90|70|°F"
+
+
+def test_no_forecast_at_all() -> None:
+    t = summarize("sunny", {"temperature": 20.4, "temperature_unit": "°C"}, None, None, NOW)
+    assert t == {"tile": "sunny|20|||°C", "hours": "", "days": ""}  # (no forecast: no high / low)
+
+
+def test_unavailable() -> None:
+    t = summarize("unavailable", {}, None, None, NOW)
+    assert t == {"tile": "||||", "hours": "", "days": ""}
+
+
+def test_bad_entries_are_skipped() -> None:
+    hourly = [{"datetime": "not a time", "temperature": 1}, "junk", {"temperature": 2},
+              {"datetime": at(15, 12), "condition": "fog", "temperature": "warm"}]
+    t = summarize("fog", ATTRS, [], hourly, NOW)
+    assert t["hours"] == "12,fog,"

@@ -73,6 +73,7 @@ KIND_WATER = "water"
 KIND_MAP = "map"
 KIND_SCENE = "scene"  # one tap: the scene turns on
 KIND_SCRIPT = "script"  # one tap: the script runs (lit while it runs)
+KIND_WEATHER = "weather"  # the weather now, today's high / low; a tap: the forecast
 
 TILE_KINDS: tuple[str, ...] = (
     KIND_BLANK,
@@ -90,6 +91,7 @@ TILE_KINDS: tuple[str, ...] = (
     KIND_MAP,
     KIND_SCENE,
     KIND_SCRIPT,
+    KIND_WEATHER,
 )
 
 # A photo's tile (it opens the photo): kept in the photo (model.PhotoTile),

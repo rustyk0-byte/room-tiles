@@ -53,6 +53,7 @@ from .const import (
     KIND_ONOFF_LIGHT,
     KIND_SCENE,
     KIND_SCRIPT,
+    KIND_WEATHER,
     KIND_SWITCH,
     KIND_VACUUM,
     KIND_WATER,
@@ -186,7 +187,7 @@ def owned_devices(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
 
 
 # MIRRORED: frontend/src/picker.ts PICKABLE_DOMAINS - a change here must be made there too.
-PICKABLE_DOMAINS = TILE_DOMAINS | {"scene", "script"}
+PICKABLE_DOMAINS = TILE_DOMAINS | {"scene", "script", "weather"}
 
 
 def picker_sources(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any]) -> set[str]:
@@ -320,6 +321,19 @@ def tile_item(
 # scenes and scripts: tiles (one tap), never on an automatic board - but new
 # ones join the catalog like devices (catalog_new)
 RUN_KINDS = {"scene": KIND_SCENE, "script": KIND_SCRIPT}
+
+# MIRRORED: frontend/src/core/house.ts HOME_KINDS - kinds for the whole home,
+# not a room's devices: never on an automatic board, and their entities join
+# the catalog whatever their area (weather entities usually have none)
+HOME_KINDS = {"weather": KIND_WEATHER}
+
+
+def home_item(hass: HomeAssistant, e: er.RegistryEntry) -> Item | None:
+    """A weather entity as a tile, or None (hidden / settings ones)."""
+    kind = HOME_KINDS.get(e.domain)
+    if kind is None or e.disabled_by or e.hidden_by or e.entity_category:
+        return None
+    return (e.entity_id, kind, _full_name(hass, e), False)
 
 
 def needs_inputs(hass: HomeAssistant, entity: str) -> bool:
@@ -697,12 +711,17 @@ def catalog_new(
         if data.catalog.get(eid) is not None or eid in data.catalog.hidden:
             continue
         e = reg.async_get(eid)
-        if e is None or e.disabled_by or e.platform == DOMAIN or _area_of(e, devices) not in shown:
+        if e is None or e.disabled_by or e.platform == DOMAIN:
+            continue
+        if e.domain not in HOME_KINDS and _area_of(e, devices) not in shown:
             continue
         if hass.states.get(eid) is None:
             waiting.add(eid)
             continue
         ctx = ctx or _ctx(hass, data, found)
+        if e.domain in HOME_KINDS:
+            new.append((eid, home_item(hass, e), _area_of(e, devices)))
+            continue
         new.append((eid, run_item(hass, e) if e.domain in RUN_KINDS else tile_item(hass, data, e, *ctx), _area_of(e, devices)))
     return catalog_new_items(data, new), waiting
 
@@ -718,7 +737,9 @@ def catalog_new_items(data: RoomTilesData, new: list[tuple[str, Item | None, str
     shown = {a.id for a in data.areas if not a.hidden}
     sections: set[str] = set()
     for eid, it, area in sorted(new, key=lambda n: n[0]):
-        if it is None or area not in shown or data.catalog.get(eid) is not None or eid in data.catalog.hidden:
+        if it is None or (it[1] not in HOME_KINDS.values() and area not in shown):
+            continue
+        if data.catalog.get(eid) is not None or eid in data.catalog.hidden:
             continue
         sections.update(ops.catalog_add(data, eid, it[1], it[2], auto=True, lang=lang)[0])
     return sections

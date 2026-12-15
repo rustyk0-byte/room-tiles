@@ -198,6 +198,12 @@ def catalog_new_cases(rng: random.Random) -> list[dict]:
                 ops.catalog_add(data, eid, it[1], it[2])
             elif rng.random() < 0.15:
                 data.catalog.hidden.append(eid)
+        # a whole-home kind (weather): joins whatever its area - usually none
+        if rng.random() < 0.4:
+            w = (f"weather.home{len(cands)}", "weather", "Forecast Home", False)
+            cands.append((w[0], w, rng.choice([None, None, "elsewhere", rooms[0][0]])))
+            if rng.random() < 0.2:
+                data.catalog.hidden.append(w[0])
         before = data.as_dict()
         sections = catalog_new_items(data, cands, lang)
         cases.append({

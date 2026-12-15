@@ -1,0 +1,153 @@
+"""The weather tile's data (pure: no HA objects - sensor.py WeatherSensor
+feeds it): a weather entity's weather now, today's high / low and what's
+coming, as the short texts the panels and the dashboard read.
+
+A weather tile's entity is the HA weather entity; these texts are on Room
+Tiles' own sensor for it, `helper_entity(weather)`:
+
+- `tile`:  "icon|temperature|high|low|unit"
+- `hours`: "hour,icon,temperature;..." - the next 12 hours (hour 0-23, the
+  home's time)
+- `days`:  "weekday,icon,high,low;..." - today and the next 6 days
+  (weekday 0 = Monday)
+
+Temperatures are whole numbers in HA's unit (`unit`: "°F" / "°C"); a value
+the weather entity doesn't have is empty. Icons are Room Tiles' own names
+(ICONS) - night versions where the sun is down."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
+from typing import Any
+
+# MIRRORED: frontend/src/core/weather.ts helperEntity and firmware board_weather.cpp
+# helper_entity_ - a change here must be made there too
+HELPER_PREFIX = "sensor.room_tiles_weather_"
+
+
+def helper_entity(weather_entity: str) -> str:
+    """Room Tiles' own sensor for a weather entity: what its tile reads."""
+    return HELPER_PREFIX + weather_entity.split(".", 1)[-1]
+
+
+# HA's 15 conditions on Room Tiles' 12 icons (close ones share one)
+ICONS: dict[str, str] = {
+    "sunny": "sunny",
+    "clear-night": "clear_night",
+    "partlycloudy": "partly_cloudy",
+    "cloudy": "cloudy",
+    "fog": "fog",
+    "rainy": "rainy",
+    "pouring": "rainy",
+    "snowy": "snowy",
+    "snowy-rainy": "sleet",
+    "hail": "sleet",
+    "lightning": "lightning",
+    "lightning-rainy": "lightning",
+    "windy": "windy",
+    "windy-variant": "windy",
+    "exceptional": "exceptional",
+}
+# with the sun down
+NIGHT = {"sunny": "clear_night", "partly_cloudy": "partly_cloudy_night"}
+ICON_NAMES = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
+              "snowy", "sleet", "lightning", "windy", "exceptional")
+
+HOURS = 12
+DAYS = 7
+
+
+def icon(condition: str | None, night: bool = False) -> str:
+    """Room Tiles' icon for an HA condition ("" for none it knows)."""
+    name = ICONS.get(condition or "", "")
+    return NIGHT.get(name, name) if night else name
+
+
+def _num(v: Any) -> str:
+    """A temperature as a whole number ("" if it isn't one)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return ""
+    return str(int(round(float(v))))
+
+
+def _when(v: Any, tz: Any) -> datetime | None:
+    """A forecast's time in the home's time zone (None if it has none)."""
+    if not isinstance(v, str):
+        return None
+    try:
+        t = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=tz)
+    return t.astimezone(tz)
+
+
+def _today_range(today: date, daily: list[dict[str, Any]], hourly: list[dict[str, Any]], now_temp: Any,
+                 tz: Any) -> tuple[str, str]:
+    """Today's high and low: the daily forecast's for today, gaps filled from
+    the hourly forecast's rest of today and the temperature now."""
+    high = low = ""
+    for f in daily:
+        t = _when(f.get("datetime"), tz)
+        if t is not None and t.date() == today:
+            high, low = _num(f.get("temperature")), _num(f.get("templow"))
+            break
+    if high and low:
+        return high, low
+    temps = [float(f["temperature"]) for f in hourly
+             if (t := _when(f.get("datetime"), tz)) is not None and t.date() == today and _num(f.get("temperature"))]
+    if temps and _num(now_temp):
+        temps.append(float(now_temp))  # (no forecast for today: no high / low)
+    if temps:
+        high = high or _num(max(temps))
+        low = low or _num(min(temps))
+    return high, low
+
+
+def summarize(
+    state: str | None,
+    attrs: dict[str, Any],
+    daily: list[dict[str, Any]] | None,
+    hourly: list[dict[str, Any]] | None,
+    now: datetime,
+    is_night: Callable[[datetime], bool] | None = None,
+) -> dict[str, str]:
+    """The helper sensor's texts (see the module) for a weather entity's state
+    and attributes and its forecasts (None: it has none of that kind). `now`
+    is in the home's time zone; `is_night(t)`: the sun is down at t."""
+    tz = now.tzinfo
+    daily = [f for f in daily or [] if isinstance(f, dict)]
+    hourly = [f for f in hourly or [] if isinstance(f, dict)]
+    night = is_night or (lambda _t: False)
+    temp = attrs.get("temperature")
+    high, low = _today_range(now.date(), daily, hourly, temp, tz)
+    unit = attrs.get("temperature_unit") or ""
+    now_icon = icon(state, night(now)) if state not in (None, "unknown", "unavailable") else ""
+    tile = "|".join((now_icon, _num(temp), high, low, unit))
+
+    start = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    hours: list[str] = []
+    for f in hourly:
+        t = _when(f.get("datetime"), tz)
+        if t is None or t < start:
+            continue
+        hours.append(f"{t.hour},{icon(f.get('condition'), night(t))},{_num(f.get('temperature'))}")
+        if len(hours) == HOURS:
+            break
+
+    days: list[str] = []
+    seen: set[date] = set()
+    for f in daily:
+        t = _when(f.get("datetime"), tz)
+        if t is None or t.date() < now.date() or t.date() in seen:
+            continue
+        seen.add(t.date())
+        hi, lo = _num(f.get("temperature")), _num(f.get("templow"))
+        if t.date() == now.date():
+            hi, lo = high, low  # (today's: the same as the tile's)
+        days.append(f"{t.weekday()},{icon(f.get('condition'))},{hi},{lo}")
+        if len(days) == DAYS:
+            break
+    return {"tile": tile, "hours": ";".join(hours), "days": ";".join(days)}

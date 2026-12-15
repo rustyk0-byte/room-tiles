@@ -23,6 +23,7 @@
 ["vacuum.a",{},"vacuum"],
 ["scene.a",{},"scene"],
 ["script.a",{},"script"],
+["weather.a",{},"weather"],
 ["sensor.a",{"tile":"appliance"},"appliance"],
 ["sensor.a",{"unit_of_measurement":"W"},null],
 ["binary_sensor.a",{},null],

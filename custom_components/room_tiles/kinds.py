@@ -17,6 +17,7 @@ from .const import (
     KIND_SCRIPT,
     KIND_SWITCH,
     KIND_VACUUM,
+    KIND_WEATHER,
 )
 
 # MIRRORED: frontend/src/core/kinds.ts inferKind - a change here must be made
@@ -51,5 +52,6 @@ def infer_kind(entity_id: str, attrs: dict[str, Any] | None) -> str | None:
         "vacuum": KIND_VACUUM,
         "scene": KIND_SCENE,
         "script": KIND_SCRIPT,
+        "weather": KIND_WEATHER,
         "sensor": KIND_APPLIANCE if "tile" in attrs else None,
     }.get(domain)

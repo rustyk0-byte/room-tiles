@@ -29,8 +29,13 @@ export { HouseError };
 
 // const.py TILE_KINDS minus NO_ENTITY_KINDS: what a catalog entry can be
 const ENTITY_KINDS: ReadonlySet<string> = new Set([
-  "onoff_light", "dimmable_light", "color_light", "switch", "fan", "cover", "lock", "climate", "appliance", "vacuum", "water", "scene", "script",
+  "onoff_light", "dimmable_light", "color_light", "switch", "fan", "cover", "lock", "climate", "appliance", "vacuum", "water", "scene", "script", "weather",
 ]);
+
+// MIRRORED: defaults.py HOME_KINDS - kinds for the whole home, not a room's
+// devices: their entities join the catalog whatever their area (weather
+// entities usually have none)
+export const HOME_KINDS: ReadonlySet<string> = new Set(["weather"]);
 
 const LAYOUT_LIST = Object.keys(LAYOUTS) as Layout[];
 
@@ -168,7 +173,7 @@ export function catalogNew(house: House, found: [string, Item | null, string | n
   const shown = new Set(house.areas.filter((a) => !a.hidden).map((a) => a.id));
   const sections = new Set<string>();
   for (const [eid, it, area] of [...found].sort((a, b) => byCodePoint(a[0], b[0]))) {
-    if (!it || !area || !shown.has(area)) continue;
+    if (!it || (!HOME_KINDS.has(it[1]) && (!area || !shown.has(area)))) continue;
     if (house.catalog.entries.some((e) => e.entity === eid) || house.catalog.hidden.includes(eid)) continue;
     for (const s of catalogAdd(house, eid, it[1], it[2], null, true, lang)[0]) sections.add(s);
   }

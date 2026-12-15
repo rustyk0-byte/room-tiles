@@ -10,7 +10,7 @@ import type { HomeAssistant, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, ScrollFades, typingStyles, TYPING_LINGER_MS } from "./ui";
 import { t } from "./i18n";
 
-export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script"]);
+export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script", "weather"]);
 
 /** Why an entity's tile can't be used - "Disabled" (in HA), "Needs input" (a
  *  script one tap can't run) - or undefined: it can. Its tile is a dimmed

@@ -22,5 +22,5 @@ export function inferKind(entityId: string, attrs: Record<string, any> | null = 
     return modes.includes("brightness") ? "dimmable_light" : "onoff_light";
   }
   if (domain === "sensor") return "tile" in a ? "appliance" : undefined;
-  return ({ switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script" } as Record<string, TileKind>)[domain];
+  return ({ switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script", weather: "weather" } as Record<string, TileKind>)[domain];
 }
