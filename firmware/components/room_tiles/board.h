@@ -277,6 +277,7 @@ class Board {
   std::string weather_word_(const std::string &icon) const;
   std::string weather_high_low_(const std::string &high, const std::string &low) const;
   std::string weather_hour_(int hour) const;
+  std::string weather_chance_(const std::string &chance) const;
   std::string weather_day_(int wday, bool first) const;
   void build_weather_(TileView &tv);
   void paint_weather_(TileView &tv);

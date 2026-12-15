@@ -137,7 +137,7 @@ as long as its integration creates these entities.
 | Thermostats | `climate` | |
 | Scenes | `scene` | One tap turns the scene on. |
 | Scripts | `script` | One tap runs it; lit while it runs. Scripts that ask for inputs can't be tiles. |
-| Weather | `weather` | The weather now and today's high and low; a tap shows the next 12 hours and 7 days. Any weather integration with a forecast works, such as Home Assistant's default (Met.no). Not in Google homes. |
+| Weather | `weather` | The weather now and today's high and low; a tap shows the next 12 hours (with the chance of rain or snow, where the weather service gives it) and 7 days. Any weather integration with a forecast works, such as Home Assistant's default (Met.no). Not in Google homes. |
 
 ## Washers, dryers and dishwashers
 

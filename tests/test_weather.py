@@ -49,16 +49,16 @@ def test_the_next_12_hours_from_the_next_full_hour() -> None:
     t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
     hours = t["hours"].split(";")
     assert len(hours) == 12
-    assert hours[0] == "11,cloudy,71"
-    assert hours[-1] == "22,cloudy,82"
+    assert hours[0] == "11,cloudy,71,"
+    assert hours[-1] == "22,cloudy,82,"
 
 
 def test_night_icons_where_the_sun_is_down() -> None:
     night = lambda t: t.hour >= 17 or t.hour < 7  # noqa: E731
     t = summarize("sunny", ATTRS, DAILY, HOURLY, NOW.replace(hour=18), night)
     assert t["tile"].startswith("clear_night|")
-    assert t["hours"].split(";")[0] == "19,cloudy,79"  # (cloudy has no night icon)
-    assert "0,clear_night,58" in t["hours"]
+    assert t["hours"].split(";")[0] == "19,cloudy,79,"  # (cloudy has no night icon)
+    assert "0,clear_night,58," in t["hours"]
 
 
 def test_days_from_today() -> None:
@@ -98,7 +98,7 @@ def test_bad_entries_are_skipped() -> None:
     hourly = [{"datetime": "not a time", "temperature": 1}, "junk", {"temperature": 2},
               {"datetime": at(15, 12), "condition": "fog", "temperature": "warm"}]
     t = summarize("fog", ATTRS, [], hourly, NOW)
-    assert t["hours"] == "12,fog,"
+    assert t["hours"] == "12,fog,,"
 
 
 def test_every_icon_has_its_pictures() -> None:
@@ -113,3 +113,15 @@ def test_every_icon_has_its_pictures() -> None:
 def test_the_providers_credit() -> None:
     t = summarize("sunny", {**ATTRS, "attribution": "Weather forecast from met.no"}, None, None, NOW)
     assert t["credit"] == "Weather forecast from met.no"
+
+
+def test_a_wet_hour_says_how_likely() -> None:
+    """The chance of rain / snow: only on an hour whose icon shows it."""
+    hourly = [
+        {"datetime": at(15, 11), "condition": "pouring", "temperature": 60, "precipitation_probability": 83.6},
+        {"datetime": at(15, 12), "condition": "snowy-rainy", "temperature": 33, "precipitation_probability": 140},
+        {"datetime": at(15, 13), "condition": "lightning-rainy", "temperature": 70},  # (no chance given)
+        {"datetime": at(15, 14), "condition": "cloudy", "temperature": 61, "precipitation_probability": 30},
+    ]
+    t = summarize("rainy", ATTRS, [], hourly, NOW)
+    assert t["hours"].split(";") == ["11,rainy,60,84", "12,sleet,33,100", "13,lightning,70,", "14,cloudy,61,"]

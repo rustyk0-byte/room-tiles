@@ -1469,6 +1469,7 @@
     "weather.windy": "Windy",
     "weather.exceptional": "Severe weather",
     "weather.today": "Today",
+    "weather.chance": "{chance}%",
     "weather.high_low": "H {high}° L {low}°"
   }
 }

@@ -6,8 +6,10 @@ A weather tile's entity is the HA weather entity; these texts are on Room
 Tiles' own sensor for it, `helper_entity(weather)`:
 
 - `tile`:  "icon|temperature|high|low|unit"
-- `hours`: "hour,icon,temperature;..." - the next 12 hours (hour 0-23, the
-  home's time)
+- `hours`: "hour,icon,temperature,chance;..." - the next 12 hours (hour
+  0-23, the home's time; chance = the chance of rain or snow in percent,
+  only for an hour whose icon shows it - WET - and the weather entity
+  gives one, else empty)
 - `days`:  "weekday,icon,high,low;..." - today and the next 6 days
   (weekday 0 = Sunday, as the clock's names: wording clock.weekdays)
 
@@ -54,6 +56,9 @@ NIGHT = {"sunny": "clear_night", "partly_cloudy": "partly_cloudy_night"}
 ICON_NAMES = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
               "snowy", "sleet", "lightning", "windy", "exceptional")
 
+# the icons that show rain or snow: their hours say how likely it is
+WET = frozenset({"rainy", "snowy", "sleet", "lightning"})
+
 HOURS = 12
 DAYS = 7
 
@@ -69,6 +74,12 @@ def _num(v: Any) -> str:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return ""
     return str(int(round(float(v))))
+
+
+def _chance(v: Any) -> str:
+    """A chance in percent as a whole number 0-100 ("" if it isn't one)."""
+    n = _num(v)
+    return str(max(0, min(100, int(n)))) if n else ""
 
 
 def _when(v: Any, tz: Any) -> datetime | None:
@@ -133,7 +144,9 @@ def summarize(
         t = _when(f.get("datetime"), tz)
         if t is None or t < start:
             continue
-        hours.append(f"{t.hour},{icon(f.get('condition'), night(t))},{_num(f.get('temperature'))}")
+        ic = icon(f.get("condition"), night(t))
+        chance = _chance(f.get("precipitation_probability")) if ic in WET else ""
+        hours.append(f"{t.hour},{ic},{_num(f.get('temperature'))},{chance}")
         if len(hours) == HOURS:
             break
 

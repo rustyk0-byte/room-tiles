@@ -4,7 +4,8 @@
 // custom_components/room_tiles/weather.py works the texts out once, for the
 // panels and the dashboard alike):
 //   tile:   "icon|temperature|high|low|unit"
-//   hours:  "hour,icon,temperature;..."  (the next 12 hours)
+//   hours:  "hour,icon,temperature,chance;..."  (the next 12 hours; chance of
+//           rain / snow in %, only on an hour whose icon shows it)
 //   days:   "weekday,icon,high,low;..."   (today + 6 days; weekday 0 = Sunday)
 //   credit: the weather provider's own line
 // MIRRORED: frontend/src/weather.ts - a change here must be made there too.
@@ -162,6 +163,15 @@ void Board::paint_weather_(TileView &tv) {
   lv_label_set_text(tv.wx_hl, this->weather_high_low_(at(2), at(3)).c_str());
 }
 
+// weather.ts (the hours' chance): "40%" / "40 %"
+std::string Board::weather_chance_(const std::string &chance) const {
+  std::string s = this->rt_->t("weather.chance");
+  if (s == "weather.chance")
+    s = "{chance}%";
+  replace_all(s, "{chance}", chance);
+  return s;
+}
+
 // weather.ts hourLabel: "3 PM" / "15:00" (the clock's 12 / 24-hour rule)
 std::string Board::weather_hour_(int hour) const {
   char buf[24];
@@ -201,7 +211,7 @@ std::string Board::weather_day_(int wday, bool first) const {
 // Drawn again when the forecast changes (entity_changed).
 void Board::open_weather_(const std::string &entity, const std::string &title) {
   const bool round = this->strip_;
-  lv_obj_t *d = round ? this->strip_page_(title) : this->dialog_(780, 420, title);
+  lv_obj_t *d = round ? this->strip_page_(title) : this->dialog_(780, 442, title);
   this->wx_entity_ = entity;  // (after dialog_: it closes any other dialog - and clears this)
   this->wx_title_ = title;
   auto &st = this->rt_->states();
@@ -211,13 +221,13 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
   const auto now = split(st.get(helper, "tile"), '|');
   auto at = [&now](size_t i) { return i < now.size() ? now[i] : std::string(); };
   struct Cell {
-    std::string label, icon, a, b;  // (b: a day's low)
+    std::string label, icon, a, b;  // (b: a day's low, an hour's chance of rain / snow)
   };
   std::vector<Cell> hours, days;
   for (const auto &e : split(st.get(helper, "hours"), ';')) {
     const auto f = split(e, ',');
     if (f.size() >= 3 && is_number(f[0]))
-      hours.push_back({this->weather_hour_(atoi(f[0].c_str())), f[1], f[2], ""});
+      hours.push_back({this->weather_hour_(atoi(f[0].c_str())), f[1], f[2], f.size() >= 4 ? f[3] : ""});
   }
   for (const auto &e : split(st.get(helper, "days"), ';')) {
     const auto f = split(e, ',');
@@ -269,6 +279,10 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
         lv_obj_set_pos(i, 120, y + 6);
       lv_obj_t *a = text(d, degrees(c.a), this->fonts_.name, fg);
       lv_obj_align(a, LV_ALIGN_TOP_RIGHT, day ? -76 : -10, y + 14);
+      if (!day && !c.b.empty()) {  // (an hour: its chance of rain / snow beside its picture)
+        lv_obj_t *ch = text(d, this->weather_chance_(c.b), this->fonts_.name, dim);
+        lv_obj_set_pos(ch, 172, y + 14);
+      }
       if (day) {
         lv_obj_t *b = text(d, degrees(c.b), this->fonts_.name, dim);
         lv_obj_align(b, LV_ALIGN_TOP_RIGHT, -10, y + 14);
@@ -341,8 +355,10 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
       centered(degrees(c.a), fg, y + 72, true);
       if (day)
         centered(degrees(c.b), dim, y + 94);
+      else if (!c.b.empty())  // (an hour: its chance of rain / snow)
+        centered(this->weather_chance_(c.b), dim, y + 94);
     }
-    y += day ? 122 : 100;
+    y += 122;
   };
   strip(hours, false);
   strip(days, true);

@@ -13,9 +13,10 @@ describe("weather tile", () => {
   });
 
   it("parses the hours and days, skipping what isn't right", () => {
-    expect(parseHours("11,cloudy,71;12,fog,;bad;x,y,z")).toEqual([
-      { hour: 11, icon: "cloudy", temp: "71" },
-      { hour: 12, icon: "fog", temp: "" },
+    expect(parseHours("11,cloudy,71,;12,fog,;13,rainy,60,80;bad;x,y,z")).toEqual([
+      { hour: 11, icon: "cloudy", temp: "71", chance: "" },
+      { hour: 12, icon: "fog", temp: "", chance: "" },
+      { hour: 13, icon: "rainy", temp: "60", chance: "80" },
     ]);
     expect(parseDays("2,rainy,74,62;3,sunny,70,;9,sunny,1,1;0,x")).toEqual([
       { wday: 2, icon: "rainy", high: "74", low: "62" },

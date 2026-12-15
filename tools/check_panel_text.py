@@ -152,7 +152,7 @@ def _load(path: Path) -> dict:
 FRONT = {lang: _load(FRONT_DIR / f"{lang}.json")["strings"] for lang in LANGS}
 WORD = {lang: _load(WORD_DIR / f"{lang}.json")["strings"] for lang in LANGS}
 # placeholders: long-ish real values
-FILL = {"high": "100", "low": "-10", "n": "2", "room": "Living Room", "h": "1", "mm": "25", "m": "45", "text": "Stuck", "target": "88°",
+FILL = {"high": "100", "low": "-10", "chance": "100", "n": "2", "room": "Living Room", "h": "1", "mm": "25", "m": "45", "text": "Stuck", "target": "88°",
         "name": "Matic", "alert": "Stuck", "eta": "12:45"}
 
 
@@ -265,6 +265,7 @@ slot("weather tile: word", WEATHER_KEYS, "line", ("roll", 198 - 16), ("roll_s", 
 slot("weather tile: high / low", ["weather.high_low"], "line", ("roll", 198 - 16), ("roll_s", 164 - 2 * px(8)))
 slot("forecast: hour", ["clock.am", "clock.pm"], "line", ("roll", 744 // 12 - 30))  # (- "12 ")
 slot("forecast: Today", ["weather.today"], "line", ("roll", 744 // 7))
+slot("forecast: an hour's chance", ["weather.chance"], "line", ("roll", 744 // 12))
 slot("forecast: word (round)", WEATHER_KEYS + ["weather.high_low"], "line", ("name", 300))
 
 

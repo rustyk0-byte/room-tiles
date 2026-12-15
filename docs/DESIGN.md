@@ -1236,7 +1236,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   (not in defaults.TILE_DOMAINS) - people add them by hand.
 - **Weather tile** (kind `weather`, an HA `weather` entity): the weather now
   (its picture, temperature, word) and today's high / low; a tap opens the
-  forecast - the next 12 hours and 7 days, and the provider's credit line.
+  forecast - the next 12 hours (an hour whose picture shows rain or snow:
+  its chance, where the weather entity gives one) and 7 days, and the
+  provider's credit line.
   A weather entity belongs to the whole home: it joins the catalog whatever
   its area (defaults.HOME_KINDS, MIRRORED with house.ts) and is never placed
   by Auto configure. Its texts come from Room Tiles' own hidden sensor for

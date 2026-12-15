@@ -3,7 +3,8 @@
 // Tiles' own sensor for it (custom_components/room_tiles/weather.py - the
 // texts are worked out there once, for the panels and the dashboard alike):
 //   tile:  "icon|temperature|high|low|unit"
-//   hours: "hour,icon,temperature;..."  (the next 12 hours)
+//   hours: "hour,icon,temperature,chance;..."  (the next 12 hours; chance of
+//          rain / snow in %, only on an hour whose icon shows it)
 //   days:  "weekday,icon,high,low;..."   (today + 6 days; weekday 0 = Sunday)
 //   credit: the weather provider's own line
 // MIRRORED: firmware/components/room_tiles/board_weather.cpp - a change here must be made there too.
@@ -34,6 +35,7 @@ export interface WeatherHour {
   hour: number;
   icon: string;
   temp: string;
+  chance: string; // (the chance of rain / snow, % - "" for none)
 }
 export interface WeatherDay {
   wday: number;
@@ -53,7 +55,7 @@ export function parseHours(s: unknown): WeatherHour[] {
     .filter(Boolean)
     .map((e) => e.split(","))
     .filter((f) => f.length >= 3 && /^\d+$/.test(f[0]))
-    .map(([h, icon, temp]) => ({ hour: Number(h), icon, temp }));
+    .map(([h, icon, temp, chance = ""]) => ({ hour: Number(h), icon, temp, chance }));
 }
 
 export function parseDays(s: unknown): WeatherDay[] {
@@ -151,6 +153,7 @@ export class RtWeather extends LitElement {
                   <div class="label">${hourLabel(h.hour, this.hour12)}</div>
                   ${h.icon ? html`<img alt=${conditionWord(h.icon)} title=${conditionWord(h.icon)} src=${this._art(h.icon)} />` : html`<div class="noicon"></div>`}
                   <div class="t">${degrees(h.temp)}</div>
+                  ${h.chance ? html`<div class="chance">${t("weather.chance", { chance: h.chance })}</div>` : nothing}
                 </div>`,
               )}
             </div>`
@@ -230,6 +233,10 @@ export class RtWeather extends LitElement {
       .t {
         font-size: 16px;
         font-weight: 600;
+      }
+      .chance {
+        font-size: 16px;
+        color: var(--rt-text-secondary);
       }
       .t.low {
         font-weight: 400;

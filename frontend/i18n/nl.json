@@ -1463,6 +1463,7 @@
     "weather.windy": "Winderig",
     "weather.exceptional": "Noodweer",
     "weather.today": "Vandaag",
+    "weather.chance": "{chance}%",
     "weather.high_low": "Max {high}° Min {low}°"
   }
 }

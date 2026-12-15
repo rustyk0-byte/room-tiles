@@ -1464,6 +1464,7 @@
     "weather.windy": "Ventoso",
     "weather.exceptional": "Maltempo",
     "weather.today": "Oggi",
+    "weather.chance": "{chance}%",
     "weather.high_low": "Max {high}° Min {low}°"
   }
 }

@@ -1463,6 +1463,7 @@
     "weather.windy": "Windig",
     "weather.exceptional": "Unwetter",
     "weather.today": "Heute",
+    "weather.chance": "{chance} %",
     "weather.high_low": "H {high}° T {low}°"
   }
 }

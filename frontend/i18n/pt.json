@@ -1463,6 +1463,7 @@
     "weather.windy": "Vento",
     "weather.exceptional": "Tempo severo",
     "weather.today": "Hoje",
+    "weather.chance": "{chance}%",
     "weather.high_low": "Máx. {high}° Mín. {low}°"
   }
 }
