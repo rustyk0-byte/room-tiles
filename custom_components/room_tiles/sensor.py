@@ -1050,10 +1050,14 @@ class WeatherSensor(SensorEntity):
             return
         self._asking = True
         try:
-            self._asked = dt_util.utcnow()
+            asked = dt_util.utcnow()
             # (WeatherEntityFeature: FORECAST_DAILY = 1, FORECAST_HOURLY = 2)
             daily = await self._forecast("daily", 1)
             hourly = await self._forecast("hourly", 2)
+            if daily is not None or hourly is not None:
+                # (only an answer counts: asked while the weather entity was still
+                # starting, its first state asks again at once - not 10 minutes on)
+                self._asked = asked
             self._daily = daily if daily is not None else self._daily
             self._hourly = hourly if hourly is not None else self._hourly
         finally:

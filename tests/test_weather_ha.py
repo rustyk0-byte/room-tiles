@@ -133,3 +133,27 @@ async def test_one_left_from_before_goes_at_the_start(hass: HomeAssistant) -> No
     assert await hass.config_entries.async_setup(e.entry_id)
     await hass.async_block_till_done()
     assert reg.async_get("sensor.room_tiles_weather_forecast_home") is None
+
+
+async def test_a_weather_entity_still_starting_is_asked_again_when_it_is_up(hass: HomeAssistant, entry) -> None:
+    """Placed while the weather entity is still starting (no forecast yet): its
+    first real state asks at once - not 10 minutes later."""
+    from homeassistant.core import SupportsResponse
+    from homeassistant.util import dt as dt_util
+
+    asked: list[str] = []
+
+    async def get_forecasts(call):
+        asked.append(call.data["type"])
+        t = dt_util.now().replace(minute=0, second=0, microsecond=0)
+        fc = [{"datetime": t.isoformat(), "condition": "rainy", "temperature": 80, "templow": 60}]
+        return {call.data["entity_id"]: {"forecast": fc}}
+
+    hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    eid = await _weather(hass, "forecast_home", state="unavailable")
+    await _place(hass, eid)
+    assert asked == []  # (nothing to ask yet)
+    hass.states.async_set(eid, "sunny", {"temperature": 70, "temperature_unit": "°F", "supported_features": 1})
+    await hass.async_block_till_done()
+    assert asked == ["daily"]
+    assert hass.states.get("sensor.room_tiles_weather_forecast_home").attributes["tile"].endswith("|80|60|°F")
