@@ -770,7 +770,7 @@ void Board::watch_(const std::string &kind, const std::string &entity) {
   if (kind == "weather") {  // (its texts: Room Tiles' sensor for it - not waited for, "--" meanwhile)
     const std::string helper = weather_helper_(entity);
     this->rt_->states().watch(helper);
-    for (const char *a : {"tile", "hours", "days", "credit"})
+    for (const char *a : {"now", "hours", "days", "credit"})
       this->rt_->states().watch(helper, a);
   }
 }

@@ -983,7 +983,7 @@ class WeatherSensor(SensorEntity):
     _attr_should_poll = False
     _attr_icon = "mdi:weather-partly-cloudy"
     # (the texts change every hour: not worth keeping in HA's history)
-    _unrecorded_attributes = frozenset({"weather", "tile", "hours", "days", "credit"})
+    _unrecorded_attributes = frozenset({"weather", "now", "hours", "days", "credit"})
 
     ASK_EVERY = timedelta(minutes=30)
     ASK_AFTER_CHANGE = timedelta(minutes=10)
@@ -997,11 +997,11 @@ class WeatherSensor(SensorEntity):
         self._hourly: list[dict[str, Any]] | None = None
         self._asked: Any = None  # (when the forecast was last asked for)
         self._asking = False
-        self._texts: dict[str, str] = {"tile": "", "hours": "", "days": "", "credit": ""}
+        self._texts: dict[str, str] = {"now": "", "hours": "", "days": "", "credit": ""}
 
     @property
     def native_value(self) -> str | None:
-        return self._texts["tile"].split("|", 1)[0] or None
+        return self._texts["now"].split("|", 1)[0] or None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

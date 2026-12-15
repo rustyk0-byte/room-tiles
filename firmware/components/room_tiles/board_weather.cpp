@@ -3,7 +3,7 @@
 // it shows comes from Room Tiles' own sensor for it (helper_entity_ -
 // custom_components/room_tiles/weather.py works the texts out once, for the
 // panels and the dashboard alike):
-//   tile:   "icon|temperature|high|low|unit"
+//   now:    "icon|temperature|high|low|unit"
 //   hours:  "hour,icon,temperature,chance;..."  (the next 12 hours; chance of
 //           rain / snow in %, only on an hour whose icon shows it)
 //   days:   "weekday,icon,high,low;..."   (today + 6 days; weekday 0 = Sunday)
@@ -147,7 +147,7 @@ void Board::build_weather_(TileView &tv) {
 void Board::paint_weather_(TileView &tv) {
   if (tv.wx_temp == nullptr)
     return;
-  const auto f = split(this->rt_->states().get(tv.weather_sensor, "tile"), '|');
+  const auto f = split(this->rt_->states().get(tv.weather_sensor, "now"), '|');
   auto at = [&f](size_t i) { return i < f.size() ? f[i] : std::string(); };
   const WeatherIcon *w = weather_icon(at(0));
   const lv_image_dsc_t *img = w != nullptr ? this->rt_->image(tv.big ? w->big : w->small) : nullptr;
@@ -218,7 +218,7 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
   const std::string helper = weather_helper_(entity);
   const uint32_t fg = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E),
                  line = this->color_("tileBorder", 0x4A4A4A);
-  const auto now = split(st.get(helper, "tile"), '|');
+  const auto now = split(st.get(helper, "now"), '|');
   auto at = [&now](size_t i) { return i < now.size() ? now[i] : std::string(); };
   struct Cell {
     std::string label, icon, a, b;  // (b: a day's low, an hour's chance of rain / snow)

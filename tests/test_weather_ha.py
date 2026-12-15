@@ -56,12 +56,12 @@ async def test_its_sensor_has_the_texts(hass: HomeAssistant, entry) -> None:
     assert st is not None
     assert st.state == "sunny"
     assert st.attributes["weather"] == eid
-    assert st.attributes["tile"] == "sunny|72|||°F"  # (no forecast: no high / low)
+    assert st.attributes["now"] == "sunny|72|||°F"  # (no forecast: no high / low)
     # it follows the weather entity
     hass.states.async_set(eid, "rainy", {"temperature": 65, "temperature_unit": "°F"})
     await hass.async_block_till_done()
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
-    assert st.state == "rainy" and st.attributes["tile"] == "rainy|65|||°F"
+    assert st.state == "rainy" and st.attributes["now"] == "rainy|65|||°F"
     # hidden in HA (Room Tiles' own)
     reg = er.async_get(hass).async_get("sensor.room_tiles_weather_forecast_home")
     assert reg is not None and reg.hidden_by is not None
@@ -117,7 +117,7 @@ async def test_the_forecast_is_asked_for(hass: HomeAssistant, entry) -> None:
     await _place(hass, eid)
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
     assert sorted(asked) == ["daily", "hourly"]
-    assert st.attributes["tile"].endswith("|80|60|°F")
+    assert st.attributes["now"].endswith("|80|60|°F")
     assert len(st.attributes["hours"].split(";")) == 12
     assert st.attributes["days"].split(",")[1] == "rainy"
 
@@ -156,7 +156,7 @@ async def test_a_weather_entity_still_starting_is_asked_again_when_it_is_up(hass
     hass.states.async_set(eid, "sunny", {"temperature": 70, "temperature_unit": "°F", "supported_features": 1})
     await hass.async_block_till_done()
     assert asked == ["daily"]
-    assert hass.states.get("sensor.room_tiles_weather_forecast_home").attributes["tile"].endswith("|80|60|°F")
+    assert hass.states.get("sensor.room_tiles_weather_forecast_home").attributes["now"].endswith("|80|60|°F")
 
 
 async def test_twice_daily_only_and_a_failing_kind(hass: HomeAssistant, entry) -> None:
@@ -183,3 +183,16 @@ async def test_twice_daily_only_and_a_failing_kind(hass: HomeAssistant, entry) -
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
     assert st.attributes["days"].split(";")[0].endswith(",sunny,75,")
     assert st.attributes["hours"] == ""
+
+
+async def test_its_sensor_is_never_offered_as_a_tile(hass: HomeAssistant, entry) -> None:
+    """Room Tiles' forecast sensor isn't an appliance / pool tile (no `tile` attribute)."""
+    from custom_components.room_tiles.defaults import picker_kind
+
+    eid = await _weather(hass, "forecast_home")
+    await _place(hass, eid)
+    helper = "sensor.room_tiles_weather_forecast_home"
+    assert hass.states.get(helper) is not None
+    assert "tile" not in hass.states.get(helper).attributes
+    assert picker_kind(hass, entry.runtime_data.data, helper, set()) is None
+    assert picker_kind(hass, entry.runtime_data.data, eid, set()) == "weather"

@@ -1242,7 +1242,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   A weather entity belongs to the whole home: it joins the catalog whatever
   its area (defaults.HOME_KINDS, MIRRORED with house.ts) and is never placed
   by Auto configure. Its texts come from Room Tiles' own hidden sensor for
-  it (weather.py, sensor.WeatherSensor: `tile`, `hours`, `days`, `credit`
+  it (weather.py, sensor.WeatherSensor: `now`, `hours`, `days`, `credit`
   attributes, unrecorded) - worked out once for the panels and the dashboard
   alike, since panels get no entity values in their payload. One sensor per
   weather entity on at least one tile (any area, any layout - all its tiles

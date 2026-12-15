@@ -5,7 +5,8 @@ coming, as the short texts the panels and the dashboard read.
 A weather tile's entity is the HA weather entity; these texts are on Room
 Tiles' own sensor for it, `helper_entity(weather)`:
 
-- `tile`:  "icon|temperature|high|low|unit"
+- `now`:   "icon|temperature|high|low|unit" (not `tile`: a sensor with a `tile`
+  attribute is an appliance / pool tile - the published contract)
 - `hours`: "hour,icon,temperature,chance;..." - the next 12 hours (hour
   0-23, the home's time; chance = the chance of rain or snow in percent,
   only for an hour whose icon shows it - WET - and the weather entity
@@ -209,5 +210,5 @@ def summarize(
         if len(days) >= DAYS:
             break
     credit = attrs.get("attribution")
-    return {"tile": tile, "hours": ";".join(hours), "days": ";".join(days),
+    return {"now": tile, "hours": ";".join(hours), "days": ";".join(days),
             "credit": credit if isinstance(credit, str) else ""}

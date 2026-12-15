@@ -2,7 +2,7 @@
 // tile's entity is the HA weather entity; what it shows comes from Room
 // Tiles' own sensor for it (custom_components/room_tiles/weather.py - the
 // texts are worked out there once, for the panels and the dashboard alike):
-//   tile:  "icon|temperature|high|low|unit"
+//   now:   "icon|temperature|high|low|unit"
 //   hours: "hour,icon,temperature,chance;..."  (the next 12 hours; chance of
 //          rain / snow in %, only on an hour whose icon shows it)
 //   days:  "weekday,icon,high,low;..."   (today + 6 days; weekday 0 = Sunday)
@@ -127,7 +127,7 @@ export class RtWeather extends LitElement {
 
   render(): TemplateResult {
     const a = this.hass?.states[helperEntity(this.entity)]?.attributes ?? {};
-    const now = parseNow(a.tile);
+    const now = parseNow(a.now);
     const hours = parseHours(a.hours);
     const days = parseDays(a.days);
     const credit = typeof a.credit === "string" ? a.credit : "";

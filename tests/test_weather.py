@@ -42,7 +42,7 @@ def test_every_condition_has_an_icon() -> None:
 
 def test_the_tile() -> None:
     t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
-    assert t["tile"] == "rainy|72|74|62|°F"
+    assert t["now"] == "rainy|72|74|62|°F"
 
 
 def test_the_next_12_hours_from_the_next_full_hour() -> None:
@@ -56,7 +56,7 @@ def test_the_next_12_hours_from_the_next_full_hour() -> None:
 def test_night_icons_where_the_sun_is_down() -> None:
     night = lambda t: t.hour >= 17 or t.hour < 7  # noqa: E731
     t = summarize("sunny", ATTRS, DAILY, HOURLY, NOW.replace(hour=18), night)
-    assert t["tile"].startswith("clear_night|")
+    assert t["now"].startswith("clear_night|")
     assert t["hours"].split(";")[0] == "19,cloudy,79,"  # (cloudy has no night icon)
     assert "0,clear_night,58," in t["hours"]
 
@@ -74,24 +74,24 @@ def test_past_days_are_left_out() -> None:
 def test_no_daily_forecast_today_from_the_hours_and_now() -> None:
     t = summarize("cloudy", ATTRS, None, HOURLY, NOW)
     # today's hours run 60+10 .. 60+23; the temperature now (71.6) is in that range
-    assert t["tile"] == "cloudy|72|83|70|°F"
+    assert t["now"] == "cloudy|72|83|70|°F"
     assert t["days"] == ""
 
 
 def test_a_daily_forecast_without_a_low() -> None:
     daily = [{"datetime": at(15, 12), "condition": "sunny", "temperature": 90}]
     t = summarize("sunny", ATTRS, daily, HOURLY, NOW)
-    assert t["tile"] == "sunny|72|90|70|°F"
+    assert t["now"] == "sunny|72|90|70|°F"
 
 
 def test_no_forecast_at_all() -> None:
     t = summarize("sunny", {"temperature": 20.4, "temperature_unit": "°C"}, None, None, NOW)
-    assert t == {"tile": "sunny|20|||°C", "hours": "", "days": "", "credit": ""}  # (no forecast: no high / low)
+    assert t == {"now": "sunny|20|||°C", "hours": "", "days": "", "credit": ""}  # (no forecast: no high / low)
 
 
 def test_unavailable() -> None:
     t = summarize("unavailable", {}, None, None, NOW)
-    assert t == {"tile": "||||", "hours": "", "days": "", "credit": ""}
+    assert t == {"now": "||||", "hours": "", "days": "", "credit": ""}
 
 
 def test_bad_entries_are_skipped() -> None:
@@ -133,7 +133,7 @@ def test_a_day_given_as_midnight_utc_is_that_day() -> None:
              for d in (15, 16, 17)]
     t = summarize("sunny", ATTRS, daily, [], NOW)
     assert t["days"].split(";") == ["2,sunny,85,50", "3,sunny,86,50", "4,sunny,87,50"]
-    assert t["tile"] == "sunny|72|85|50|°F"
+    assert t["now"] == "sunny|72|85|50|°F"
 
 
 def test_a_forecast_that_starts_tomorrow_still_starts_with_today() -> None:

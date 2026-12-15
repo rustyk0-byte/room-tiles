@@ -3594,7 +3594,7 @@ export class RoomTilesPanel extends LitElement {
       // MIRRORED: firmware/components/room_tiles/board_weather.cpp build_weather_ - a change here must be made there too.
       // the weather now (its icon, temperature, word) and today's high / low
       // from Room Tiles' sensor for it (weather.ts); a tap: the forecast
-      const now = parseNow(this.hass?.states[helperEntity(tile.entity ?? "")]?.attributes.tile);
+      const now = parseNow(this.hass?.states[helperEntity(tile.entity ?? "")]?.attributes.now);
       return html`<div class="tile kind-weather ${unavailable ? "unavailable" : ""}" title=${full}
         @click=${() => tile.entity && (this._weather = { entity: tile.entity, name: full })}>
         <div class="name">${name}</div>
