@@ -157,3 +157,29 @@ async def test_a_weather_entity_still_starting_is_asked_again_when_it_is_up(hass
     await hass.async_block_till_done()
     assert asked == ["daily"]
     assert hass.states.get("sensor.room_tiles_weather_forecast_home").attributes["tile"].endswith("|80|60|°F")
+
+
+async def test_twice_daily_only_and_a_failing_kind(hass: HomeAssistant, entry) -> None:
+    """A weather entity with day-and-night forecasts and no daily one (the US
+    National Weather Service) still has days; a kind that raises anything is
+    just left out."""
+    from homeassistant.core import SupportsResponse
+    from homeassistant.util import dt as dt_util
+
+    asked: list[str] = []
+
+    async def get_forecasts(call):
+        asked.append(call.data["type"])
+        if call.data["type"] == "hourly":
+            raise ValueError("a broken integration")
+        t = dt_util.now().replace(hour=6, minute=0, second=0, microsecond=0)
+        fc = [{"datetime": t.isoformat(), "is_daytime": True, "condition": "sunny", "temperature": 75}]
+        return {call.data["entity_id"]: {"forecast": fc}}
+
+    hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    eid = await _weather(hass, "forecast_home", supported_features=2 | 4)
+    await _place(hass, eid)
+    assert sorted(asked) == ["hourly", "twice_daily"]
+    st = hass.states.get("sensor.room_tiles_weather_forecast_home")
+    assert st.attributes["days"].split(";")[0].endswith(",sunny,75,")
+    assert st.attributes["hours"] == ""

@@ -44,7 +44,7 @@ from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
 from .pool_ha import PoolRuntime
-from .weather import helper_entity, summarize
+from .weather import from_twice_daily, helper_entity, summarize
 
 ICONS = {"dishwasher": "mdi:dishwasher", "washer": "mdi:washing-machine", "dryer": "mdi:tumble-dryer"}
 # MIRRORED: frontend/src/host/google-home.ts BASE (an app's appliance tiles) - a change here must be made there too.
@@ -1039,7 +1039,7 @@ class WeatherSensor(SensorEntity):
                 "weather", "get_forecasts", {"entity_id": self.weather, "type": kind},
                 blocking=True, return_response=True,
             )
-        except HomeAssistantError as err:
+        except Exception as err:  # noqa: BLE001 - (whatever a weather integration raises: the last forecast kept)
             _LOGGER.debug("%s: no %s forecast (%s)", self.weather, kind, err)
             return None
         got = ((res or {}).get(self.weather) or {}).get("forecast")
@@ -1053,6 +1053,8 @@ class WeatherSensor(SensorEntity):
             asked = dt_util.utcnow()
             # (WeatherEntityFeature: FORECAST_DAILY = 1, FORECAST_HOURLY = 2)
             daily = await self._forecast("daily", 1)
+            if daily is None:  # (FORECAST_TWICE_DAILY = 4: day and night, folded into days)
+                daily = from_twice_daily(await self._forecast("twice_daily", 4), dt_util.get_default_time_zone())
             hourly = await self._forecast("hourly", 2)
             if daily is not None or hourly is not None:
                 # (only an answer counts: asked while the weather entity was still

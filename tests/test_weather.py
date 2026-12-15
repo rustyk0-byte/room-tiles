@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.room_tiles.weather import ICON_NAMES, ICONS, NIGHT, helper_entity, icon, summarize
+from custom_components.room_tiles.weather import ICON_NAMES, ICONS, NIGHT, from_twice_daily, helper_entity, icon, summarize
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 15, 10, 20, tzinfo=TZ)  # a Tuesday
@@ -125,3 +125,35 @@ def test_a_wet_hour_says_how_likely() -> None:
     ]
     t = summarize("rainy", ATTRS, [], hourly, NOW)
     assert t["hours"].split(";") == ["11,rainy,60,84", "12,sleet,33,100", "13,lightning,70,", "14,cloudy,61,"]
+
+
+def test_a_day_given_as_midnight_utc_is_that_day() -> None:
+    """Midnight UTC is the evening before at home: a day named so is still that day."""
+    daily = [{"datetime": f"2026-12-{d}T00:00:00+00:00", "condition": "sunny", "temperature": 70 + d, "templow": 50}
+             for d in (15, 16, 17)]
+    t = summarize("sunny", ATTRS, daily, [], NOW)
+    assert t["days"].split(";") == ["2,sunny,85,50", "3,sunny,86,50", "4,sunny,87,50"]
+    assert t["tile"] == "sunny|72|85|50|°F"
+
+
+def test_a_forecast_that_starts_tomorrow_still_starts_with_today() -> None:
+    daily = [{"datetime": at(16, 12), "condition": "rainy", "temperature": 70, "templow": 55}]
+    t = summarize("cloudy", ATTRS, daily, HOURLY, NOW)
+    days = t["days"].split(";")
+    assert days[0].startswith("2,cloudy,")  # (Tuesday: today, from the weather now)
+    assert days[1] == "3,rainy,70,55"
+
+
+def test_day_and_night_periods_make_days() -> None:
+    """A twice-daily forecast (no daily one): the day's high, the night after's low."""
+    periods = [
+        {"datetime": at(15, 6), "is_daytime": True, "condition": "rainy", "temperature": 68},
+        {"datetime": at(15, 18), "is_daytime": False, "condition": "clear-night", "temperature": 49},
+        {"datetime": at(16, 6), "is_daytime": True, "condition": "sunny", "temperature": 71},
+        {"datetime": at(16, 18), "is_daytime": False, "condition": "cloudy", "temperature": 52},
+        {"datetime": at(17, 18), "is_daytime": False, "condition": "fog", "temperature": 45},  # (its day gone by)
+    ]
+    daily = from_twice_daily(periods, TZ)
+    t = summarize("rainy", ATTRS, daily, [], NOW)
+    assert t["days"].split(";") == ["2,rainy,68,49", "3,sunny,71,52", "4,fog,,45"]
+    assert from_twice_daily(None, TZ) is None and from_twice_daily([], TZ) is None

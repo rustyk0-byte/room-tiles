@@ -95,14 +95,53 @@ def _when(v: Any, tz: Any) -> datetime | None:
     return t.astimezone(tz)
 
 
+def _day(v: Any, tz: Any) -> date | None:
+    """The calendar day a daily forecast is for. A time of exactly midnight
+    names its day as written (some services give a day as midnight UTC - in
+    the home's time zone that's the evening before); any other time: its day
+    in the home's time zone."""
+    if not isinstance(v, str):
+        return None
+    try:
+        t = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if (t.hour, t.minute, t.second) == (0, 0, 0):
+        return t.date()
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=tz)
+    return t.astimezone(tz).date()
+
+
+def from_twice_daily(periods: list[dict[str, Any]] | None, tz: Any) -> list[dict[str, Any]] | None:
+    """A day-and-night forecast (e.g. the US National Weather Service's - it
+    has no daily one) as a daily one: each day's high from its daytime part,
+    its low from the night after, its condition the daytime's (else the
+    night's). None for none."""
+    if not periods:
+        return None
+    days: dict[date, dict[str, Any]] = {}
+    for f in periods:
+        if not isinstance(f, dict):
+            continue
+        t = _when(f.get("datetime"), tz)
+        if t is None:
+            continue
+        d = days.setdefault(t.date(), {"datetime": t.date().isoformat()})
+        part = "day" if f.get("is_daytime", t.hour < 18) else "night"
+        if part == "day" or "condition" not in d:
+            d["condition"] = f.get("condition")
+        d["temperature" if part == "day" else "templow"] = f.get("temperature")
+    return [days[k] for k in sorted(days)]
+
+
 def _today_range(today: date, daily: list[dict[str, Any]], hourly: list[dict[str, Any]], now_temp: Any,
                  tz: Any) -> tuple[str, str]:
     """Today's high and low: the daily forecast's for today, gaps filled from
     the hourly forecast's rest of today and the temperature now."""
     high = low = ""
     for f in daily:
-        t = _when(f.get("datetime"), tz)
-        if t is not None and t.date() == today:
+        if _day(f.get("datetime"), tz) == today:
             high, low = _num(f.get("temperature")), _num(f.get("templow"))
             break
     if high and low:
@@ -153,15 +192,21 @@ def summarize(
     days: list[str] = []
     seen: set[date] = set()
     for f in daily:
-        t = _when(f.get("datetime"), tz)
-        if t is None or t.date() < now.date() or t.date() in seen:
+        d = _day(f.get("datetime"), tz)
+        if d is None or d < now.date() or d in seen:
             continue
-        seen.add(t.date())
+        if not seen and d != now.date():
+            # (the forecast starts tomorrow - late in the day some do): today
+            # first all the same, from the weather now - the first day is
+            # always today ("Today" on the panels and the dashboard)
+            seen.add(now.date())
+            days.append(f"{(now.weekday() + 1) % 7},{icon(state) if now_icon else ''},{high},{low}")
+        seen.add(d)
         hi, lo = _num(f.get("temperature")), _num(f.get("templow"))
-        if t.date() == now.date():
+        if d == now.date():
             hi, lo = high, low  # (today's: the same as the tile's)
-        days.append(f"{(t.weekday() + 1) % 7},{icon(f.get('condition'))},{hi},{lo}")
-        if len(days) == DAYS:
+        days.append(f"{(d.weekday() + 1) % 7},{icon(f.get('condition'))},{hi},{lo}")
+        if len(days) >= DAYS:
             break
     credit = attrs.get("attribution")
     return {"tile": tile, "hours": ";".join(hours), "days": ";".join(days),
