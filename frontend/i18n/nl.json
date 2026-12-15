@@ -1448,6 +1448,20 @@
     "tips.tiles.roller_fan": "Rol de getallen omhoog of omlaag om de snelheid van de ventilator in te stellen.",
     "tips.tiles.roller_cover": "Rol de getallen omhoog of omlaag om gedeeltelijk te openen of te sluiten.",
     "tips.tiles.roller_lock": "Rol om te vergrendelen of te ontgrendelen.",
-    "tips.tiles.roller_heat": "Rol de getallen omhoog of omlaag om de temperatuur in te stellen."
+    "tips.tiles.roller_heat": "Rol de getallen omhoog of omlaag om de temperatuur in te stellen.",
+    "weather.sunny": "Zonnig",
+    "weather.clear_night": "Helder",
+    "weather.partly_cloudy": "Half bewolkt",
+    "weather.partly_cloudy_night": "Half bewolkt",
+    "weather.cloudy": "Bewolkt",
+    "weather.fog": "Mist",
+    "weather.rainy": "Regen",
+    "weather.snowy": "Sneeuw",
+    "weather.sleet": "Natte sneeuw",
+    "weather.lightning": "Onweer",
+    "weather.windy": "Winderig",
+    "weather.exceptional": "Noodweer",
+    "weather.today": "Vandaag",
+    "weather.high_low": "Max {high}° Min {low}°"
   }
 }

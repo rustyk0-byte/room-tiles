@@ -1451,6 +1451,20 @@
     "tips.tiles.roller_fan": "Faites défiler les chiffres vers le haut ou le bas pour régler la vitesse du ventilateur.",
     "tips.tiles.roller_cover": "Faites défiler les chiffres vers le haut ou le bas pour ouvrir ou fermer en partie.",
     "tips.tiles.roller_lock": "Faites défiler pour verrouiller ou déverrouiller.",
-    "tips.tiles.roller_heat": "Faites défiler les chiffres vers le haut ou le bas pour régler la température."
+    "tips.tiles.roller_heat": "Faites défiler les chiffres vers le haut ou le bas pour régler la température.",
+    "weather.sunny": "Ensoleillé",
+    "weather.clear_night": "Dégagé",
+    "weather.partly_cloudy": "Éclaircies",
+    "weather.partly_cloudy_night": "Éclaircies",
+    "weather.cloudy": "Nuageux",
+    "weather.fog": "Brouillard",
+    "weather.rainy": "Pluie",
+    "weather.snowy": "Neige",
+    "weather.sleet": "Neige fondue",
+    "weather.lightning": "Orages",
+    "weather.windy": "Venteux",
+    "weather.exceptional": "Intempéries",
+    "weather.today": "Aujourd'hui",
+    "weather.high_low": "Max {high}° Min {low}°"
   }
 }

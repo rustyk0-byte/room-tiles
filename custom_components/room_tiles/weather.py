@@ -9,7 +9,7 @@ Tiles' own sensor for it, `helper_entity(weather)`:
 - `hours`: "hour,icon,temperature;..." - the next 12 hours (hour 0-23, the
   home's time)
 - `days`:  "weekday,icon,high,low;..." - today and the next 6 days
-  (weekday 0 = Monday)
+  (weekday 0 = Sunday, as the clock's names: wording clock.weekdays)
 
 Temperatures are whole numbers in HA's unit (`unit`: "°F" / "°C"); a value
 the weather entity doesn't have is empty. Icons are Room Tiles' own names
@@ -147,7 +147,9 @@ def summarize(
         hi, lo = _num(f.get("temperature")), _num(f.get("templow"))
         if t.date() == now.date():
             hi, lo = high, low  # (today's: the same as the tile's)
-        days.append(f"{t.weekday()},{icon(f.get('condition'))},{hi},{lo}")
+        days.append(f"{(t.weekday() + 1) % 7},{icon(f.get('condition'))},{hi},{lo}")
         if len(days) == DAYS:
             break
-    return {"tile": tile, "hours": ";".join(hours), "days": ";".join(days)}
+    credit = attrs.get("attribution")
+    return {"tile": tile, "hours": ";".join(hours), "days": ";".join(days),
+            "credit": credit if isinstance(credit, str) else ""}

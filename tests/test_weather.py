@@ -63,12 +63,12 @@ def test_night_icons_where_the_sun_is_down() -> None:
 
 def test_days_from_today() -> None:
     t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW)
-    assert t["days"] == "1,rainy,74,62;2,partly_cloudy,70,55;3,sunny,68,50"  # (68.5 rounds to even)
+    assert t["days"] == "2,rainy,74,62;3,partly_cloudy,70,55;4,sunny,68,50"  # (0 = Sunday)  # (68.5 rounds to even)
 
 
 def test_past_days_are_left_out() -> None:
     t = summarize("rainy", ATTRS, DAILY, HOURLY, NOW + timedelta(days=1))
-    assert t["days"].startswith("2,partly_cloudy,")
+    assert t["days"].startswith("3,partly_cloudy,")
 
 
 def test_no_daily_forecast_today_from_the_hours_and_now() -> None:
@@ -86,12 +86,12 @@ def test_a_daily_forecast_without_a_low() -> None:
 
 def test_no_forecast_at_all() -> None:
     t = summarize("sunny", {"temperature": 20.4, "temperature_unit": "°C"}, None, None, NOW)
-    assert t == {"tile": "sunny|20|||°C", "hours": "", "days": ""}  # (no forecast: no high / low)
+    assert t == {"tile": "sunny|20|||°C", "hours": "", "days": "", "credit": ""}  # (no forecast: no high / low)
 
 
 def test_unavailable() -> None:
     t = summarize("unavailable", {}, None, None, NOW)
-    assert t == {"tile": "||||", "hours": "", "days": ""}
+    assert t == {"tile": "||||", "hours": "", "days": "", "credit": ""}
 
 
 def test_bad_entries_are_skipped() -> None:
@@ -108,3 +108,8 @@ def test_every_icon_has_its_pictures() -> None:
     assert WEATHER_ICONS == ICON_NAMES
     for n in ICON_NAMES:
         assert (MASTERS / "ui" / f"weather_{n}.png").exists()
+
+
+def test_the_providers_credit() -> None:
+    t = summarize("sunny", {**ATTRS, "attribution": "Weather forecast from met.no"}, None, None, NOW)
+    assert t["credit"] == "Weather forecast from met.no"

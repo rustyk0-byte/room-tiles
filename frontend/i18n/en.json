@@ -1454,6 +1454,20 @@
     "tips.tiles.roller_fan": "Roll the numbers up or down to set the fan's speed.",
     "tips.tiles.roller_cover": "Roll the numbers up or down to open or close part of the way.",
     "tips.tiles.roller_lock": "Roll to lock or unlock.",
-    "tips.tiles.roller_heat": "Roll the numbers up or down to set the temperature."
+    "tips.tiles.roller_heat": "Roll the numbers up or down to set the temperature.",
+    "weather.sunny": "Sunny",
+    "weather.clear_night": "Clear",
+    "weather.partly_cloudy": "Partly cloudy",
+    "weather.partly_cloudy_night": "Partly cloudy",
+    "weather.cloudy": "Cloudy",
+    "weather.fog": "Fog",
+    "weather.rainy": "Rain",
+    "weather.snowy": "Snow",
+    "weather.sleet": "Sleet",
+    "weather.lightning": "Thunderstorms",
+    "weather.windy": "Windy",
+    "weather.exceptional": "Severe weather",
+    "weather.today": "Today",
+    "weather.high_low": "H {high}° L {low}°"
   }
 }

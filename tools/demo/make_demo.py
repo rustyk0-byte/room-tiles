@@ -188,6 +188,45 @@ async def _vacuum(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
 
+WEATHER = "weather.home"
+WEATHER_ROOM = "kitchen"
+
+
+async def _weather(hass: HomeAssistant) -> None:
+    """A weather entity (no area, as most are) with a made-up forecast from
+    now on, and its tile on the Kitchen's boards."""
+    from homeassistant.core import SupportsResponse
+
+    ents = er.async_get(hass)
+    src = MockConfigEntry(domain="demo_weather", title="Demo")
+    src.add_to_hass(hass)
+    ents.async_get_or_create("weather", "demo", "home", suggested_object_id="home", config_entry=src)
+    hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
+    hourly = [{"datetime": (hour + timedelta(hours=h)).isoformat(), "temperature": 68 - abs(h - 4) * 1.5,
+               "condition": "partlycloudy" if h < 6 else "cloudy" if h < 9 else "rainy"} for h in range(1, 25)]
+    days = ["partlycloudy", "rainy", "cloudy", "sunny", "sunny", "partlycloudy", "snowy"]
+    daily = [{"datetime": (hour + timedelta(days=d)).isoformat(), "condition": c, "temperature": 70 - d * 2 + (d % 2) * 3,
+              "templow": 54 - d * 2} for d, c in enumerate(days)]
+
+    async def get_forecasts(call):
+        ids = call.data["entity_id"]
+        fc = daily if call.data["type"] == "daily" else hourly
+        return {e: {"forecast": fc} for e in ([ids] if isinstance(ids, str) else ids)}
+
+    hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set(WEATHER, "partlycloudy", {"friendly_name": "Home", "temperature": 66, "temperature_unit": "°F",
+                                                    "supported_features": 3, "attribution": "Made-up weather for the demo"})
+    await hass.async_block_till_done()
+    data = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
+    for layout in ("5x2", "6x3"):
+        tiles = data.area(WEATHER_ROOM).tiles.get(layout) or []
+        photo = {pt.slot for p in data.photos for pt in p.tiles if pt.area == WEATHER_ROOM and pt.layout == layout}
+        slot = next(i for i, t in enumerate(tiles) if (t is None or t.kind == "blank") and i not in photo)
+        await hass.services.async_call(DOMAIN, "set_tile", {"area": WEATHER_ROOM, "layout": layout, "slot": slot,
+                                                             "entity": WEATHER, "kind": "weather"}, blocking=True)
+    await hass.async_block_till_done()
+
+
 # The generated Main Floor map, changed a little: these two rooms trade
 # places (the Dining Room gets the bay window), and stairs up from the
 # Living Room - a link to the Upstairs map, in the room's upper left (clear
@@ -370,6 +409,7 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     await _vacuum(hass)
     _map_changes(entry)
     await _photos(hass, entry)
+    await _weather(hass)  # (after the photos: the Kitchen's Photo tile has its slot)
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "room_tiles/subscribe"})

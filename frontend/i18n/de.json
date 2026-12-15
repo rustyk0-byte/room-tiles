@@ -1448,6 +1448,20 @@
     "tips.tiles.roller_fan": "Die Zahlen nach oben oder unten rollen, um die Geschwindigkeit des Ventilators einzustellen.",
     "tips.tiles.roller_cover": "Die Zahlen nach oben oder unten rollen, um teilweise zu öffnen oder zu schließen.",
     "tips.tiles.roller_lock": "Rollen, um abzuschließen oder aufzuschließen.",
-    "tips.tiles.roller_heat": "Die Zahlen nach oben oder unten rollen, um die Temperatur einzustellen."
+    "tips.tiles.roller_heat": "Die Zahlen nach oben oder unten rollen, um die Temperatur einzustellen.",
+    "weather.sunny": "Sonnig",
+    "weather.clear_night": "Klar",
+    "weather.partly_cloudy": "Teils bewölkt",
+    "weather.partly_cloudy_night": "Teils bewölkt",
+    "weather.cloudy": "Bewölkt",
+    "weather.fog": "Nebel",
+    "weather.rainy": "Regen",
+    "weather.snowy": "Schnee",
+    "weather.sleet": "Schneeregen",
+    "weather.lightning": "Gewitter",
+    "weather.windy": "Windig",
+    "weather.exceptional": "Unwetter",
+    "weather.today": "Heute",
+    "weather.high_low": "H {high}° T {low}°"
   }
 }

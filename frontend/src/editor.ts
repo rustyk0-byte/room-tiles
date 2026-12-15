@@ -327,7 +327,7 @@ export class RtTileEditor extends LitElement {
     const entry = this.doc?.catalog.entries.find((e) => e.entity === entity);
     if (entry) return entry.kind;
     const domain = entity.split(".")[0];
-    return ({ light: "dimmable_light", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", sensor: "appliance", scene: "scene", script: "script" } as Record<string, TileKind>)[domain] ?? "switch";
+    return ({ light: "dimmable_light", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", sensor: "appliance", scene: "scene", script: "script", weather: "weather" } as Record<string, TileKind>)[domain] ?? "switch";
   }
 
   static styles = [noSelectStyles, groupStyles, 

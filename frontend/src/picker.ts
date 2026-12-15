@@ -128,6 +128,7 @@ export function canBeTile(
   // never a tile on a board
   if (ours && id.startsWith("light.") && !forMap) return false;
   const domain = id.split(".")[0];
+  if (forMap && domain === "weather") return false; // (a weather tile has no map marker yet)
   if (PICKABLE_DOMAINS.has(domain)) return true;
   if (domain !== "sensor") return false;
   // a pool's / an appliance's tile: only where this smart home has them (host.ts feature)

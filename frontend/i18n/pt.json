@@ -1102,7 +1102,7 @@
     "problem.which_cycle": "Quando aconteceu?",
     "problem.which_unit": "Qual?",
     "queue.add_to": "Adicionar à fila",
-    "queue.auto_start": "Iniciar a fila au\u00adto\u00adma\u00adti\u00adca\u00admen\u00adte",
+    "queue.auto_start": "Iniciar a fila au­to­ma­ti­ca­men­te",
     "queue.being_cleaned": "Em limpeza",
     "queue.clear": "Limpar",
     "queue.clear_tip": "Esvaziar a fila",
@@ -1448,6 +1448,20 @@
     "tips.tiles.roller_fan": "Deslize os números para cima ou para baixo para definir a velocidade da ventoinha.",
     "tips.tiles.roller_cover": "Deslize os números para cima ou para baixo para abrir ou fechar parcialmente.",
     "tips.tiles.roller_lock": "Deslize para trancar ou destrancar.",
-    "tips.tiles.roller_heat": "Deslize os números para cima ou para baixo para definir a temperatura."
+    "tips.tiles.roller_heat": "Deslize os números para cima ou para baixo para definir a temperatura.",
+    "weather.sunny": "Sol",
+    "weather.clear_night": "Limpo",
+    "weather.partly_cloudy": "Pouco nublado",
+    "weather.partly_cloudy_night": "Pouco nublado",
+    "weather.cloudy": "Nublado",
+    "weather.fog": "Nevoeiro",
+    "weather.rainy": "Chuva",
+    "weather.snowy": "Neve",
+    "weather.sleet": "Chuva e neve",
+    "weather.lightning": "Trovoada",
+    "weather.windy": "Vento",
+    "weather.exceptional": "Tempo severo",
+    "weather.today": "Hoje",
+    "weather.high_low": "Máx. {high}° Mín. {low}°"
   }
 }

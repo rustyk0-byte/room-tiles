@@ -389,7 +389,7 @@ export function kindFor(entity: string, doc?: RoomTilesDoc): TileKind {
   if (entry) return entry.kind;
   const domain = entity.split(".")[0];
   return (
-    ({ light: "dimmable_light", switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script" } as Record<string, TileKind>)[domain] ??
+    ({ light: "dimmable_light", switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script", weather: "weather" } as Record<string, TileKind>)[domain] ??
     "appliance"
   );
 }

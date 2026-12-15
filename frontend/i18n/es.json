@@ -1103,7 +1103,7 @@
     "problem.which_cycle": "¿Cuándo ha ocurrido el problema?",
     "problem.which_unit": "¿Cuál?",
     "queue.add_to": "Añadirla a la cola",
-    "queue.auto_start": "Iniciar la cola au\u00adto\u00admá\u00adti\u00adca\u00admen\u00adte",
+    "queue.auto_start": "Iniciar la cola au­to­má­ti­ca­men­te",
     "queue.being_cleaned": "Limpiándose",
     "queue.clear": "Vaciar",
     "queue.clear_tip": "Vaciar la cola",
@@ -1449,6 +1449,20 @@
     "tips.tiles.roller_fan": "Gire los números hacia arriba o hacia abajo para fijar la velocidad del ventilador.",
     "tips.tiles.roller_cover": "Gire los números hacia arriba o hacia abajo para abrir o cerrar en parte.",
     "tips.tiles.roller_lock": "Gire para cerrar o abrir con llave.",
-    "tips.tiles.roller_heat": "Gire los números hacia arriba o hacia abajo para fijar la temperatura."
+    "tips.tiles.roller_heat": "Gire los números hacia arriba o hacia abajo para fijar la temperatura.",
+    "weather.sunny": "Soleado",
+    "weather.clear_night": "Despejado",
+    "weather.partly_cloudy": "Poco nuboso",
+    "weather.partly_cloudy_night": "Poco nuboso",
+    "weather.cloudy": "Nublado",
+    "weather.fog": "Niebla",
+    "weather.rainy": "Lluvia",
+    "weather.snowy": "Nieve",
+    "weather.sleet": "Aguanieve",
+    "weather.lightning": "Tormentas",
+    "weather.windy": "Viento",
+    "weather.exceptional": "Tiempo adverso",
+    "weather.today": "Hoy",
+    "weather.high_low": "Máx. {high}° Mín. {low}°"
   }
 }

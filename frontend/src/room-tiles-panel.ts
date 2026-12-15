@@ -52,6 +52,7 @@ import "./short-names";
 import "./report";
 import "./feedback";
 import "./backup";
+import { conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
 import { watchErrors } from "./errors";
 import "./appliances";
 import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles, saveQuietly, SAVE_FAILED } from "./ui";
@@ -286,6 +287,7 @@ export class RoomTilesPanel extends LitElement {
     _pin: { state: true },
     _restarting: { state: true },
     _dialog: { state: true },
+    _weather: { state: true },
     _idle: { state: true },
     _idleOpen: { state: true },
     _areaLightsFor: { state: true },
@@ -504,6 +506,7 @@ export class RoomTilesPanel extends LitElement {
   private _idle: IdleSettings = loadIdle();
   private _idleOpen = false;
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup"; // Room Tiles settings dialogs
+  private _weather?: { entity: string; name: string }; // a weather tile's forecast, open
   private _areaLightsFor?: string; // area whose lights settings are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
    *  picker), placing the markers of one of them (none: the area has none
@@ -3070,6 +3073,16 @@ export class RoomTilesPanel extends LitElement {
           ></rt-appliances>`
         : nothing}
       ${this._dialog === "backup" ? html`<rt-backup .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
+      ${this._weather
+        ? html`<rt-weather
+            .hass=${this.hass}
+            .entity=${this._weather.entity}
+            .name=${this._weather.name}
+            .theme=${this.theme}
+            .hour12=${this._hour12()}
+            @close=${() => (this._weather = undefined)}
+          ></rt-weather>`
+        : nothing}
       ${this._dialog === "feedback"
         ? html`<rt-feedback .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-feedback>`
         : nothing}
@@ -3575,6 +3588,21 @@ export class RoomTilesPanel extends LitElement {
       return html`<div class="tile kind-photo" title=${p?.name ?? ""} @click=${() => tile.photo && this._openLinkedPhoto(tile.photo)}>
         <div class="name">${name}</div>
         ${p ? html`<rt-photo-img class="tile-photo-box" .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="tile"></rt-photo-img>` : nothing}
+      </div>`;
+    }
+    if (tile.kind === "weather") {
+      // MIRRORED: firmware/components/room_tiles/board_weather.cpp build_weather_ - a change here must be made there too.
+      // the weather now (its icon, temperature, word) and today's high / low
+      // from Room Tiles' sensor for it (weather.ts); a tap: the forecast
+      const now = parseNow(this.hass?.states[helperEntity(tile.entity ?? "")]?.attributes.tile);
+      return html`<div class="tile kind-weather ${unavailable ? "unavailable" : ""}" title=${full}
+        @click=${() => tile.entity && (this._weather = { entity: tile.entity, name: full })}>
+        <div class="name">${name}</div>
+        ${now.icon ? html`<img class="wx-icon" alt="" src=${this._art(weatherArt(now.icon))} />` : nothing}
+        <div class="wx-temp">${degrees(now.temp)}</div>
+        <div class="wx-cond">${conditionWord(now.icon)}</div>
+        <div class="wx-hl">${highLow(now)}</div>
+        ${unavailable ? this._goneWord(stateObj) : nothing}
       </div>`;
     }
     if (tile.kind === "map") {
@@ -5213,6 +5241,44 @@ export class RoomTilesPanel extends LitElement {
       font-size: calc(16 * var(--u));
       color: var(--rt-text-secondary);
       pointer-events: none;
+    }
+    /* MIRRORED: firmware board_weather (build_weather_: its places) */
+    .wx-icon {
+      position: absolute;
+      left: calc(10 * var(--u));
+      top: calc(56 * var(--u));
+      width: calc(80 * var(--u));
+      height: calc(80 * var(--u));
+    }
+    .wx-temp {
+      position: absolute;
+      top: calc(70 * var(--u));
+      left: calc(96 * var(--u));
+      right: calc(8 * var(--u));
+      text-align: center;
+      font-size: calc(44 * var(--u));
+      font-weight: 700;
+      color: var(--rt-text);
+    }
+    .wx-cond,
+    .wx-hl {
+      position: absolute;
+      left: calc(8 * var(--u));
+      right: calc(8 * var(--u));
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: calc(18 * var(--u));
+      line-height: calc(22 * var(--u));
+    }
+    .wx-cond {
+      top: calc(150 * var(--u));
+      color: var(--rt-text);
+    }
+    .wx-hl {
+      top: calc(180 * var(--u));
+      color: var(--rt-text-secondary);
     }
     .thermo-temp {
       position: absolute;

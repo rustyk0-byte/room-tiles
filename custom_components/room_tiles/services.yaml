@@ -56,6 +56,9 @@ set_tile:
             - water
             - map
             - photo
+            - scene
+            - script
+            - weather
     name:
       example: Counter
       selector:

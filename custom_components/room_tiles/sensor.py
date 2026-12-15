@@ -955,8 +955,9 @@ class PanelLinkSensor(SensorEntity):
 class WeatherSensor(SensorEntity):
     """A weather tile's data (weather.py): for one HA weather entity, its
     weather now, today's high / low and the forecast - attributes `tile`,
-    `hours`, `days` (the panels' and the dashboard's texts) and `weather` (the
-    weather entity); state = the icon now. The forecast is asked for with
+    `hours`, `days`, `credit` (the provider's own line, e.g. "Weather
+    forecast from met.no") - the panels' and the dashboard's texts - and
+    `weather` (the weather entity); state = the icon now. The forecast is asked for with
     HA's weather.get_forecasts: at the start, when the weather entity changes
     (at most every 10 minutes) and every 30 minutes; the texts move on with
     each hour in between."""
@@ -965,7 +966,7 @@ class WeatherSensor(SensorEntity):
     _attr_should_poll = False
     _attr_icon = "mdi:weather-partly-cloudy"
     # (the texts change every hour: not worth keeping in HA's history)
-    _unrecorded_attributes = frozenset({"weather", "tile", "hours", "days"})
+    _unrecorded_attributes = frozenset({"weather", "tile", "hours", "days", "credit"})
 
     ASK_EVERY = timedelta(minutes=30)
     ASK_AFTER_CHANGE = timedelta(minutes=10)
@@ -979,7 +980,7 @@ class WeatherSensor(SensorEntity):
         self._hourly: list[dict[str, Any]] | None = None
         self._asked: Any = None  # (when the forecast was last asked for)
         self._asking = False
-        self._texts: dict[str, str] = {"tile": "", "hours": "", "days": ""}
+        self._texts: dict[str, str] = {"tile": "", "hours": "", "days": "", "credit": ""}
 
     @property
     def native_value(self) -> str | None:
