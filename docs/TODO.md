@@ -344,6 +344,19 @@ settings). Nothing left.
     devices; any room can have them).
   - Later: the idle screen (the clock with the weather, a setting) and a
     marker on maps / photos (outside, the yard).
+  - Step 2 - animated weather on the tile: static icons come first (they
+    stay as the first frame, for reduced motion, the round panel, map
+    markers and the dialog's forecast rows). Then the tile's main icon
+    animates through the appliance animations' sprite-sheet path (32
+    frames of 196 px, 16 fps; panels and web from the same art). Themes
+    draw only parts (sun, moon, cloud, raindrop, snowflake, bolt...); one
+    build script moves them (clouds drift, rain falls, stars twinkle) and
+    renders each theme's sheets. To work out: an always-moving weather tile
+    must not keep a screen awake the way an appliance alert does; maybe a
+    few loops when the weather changes or the board opens, then still.
+    Estimated: +0.2-1.5 MB per theme pack (5.8 MB art area; the firmware
+    image unchanged), ~1.2 MB panel memory for the one on screen; measure
+    the frame cost on a panel.
 - **Calendar tile** - built in. Works with no calendar picked: the day of
   the week and the date, the moon phase, sunrise and sunset, and the tide
   where the home has a tide sensor. With calendars picked (any HA calendar:
