@@ -362,9 +362,14 @@ settings). Nothing left.
   - Panels: event names can hold any character (emoji, other alphabets) -
     characters missing from the panel's font need a clean fallback, not
     empty boxes.
+  - Holidays, offline: the day's holiday on the tile and in the week
+    view, from rules carried by Room Tiles (nothing fetched). Home
+    Assistant: the country HA is set to. Google homes: the tablet's own
+    country setting - read on the tablet, never sent.
   - Google homes (the app): the version with no calendar picked, without
-    what needs a location - the date and the moon phase only (no sunrise /
-    sunset, no tide, no location permission). No personal calendars.
+    what needs a location - the date, the moon phase and holidays only (no
+    sunrise / sunset, no tide, no location permission). No personal
+    calendars.
   - In the "Home" group of the catalog, like the weather tile; moon icons
     per theme.
 - **Both tiles:** the same on panels (7", 10.1", the round panel's
