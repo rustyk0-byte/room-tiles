@@ -1235,7 +1235,10 @@ show and use what the integration holds; nothing about a house is compiled in.
   `services`) is left out of the pickers. Never placed by Auto configure
   (not in defaults.TILE_DOMAINS) - people add them by hand.
 - **Weather tile** (kind `weather`, an HA `weather` entity): the weather now
-  (its picture, temperature, word) and today's high / low; a tap opens the
+  (its picture, temperature, word), today's high and the overnight low (the
+  coldest from now until 7 AM, from the hourly forecast - every service the
+  same way; their own "today's low" differs: until midnight, or the night
+  after - weather.py _overnight_low); a tap opens the
   forecast - the next 12 hours (an hour whose picture shows rain or snow:
   its chance, where the weather entity gives one) and 7 days, and the
   provider's credit line.

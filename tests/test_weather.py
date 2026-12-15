@@ -157,3 +157,31 @@ def test_day_and_night_periods_make_days() -> None:
     t = summarize("rainy", ATTRS, daily, [], NOW)
     assert t["days"].split(";") == ["2,rainy,68,49", "3,sunny,71,52", "4,fog,,45"]
     assert from_twice_daily(None, TZ) is None and from_twice_daily([], TZ) is None
+
+
+def test_the_low_is_the_overnight_low() -> None:
+    """Every service alike: the coldest from now to 7 AM - not the service's
+    own "today's low" (Met.no's runs to midnight)."""
+    evening = datetime(2026, 12, 15, 18, 30, tzinfo=TZ)
+    daily = [{"datetime": at(15, 12), "condition": "rainy", "temperature": 84, "templow": 70}]
+    hourly = [{"datetime": at(15, h), "condition": "cloudy", "temperature": 72 - (h - 19)} for h in range(19, 24)] + [
+        {"datetime": at(16, h), "condition": "cloudy", "temperature": 63 - h} for h in range(0, 10)
+    ]  # (down to 59 at 4 AM, then 58... at 5 AM - the last hour counted is 7 AM: 56)
+    t = summarize("cloudy", {"temperature": 74, "temperature_unit": "°F"}, daily, hourly, evening)
+    assert t["now"] == "cloudy|74|84|56|°F"
+    assert t["days"].split(";")[0] == "2,rainy,84,56"  # (today's day: the same)
+
+
+def test_after_midnight_the_night_we_are_in() -> None:
+    late = datetime(2026, 12, 16, 1, 30, tzinfo=TZ)
+    hourly = [{"datetime": at(16, h), "condition": "cloudy", "temperature": 60 - h} for h in range(2, 12)]
+    t = summarize("cloudy", {"temperature": 61, "temperature_unit": "°F"}, [], hourly, late)
+    assert t["now"].split("|")[3] == "53"  # (7 AM's 53, not 11 AM's 49)
+
+
+def test_hours_that_stop_short_leave_the_services_low() -> None:
+    evening = datetime(2026, 12, 15, 18, 30, tzinfo=TZ)
+    daily = [{"datetime": at(15, 12), "condition": "rainy", "temperature": 84, "templow": 70}]
+    hourly = [{"datetime": at(15, h), "condition": "cloudy", "temperature": 60} for h in range(19, 24)]
+    t = summarize("cloudy", {"temperature": 74, "temperature_unit": "°F"}, daily, hourly, evening)
+    assert t["now"].split("|")[3] == "70"

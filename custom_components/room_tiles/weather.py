@@ -1,5 +1,5 @@
 """The weather tile's data (pure: no HA objects - sensor.py WeatherSensor
-feeds it): a weather entity's weather now, today's high / low and what's
+feeds it): a weather entity's weather now, today's high, the overnight low and what's
 coming, as the short texts the panels and the dashboard read.
 
 A weather tile's entity is the HA weather entity; these texts are on Room
@@ -157,6 +157,36 @@ def _today_range(today: date, daily: list[dict[str, Any]], hourly: list[dict[str
     return high, low
 
 
+MORNING = 7  # the overnight low runs until this hour
+
+
+def _overnight_low(now: datetime, hourly: list[dict[str, Any]], now_temp: Any) -> str:
+    """The low as people know it: the coldest from now until the next 7 AM -
+    tonight's, or after midnight the night we're in - from the hourly
+    forecast and the temperature now. Every weather service the same way
+    (their own "today's low" differs: until midnight, or the night after).
+    "" when the hourly forecast doesn't reach that far."""
+    tz = now.tzinfo
+    end = now.replace(hour=MORNING, minute=0, second=0, microsecond=0)
+    if now >= end:
+        end += timedelta(days=1)
+    temps: list[float] = []
+    reaches = False
+    for f in hourly:
+        t = _when(f.get("datetime"), tz)
+        if t is None or not _num(f.get("temperature")):
+            continue
+        if t >= end - timedelta(hours=1):
+            reaches = True
+        if now - timedelta(hours=1) < t <= end:
+            temps.append(float(f["temperature"]))
+    if not reaches or not temps:
+        return ""
+    if _num(now_temp):
+        temps.append(float(now_temp))
+    return _num(min(temps))
+
+
 def summarize(
     state: str | None,
     attrs: dict[str, Any],
@@ -174,6 +204,7 @@ def summarize(
     night = is_night or (lambda _t: False)
     temp = attrs.get("temperature")
     high, low = _today_range(now.date(), daily, hourly, temp, tz)
+    low = _overnight_low(now, hourly, temp) or low  # (else the service's own)
     unit = attrs.get("temperature_unit") or ""
     now_icon = icon(state, night(now)) if state not in (None, "unknown", "unavailable") else ""
     tile = "|".join((now_icon, _num(temp), high, low, unit))
