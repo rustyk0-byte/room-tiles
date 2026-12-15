@@ -173,9 +173,10 @@ async def async_setup_entry(
     store.robot_entities = robots  # the room queue's service reaches them here
     entry.async_on_unload(store.async_add_listener(sync_robots))
 
-    # weather tiles: a sensor for each weather entity in the catalog - its
+    # weather tiles: a sensor for each weather entity on a tile - its
     # forecast as the panels' and the dashboard's texts (weather.py)
     forecasts: dict[str, WeatherSensor] = {}
+    first_sync = True
 
     @callback
     def sync_weather(sections: tuple[str, ...] | None = None) -> None:
@@ -190,7 +191,15 @@ async def async_setup_entry(
             for t in grid
             if t.kind == KIND_WEATHER and t.entity
         }
+        nonlocal first_sync
         reg = er.async_get(hass)
+        if first_sync:
+            # (one left from before - its last tile went while HA was down)
+            first_sync = False
+            for e in er.async_entries_for_config_entry(reg, entry.entry_id):
+                weather = e.unique_id.removeprefix("weather_") if e.domain == "sensor" else ""
+                if weather.startswith("weather.") and weather not in want:
+                    reg.async_remove(e.entity_id)
         for eid in [w for w in forecasts if w not in want]:
             ent = forecasts.pop(eid)
             if ent.entity_id and reg.async_get(ent.entity_id):

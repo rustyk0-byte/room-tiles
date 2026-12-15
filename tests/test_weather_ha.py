@@ -120,3 +120,16 @@ async def test_the_forecast_is_asked_for(hass: HomeAssistant, entry) -> None:
     assert st.attributes["tile"].endswith("|80|60|°F")
     assert len(st.attributes["hours"].split(";")) == 12
     assert st.attributes["days"].split(",")[1] == "rainy"
+
+
+async def test_one_left_from_before_goes_at_the_start(hass: HomeAssistant) -> None:
+    """Its last tile gone while HA was down: the sensor's registry entry goes at the start."""
+    e = MockConfigEntry(domain=DOMAIN)
+    e.add_to_hass(hass)
+    reg = er.async_get(hass)
+    reg.async_get_or_create("sensor", DOMAIN, "weather_weather.forecast_home", config_entry=e,
+                            suggested_object_id="room_tiles_weather_forecast_home")
+    ar.async_get(hass).async_create("Kitchen")
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    assert reg.async_get("sensor.room_tiles_weather_forecast_home") is None
