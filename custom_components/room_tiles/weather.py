@@ -21,7 +21,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-# MIRRORED: frontend/src/core/weather.ts helperEntity and firmware board_weather.cpp
+# MIRRORED: frontend/src/weather.ts helperEntity and firmware board_weather.cpp
 # helper_entity_ - a change here must be made there too
 HELPER_PREFIX = "sensor.room_tiles_weather_"
 

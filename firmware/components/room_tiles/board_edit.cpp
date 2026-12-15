@@ -22,21 +22,21 @@ static const char *const TAG = "room_tiles.edit";
 
 // the picker's categories: which kinds each shows, and its icon. The last
 // one, "..." (three dots, no icon), gathers the kinds a home has only a few
-// of - thermostats, appliances, pools, vacuums - and the Map tile and the
-// room photos (Photo tiles).
+// of - thermostats, appliances, pools, vacuums, the weather - and the Map
+// tile and the room photos (Photo tiles).
 struct Category {
-  const char *kinds[4];
+  const char *kinds[5];
   AssetId icon;
 };
 static const Category CATEGORIES[] = {
-    {{"onoff_light", "dimmable_light", "color_light", nullptr}, IMG_ICON_LIGHT_M},
-    {{"switch", nullptr, nullptr, nullptr}, IMG_ICON_SWITCH_M},
-    {{"fan", nullptr, nullptr, nullptr}, IMG_ICON_FAN_M},
-    {{"cover", nullptr, nullptr, nullptr}, IMG_ICON_BLIND_M},
-    {{"lock", nullptr, nullptr, nullptr}, IMG_ICON_KEY_M},
-    {{"scene", nullptr, nullptr, nullptr}, IMG_ICON_SCENE_M},
-    {{"script", nullptr, nullptr, nullptr}, IMG_ICON_SCRIPT_M},
-    {{"climate", "appliance", "water", "vacuum"}, IMG_COUNT},
+    {{"onoff_light", "dimmable_light", "color_light"}, IMG_ICON_LIGHT_M},
+    {{"switch"}, IMG_ICON_SWITCH_M},
+    {{"fan"}, IMG_ICON_FAN_M},
+    {{"cover"}, IMG_ICON_BLIND_M},
+    {{"lock"}, IMG_ICON_KEY_M},
+    {{"scene"}, IMG_ICON_SCENE_M},
+    {{"script"}, IMG_ICON_SCRIPT_M},
+    {{"climate", "appliance", "water", "vacuum", "weather"}, IMG_COUNT},
 };
 static const int CAT_MORE = 7;  // ("...": also the Map tile and the room photos)
 // a row's icon by its kind (a light's, a lock's... its category's)
@@ -49,6 +49,8 @@ static AssetId kind_icon(const std::string &kind) {
     return IMG_ICON_POOL_M;
   if (kind == "vacuum")
     return IMG_ICON_ROBOT_VACUUM_M;
+  if (kind == "weather")
+    return IMG_WEATHER_PARTLY_CLOUDY_D;  // (the forecast's size: the same 40 px)
   return IMG_COUNT;
 }
 static const int N_CATEGORIES = sizeof(CATEGORIES) / sizeof(CATEGORIES[0]);
@@ -209,6 +211,7 @@ void Board::close_dialog_() {
   this->pin_code_.clear();
   this->pin_tag_ = 0;  // (an answer still on its way: ignored)
   this->pin_dots_ = this->pin_hint_ = this->pin_go_ = nullptr;
+  this->wx_entity_.clear();
   if (this->scrim_ != nullptr)
     lv_obj_delete_async(this->scrim_);
   this->scrim_ = nullptr;
@@ -1461,9 +1464,9 @@ void Board::picker_fill_() {
   auto rank = [cat_of](const CatalogItem &c) {
     const int i = cat_of(c);
     int k = 0;
-    while (k < 4 && CATEGORIES[i].kinds[k] != nullptr && c.kind != CATEGORIES[i].kinds[k])
+    while (k < 5 && CATEGORIES[i].kinds[k] != nullptr && c.kind != CATEGORIES[i].kinds[k])
       k++;
-    return i * 4 + k;
+    return i * 8 + k;
   };
   std::sort(items.begin(), items.end(), [rank](const CatalogItem *a, const CatalogItem *b) {
     const int ra = rank(*a), rb = rank(*b);

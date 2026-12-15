@@ -1396,6 +1396,7 @@
     "tips.map.zoom": "Hier hinein- und herauszoomen, oder die Karte mit zwei Fingern zoomen.",
     "tips.tiles.color": "Auf den Farbkreis tippen, um Farbe und Helligkeit des Lichts zu ändern.",
     "tips.tiles.vacuum": "Auf die Karte des Saugroboters tippen, um die Räume zu wählen, die der Saugroboter reinigt.",
+    "tips.tiles.weather": "Auf die Wetter-Kachel tippen, um die Vorhersage für die nächsten Stunden und Tage zu sehen.",
     "tips.menu.tile_editor": "Ändern, welche Kacheln jeder Raum zeigt.",
     "tips.menu.map_editor": "Einen Grundriss Ihres Hauses zeichnen: Räume, Wände, Türen und Fenster.",
     "tips.menu.layer_editor": "Ihre Geräte als Marker auf die Karte setzen.",

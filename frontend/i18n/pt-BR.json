@@ -1396,6 +1396,7 @@
     "tips.map.zoom": "Aproxime e afaste o zoom aqui, ou faça o gesto de pinça no mapa.",
     "tips.tiles.color": "Toque no círculo de cor para mudar a cor e o brilho da luz.",
     "tips.tiles.vacuum": "Toque no mapa do robô aspirador para escolher os cômodos que o robô limpa.",
+    "tips.tiles.weather": "Toque no bloco do clima para ver a previsão das próximas horas e dos próximos dias.",
     "tips.menu.tile_editor": "Mude quais blocos cada cômodo mostra.",
     "tips.menu.map_editor": "Desenhe a planta da sua casa: cômodos, paredes, portas e janelas.",
     "tips.menu.layer_editor": "Coloque seus dispositivos no mapa como marcadores.",

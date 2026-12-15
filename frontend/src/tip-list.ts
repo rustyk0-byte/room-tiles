@@ -120,6 +120,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "tiles.roller", anchor: () => firstShown(root, ".grid .tile .roller"), text: rollerText },
         { id: "tiles.color", anchor: () => firstShown(root, ".grid .tile .swatch") },
         { id: "tiles.vacuum", anchor: () => firstShown(root, ".grid .tile.kind-vacuum.queue") },
+        { id: "tiles.weather", anchor: () => firstShown(root, ".grid .tile.kind-weather") },
         { id: "tiles.area", anchor: at(".toolbar .area-name") },
         { id: "tiles.map", anchor: at(".toolbar .head-btn[data-tip=map]") },
         { id: "tiles.settings", anchor: at(".toolbar .gear") },

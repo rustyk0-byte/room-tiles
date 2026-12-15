@@ -5269,8 +5269,8 @@ export class RoomTilesPanel extends LitElement {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: calc(18 * var(--u));
-      line-height: calc(22 * var(--u));
+      font-size: calc(16 * var(--u));
+      line-height: calc(20 * var(--u));
     }
     .wx-cond {
       top: calc(150 * var(--u));

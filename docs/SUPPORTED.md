@@ -124,7 +124,7 @@ opens the Play Store for it.
 ## Everyday devices: any brand
 
 Lights, switches, fans, covers (blinds, shades, garage doors), locks,
-thermostats, scenes and scripts use Home Assistant's own standard entities. **Any brand works**
+thermostats, scenes, scripts and the weather use Home Assistant's own standard entities. **Any brand works**
 as long as its integration creates these entities.
 
 | Device | Home Assistant entity | Notes |
@@ -137,6 +137,7 @@ as long as its integration creates these entities.
 | Thermostats | `climate` | |
 | Scenes | `scene` | One tap turns the scene on. |
 | Scripts | `script` | One tap runs it; lit while it runs. Scripts that ask for inputs can't be tiles. |
+| Weather | `weather` | The weather now and today's high and low; a tap shows the next 12 hours and 7 days. Any weather integration with a forecast works, such as Home Assistant's default (Met.no). Not in Google homes. |
 
 ## Washers, dryers and dishwashers
 

@@ -1402,6 +1402,7 @@
     "tips.map.zoom": "Zoom in and out here, or pinch the map.",
     "tips.tiles.color": "Tap the color circle to change the light's color and brightness.",
     "tips.tiles.vacuum": "Tap the vacuum's map to choose the rooms the vacuum cleans.",
+    "tips.tiles.weather": "Tap the weather tile to see the forecast for the next hours and days.",
     "tips.menu.tile_editor": "Change which tiles each room shows.",
     "tips.menu.map_editor": "Draw a floor plan map of your house: rooms, walls, doors and windows.",
     "tips.menu.layer_editor": "Put your devices on the map as markers.",

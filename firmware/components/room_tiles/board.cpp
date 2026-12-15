@@ -687,6 +687,8 @@ void Board::build_tile_(TileView &tv, int x, int y, int w, int h, lv_obj_t *pare
     this->build_map_(tv);
   } else if (tv.kind == "photo") {
     this->build_photo_(tv);
+  } else if (tv.kind == "weather") {
+    this->build_weather_(tv);
   } else if (is_run(tv.kind)) {
     // one big play button in the middle
     const int d = px(96);
@@ -765,6 +767,12 @@ void Board::watch_(const std::string &kind, const std::string &entity) {
     this->rt_->states().watch(entity, "percentage_step");
   if (kind == "lock")  // (not waited for: most locks have none - HA leaves it out)
     this->rt_->states().watch(entity, "code_format");
+  if (kind == "weather") {  // (its texts: Room Tiles' sensor for it - not waited for, "--" meanwhile)
+    const std::string helper = weather_helper_(entity);
+    this->rt_->states().watch(helper);
+    for (const char *a : {"tile", "hours", "days", "credit"})
+      this->rt_->states().watch(helper, a);
+  }
 }
 
 // Up to this many subscribed values ahead (~200 B of internal RAM each); past
@@ -1251,7 +1259,7 @@ void Board::paint_(TileView &tv) {
                                tv.waiting_until != 0 || tv.tap_wait);
   // MIRRORED: frontend/src/room-tiles-panel.ts _goneWord - a change here must be made there too.
   const bool controls = tv.track != nullptr || tv.roller != nullptr || tv.swatch != nullptr || tv.play != nullptr ||
-                        tv.temp != nullptr || tv.kind == "appliance";
+                        tv.temp != nullptr || tv.kind == "appliance" || tv.kind == "weather";
   this->paint_gone_(tv, !controls || !unavailable || (state.empty() && !missing) ? nullptr
                         : missing                                                  ? "panel.not_found"
                                                                                    : "panel.unavailable");
@@ -1310,6 +1318,8 @@ void Board::paint_(TileView &tv) {
     this->paint_appliance_(tv);
   else if (tv.kind == "vacuum")
     this->paint_vacuum_(tv);
+  else if (tv.kind == "weather")
+    this->paint_weather_(tv);
   if (tv.play != nullptr) {
     const uint32_t c = this->color_(tv.kind == "scene" ? "scene" : "script", tv.kind == "scene" ? 0x2EC4B6 : 0xFF8F3F);
     lv_obj_set_style_bg_color(tv.play, lv_color_hex(c), 0);
@@ -1449,6 +1459,8 @@ void Board::on_tap_(lv_event_t *e) {
     tv->board->rt_->open_photo(tv->photo);
   else if (tv->kind == "vacuum")
     tv->board->rt_->open_queue(tv->entity);
+  else if (tv->kind == "weather")
+    tv->board->open_weather_(tv->entity, tv->name_text.empty() ? tv->entity : tv->name_text);
   else if (is_run(tv->kind))
     tv->board->run_(*tv);
   else
@@ -1513,6 +1525,21 @@ void Board::paint_lights_() {
 void Board::entity_changed(const std::string &entity) {
   if (std::find(this->lights_.begin(), this->lights_.end(), entity) != this->lights_.end())
     this->paint_lights_();
+  if (!this->wx_entity_.empty() && !this->wx_redraw_ && entity == weather_helper_(this->wx_entity_)) {
+    // the forecast open: drawn again with the new one - once its texts have
+    // all come (they change together)
+    this->wx_redraw_ = true;
+    lv_async_call(
+        [](void *p) {
+          auto *b = static_cast<Board *>(p);
+          b->wx_redraw_ = false;
+          if (b->wx_entity_.empty())
+            return;  // (closed meanwhile)
+          const std::string wx = b->wx_entity_, title = b->wx_title_;  // (copies: opening clears them)
+          b->open_weather_(wx, title);
+        },
+        this);
+  }
   std::vector<TileView *> views;
   for (auto &tv : this->tiles_)
     views.push_back(&tv);
@@ -1523,6 +1550,8 @@ void Board::entity_changed(const std::string &entity) {
     if (tv.entity != entity) {
       if (!tv.robot_sensor.empty() && tv.robot_sensor == entity)
         this->paint_(tv);  // (a vacuum tile: its queue changed)
+      else if (!tv.weather_sensor.empty() && tv.weather_sensor == entity)
+        this->paint_(tv);  // (a weather tile: its texts changed)
       continue;
     }
     // HA agrees with the held value: stop holding

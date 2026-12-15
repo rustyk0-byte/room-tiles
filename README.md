@@ -9,9 +9,9 @@ Android app for Home Assistant and Google Home (in testing).
 > welcome (see [Feedback and reports](#feedback-and-reports)).
 
 Each room (a Home Assistant area) gets a board of large, touch-friendly
-tiles: lights, fans, blinds, locks, thermostats, and live tiles for your
-washer, dryer, dishwasher, pool / spa and robot vacuum. A map of your home
-shows the same things where they are - and so do **room photos**: your own
+tiles: lights, fans, blinds, locks, thermostats, the weather, and live
+tiles for your washer, dryer, dishwasher, pool / spa and robot vacuum. A
+map of your home shows the same things where they are - and so do **room photos**: your own
 photos of each room, where a tap on the lamp in the picture switches the
 lamp, and doorways and stairs take you into the next room.
 

@@ -194,7 +194,7 @@ export class RtWeather extends LitElement {
         font-weight: 700;
       }
       .cond {
-        font-size: 18px;
+        font-size: 22px;
       }
       .hl {
         font-size: 16px;
@@ -223,7 +223,7 @@ export class RtWeather extends LitElement {
         height: 40px;
       }
       .label {
-        font-size: 14px;
+        font-size: 16px;
         color: var(--rt-text-secondary);
         white-space: nowrap;
       }

@@ -1396,6 +1396,7 @@
     "tips.map.zoom": "Zoom hier in en uit, of knijp in de kaart.",
     "tips.tiles.color": "Tik op de kleurcirkel om de kleur en helderheid van de lamp te wijzigen.",
     "tips.tiles.vacuum": "Tik op de kaart van de robotstofzuiger om de kamers te kiezen die de robotstofzuiger schoonmaakt.",
+    "tips.tiles.weather": "Tik op de weertegel om de verwachting voor de komende uren en dagen te zien.",
     "tips.menu.tile_editor": "Wijzig welke tegels elke kamer toont.",
     "tips.menu.map_editor": "Teken de plattegrond van uw huis: kamers, muren, deuren en ramen.",
     "tips.menu.layer_editor": "Zet uw apparaten als markeringen op de kaart.",

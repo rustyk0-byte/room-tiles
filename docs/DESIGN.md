@@ -1234,6 +1234,20 @@ show and use what the integration holds; nothing about a house is compiled in.
   while it runs. A script that asks for inputs (a required field in HA's
   `services`) is left out of the pickers. Never placed by Auto configure
   (not in defaults.TILE_DOMAINS) - people add them by hand.
+- **Weather tile** (kind `weather`, an HA `weather` entity): the weather now
+  (its picture, temperature, word) and today's high / low; a tap opens the
+  forecast - the next 12 hours and 7 days, and the provider's credit line.
+  A weather entity belongs to the whole home: it joins the catalog whatever
+  its area (defaults.HOME_KINDS, MIRRORED with house.ts) and is never placed
+  by Auto configure. Its texts come from Room Tiles' own hidden sensor for
+  it (weather.py, sensor.WeatherSensor: `tile`, `hours`, `days`, `credit`
+  attributes, unrecorded) - worked out once for the panels and the dashboard
+  alike, since panels get no entity values in their payload. The sensor asks
+  HA's `weather.get_forecasts` at start, after a weather change (at most every
+  10 minutes) and every 30 minutes, and moves the texts on every hour; night
+  pictures where the sun is down. Nothing leaves the house: the weather comes
+  from whatever weather integration HA has. 12 pictures (THEMES.md
+  `weather_*`). Not in Google homes, and not a map marker.
 
 ## Editing
 
@@ -1241,7 +1255,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   area picker, area lights, colour picker, settings. The panel's tile picker
   filters by type: All, lights, switches, fans, covers, locks, scenes,
   scripts, then **"..."** for what a home has only a few of - thermostats,
-  appliances, pools, vacuums - and the Map tile (the dashboard's tile editor
+  appliances, pools, vacuums, the weather - and the Map tile (the dashboard's tile editor
   has Map as a button beside Empty). It offers the same entities as the
   dashboard's picker (defaults.picker_kind, MIRRORED with picker.ts
   canBeTile): the catalog, and entities not in it yet - from any room,

@@ -1397,6 +1397,7 @@
     "tips.map.zoom": "Ingrandire e ridurre qui, o pizzicare la mappa.",
     "tips.tiles.color": "Toccare il cerchio del colore per cambiare il colore e la luminosità della luce.",
     "tips.tiles.vacuum": "Toccare la mappa del robot aspirapolvere per scegliere le stanze che il robot pulisce.",
+    "tips.tiles.weather": "Toccare il riquadro del meteo per vedere le previsioni delle prossime ore e dei prossimi giorni.",
     "tips.menu.tile_editor": "Cambiare quali riquadri mostra ogni stanza.",
     "tips.menu.map_editor": "Disegnare la pianta della casa: stanze, muri, porte e finestre.",
     "tips.menu.layer_editor": "Mettere i dispositivi sulla mappa come indicatori.",

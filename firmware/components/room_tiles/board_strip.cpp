@@ -189,6 +189,8 @@ void Board::knob_press() {
   TileView &tv = this->tiles_[p / 2];
   if (tv.kind == "scene" || tv.kind == "script")  // (board.cpp is_run)
     this->run_(tv);
+  else if (tv.kind == "weather")  // (board.cpp on_tap_: the forecast)
+    this->open_weather_(tv.entity, tv.name_text.empty() ? tv.entity : tv.name_text);
   else
     this->toggle_(tv);
 }

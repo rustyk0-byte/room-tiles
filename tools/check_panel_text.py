@@ -152,7 +152,7 @@ def _load(path: Path) -> dict:
 FRONT = {lang: _load(FRONT_DIR / f"{lang}.json")["strings"] for lang in LANGS}
 WORD = {lang: _load(WORD_DIR / f"{lang}.json")["strings"] for lang in LANGS}
 # placeholders: long-ish real values
-FILL = {"n": "2", "room": "Living Room", "h": "1", "mm": "25", "m": "45", "text": "Stuck", "target": "88°",
+FILL = {"high": "100", "low": "-10", "n": "2", "room": "Living Room", "h": "1", "mm": "25", "m": "45", "text": "Stuck", "target": "88°",
         "name": "Matic", "alert": "Stuck", "eta": "12:45"}
 
 
@@ -258,6 +258,14 @@ slot("queue: status", ["robot.idle", "robot.docked", "robot.returning", "robot.p
 slot("queue: Clear", ["queue.clear"], "line", ("name", 140 - 24))
 slot("queue: Start automatically", ["queue.auto_start"], "fit", ("roll_s", 80, 3))  # (48 px tall)
 slot("pop-up tag (group / scene)", ["popup.group", "popup.scene"], "line", ("roll_s", 90 - 12))
+# the weather tile (board_weather.cpp build_weather_): its word and today's high / low, the
+# tile less 2 x 8; its forecast's hour / day cells (open_weather_: 744 / 12, 744 / 7)
+WEATHER_KEYS = [k for k in FRONT["en"] if k.startswith("weather.") and k not in ("weather.today", "weather.high_low")]
+slot("weather tile: word", WEATHER_KEYS, "line", ("roll", 198 - 16), ("roll_s", 164 - 2 * px(8)))
+slot("weather tile: high / low", ["weather.high_low"], "line", ("roll", 198 - 16), ("roll_s", 164 - 2 * px(8)))
+slot("forecast: hour", ["clock.am", "clock.pm"], "line", ("roll", 744 // 12 - 30))  # (- "12 ")
+slot("forecast: Today", ["weather.today"], "line", ("roll", 744 // 7))
+slot("forecast: word (round)", WEATHER_KEYS + ["weather.high_low"], "line", ("name", 300))
 
 
 # ---- the check ------------------------------------------------------------------------

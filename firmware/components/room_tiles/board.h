@@ -229,6 +229,12 @@ class Board {
     std::shared_ptr<TileMap> vmap;
     lv_obj_t *vmap_img{nullptr};
     std::string robot_sensor;
+    // weather: Room Tiles' sensor for it (its texts) and what shows them
+    std::string weather_sensor;
+    lv_obj_t *wx_icon{nullptr};
+    lv_obj_t *wx_temp{nullptr};
+    lv_obj_t *wx_cond{nullptr};
+    lv_obj_t *wx_hl{nullptr};
   };
 
   void build_bar_(const PanelModel &model, const AreaSpec *area);
@@ -266,6 +272,18 @@ class Board {
   bool draw_vacuum_map_(TileView &tv);
   void build_map_(TileView &tv);
   void build_photo_(TileView &tv);
+  // board_weather.cpp: the weather tile and its forecast
+  static std::string weather_helper_(const std::string &weather);
+  std::string weather_word_(const std::string &icon) const;
+  std::string weather_high_low_(const std::string &high, const std::string &low) const;
+  std::string weather_hour_(int hour) const;
+  std::string weather_day_(int wday, bool first) const;
+  void build_weather_(TileView &tv);
+  void paint_weather_(TileView &tv);
+  void open_weather_(const std::string &entity, const std::string &title);
+  std::string wx_entity_;  // the forecast open ("" = none)
+  std::string wx_title_;
+  bool wx_redraw_{false};  // (drawing it again: queued)
   void show_photo_pictures_();  // (the Photo tiles' pictures ready since)
   uint32_t photo_gen_{0xFFFFFFFF};
   void animate_(uint32_t now);

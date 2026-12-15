@@ -1397,6 +1397,7 @@
     "tips.map.zoom": "Acerque y aleje el zoom aquí, o pellizque el mapa.",
     "tips.tiles.color": "Toque el círculo de color para cambiar el color y el brillo de la luz.",
     "tips.tiles.vacuum": "Toque el mapa del robot aspirador para elegir las habitaciones que limpia el robot.",
+    "tips.tiles.weather": "Toque el mosaico del tiempo para ver el pronóstico de las próximas horas y días.",
     "tips.menu.tile_editor": "Cambie qué mosaicos muestra cada habitación.",
     "tips.menu.map_editor": "Dibuje el plano de su casa: habitaciones, paredes, puertas y ventanas.",
     "tips.menu.layer_editor": "Ponga sus dispositivos en el mapa como marcadores.",

@@ -1399,6 +1399,7 @@
     "tips.map.zoom": "Zoomez et dézoomez ici, ou pincez la carte.",
     "tips.tiles.color": "Appuyez sur le cercle de couleur pour changer la couleur et la luminosité de la lumière.",
     "tips.tiles.vacuum": "Appuyez sur la carte de l'aspirateur pour choisir les pièces que l'aspirateur nettoie.",
+    "tips.tiles.weather": "Appuyez sur la tuile météo pour voir les prévisions des prochaines heures et des prochains jours.",
     "tips.menu.tile_editor": "Changez les tuiles que chaque pièce affiche.",
     "tips.menu.map_editor": "Dessinez le plan de votre maison : pièces, murs, portes et fenêtres.",
     "tips.menu.layer_editor": "Placez vos appareils sur la carte sous forme de repères.",
