@@ -21,6 +21,7 @@ lamp, and doorways and stairs take you into the next room.
 - See it and try it: [rustyk0-byte.github.io/room-tiles](https://rustyk0-byte.github.io/room-tiles/) - a demo in your browser, and Room Tiles in real homes
 - **New: the Android app** for Home Assistant and Google Home is in testing - [try it](#android-app-testing)
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
+- What works with Home Assistant and Google Home, in the app and on the panels: [docs/FEATURES.md](docs/FEATURES.md)
 - For contributors: [docs/DESIGN.md](docs/DESIGN.md) · [docs/UI.md](docs/UI.md)
 
 ## Get Room Tiles
@@ -227,7 +228,8 @@ appliance presets - with no names or entity ids.
 ### Panel or dashboard?
 
 Everyday use works on both: switching rooms, tiles (the weather and
-calendars too), the lights button, the map and room photos. Some things live in only one place:
+calendars too), the lights button, the map and room photos. Some things live in only one place
+(every screen and smart home side by side: [docs/FEATURES.md](docs/FEATURES.md)):
 
 **Only on the dashboard** (phone, tablet or computer):
 - Map editor and Layer editor (and each map's **Backups**, in Map settings)

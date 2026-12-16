@@ -107,7 +107,10 @@ dishwashers and vacuums so far.
 - **Privacy:** no personal details in code, tests, screenshots or commit
   messages - no names, addresses, serial numbers or entity ids from your
   home.
-- **Docs:** keep the README and docs/ describing how things work now.
+- **Docs:** keep the README and docs/ describing how things work now. A
+  new or changed feature or tile also updates
+  [docs/FEATURES.md](docs/FEATURES.md) (what works with each smart home,
+  app and panel); a brand or model, [docs/SUPPORTED.md](docs/SUPPORTED.md).
 
 ## Home Assistant's rules
 

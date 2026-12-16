@@ -102,6 +102,7 @@ shades, locks, thermostats, washers, dryers and dishwashers, and robot
 vacuums (see Robot vacuums). Pools and spas need Home Assistant. Google doesn't
 give apps the scenes other services share with Google Home, and lets an app
 run only the routines that app made, so neither can be a tile.
+Everything that works differently in a Google home: [FEATURES.md](FEATURES.md).
 
 **Android (Go edition)** is a lighter Android, common on low-cost phones and
 tablets with 3 GB of memory or less (store listings may count extra
