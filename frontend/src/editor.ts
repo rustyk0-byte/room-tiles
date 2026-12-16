@@ -21,11 +21,14 @@ import { t } from "./i18n";
 import "./photos"; // (<rt-photo-img>: the Photo tile's pictures)
 import type { EditName } from "./data/shared-data";
 import { shared } from "./data/current";
+import { CALENDAR_COLORS } from "./calendar";
+import { MAX_TILE_CALENDARS } from "./core/house";
 
 
 
-/** What the slot will hold: a tile kind with its entity, or a Photo tile's photo. */
-type Target = { kind: TileKind; entity?: string; photo?: string };
+/** What the slot will hold: a tile kind with its entity, a Photo tile's
+ *  photo, or a Calendar tile's calendars (in order: their dots' colors). */
+type Target = { kind: TileKind; entity?: string; photo?: string; calendars?: string[]; showNames?: boolean };
 
 export class RtTileEditor extends LitElement {
   /** fades where a scrolling area has more (ui.ts ScrollFades) */
@@ -128,13 +131,15 @@ export class RtTileEditor extends LitElement {
   private get _target(): Target {
     if (this._draft) return this._draft;
     const t = this._tile;
-    return t ? { kind: t.kind, entity: t.entity, photo: t.photo } : { kind: "blank" };
+    return t ? { kind: t.kind, entity: t.entity, photo: t.photo, calendars: t.calendars, showNames: t.show_names !== false } : { kind: "blank" };
   }
 
   private get _tileChanged(): boolean {
     const t = this._tile;
     const d = this._draft;
     if (!d) return false;
+    if (d.kind === "calendar" && t?.kind === "calendar")
+      return (t.calendars ?? []).join() !== (d.calendars ?? []).join() || (t.show_names !== false) !== (d.showNames !== false);
     return (t?.kind ?? "blank") !== d.kind || (t?.entity ?? undefined) !== d.entity || (t?.photo ?? undefined) !== d.photo;
   }
 
@@ -155,15 +160,69 @@ export class RtTileEditor extends LitElement {
 
 
   private _choose(kind: TileKind, entity?: string, photo?: string): void {
-    this._draft = { kind, entity, photo };
+    const tile = this._tile;
+    this._draft =
+      kind === "calendar"
+        ? { kind, calendars: tile?.kind === "calendar" ? (tile.calendars ?? []) : [], showNames: tile?.kind === "calendar" ? tile.show_names !== false : true }
+        : { kind, entity, photo };
     this._error = "";
+  }
+
+  /** The calendars HA has: [entity, name] by name. */
+  private _calendarChoices(): [string, string][] {
+    const q = this._query.trim().toLowerCase();
+    return Object.keys(this.hass?.states ?? {})
+      .filter((e) => e.startsWith("calendar.") && !this.hass?.entities?.[e]?.hidden)
+      .map((e): [string, string] => [e, fullName(this.hass, e)])
+      .filter(([e, n]) => !q || n.toLowerCase().includes(q) || e.includes(q))
+      .sort((a, b) => a[1].localeCompare(b[1]));
+  }
+
+  private _tickCalendar(entity: string, on: boolean): void {
+    const d = this._target;
+    const list = (d.calendars ?? []).filter((c) => c !== entity);
+    if (on && list.length < MAX_TILE_CALENDARS) list.push(entity);
+    this._draft = { ...d, calendars: list };
+  }
+
+  /** The Calendar tile's choice: HA's calendars (ticked ones show their
+   *  dot's color) and whether event names show. */
+  private _renderCalendars(target: Target) {
+    const ticked = target.calendars ?? [];
+    const choices = this._calendarChoices();
+    return html`<label class="check names">
+        <input
+          type="checkbox"
+          .checked=${target.showNames !== false}
+          ?disabled=${this._busy}
+          @change=${(e: Event) => (this._draft = { ...target, showNames: (e.target as HTMLInputElement).checked })}
+        />
+        ${t("tile_editor.show_event_names")}
+      </label>
+      ${choices.length
+        ? choices.map(([e, name]) => {
+            const i = ticked.indexOf(e);
+            return html`<label class="check cal">
+              <input
+                type="checkbox"
+                .checked=${i >= 0}
+                ?disabled=${this._busy || (i < 0 && ticked.length >= MAX_TILE_CALENDARS)}
+                @change=${(ev: Event) => this._tickCalendar(e, (ev.target as HTMLInputElement).checked)}
+              />
+              <span class="dot" style=${i >= 0 ? `background:${CALENDAR_COLORS[i % CALENDAR_COLORS.length]}` : ""}></span>
+              <span class="full">${name}</span>
+            </label>`;
+          })
+        : html`<div class="hint">${t(this._query.trim() ? "tile_editor.no_matching_calendars" : "tile_editor.no_calendars")}</div>`}`;
   }
 
   private _save(): void {
     const target = this._target;
     const changed = this._tileChanged;
     void this._run(async () => {
-      if (target.kind === "blank" || target.kind === "map") {
+      if (target.kind === "calendar") {
+        if (changed) await this._call("set_tile", { ...this._where(), kind: "calendar", calendars: target.calendars ?? [], show_names: target.showNames !== false });
+      } else if (target.kind === "blank" || target.kind === "map") {
         if (changed) {
           if (target.kind === "blank") await this._call("clear_tile", this._where());
           else await this._call("set_tile", { ...this._where(), kind: "map" });
@@ -205,8 +264,9 @@ export class RtTileEditor extends LitElement {
     const target = this._target;
     const entry = target.entity ? this.doc?.catalog.entries.find((e) => e.entity === target.entity) : undefined;
     const photoMode = target.kind === "photo";
+    const calMode = target.kind === "calendar";
     const dirty = this._tileChanged && (!photoMode || !!target.photo);
-    const list = photoMode ? [] : this._candidates();
+    const list = photoMode || calMode ? [] : this._candidates();
     const dupes = sameNamed(list);
     const photo = photoMode ? this.doc?.photos?.find((p) => p.id === target.photo) : undefined;
     const label =
@@ -214,6 +274,8 @@ export class RtTileEditor extends LitElement {
         ? t("tile_editor.empty_tile")
         : target.kind === "map"
           ? t("tile_editor.map_tile")
+          : calMode
+            ? t("tile_editor.calendar_tile")
           : photoMode
             ? photo
               ? t("tile_editor.photo_tile", { name: photo.name })
@@ -253,21 +315,24 @@ export class RtTileEditor extends LitElement {
         </section>
 
         <section class="group picker">
-          <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${photoMode ? t("tile_editor.pick_photo") : t("tile_editor.change_entity")}</div>
+          <div class="group-head"><ha-icon icon="mdi:magnify"></ha-icon>${photoMode ? t("tile_editor.pick_photo") : calMode ? t("tile_editor.pick_calendars") : t("tile_editor.change_entity")}</div>
           <div class="search">
             <input
               type="search"
-              placeholder=${photoMode ? t("tile_editor.search_photos") : t("common.search_entities")}
+              placeholder=${photoMode ? t("tile_editor.search_photos") : calMode ? t("tile_editor.search_calendars") : t("common.search_entities")}
               .value=${this._query}
               @input=${(e: Event) => (this._query = (e.target as HTMLInputElement).value)}
               @focus=${() => (this._typing = true)}
               @blur=${() => setTimeout(() => (this._typing = false), TYPING_LINGER_MS)}
             />
-            ${areaFilter(this.hass, this.doc, this._areaFilter, (v) => (this._filter = v))}
+            ${calMode ? nothing : areaFilter(this.hass, this.doc, this._areaFilter, (v) => (this._filter = v))}
           </div>
           <div class="specials">
             <button class=${target.kind === "map" ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("map")}>
               <ha-icon icon="mdi:floor-plan"></ha-icon> ${t("tile_editor.map")}
+            </button>
+            <button class=${calMode ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("calendar")}>
+              <ha-icon icon="mdi:calendar-month-outline"></ha-icon> ${t("tile_editor.calendar")}
             </button>
             ${this.doc?.photos?.length
               ? html`<button class=${photoMode ? "on" : ""} ?disabled=${this._busy} @click=${() => this._choose("photo", undefined, this._tile?.photo)}>
@@ -281,6 +346,8 @@ export class RtTileEditor extends LitElement {
           <div class="list">
             ${photoMode
               ? this._renderPhotos(target.photo)
+              : calMode
+              ? this._renderCalendars(target)
               : list.length
               ? list.map(
                   (c) => html`<button
@@ -380,6 +447,21 @@ export class RtTileEditor extends LitElement {
     }
     .pick-title {
       font-weight: 700;
+    }
+    .check.names {
+      padding: 4px 0 8px;
+      border-bottom: 1px solid var(--rt-tile-border);
+      margin-bottom: 4px;
+    }
+    .check.cal {
+      min-height: 44px;
+    }
+    .check .dot {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid var(--rt-tile-border);
     }
     .specials button.on {
       border-color: var(--rt-accent);

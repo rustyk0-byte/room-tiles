@@ -15,6 +15,7 @@ import { wordText } from "../words";
 import { applianceEntity } from "../core/house";
 import { FINISHED, UnitLogic } from "../core/appliance-unit";
 import { vacuumError, vacuumFeatures, vacuumState } from "./google-vacuum";
+import { calendarDaysState } from "../core/calendar-days";
 
 /** Matter's values, as the Home APIs give them. */
 export interface GoogleTraits {
@@ -532,6 +533,8 @@ export interface GoogleHassOptions {
   robots?(states: Readonly<Record<string, HassEntity>>): { states: Record<string, HassEntity>; vacuums: Record<string, string> };
   /** a device changed (after the states took it) - the vacuum queue moves on */
   onDevice?(d: GoogleDevice): void;
+  /** the device's country (its own setting): the calendar tile's holidays */
+  country?: string;
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
@@ -612,8 +615,15 @@ export async function googleHass(
       own.add(ent);
       entities[ent] = { entity_id: ent, device_id: device.get(vac) ?? null, area_id: null, platform: "room_tiles" };
     }
-    return { ...states, ...made, ...(robots?.states ?? {}) };
+    // the calendar tile's days (no Home Assistant to send them: worked out here)
+    days = calendarDaysState(Date.now(), opt.country);
+    return { ...states, ...made, ...(robots?.states ?? {}), [days.entity_id]: days };
   };
+  let days: HassEntity | undefined;
+  // a new day: the calendar tile's days again
+  const dayTimer = setInterval(() => {
+    if (days && days.state !== calendarDaysState(Date.now(), opt.country).state) publish();
+  }, 60_000);
 
   let hass: HomeAssistant;
   const publish = () => {
@@ -670,7 +680,15 @@ export async function googleHass(
     opt.onDevice?.(d);
   };
   // (the appliances set up changed: their sensors again)
-  return { hass, stop, refresh: publish, raw: (entity) => byId.get(device.get(entity) ?? "") };
+  return {
+    hass,
+    stop: () => {
+      clearInterval(dayTimer);
+      stop();
+    },
+    refresh: publish,
+    raw: (entity) => byId.get(device.get(entity) ?? ""),
+  };
 }
 
 // ---- a made-up Google home (tests, the browser) -------------------------------------

@@ -142,7 +142,7 @@ def test_events_entity() -> None:
     assert ct.events_entity("calendar.family") == "sensor.room_tiles_calendar_family"
 
 
-# ---- the vectors (frontend/src/core/calendar.test.ts) --------------------------
+# ---- the vectors (frontend/src/core/calendar-days.test.ts) --------------------------
 
 
 def _vectors() -> dict:

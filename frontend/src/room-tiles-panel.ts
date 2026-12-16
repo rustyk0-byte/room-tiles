@@ -53,6 +53,7 @@ import "./report";
 import "./feedback";
 import "./backup";
 import { conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
+import { CALENDAR_COLORS, calendarView, holidayNames, moonArt, moonWord, nextEvent, nextTide, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
 import "./appliances";
 import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles, saveQuietly, SAVE_FAILED } from "./ui";
@@ -288,6 +289,7 @@ export class RoomTilesPanel extends LitElement {
     _restarting: { state: true },
     _dialog: { state: true },
     _weather: { state: true },
+    _calendar: { state: true },
     _idle: { state: true },
     _idleOpen: { state: true },
     _areaLightsFor: { state: true },
@@ -507,6 +509,7 @@ export class RoomTilesPanel extends LitElement {
   private _idleOpen = false;
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup"; // Room Tiles settings dialogs
   private _weather?: { entity: string; name: string }; // a weather tile's forecast, open
+  private _calendar?: { calendars: string[]; showNames: boolean; name: string }; // a calendar tile's week, open
   private _areaLightsFor?: string; // area whose lights settings are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
    *  picker), placing the markers of one of them (none: the area has none
@@ -2691,6 +2694,7 @@ export class RoomTilesPanel extends LitElement {
   private _name(tile: Tile, stateObj?: HassEntity): string {
     if (tile.name) return tile.name;
     if (tile.kind === "map") return t("help.title.view");
+    if (tile.kind === "calendar") return t("calendar.title");
     if (tile.kind === "photo") return this._doc?.photos?.find((p) => p.id === tile.photo)?.name ?? "";
     return this._catalog(tile.entity)?.short_name ?? (tile.entity ? fullName(this.hass, tile.entity) : "");
   }
@@ -3082,6 +3086,17 @@ export class RoomTilesPanel extends LitElement {
             .hour12=${this._hour12()}
             @close=${() => (this._weather = undefined)}
           ></rt-weather>`
+        : nothing}
+      ${this._calendar
+        ? html`<rt-calendar
+            .hass=${this.hass}
+            .calendars=${this._calendar.calendars}
+            .showNames=${this._calendar.showNames}
+            .name=${this._calendar.name}
+            .theme=${this.theme}
+            .hour12=${this._hour12()}
+            @close=${() => (this._calendar = undefined)}
+          ></rt-calendar>`
         : nothing}
       ${this._dialog === "feedback"
         ? html`<rt-feedback .hass=${this.hass} .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-feedback>`
@@ -3537,6 +3552,46 @@ export class RoomTilesPanel extends LitElement {
     return assetUrl(staticBase(), `ui/${name}.png`, this.theme);
   }
 
+  // MIRRORED: firmware/components/room_tiles/board_calendar.cpp build_calendar_ / paint_calendar_ - a change here must be made there too.
+  // the date (its day big, the weekday and month beside it), the moon, the
+  // day's holidays, the calendars' next event (calendar.ts nextEvent), the
+  // next tide and sunrise / sunset - each in its own place, empty without
+  // it; a tap: the week (rt-calendar)
+  private _renderCalendar(tile: Tile, name: string): TemplateResult {
+    const calendars = tile.calendars ?? [];
+    const v = calendarView(this.hass, calendars, new Date());
+    const day = v.days.find((d) => d.date === v.today);
+    const ev = calendars.length ? nextEvent(v.events, v.now) : undefined;
+    const tide = nextTide(v.tides, v.now);
+    const hol = holidayNames(day);
+    const showNames = tile.show_names !== false;
+    const moon = moonArt(day?.moon ?? -1);
+    return html`<div class="tile kind-calendar" title=${name}
+      @click=${() => (this._calendar = { calendars, showNames, name })}>
+      <div class="name">${name}</div>
+      <div class="cal-day">${Number(v.today.slice(8, 10))}</div>
+      <div class="cal-wd">${t("clock.weekdays").split(",")[weekdayOf(v.today)] ?? ""}</div>
+      <div class="cal-mon">${t("clock.months").split(",")[Number(v.today.slice(5, 7)) - 1] ?? ""}</div>
+      ${moon ? html`<img class="cal-moon" alt=${moonWord(day!.moon)} title=${moonWord(day!.moon)} src=${this._art(moon)} />` : nothing}
+      <div class="cal-hol">${hol}</div>
+      ${calendars.length
+        ? ev
+          ? html`<div class="cal-ev"><span class="cal-dot" style="background:${CALENDAR_COLORS[ev.cal % CALENDAR_COLORS.length]}"></span><span>${showNames ? ev.name : t("calendar.busy")}</span></div>
+              <div class="cal-when">${whenText(ev, v.now, this._hour12())}</div>`
+          : html`<div class="cal-ev none">${t("calendar.nothing")}</div>`
+        : nothing}
+      ${tide
+        ? html`<div class="cal-row cal-tide"><img alt="" src=${this._art(tide.high ? "tide_high" : "tide_low")} /><span>${timeLabel(tide.at.slice(11), this._hour12())}</span></div>`
+        : nothing}
+      ${day?.rise || day?.set
+        ? html`<div class="cal-row cal-sun">
+            ${day.rise ? html`<img alt="" src=${this._art("sunrise")} /><span>${timeLabel(day.rise, this._hour12(), false)}</span>` : nothing}
+            ${day.set ? html`<img alt="" src=${this._art("sunset")} /><span>${timeLabel(day.set, this._hour12(), false)}</span>` : nothing}
+          </div>`
+        : nothing}
+    </div>`;
+  }
+
   private _renderTile(tile: Tile | null): TemplateResult {
     if (!tile || tile.kind === "blank") return html`<div class="tile blank"></div>`;
     // MIRRORED: firmware/components/room_tiles/board.cpp build_tile_ (tv.off_word) - a change here must be made there too.
@@ -3605,6 +3660,7 @@ export class RoomTilesPanel extends LitElement {
         ${unavailable ? this._goneWord(stateObj) : nothing}
       </div>`;
     }
+    if (tile.kind === "calendar") return this._renderCalendar(tile, name);
     if (tile.kind === "map") {
       return html`<div class="tile kind-map" title=${t("help.title.view")} @click=${() => this._openMap("tile")}>
         <div class="name">${name}</div>
@@ -5241,6 +5297,107 @@ export class RoomTilesPanel extends LitElement {
       font-size: calc(16 * var(--u));
       color: var(--rt-text-secondary);
       pointer-events: none;
+    }
+    /* MIRRORED: firmware board_calendar (build_calendar_: its places) */
+    .cal-day {
+      position: absolute;
+      left: calc(8 * var(--u));
+      top: calc(44 * var(--u));
+      width: calc(66 * var(--u));
+      text-align: center;
+      font-size: calc(44 * var(--u));
+      line-height: calc(52 * var(--u));
+      font-weight: 700;
+      color: var(--rt-text);
+    }
+    .cal-wd,
+    .cal-mon {
+      position: absolute;
+      left: calc(78 * var(--u));
+      width: calc(62 * var(--u));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: calc(16 * var(--u));
+      line-height: calc(20 * var(--u));
+    }
+    .cal-wd {
+      top: calc(50 * var(--u));
+      color: var(--rt-text);
+    }
+    .cal-mon {
+      top: calc(72 * var(--u));
+      color: var(--rt-text-secondary);
+    }
+    .cal-moon {
+      position: absolute;
+      left: calc(142 * var(--u));
+      top: calc(46 * var(--u));
+      width: calc(48 * var(--u));
+      height: calc(48 * var(--u));
+    }
+    .cal-hol,
+    .cal-ev,
+    .cal-when {
+      position: absolute;
+      left: calc(8 * var(--u));
+      right: calc(8 * var(--u));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: calc(16 * var(--u));
+      line-height: calc(20 * var(--u));
+    }
+    .cal-hol {
+      top: calc(102 * var(--u));
+      text-align: center;
+      color: var(--rt-accent);
+    }
+    .cal-ev {
+      top: calc(128 * var(--u));
+      color: var(--rt-text);
+    }
+    .cal-ev.none {
+      text-align: center;
+      color: var(--rt-text-secondary);
+    }
+    .cal-dot {
+      display: inline-block;
+      width: calc(10 * var(--u));
+      height: calc(10 * var(--u));
+      border-radius: 50%;
+      margin-right: calc(6 * var(--u));
+      vertical-align: calc(1 * var(--u));
+    }
+    .cal-when {
+      top: calc(150 * var(--u));
+      left: calc(24 * var(--u));
+      color: var(--rt-text-secondary);
+    }
+    .cal-row {
+      position: absolute;
+      left: calc(4 * var(--u));
+      right: calc(4 * var(--u));
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: calc(2 * var(--u));
+      white-space: nowrap;
+      font-size: calc(16 * var(--u));
+      color: var(--rt-text-secondary);
+    }
+    .cal-row img {
+      width: calc(28 * var(--u));
+      height: calc(28 * var(--u));
+    }
+    .cal-sun span:first-of-type {
+      margin-right: calc(10 * var(--u));
+    }
+    .cal-tide {
+      top: calc(180 * var(--u));
+    }
+    .cal-sun {
+      top: calc(214 * var(--u));
     }
     /* MIRRORED: firmware board_weather (build_weather_: its places) */
     .wx-icon {

@@ -68,10 +68,19 @@ function bridgeOf(plugin: GooglePlugin, read: (home: GoogleHome) => Promise<void
 /** Google's list updates come in bursts: wait this long after the last one. */
 const RESHAPE_MS = 2000;
 
+/** The phone's country (its language setting's region: "en-US" -> "US"),
+ *  read here and never sent. */
+function region(): string {
+  try {
+    return new Intl.Locale(navigator.language).maximize().region ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /** Fahrenheit where the phone's region uses it. */
 function fahrenheit(): boolean {
-  const region = new Intl.Locale(navigator.language).maximize().region ?? "";
-  return ["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"].includes(region);
+  return ["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"].includes(region());
 }
 
 /** How often a shared house is looked at for changes made elsewhere (and on coming back to the screen). */
@@ -299,6 +308,8 @@ export function googleSource(
             },
             fahrenheit: fahrenheit(),
             language: navigator.language,
+            // (the calendar tile's holidays)
+            country: region(),
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             memory,
