@@ -1256,6 +1256,29 @@ show and use what the integration holds; nothing about a house is compiled in.
   pictures where the sun is down. Nothing leaves the house: the weather comes
   from whatever weather integration HA has. 12 pictures (THEMES.md
   `weather_*`). Not in Google homes, and not a map marker.
+- **Calendar tile** (kind `calendar`, no entity; `calendars`: up to six HA
+  `calendar` entities, the order = the dots' colors; `show_names`: off -
+  "Busy" for each event): the date, the day's holidays, the moon, sunrise and
+  sunset, the next event ("In 25 min", "Today 3:00 PM"...) and the rest of
+  today's - one more takes the tide's row, two or more sunrise / sunset's
+  too (calendar.ts tileEvents, MIRRORED with board_calendar.cpp); the next
+  tide where the home has a tide sensor (NOAA Tides, WorldTides). A tap
+  opens the week: today and the next 7 days. Read only.
+  Its texts come from Room Tiles' own hidden sensors (calendar_tile.py,
+  sensor.py): `sensor.room_tiles_calendar` (`days`, `tides` - one for the
+  home, while a calendar tile is placed) and one per calendar on a tile
+  (`events`: "start|end|name;..." from today through 7 days, the home's wall
+  clock; asked with HA's `calendar.get_events` at start, when the calendar
+  changes, every 15 minutes and after midnight, given up on after a minute).
+  The integration makes sense of what calendars send (no end, mixed
+  dated / timed, midnight to midnight = all day, the same event twice) so
+  the panels and the dashboard read one clean shape. Holidays from Room
+  Tiles' own rules (holidays.json: HA's country), the moon worked out here
+  (Meeus) - nothing fetched. Google homes work the days out on the device
+  (core/calendar-days.ts, checked against tests/vectors/calendar.json): the
+  date, holidays (the tablet's country) and the moon; no events. Panels
+  drop characters their font lacks from event names ("Event" when nothing
+  is left).
 
 ## Editing
 
@@ -1263,8 +1286,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   area picker, area lights, colour picker, settings. The panel's tile picker
   filters by type: All, lights, switches, fans, covers, locks, scenes,
   scripts, then **"..."** for what a home has only a few of - thermostats,
-  appliances, pools, vacuums, the weather - and the Map tile (the dashboard's tile editor
-  has Map as a button beside Empty). It offers the same entities as the
+  appliances, pools, vacuums, the weather - and the Map and Calendar tiles (the dashboard's
+  tile editor has Map, Calendar and Photo as buttons beside Empty). It offers the same entities as the
   dashboard's picker (defaults.picker_kind, MIRRORED with picker.ts
   canBeTile): the catalog, and entities not in it yet - from any room,
   rooms Room Tiles hides (`picker_areas` in the payload) and no room. One

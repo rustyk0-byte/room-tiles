@@ -9,8 +9,9 @@ Android app for Home Assistant and Google Home (in testing).
 > welcome (see [Feedback and reports](#feedback-and-reports)).
 
 Each room (a Home Assistant area) gets a board of large, touch-friendly
-tiles: lights, fans, blinds, locks, thermostats, the weather, and live
-tiles for your washer, dryer, dishwasher, pool / spa and robot vacuum. A
+tiles: lights, fans, blinds, locks, thermostats, the weather, your
+calendars, and live tiles for your washer, dryer, dishwasher, pool / spa and
+robot vacuum. A
 map of your home shows the same things where they are - and so do **room photos**: your own
 photos of each room, where a tap on the lamp in the picture switches the
 lamp, and doorways and stairs take you into the next room.
@@ -85,6 +86,8 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - The **lights button** at the top switches the room's lights.
 - A tile's switch turns it on and off; its roller sets brightness, position,
   speed or temperature; the rest of the tile opens Home Assistant's controls.
+- Tap the weather tile for the hours and days ahead, and a calendar tile for
+  the week.
 - On the map, tap a marker to switch it; long-press it for its tile.
 - The **Photos** button (beside the map's) shows the room's photos: tap a
   marker on a lamp to switch it, swipe for the next photo, and tap a photo
@@ -102,7 +105,8 @@ settings menu (the gear) under **Appliances** - set each one up there.
 
 Everything is in the settings menu (the gear):
 
-- **Tile editor** - choose what each tile shows, and move tiles around.
+- **Tile editor** - choose what each tile shows, and move tiles around. A
+  **Calendar tile** shows up to six of your calendars.
 - **Rooms** - show, hide and order rooms, and set what each lights button
   switches.
 - **Short names** - everything Room Tiles lists, with the names tiles and
@@ -222,8 +226,8 @@ appliance presets - with no names or entity ids.
 
 ### Panel or dashboard?
 
-Everyday use works on both: switching rooms, tiles, the lights button, the
-map and room photos. Some things live in only one place:
+Everyday use works on both: switching rooms, tiles (the weather and
+calendars too), the lights button, the map and room photos. Some things live in only one place:
 
 **Only on the dashboard** (phone, tablet or computer):
 - Map editor and Layer editor (and each map's **Backups**, in Map settings)

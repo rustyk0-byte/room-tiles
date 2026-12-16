@@ -330,68 +330,18 @@ settings). Nothing left.
   play / pause and skip (next track); off / idle: the player's name. Music
   Assistant's players first (any HA media_player should work the same);
   same on panels and the dashboard, a marker for it on maps / photos.
-- **Weather tile** - built in, no custom tile needed, Home Assistant only
-  (Google Home and Apple Home don't share weather with apps; a weather
-  service of our own would send the home's location - not planned). Any HA
-  weather entity, any provider; the forecast through HA's get_forecasts
-  action (asked for when the weather changes, about hourly otherwise).
-  - The tile: a condition icon, the temperature now, today's high / low.
-  - A tap: a weather dialog - the next 12 hours (icon + temperature) and
-    the next 5-7 days (icon, high / low); closes from its X.
-  - Icons: HA's 15 conditions on about 10 icons (close ones share: rainy /
-    pouring); each theme draws its own; units from the weather entity.
-  - In the "Home" group of the catalog (tiles not tied to a room's
-    devices; any room can have them).
-  - Later: the idle screen (the clock with the weather, a setting) and a
-    marker on maps / photos (outside, the yard).
-  - Step 2 - animated weather on the tile: static icons come first (they
-    stay as the first frame, for reduced motion, the round panel, map
-    markers and the dialog's forecast rows). Then the tile's main icon
-    animates through the appliance animations' sprite-sheet path (32
-    frames of 196 px, 16 fps; panels and web from the same art). Themes
-    draw only parts (sun, moon, cloud, raindrop, snowflake, bolt...); one
-    build script moves them (clouds drift, rain falls, stars twinkle) and
-    renders each theme's sheets. To work out: an always-moving weather tile
-    must not keep a screen awake the way an appliance alert does; maybe a
-    few loops when the weather changes or the board opens, then still.
-    Estimated: +0.2-1.5 MB per theme pack (5.8 MB art area; the firmware
-    image unchanged), ~1.2 MB panel memory for the one on screen; measure
-    the frame cost on a panel.
-- **Calendar tile** - built in. Works with no calendar picked: the day of
-  the week and the date, the moon phase, sunrise and sunset, and the tide
-  where the home has a tide sensor. With calendars picked (any HA calendar:
-  Google Calendar, Local Calendar, CalDAV, Holiday...; one or more per tile,
-  each with its own colored dot): the next event as well - its name and
-  "Today 3:00 PM" / "In 25 min", "Nothing today" when none.
-  - Events through HA's calendar get_events action (every ~15 min and when
-    a calendar changes); read only - no adding events.
-  - "Show event names" per tile, on by default; off: "Busy" and the time
-    (panels can be seen by anyone walking by).
-  - A tap: today and the next 7 days, grouped by day; with no calendar
-    picked, the week ahead with sunrise / sunset and the moon.
-  - Moon phase and sunrise / sunset are worked out by Room Tiles itself
-    (from the date, and for the sun the home's location in HA) - no
-    internet service; tides only from a tide sensor the home has.
-  - Panels: event names can hold any character (emoji, other alphabets) -
-    characters missing from the panel's font need a clean fallback, not
-    empty boxes.
-  - Holidays, offline: the day's holiday on the tile and in the week
-    view, from rules carried by Room Tiles (nothing fetched). Home
-    Assistant: the country HA is set to. Google homes: the tablet's own
-    country setting - read on the tablet, never sent.
-  - Google homes (the app): the version with no calendar picked, without
-    what needs a location - the date, the moon phase and holidays only (no
-    sunrise / sunset, no tide, no location permission). No personal
-    calendars.
-  - In the "Home" group of the catalog, like the weather tile; moon icons
-    per theme.
-- **Both tiles:** the same on panels (7", 10.1", the round panel's
-  strip), the web dashboard and the app; a tip for each; SUPPORTED.md and
-  the README's "Panel or dashboard?" kept current.
-- Order: the weather tile, then the calendar tile (with the font fallback),
-  then weather on the idle screen and markers. First round: nothing that
-  needs an internet connection of Room Tiles' own or anything the user
-  has to enter.
+- **Weather, later:** the clock with the weather on the idle screen (a
+  setting); a weather marker on maps / photos (outside, the yard).
+  - Animated weather on the tile: static icons stay as the first frame (for
+    reduced motion, the round panel, map markers and the forecast rows);
+    the tile's main icon animates through the appliance animations'
+    sprite-sheet path (32 frames of 196 px, 16 fps; panels and web from the
+    same art). Themes draw only parts (sun, moon, cloud, raindrop,
+    snowflake, bolt...); one build script moves them and renders each
+    theme's sheets. To work out: an always-moving tile must not keep a
+    screen awake; maybe a few loops when the weather changes or the board
+    opens, then still. Estimated: +0.2-1.5 MB per theme pack, ~1.2 MB panel
+    memory for the one on screen; measure the frame cost on a panel.
 - **Later, maybe: a place for Google homes** (weather, sunrise / sunset
   there). Scoped, not planned:
   - an optional "City or ZIP code" per home, searched offline in a list
