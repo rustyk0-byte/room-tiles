@@ -74,6 +74,7 @@ KIND_MAP = "map"
 KIND_SCENE = "scene"  # one tap: the scene turns on
 KIND_SCRIPT = "script"  # one tap: the script runs (lit while it runs)
 KIND_WEATHER = "weather"  # the weather now, today's high / low; a tap: the forecast
+KIND_CALENDAR = "calendar"  # the date, moon, sun, holiday, tide - and the next event of its calendars; a tap: the week
 
 TILE_KINDS: tuple[str, ...] = (
     KIND_BLANK,
@@ -92,6 +93,7 @@ TILE_KINDS: tuple[str, ...] = (
     KIND_SCENE,
     KIND_SCRIPT,
     KIND_WEATHER,
+    KIND_CALENDAR,
 )
 
 # A photo's tile (it opens the photo): kept in the photo (model.PhotoTile),
@@ -100,7 +102,9 @@ TILE_KINDS: tuple[str, ...] = (
 KIND_PHOTO = "photo"
 
 # Kinds that are not tied to an entity.
-NO_ENTITY_KINDS: frozenset[str] = frozenset({KIND_BLANK, KIND_MAP})
+NO_ENTITY_KINDS: frozenset[str] = frozenset({KIND_BLANK, KIND_MAP, KIND_CALENDAR})
+# A calendar tile's calendars (HA calendar entities, each its own colored dot)
+MAX_TILE_CALENDARS = 6
 
 # The letters today's panel firmware (ha_dynamic) uses, for the import of an
 # existing setup and for the firmware payload until the firmware port.

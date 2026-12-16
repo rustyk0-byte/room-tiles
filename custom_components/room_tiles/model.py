@@ -35,7 +35,9 @@ from . import wording
 from .appliance import APPLIANCE_TYPES
 from .const import (
     KIND_BLANK,
+    KIND_CALENDAR,
     KIND_PHOTO,
+    MAX_TILE_CALENDARS,
     MAX_SHORT_NAME,
     LAYOUTS,
     NO_ENTITY_KINDS,
@@ -113,11 +115,16 @@ def _pts(v: Any, minimum: int) -> list[tuple[float, float]]:
 class Tile:
     """One grid cell. `entity` is None for kinds without an entity.
     `name`: this tile's own short name, overriding the catalog's (None = use
-    the catalog entry's short name; "Map" for a map tile)."""
+    the catalog entry's short name; "Map" for a map tile). A calendar tile:
+    its `calendars` (HA calendar entities, in their dots' order; none: the
+    date, moon and sun only) and `show_names` (off: "Busy" for each event -
+    panels can be seen by anyone walking by)."""
 
     kind: str = KIND_BLANK
     entity: str | None = None
     name: str | None = None
+    calendars: list[str] = field(default_factory=list)
+    show_names: bool = True
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> Tile:
@@ -129,10 +136,20 @@ class Tile:
         entity = d.get("entity")
         if kind not in NO_ENTITY_KINDS and not entity:
             raise ModelError(f"a '{kind}' tile needs an entity")
+        calendars = d.get("calendars") or []
+        show_names = d.get("show_names", True)
+        if kind == KIND_CALENDAR:
+            calendars = calendar_list(calendars)
+            if not isinstance(show_names, bool):
+                raise ModelError("'show_names' has the wrong type")
+        elif calendars or show_names is not True:
+            raise ModelError(f"a '{kind}' tile has no calendars")
         return cls(
             kind=kind,
             entity=entity or None,
             name=_short(d.get("name"), f"tile {entity or kind}", required=False),
+            calendars=list(calendars),
+            show_names=show_names,
         )
 
     def as_dict(self) -> dict[str, Any] | None:
@@ -143,7 +160,28 @@ class Tile:
             out["entity"] = self.entity
         if self.name:
             out["name"] = self.name
+        if self.calendars:
+            out["calendars"] = list(self.calendars)
+        if not self.show_names:
+            out["show_names"] = False
         return out
+
+
+# MIRRORED: frontend/src/core/house.ts calendarList - a change here must be made there too.
+def calendar_list(v: Any) -> list[str]:
+    """A calendar tile's calendars, checked: calendar entities, each once,
+    at most MAX_TILE_CALENDARS."""
+    if not isinstance(v, list) or not all(isinstance(c, str) for c in v):
+        raise ModelError("'calendars' must be a list of calendar entities")
+    out: list[str] = []
+    for c in v:
+        if not c.startswith("calendar.") or len(c) <= len("calendar."):
+            raise ModelError(f"'{c}' is not a calendar")
+        if c not in out:
+            out.append(c)
+    if len(out) > MAX_TILE_CALENDARS:
+        raise ModelError(f"a calendar tile has at most {MAX_TILE_CALENDARS} calendars")
+    return out
 
 
 # ---- areas --------------------------------------------------------------------

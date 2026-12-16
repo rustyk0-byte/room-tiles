@@ -250,7 +250,9 @@ def catalog_add_cases() -> list[dict]:
 # ---- the edits, as the dashboard sends them: the service's schema, then
 # its op on a copy (services.py _edit: a refused edit changes nothing)
 
-TILE_KIND_CHOICES = [None, None, None, None, "blank", "map", "color_light", "switch", "lock", "toaster"]
+TILE_KIND_CHOICES = [None, None, None, None, "blank", "map", "color_light", "switch", "lock", "toaster", "calendar", "calendar"]
+CALENDAR_CHOICES = [[], ["calendar.family"], ["calendar.family", "calendar.work", "calendar.family"], ["light.lamp"], [f"calendar.c{i}" for i in range(7)], "calendar.family", ["calendar."]]
+SHOW_NAMES_CHOICES = [True, False, "off", "maybe"]
 NAMES = [None, "", "  Big   Lamp ", "A Name Too Long For A Tile", "Lamp"]
 
 
@@ -296,6 +298,13 @@ def _edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
     d: dict = {}
     if edit == "set_tile":
         d = {"area": area, "layout": layout, "slot": _slot(rng), "entity": _entity(rng, data), "kind": rng.choice(TILE_KIND_CHOICES), "name": rng.choice(NAMES)}
+        if d["kind"] == "calendar":  # (a calendar tile: no entity, its calendars)
+            if rng.random() < 0.8:
+                d.pop("entity")
+            if rng.random() < 0.8:
+                d["calendars"] = rng.choice(CALENDAR_CHOICES)
+            if rng.random() < 0.6:
+                d["show_names"] = rng.choice(SHOW_NAMES_CHOICES)
     elif edit == "clear_tile":
         d = {"area": area, "layout": layout, "slot": _slot(rng)}
     elif edit == "move_tile":
@@ -351,7 +360,9 @@ def _apply_edit(work: RoomTilesData, edit: str, args: dict, home: dict, lang: st
     answer = None
     if edit == "set_tile":
         d = SET_TILE_SCHEMA(args)
-        sections = ops.set_tile(work, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"))
+        sections = ops.set_tile(
+            work, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"), d.get("calendars"), d.get("show_names")
+        )
     elif edit == "clear_tile":
         d = CLEAR_TILE_SCHEMA(args)
         sections = ops.clear_tile(work, d["area"], d["layout"], d["slot"])

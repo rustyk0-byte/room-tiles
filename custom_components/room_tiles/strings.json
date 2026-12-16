@@ -44,7 +44,7 @@
     },
     "set_tile": {
       "name": "Set tile",
-      "description": "Puts a tile in an area's grid. With only an entity, its kind and name come from the catalog; with no entity and no kind the slot is cleared; kind 'map' needs no entity; kind 'photo' needs a photo.",
+      "description": "Puts a tile in an area's grid. With only an entity, its kind and name come from the catalog; with no entity and no kind the slot is cleared; kinds 'map' and 'calendar' need no entity; kind 'photo' needs a photo.",
       "fields": {
         "area": {
           "name": "Area",
@@ -73,6 +73,14 @@
         "photo": {
           "name": "Photo",
           "description": "A photo tile's photo (kind photo): the tile opens this photo."
+        },
+        "calendars": {
+          "name": "Calendars",
+          "description": "A calendar tile's calendars (at most 6): their next event on the tile, each with its own colored dot."
+        },
+        "show_names": {
+          "name": "Show event names",
+          "description": "A calendar tile: off shows \"Busy\" instead of each event's name."
         }
       }
     },

@@ -12,8 +12,8 @@ from collections.abc import Callable
 import uuid
 from typing import Any
 
-from .const import KIND_BLANK, KIND_PHOTO, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
-from .model import Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, PhotoPin, PhotoTile, RoomTilesData, Tile
+from .const import KIND_BLANK, KIND_CALENDAR, KIND_PHOTO, LAYOUTS, MAX_LAYERS, MAX_MAPS, MAX_PHOTOS, MAX_SHORT_NAME, NO_ENTITY_KINDS, TILE_KINDS
+from .model import calendar_list, Appliance, Area, PoolSystem, RobotProfile, CatalogEntry, Map, Marker, ModelError, Photo, PhotoPin, PhotoTile, RoomTilesData, Tile
 from .shortnames import fits, suggest
 from . import wording
 
@@ -74,13 +74,16 @@ def set_tile(
     kind: str | None = None,
     name: str | None = None,
     photo: str | None = None,
+    calendars: list[str] | None = None,
+    show_names: bool | None = None,
 ) -> tuple[str, ...]:
     """Put a tile in a slot. With only `entity`, the kind comes from the
     catalog. `name` overrides the catalog's short name for this tile only
     (None / "" = use the catalog's). No entity and no kind (or kind "blank")
-    clears the slot; kind "map" needs no entity; kind "photo" needs `photo`
-    (kept in that photo - KIND_PHOTO - the board's slot left empty). Any
-    tile put there takes the place of a photo tile."""
+    clears the slot; kinds "map" and "calendar" need no entity (a calendar
+    tile: its `calendars` and `show_names`, default none / on); kind "photo"
+    needs `photo` (kept in that photo - KIND_PHOTO - the board's slot left
+    empty). Any tile put there takes the place of a photo tile."""
     area, grid = _grid(data, area_id, layout)
     _slot(grid, slot)
     if kind == KIND_PHOTO:
@@ -101,6 +104,8 @@ def set_tile(
 
     if kind in (None, KIND_BLANK) and not entity:
         grid[slot] = Tile()
+    elif kind == KIND_CALENDAR:
+        grid[slot] = Tile(kind=kind, name=name, calendars=calendar_list(calendars or []), show_names=show_names is not False)
     elif kind in NO_ENTITY_KINDS:
         grid[slot] = Tile(kind=kind, name=name)
     else:

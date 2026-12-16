@@ -1,0 +1,129 @@
+{
+  "_about": "The calendar tile's holidays (calendar_tile.py, frontend/src/core/holidays.ts): per country (ISO 3166 code), each holiday's name key (frontend/i18n: holiday.<key>) and its rule. Rules: \"MM-DD\" a date; \"MM wd N\" the Nth weekday (mon..sun) of the month, N -1 the last; \"MM-DD wd<\" / \"MM-DD wd>\" that weekday on or before / on or after the date; \"easter+N\" / \"easter-N\" days from Western Easter Sunday. The day itself - never a day off moved to a Monday. National days and a few widely kept ones (Mother's Day, Halloween); no regional ones. tests/vectors/calendar.json checks both readers.",
+  "countries": {
+    "US": [
+      ["new_year", "01-01"], ["mlk_day", "01 mon 3"], ["valentines", "02-14"], ["presidents_day", "02 mon 3"],
+      ["st_patricks", "03-17"], ["easter", "easter+0"], ["mothers_day", "05 sun 2"], ["memorial_day", "05 mon -1"],
+      ["fathers_day", "06 sun 3"], ["juneteenth", "06-19"], ["independence_day_us", "07-04"], ["labor_day", "09 mon 1"],
+      ["columbus_day", "10 mon 2"], ["halloween", "10-31"], ["veterans_day", "11-11"], ["thanksgiving", "11 thu 4"],
+      ["christmas_eve", "12-24"], ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ],
+    "CA": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["good_friday", "easter-2"], ["easter", "easter+0"],
+      ["mothers_day", "05 sun 2"], ["victoria_day", "05-24 mon<"], ["fathers_day", "06 sun 3"], ["canada_day", "07-01"],
+      ["labor_day", "09 mon 1"], ["truth_reconciliation", "09-30"], ["thanksgiving", "10 mon 2"], ["halloween", "10-31"],
+      ["remembrance_day", "11-11"], ["christmas_eve", "12-24"], ["christmas", "12-25"], ["boxing_day", "12-26"],
+      ["new_years_eve", "12-31"]
+    ],
+    "MX": [
+      ["new_year", "01-01"], ["three_kings", "01-06"], ["constitution_day", "02 mon 1"], ["valentines", "02-14"],
+      ["benito_juarez", "03 mon 3"], ["good_friday", "easter-2"], ["easter", "easter+0"], ["workers_day", "05-01"],
+      ["mothers_day", "05-10"], ["fathers_day", "06 sun 3"], ["independence_day_mx", "09-16"], ["day_of_the_dead", "11-02"],
+      ["revolution_day", "11 mon 3"], ["guadalupe", "12-12"], ["christmas_eve", "12-24"], ["christmas", "12-25"],
+      ["new_years_eve", "12-31"]
+    ],
+    "GB": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["mothering_sunday", "easter-21"], ["good_friday", "easter-2"],
+      ["easter", "easter+0"], ["easter_monday", "easter+1"], ["bank_holiday", "05 mon 1"], ["bank_holiday", "05 mon -1"],
+      ["fathers_day", "06 sun 3"], ["bank_holiday", "08 mon -1"], ["halloween", "10-31"], ["bonfire_night", "11-05"],
+      ["remembrance_sunday", "11 sun 2"], ["christmas_eve", "12-24"], ["christmas", "12-25"], ["boxing_day", "12-26"],
+      ["new_years_eve", "12-31"]
+    ],
+    "IE": [
+      ["new_year", "01-01"], ["st_brigids", "02 mon 1"], ["valentines", "02-14"], ["st_patricks", "03-17"],
+      ["mothering_sunday", "easter-21"], ["good_friday", "easter-2"], ["easter", "easter+0"], ["easter_monday", "easter+1"],
+      ["bank_holiday", "05 mon 1"], ["bank_holiday", "06 mon 1"], ["fathers_day", "06 sun 3"], ["bank_holiday", "08 mon 1"],
+      ["bank_holiday", "10 mon -1"], ["halloween", "10-31"], ["christmas_eve", "12-24"], ["christmas", "12-25"],
+      ["st_stephens", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "AU": [
+      ["new_year", "01-01"], ["australia_day", "01-26"], ["valentines", "02-14"], ["good_friday", "easter-2"],
+      ["easter", "easter+0"], ["easter_monday", "easter+1"], ["anzac_day", "04-25"], ["mothers_day", "05 sun 2"],
+      ["kings_birthday", "06 mon 2"], ["fathers_day", "09 sun 1"], ["christmas_eve", "12-24"], ["christmas", "12-25"],
+      ["boxing_day", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "NZ": [
+      ["new_year", "01-01"], ["day_after_new_year", "01-02"], ["waitangi_day", "02-06"], ["valentines", "02-14"],
+      ["good_friday", "easter-2"], ["easter", "easter+0"], ["easter_monday", "easter+1"], ["anzac_day", "04-25"],
+      ["mothers_day", "05 sun 2"], ["kings_birthday", "06 mon 1"], ["fathers_day", "09 sun 1"], ["labor_day", "10 mon 4"],
+      ["christmas_eve", "12-24"], ["christmas", "12-25"], ["boxing_day", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "DE": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["good_friday", "easter-2"], ["easter", "easter+0"],
+      ["easter_monday", "easter+1"], ["workers_day", "05-01"], ["mothers_day", "05 sun 2"], ["ascension", "easter+39"],
+      ["pentecost", "easter+49"], ["whit_monday", "easter+50"], ["german_unity", "10-03"], ["advent_1", "11-27 sun>"],
+      ["advent_2", "12-04 sun>"], ["st_nicholas", "12-06"], ["advent_3", "12-11 sun>"], ["advent_4", "12-18 sun>"],
+      ["christmas_eve", "12-24"], ["christmas", "12-25"], ["christmas_2", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "AT": [
+      ["new_year", "01-01"], ["three_kings", "01-06"], ["valentines", "02-14"], ["easter", "easter+0"],
+      ["easter_monday", "easter+1"], ["workers_day", "05-01"], ["mothers_day", "05 sun 2"], ["ascension", "easter+39"],
+      ["pentecost", "easter+49"], ["whit_monday", "easter+50"], ["corpus_christi", "easter+60"], ["assumption", "08-15"],
+      ["national_day_at", "10-26"], ["all_saints", "11-01"], ["advent_1", "11-27 sun>"], ["advent_2", "12-04 sun>"],
+      ["st_nicholas", "12-06"], ["immaculate_conception", "12-08"], ["advent_3", "12-11 sun>"], ["advent_4", "12-18 sun>"],
+      ["christmas_eve", "12-24"], ["christmas", "12-25"], ["st_stephens", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "CH": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["good_friday", "easter-2"], ["easter", "easter+0"],
+      ["easter_monday", "easter+1"], ["mothers_day", "05 sun 2"], ["ascension", "easter+39"], ["pentecost", "easter+49"],
+      ["whit_monday", "easter+50"], ["swiss_national_day", "08-01"], ["advent_1", "11-27 sun>"], ["advent_2", "12-04 sun>"],
+      ["st_nicholas", "12-06"], ["advent_3", "12-11 sun>"], ["advent_4", "12-18 sun>"], ["christmas_eve", "12-24"],
+      ["christmas", "12-25"], ["st_stephens", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "FR": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["easter", "easter+0"], ["easter_monday", "easter+1"],
+      ["workers_day", "05-01"], ["victory_day", "05-08"], ["ascension", "easter+39"], ["pentecost", "easter+49"],
+      ["whit_monday", "easter+50"], ["mothers_day", "05 sun -1"], ["fathers_day", "06 sun 3"], ["bastille_day", "07-14"],
+      ["assumption", "08-15"], ["all_saints", "11-01"], ["armistice_day", "11-11"], ["christmas_eve", "12-24"],
+      ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ],
+    "BE": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["easter", "easter+0"], ["easter_monday", "easter+1"],
+      ["workers_day", "05-01"], ["mothers_day", "05 sun 2"], ["ascension", "easter+39"], ["pentecost", "easter+49"],
+      ["whit_monday", "easter+50"], ["fathers_day", "06 sun 2"], ["belgian_national_day", "07-21"], ["assumption", "08-15"],
+      ["all_saints", "11-01"], ["armistice_day", "11-11"], ["st_nicholas", "12-06"], ["christmas_eve", "12-24"],
+      ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ],
+    "NL": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["good_friday", "easter-2"], ["easter", "easter+0"],
+      ["easter_monday", "easter+1"], ["kings_day_nl", "04-27"], ["remembrance_nl", "05-04"], ["liberation_day", "05-05"],
+      ["mothers_day", "05 sun 2"], ["ascension", "easter+39"], ["pentecost", "easter+49"], ["whit_monday", "easter+50"],
+      ["fathers_day", "06 sun 3"], ["sinterklaas", "12-05"], ["christmas_eve", "12-24"], ["christmas", "12-25"],
+      ["christmas_2", "12-26"], ["new_years_eve", "12-31"]
+    ],
+    "ES": [
+      ["new_year", "01-01"], ["three_kings", "01-06"], ["valentines", "02-14"], ["fathers_day", "03-19"],
+      ["holy_thursday", "easter-3"], ["good_friday", "easter-2"], ["easter", "easter+0"], ["workers_day", "05-01"],
+      ["mothers_day", "05 sun 1"], ["assumption", "08-15"], ["hispanic_day", "10-12"], ["all_saints", "11-01"],
+      ["constitution_day", "12-06"], ["immaculate_conception", "12-08"], ["christmas_eve", "12-24"], ["christmas", "12-25"],
+      ["new_years_eve", "12-31"]
+    ],
+    "PT": [
+      ["new_year", "01-01"], ["valentines", "02-14"], ["carnival", "easter-47"], ["fathers_day", "03-19"],
+      ["good_friday", "easter-2"], ["easter", "easter+0"], ["freedom_day", "04-25"], ["workers_day", "05-01"],
+      ["mothers_day", "05 sun 1"], ["corpus_christi", "easter+60"], ["portugal_day", "06-10"], ["assumption", "08-15"],
+      ["republic_day_pt", "10-05"], ["all_saints", "11-01"], ["restoration_day", "12-01"], ["immaculate_conception", "12-08"],
+      ["christmas_eve", "12-24"], ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ],
+    "IT": [
+      ["new_year", "01-01"], ["three_kings", "01-06"], ["valentines", "02-14"], ["fathers_day", "03-19"],
+      ["easter", "easter+0"], ["easter_monday", "easter+1"], ["liberation_day_it", "04-25"], ["workers_day", "05-01"],
+      ["mothers_day", "05 sun 2"], ["republic_day_it", "06-02"], ["assumption", "08-15"], ["all_saints", "11-01"],
+      ["immaculate_conception", "12-08"], ["christmas_eve", "12-24"], ["christmas", "12-25"], ["st_stephens", "12-26"],
+      ["new_years_eve", "12-31"]
+    ],
+    "BR": [
+      ["new_year", "01-01"], ["carnival", "easter-47"], ["good_friday", "easter-2"], ["easter", "easter+0"],
+      ["tiradentes", "04-21"], ["workers_day", "05-01"], ["mothers_day", "05 sun 2"], ["valentines", "06-12"],
+      ["corpus_christi", "easter+60"], ["fathers_day", "08 sun 2"], ["independence_day_br", "09-07"],
+      ["our_lady_aparecida", "10-12"], ["all_souls", "11-02"], ["republic_day_br", "11-15"],
+      ["black_consciousness", "11-20"], ["christmas_eve", "12-24"], ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ],
+    "AR": [
+      ["new_year", "01-01"], ["carnival", "easter-47"], ["memory_day_ar", "03-24"], ["malvinas_day", "04-02"],
+      ["good_friday", "easter-2"], ["easter", "easter+0"], ["workers_day", "05-01"], ["may_revolution", "05-25"],
+      ["fathers_day", "06 sun 3"], ["flag_day_ar", "06-20"], ["independence_day_ar", "07-09"], ["mothers_day", "10 sun 3"],
+      ["immaculate_conception", "12-08"], ["christmas_eve", "12-24"], ["christmas", "12-25"], ["new_years_eve", "12-31"]
+    ]
+  }
+}

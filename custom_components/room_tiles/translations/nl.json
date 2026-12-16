@@ -121,6 +121,14 @@
         "photo": {
           "name": "Foto",
           "description": "De foto van een fototegel (type photo): de tegel opent deze foto."
+        },
+        "calendars": {
+          "name": "Agenda's",
+          "description": "De agenda's van een agendategel (hoogstens 6): hun volgende afspraak op de tegel, elk met een eigen gekleurde stip."
+        },
+        "show_names": {
+          "name": "Namen van afspraken tonen",
+          "description": "Een agendategel: uit toont \"Bezet\" in plaats van de naam van elke afspraak."
         }
       }
     },

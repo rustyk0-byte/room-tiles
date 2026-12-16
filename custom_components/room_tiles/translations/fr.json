@@ -121,6 +121,14 @@
         "photo": {
           "name": "Photo",
           "description": "La photo d'une tuile photo (type photo) : la tuile ouvre cette photo."
+        },
+        "calendars": {
+          "name": "Calendriers",
+          "description": "Les calendriers d'une tuile calendrier (6 au maximum) : leur prochain événement sur la tuile, chacun avec son propre point de couleur."
+        },
+        "show_names": {
+          "name": "Afficher les noms des événements",
+          "description": "Une tuile calendrier : désactivé affiche « Occupé » au lieu du nom de chaque événement."
         }
       }
     },

@@ -121,6 +121,14 @@
         "photo": {
           "name": "Foto",
           "description": "A foto de um bloco de foto (tipo photo): o bloco abre esta foto."
+        },
+        "calendars": {
+          "name": "Calendários",
+          "description": "Os calendários de um bloco de calendário (no máximo 6): o próximo evento deles no bloco, cada um com seu próprio ponto colorido."
+        },
+        "show_names": {
+          "name": "Mostrar nomes dos eventos",
+          "description": "Um bloco de calendário: desligado mostra \"Ocupado\" no lugar do nome de cada evento."
         }
       }
     },

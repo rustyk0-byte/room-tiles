@@ -59,6 +59,7 @@ set_tile:
             - scene
             - script
             - weather
+            - calendar
     name:
       example: Counter
       selector:
@@ -67,6 +68,16 @@ set_tile:
       example: photo_a1b2c3d4
       selector:
         text:
+    calendars:
+      example: '["calendar.family"]'
+      selector:
+        entity:
+          domain: calendar
+          multiple: true
+    show_names:
+      default: true
+      selector:
+        boolean:
 
 clear_tile:
   fields:

@@ -29,7 +29,8 @@ export type TileKind =
   | "photo"
   | "scene"
   | "script"
-  | "weather";
+  | "weather"
+  | "calendar";
 
 export interface Tile {
   kind: TileKind;
@@ -37,6 +38,10 @@ export interface Tile {
   name?: string; // the tile's own short name (else the catalog's)
   /** a Photo tile's photo (kept in the photo, put on the board for us: model.py client_dict) */
   photo?: string;
+  /** a calendar tile's calendars (HA calendar entities, in their dots' order; none: date, moon, sun only) */
+  calendars?: string[];
+  /** a calendar tile: false - "Busy" for each event (absent: names shown) */
+  show_names?: boolean;
 }
 
 export interface Area {

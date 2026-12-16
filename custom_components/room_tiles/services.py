@@ -193,6 +193,8 @@ SET_TILE_SCHEMA = vol.Schema(
         vol.Optional("kind"): vol.In([*TILE_KINDS, KIND_PHOTO]),
         vol.Optional("name"): cv.string,
         vol.Optional("photo"): cv.string,
+        vol.Optional("calendars"): [cv.string],
+        vol.Optional("show_names"): cv.boolean,
     }
 )
 CLEAR_TILE_SCHEMA = vol.Schema({**_AREA, vol.Required("slot"): _SLOT})
@@ -252,7 +254,8 @@ async def _set_tile(call: ServiceCall) -> None:
     _edit(
         call,
         lambda w: ops.set_tile(
-            w, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo")
+            w, d["area"], d["layout"], d["slot"], d.get("entity"), d.get("kind"), d.get("name"), d.get("photo"),
+            d.get("calendars"), d.get("show_names"),
         ),
     )
 

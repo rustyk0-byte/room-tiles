@@ -121,6 +121,14 @@
         "photo": {
           "name": "Foto",
           "description": "La foto di un riquadro foto (tipo photo): il riquadro apre questa foto."
+        },
+        "calendars": {
+          "name": "Calendari",
+          "description": "I calendari di un riquadro calendario (al massimo 6): il loro prossimo evento sul riquadro, ognuno con il proprio punto colorato."
+        },
+        "show_names": {
+          "name": "Mostrare i nomi degli eventi",
+          "description": "Un riquadro calendario: disattivato mostra «Occupato» al posto del nome di ogni evento."
         }
       }
     },

@@ -279,7 +279,9 @@ function schema<T extends Record<string, unknown>>(data: Record<string, unknown>
 }
 
 // const.py TILE_KINDS (+ KIND_PHOTO: a photo's tile)
-const TILE_KINDS = ["blank", ...ENTITY_KINDS, "map"];
+const TILE_KINDS = ["blank", ...ENTITY_KINDS, "map", "calendar"];
+// const.py MAX_TILE_CALENDARS
+export const MAX_TILE_CALENDARS = 6;
 
 // ---- boards (ops.py) ------------------------------------------------------------
 
@@ -317,7 +319,23 @@ function tile(kind: string, entity?: string | null, name?: string | null): Tile 
 }
 
 /** ops.py set_tile: a photo's tile is kept in the photo (the board's slot left empty). */
-function setTile(house: House, areaId: string, layout: Layout, slot: number, entity?: string, kind?: string, name?: string, photo?: string): string[] {
+// MIRRORED: model.py calendar_list - a change here must be made there too.
+/** A calendar tile's calendars, checked: calendar entities, each once, at most MAX_TILE_CALENDARS. */
+export function calendarList(v: unknown): string[] {
+  if (!Array.isArray(v) || !v.every((c) => typeof c === "string")) throw new HouseError("'calendars' must be a list of calendar entities");
+  const out: string[] = [];
+  for (const c of v as string[]) {
+    if (!c.startsWith("calendar.") || c.length <= "calendar.".length) throw new HouseError(`'${c}' is not a calendar`);
+    if (!out.includes(c)) out.push(c);
+  }
+  if (out.length > MAX_TILE_CALENDARS) throw new HouseError(`a calendar tile has at most ${MAX_TILE_CALENDARS} calendars`);
+  return out;
+}
+
+function setTile(
+  house: House, areaId: string, layout: Layout, slot: number, entity?: string, kind?: string, name?: string, photo?: string,
+  calendars?: string[], showNames?: boolean,
+): string[] {
   const [area, g] = grid(house, areaId, layout);
   slotOf(g, slot);
   if (kind === "photo") {
@@ -334,7 +352,10 @@ function setTile(house: House, areaId: string, layout: Layout, slot: number, ent
   const nm = name ? name.split(/\s+/).filter(Boolean).join(" ") || null : null;
   if (nm && [...nm].length > MAX_SHORT_NAME) throw new HouseError(`tile name '${nm}' is longer than ${MAX_SHORT_NAME} characters`);
   if ((kind === undefined || kind === "blank") && !entity) g[slot] = null;
-  else if (kind === "blank" || kind === "map") g[slot] = tile(kind, null, nm);
+  else if (kind === "calendar") {
+    const cals = calendarList(calendars ?? []);
+    g[slot] = { kind: "calendar", ...(nm ? { name: nm } : {}), ...(cals.length ? { calendars: cals } : {}), ...(showNames === false ? { show_names: false } : {}) } as Tile;
+  } else if (kind === "blank" || kind === "map") g[slot] = tile(kind, null, nm);
   else {
     if (!entity) throw new HouseError(`a '${kind}' tile needs an entity`);
     let k = kind;
@@ -1027,12 +1048,12 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
   // a tile in a slot: with only `entity`, the kind comes from the catalog;
   // `name` overrides the catalog's short name for this tile only
   set_tile(house, data) {
-    const d = schema<{ area: string; layout: Layout; slot: number; entity?: string; kind?: string; name?: string; photo?: string }>(
+    const d = schema<{ area: string; layout: Layout; slot: number; entity?: string; kind?: string; name?: string; photo?: string; calendars?: string[]; show_names?: boolean }>(
       data,
       { area: vStr, layout: vLayout, slot: vSlot },
-      { entity: vEntity, kind: vIn([...TILE_KINDS, "photo"]), name: vStr, photo: vStr },
+      { entity: vEntity, kind: vIn([...TILE_KINDS, "photo"]), name: vStr, photo: vStr, calendars: vListOf(vStr), show_names: vBool },
     );
-    return { sections: sorted(setTile(house, d.area, d.layout, d.slot, d.entity, d.kind, d.name, d.photo)) };
+    return { sections: sorted(setTile(house, d.area, d.layout, d.slot, d.entity, d.kind, d.name, d.photo, d.calendars, d.show_names)) };
   },
   clear_tile(house, data) {
     const d = schema<{ area: string; layout: Layout; slot: number }>(data, { area: vStr, layout: vLayout, slot: vSlot });

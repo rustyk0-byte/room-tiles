@@ -25,7 +25,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
-from homeassistant.helpers.sun import is_up
+from homeassistant.helpers.sun import get_astral_event_date, is_up
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
@@ -36,7 +36,8 @@ from .repairs import async_update_appliance_questions
 from .appliance_presets import PRESETS
 from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
-from .const import KIND_WEATHER
+from .const import KIND_CALENDAR, KIND_WEATHER
+from . import calendar_tile
 from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS
 from .panels import LINK_ENTITY
 from .robot import CLEAN_AREA, OURS_S, QueueStep, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
@@ -214,6 +215,55 @@ async def async_setup_entry(
 
     sync_weather()
     entry.async_on_unload(store.async_add_listener(sync_weather))
+
+    # calendar tiles: one sensor for the days (date, moon, sun, holidays,
+    # tides - calendar_tile.py) and one for each calendar on a tile (its
+    # events) - only while a calendar tile is placed
+    rules = await hass.async_add_executor_job(calendar_tile.read_rules)
+    calendar_days: list[CalendarDaysSensor] = []
+    calendar_events: dict[str, CalendarEventsSensor] = {}
+    calendar_first = True
+
+    @callback
+    def sync_calendar(sections: tuple[str, ...] | None = None) -> None:
+        if sections is not None and SECTION_AREAS not in sections:
+            return
+        tiles = [t for a in store.data.areas for grid in a.tiles.values() for t in grid if t.kind == KIND_CALENDAR]
+        want = {c for t in tiles for c in t.calendars}
+        nonlocal calendar_first
+        reg = er.async_get(hass)
+        if calendar_first:
+            # (ones left from before - their last tile went while HA was down)
+            calendar_first = False
+            for e in er.async_entries_for_config_entry(reg, entry.entry_id):
+                uid = e.unique_id if e.domain == "sensor" else ""
+                if uid == calendar_tile.DAYS_ID and not tiles:
+                    reg.async_remove(e.entity_id)
+                elif uid.startswith("calendar_calendar.") and uid.removeprefix("calendar_") not in want:
+                    reg.async_remove(e.entity_id)
+
+        def drop(ent: SensorEntity) -> None:
+            if ent.entity_id and reg.async_get(ent.entity_id):
+                reg.async_remove(ent.entity_id)
+            elif ent.hass:
+                hass.async_create_task(ent.async_remove())
+
+        new: list[SensorEntity] = []
+        if tiles and not calendar_days:
+            calendar_days.append(CalendarDaysSensor(rules))
+            new.append(calendar_days[0])
+        elif not tiles and calendar_days:
+            drop(calendar_days.pop())
+        for eid in [c for c in calendar_events if c not in want]:
+            drop(calendar_events.pop(eid))
+        for eid in sorted(want - set(calendar_events)):
+            calendar_events[eid] = CalendarEventsSensor(eid)
+            new.append(calendar_events[eid])
+        if new:
+            async_add_entities(new)
+
+    sync_calendar()
+    entry.async_on_unload(store.async_add_listener(sync_calendar))
 
     @callback
     def stop_all() -> None:
@@ -1085,3 +1135,157 @@ class WeatherSensor(SensorEntity):
             self._texts = texts
             if self.hass and self.entity_id:
                 self.async_write_ha_state()
+
+
+class CalendarDaysSensor(SensorEntity):
+    """The calendar tiles' days (calendar_tile.py): today and the next 7 -
+    attribute `days` (date, moon phase, holidays of the country HA is set
+    to, sunrise / sunset at HA's location), `tides` (the next tides, from a
+    tide sensor the home has; "" none) - the panels' and the dashboard's
+    texts; state = today's date. Worked out here, nothing fetched: at the
+    start, after midnight and every 10 minutes (the tides move on)."""
+
+    _attr_entity_registry_visible_default = False  # Room Tiles' own: hidden in HA
+    _attr_should_poll = False
+    _attr_icon = "mdi:calendar-today"
+    _attr_unique_id = calendar_tile.DAYS_ID
+    _attr_name = "Room Tiles calendar"
+    _unrecorded_attributes = frozenset({"days", "tides", "country"})
+
+    EVERY = timedelta(minutes=10)
+
+    def __init__(self, rules: dict[str, list[tuple[str, str]]]) -> None:
+        self.entity_id = calendar_tile.DAYS_ENTITY
+        self._rules = rules
+        self._texts: dict[str, str] = {"days": "", "tides": "", "country": ""}
+        self._today = ""
+
+    @property
+    def native_value(self) -> str | None:
+        return self._today or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self._texts)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_track_time_interval(self.hass, self._tick, self.EVERY))
+        self.async_on_remove(async_track_time_change(self.hass, self._tick, hour=0, minute=0, second=5))
+        self._update()
+
+    @callback
+    def _tick(self, _now: Any) -> None:
+        self._update()
+
+    def _sun(self, day: Any) -> tuple[Any, Any]:
+        try:
+            return get_astral_event_date(self.hass, "sunrise", day), get_astral_event_date(self.hass, "sunset", day)
+        except Exception:  # noqa: BLE001 - (no location: no sun times)
+            return None, None
+
+    def _tides(self, now: Any) -> str:
+        for st in sorted(self.hass.states.async_all("sensor"), key=lambda s: s.entity_id):
+            if calendar_tile.is_tide_sensor(st.state, st.attributes):
+                return calendar_tile.tides(st.state, dict(st.attributes), now)
+        return ""
+
+    @callback
+    def _update(self) -> None:
+        now = dt_util.now()
+        country = self.hass.config.country or ""
+        texts = {
+            "days": calendar_tile.days_text(now.date(), now.tzinfo, self._rules, country, self._sun),
+            "tides": self._tides(now),
+            "country": country,
+        }
+        if texts != self._texts or self._today != now.date().isoformat():
+            self._texts, self._today = texts, now.date().isoformat()
+            if self.hass and self.entity_id:
+                self.async_write_ha_state()
+
+
+class CalendarEventsSensor(SensorEntity):
+    """One calendar on a calendar tile (calendar_tile.events_text): its events
+    from today through the next 7 days - attribute `events`
+    ("start|end|name;..."), `calendar` (its entity), `name` (its name);
+    state = how many. Asked for with HA's calendar.get_events: at the start,
+    when the calendar changes, after midnight and every 15 minutes."""
+
+    _attr_entity_registry_visible_default = False  # Room Tiles' own: hidden in HA
+    _attr_should_poll = False
+    _attr_icon = "mdi:calendar"
+    _unrecorded_attributes = frozenset({"calendar", "name", "events"})
+
+    EVERY = timedelta(minutes=15)
+
+    def __init__(self, calendar: str) -> None:
+        self.calendar = calendar
+        self._attr_unique_id = f"calendar_{calendar}"
+        self.entity_id = calendar_tile.events_entity(calendar)
+        self._attr_name = f"Room Tiles calendar {calendar.split('.', 1)[-1].replace('_', ' ')}"
+        self._events = ""
+        self._count = 0
+        self._asking = False
+        self._again = False
+
+    @property
+    def native_value(self) -> int:
+        return self._count
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        st = self.hass.states.get(self.calendar) if self.hass else None
+        return {"calendar": self.calendar, "name": st.name if st else self.calendar, "events": self._events}
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.calendar], self._changed))
+        self.async_on_remove(async_track_time_interval(self.hass, self._tick, self.EVERY))
+        self.async_on_remove(async_track_time_change(self.hass, self._tick, hour=0, minute=0, second=10))
+        self.hass.async_create_task(self._ask(), f"room_tiles calendar {self.calendar}")
+
+    @callback
+    def _changed(self, _event: Event[EventStateChangedData]) -> None:
+        self.hass.async_create_task(self._ask(), f"room_tiles calendar {self.calendar}")
+
+    @callback
+    def _tick(self, _now: Any) -> None:
+        self.hass.async_create_task(self._ask(), f"room_tiles calendar {self.calendar}")
+
+    async def _ask(self) -> None:
+        if self._asking:
+            self._again = True  # (asked again meanwhile: once more after)
+            return
+        self._asking = True
+        try:
+            while True:
+                self._again = False
+                await self._ask_once()
+                if not self._again:
+                    break
+        finally:
+            self._asking = False
+
+    async def _ask_once(self) -> None:
+        if self.hass.states.get(self.calendar) is None:
+            return  # (not there yet: its first state asks)
+        now = dt_util.now()
+        first, _ = calendar_tile.day_bounds(now.date(), now.tzinfo)
+        last = first + timedelta(days=calendar_tile.DAYS)
+        try:
+            res = await self.hass.services.async_call(
+                "calendar", "get_events",
+                {"entity_id": self.calendar, "start_date_time": first.isoformat(), "end_date_time": last.isoformat()},
+                blocking=True, return_response=True,
+            )
+        except Exception as err:  # noqa: BLE001 - (whatever a calendar integration raises: the last events kept)
+            _LOGGER.debug("%s: no events (%s)", self.calendar, err)
+            return
+        got = ((res or {}).get(self.calendar) or {}).get("events")
+        if not isinstance(got, list):
+            return
+        text = calendar_tile.events_text(got, now.date(), now.tzinfo)
+        count = len(text.split(";")) if text else 0
+        if text != self._events or count != self._count:
+            self._events, self._count = text, count
+            self.async_write_ha_state()
+

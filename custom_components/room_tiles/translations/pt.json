@@ -121,6 +121,14 @@
         "photo": {
           "name": "Foto",
           "description": "A foto de um mosaico de foto (tipo photo): o mosaico abre esta foto."
+        },
+        "calendars": {
+          "name": "Calendários",
+          "description": "Os calendários de um mosaico de calendário (no máximo 6): o seu próximo evento no mosaico, cada um com o seu próprio ponto de cor."
+        },
+        "show_names": {
+          "name": "Mostrar nomes dos eventos",
+          "description": "Um mosaico de calendário: desligado mostra «Ocupado» em vez do nome de cada evento."
         }
       }
     },

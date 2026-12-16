@@ -55,6 +55,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
 from .ha_device import device_attr, parent_id
@@ -454,7 +455,7 @@ ENTRY_COVERS = ("garage", "gate", "door")  # (rules.ts isEntryCover)
 # MIRRORED: frontend/src/data/shared-data.ts EDITS - each one an edit there by
 # the same name (shared-data.test.ts checks it).
 EDIT_SERVICES: dict[str, set[str]] = {
-    "set_tile": {"area", "layout", "slot", "entity", "kind", "photo"},
+    "set_tile": {"area", "layout", "slot", "entity", "kind", "photo", "calendars", "show_names"},
     "clear_tile": {"area", "layout", "slot"},
     "move_tile": {"area", "layout", "from_slot", "to_slot"},
 }
@@ -903,6 +904,7 @@ def payload(
     disabled: list[str] | None = None,
     needs_input: list[str] | None = None,
     photos: bool = False,
+    calendars: list[list[str]] | None = None,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
     with their boards, and the names / kinds of the entities on them).
@@ -994,7 +996,22 @@ def payload(
         "found": found,
         # an update asked for on its update entity (firmware.offer)
         **({"firmware": firmware} if firmware else {}),
+        # HA's calendars [[entity, name], ...]: a calendar tile's to pick from
+        # (the tile editor) and their names (its week)
+        "calendars": calendars or [],
     }
+
+
+def calendar_entities(hass: HomeAssistant) -> list[list[str]]:
+    """HA's calendars, by name: [[entity, name], ...] (hidden ones left out)."""
+    reg = er.async_get(hass)
+    out = []
+    for st in hass.states.async_all("calendar"):
+        e = reg.async_get(st.entity_id)
+        if e is not None and (e.hidden_by or e.disabled_by):
+            continue
+        out.append([st.entity_id, st.name or st.entity_id])
+    return sorted(out, key=lambda c: (c[1].casefold(), c[0]))
 
 
 class _PanelRequest(HomeAssistantView):
@@ -1141,6 +1158,7 @@ def build_payload(
         store.disabled,
         store.needs_input,
         photos and not is_round(store, dev.device_id),
+        calendar_entities(hass),
     )
 
 

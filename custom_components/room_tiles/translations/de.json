@@ -121,6 +121,14 @@
         "photo": {
           "name": "Foto",
           "description": "Das Foto einer Foto-Kachel (Typ photo): Die Kachel öffnet dieses Foto."
+        },
+        "calendars": {
+          "name": "Kalender",
+          "description": "Die Kalender einer Kalender-Kachel (höchstens 6): ihr nächster Termin auf der Kachel, jeder mit eigenem farbigen Punkt."
+        },
+        "show_names": {
+          "name": "Terminnamen anzeigen",
+          "description": "Eine Kalender-Kachel: Aus zeigt „Belegt“ statt des Namens jedes Termins."
         }
       }
     },
