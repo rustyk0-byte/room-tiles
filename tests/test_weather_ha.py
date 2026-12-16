@@ -34,6 +34,14 @@ async def entry(hass: HomeAssistant):
     return await _setup(hass)
 
 
+@pytest.fixture
+def midday(freezer):
+    """Midday at the test home (US/Pacific): the sun up, the next morning too
+    far for the hourly forecast's overnight low - the texts don't depend on
+    when the tests run."""
+    freezer.move_to("2026-06-15 19:00:00+00:00")
+
+
 async def _call(hass: HomeAssistant, service: str, **data) -> None:
     await hass.services.async_call(DOMAIN, service, data, blocking=True)
     await hass.async_block_till_done()
@@ -49,7 +57,7 @@ async def test_a_new_weather_entity_joins_the_catalog(hass: HomeAssistant, entry
     assert c is not None and c.kind == "weather" and c.auto
 
 
-async def test_its_sensor_has_the_texts(hass: HomeAssistant, entry) -> None:
+async def test_its_sensor_has_the_texts(hass: HomeAssistant, midday, entry) -> None:
     eid = await _weather(hass, "forecast_home")
     await _place(hass, eid)
     st = hass.states.get("sensor.room_tiles_weather_forecast_home")
@@ -91,7 +99,7 @@ async def test_one_already_in_ha_joins_at_the_start(hass: HomeAssistant) -> None
     assert entry.runtime_data.data.catalog.get(eid) is not None
 
 
-async def test_the_forecast_is_asked_for(hass: HomeAssistant, entry) -> None:
+async def test_the_forecast_is_asked_for(hass: HomeAssistant, midday, entry) -> None:
     """With a forecast, the sensor has the hours and days (HA's get_forecasts)."""
     from homeassistant.core import SupportsResponse
     from homeassistant.util import dt as dt_util
