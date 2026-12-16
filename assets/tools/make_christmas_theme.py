@@ -13,6 +13,9 @@ are pictures for the top bar's buttons, which otherwise show icon glyphs
 (+ `_s`, 6x3) the Map tile's picture; `run_gift` (+ `_s`) the scene / script
 tiles' play button; `brand_bar` (48 x 48) the top bars' Room Tiles icon - its
 four squares unchanged in the middle (here: hung in a wreath).
+The weather icons: Santa in every weather (160 x 160, on the weather tile and
+the forecast's "now"); their small pictures (`weather_<icon>_s`: 6x3 tiles,
+the forecast's rows) are the default icons, copied unchanged.
 
 Everything is drawn at 8x and scaled down. Icons keep soft edges like the
 masters; appliance pictures and sheets get on/off alpha (they never blend).
@@ -35,6 +38,7 @@ SS = 8  # supersampling
 OWN_ART = {
     "bar_area_lights": (44, 34),
     "bar_map": (44, 34),
+    "bar_photos": (44, 34),
     "tile_map": (76, 58),
     "tile_map_s": (52, 40),
     "run_gift": (60, 60),
@@ -52,6 +56,9 @@ OWN_ART = {
     "clock_minute_l": (67, 208),
     "clock_second_l": (64, 227),
     "clock_cap_l": (35, 35),
+    # the weather icons' small pictures (6x3 tiles, the forecast's rows)
+    **{f"weather_{n}_s": (160, 160) for n in ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog",
+                                               "rainy", "snowy", "sleet", "lightning", "windy", "exceptional")},
 }
 # the top bars' Room Tiles icon (the firmware's own): a theme's brand_bar keeps
 # its four squares as they are, centered - only around / behind them is the theme's
@@ -1598,6 +1605,521 @@ def snow_glass() -> Image.Image:
     return sheet(frames)
 
 
+# ---- the weather tile: Santa in every weather (160 x 160) ---------------------------------
+# The big pictures only: the small ones (6x3 tiles, the forecast's rows) stay
+# the default icons - weather_<icon>_s.png is a copy of the master.
+
+SKIN = (252, 212, 180, 255)
+SKIN_SUN = (255, 158, 128, 255)  # sunburnt
+SKIN_COLD = (178, 210, 244, 255)
+NOSE = (236, 108, 98, 255)
+BLUSH = (238, 110, 110, 160)
+BEARD_SH = (208, 218, 228, 255)
+MOUTH = (118, 22, 30, 255)
+TONGUE = (240, 112, 122, 255)
+CLOUD = (214, 220, 226, 255)
+CLOUD_DK = (150, 158, 168, 255)
+RAIN = (80, 160, 240, 255)
+MITT = (46, 139, 71, 255)
+WEATHER = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
+           "snowy", "sleet", "lightning", "windy", "exceptional")
+
+
+class Pose:
+    """Santa's head at (cx, cy), scale s, turned `tilt` degrees: local
+    coordinates (the face's middle 0, 0; y down) to the canvas."""
+
+    def __init__(self, cx, cy, s=1.0, tilt=0.0):
+        self.cx, self.cy, self.s, self.tilt = cx, cy, s, tilt
+        a = math.radians(tilt)
+        self.ca, self.sa = math.cos(a), math.sin(a)
+
+    def __call__(self, x, y):
+        return (self.cx + (x * self.ca - y * self.sa) * self.s, self.cy + (x * self.sa + y * self.ca) * self.s)
+
+    def pts(self, pts):
+        return [self(x, y) for x, y in pts]
+
+    def ell(self, layer, x, y, rx, ry, fill, deg=0.0):
+        X, Y = self(x, y)
+        layer.rot_ellipse(X, Y, rx * self.s, ry * self.s, self.tilt + deg, fill)
+
+    def line(self, layer, pts, fill, width, caps=True):
+        layer.line(self.pts(pts), fill, width * self.s, caps)
+
+    def poly(self, layer, pts, fill):
+        layer.poly(self.pts(pts), fill=fill)
+
+
+def _arc(cx, cy, rx, ry, a0, a1, n=16):
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+def _hat(P: Pose, layer, side=1, color=RED, shade=RED_DK, band=WHITE):
+    """The hat on the head (its fur band at y -22); the tip flops to `side`."""
+    X = lambda pts: [(side * x, y) for x, y in pts]  # noqa: E731
+    P.poly(layer, X([(-26, -21), (-22, -36), (-12, -50), (2, -57), (16, -55), (28, -47), (38, -35), (42, -24),
+                     (34, -30), (24, -38), (20, -30), (24, -21)]), color)
+    P.poly(layer, X([(10, -24), (16, -40), (24, -38), (34, -30), (42, -24), (28, -47), (20, -47)]), shade)
+    for x in range(-27, 28, 5):
+        P.ell(layer, x, -21, 5.4, 5.4, band)
+    P.ell(layer, side * 42, -21, 7, 7, band)
+
+
+def santa(c: Canvas, P: Pose, eyes="open", brows="normal", mouth="smile", hat="on", beard="full",
+          skin=SKIN, gaze=(0.0, 0.0), nose=NOSE, hat_side=1):
+    """Santa's head (see WEATHER's pictures): eyes open / happy / closed /
+    wide / squint / sleepy / shades / spiral; brows normal / raised /
+    worried / angry; mouth smile / grin / frown / flat / o / yawn / scream /
+    chatter / tongue; hat on / off / burnt; beard full / wet / frizz / wind / icy."""
+    head = c.layer()
+    # hair at the sides (under the hat's band)
+    for side in (-1, 1):
+        P.ell(head, side * 25, -12, 7, 9, WHITE, side * 20)
+    for side in (-1, 1):  # ears
+        P.ell(head, side * 24, -2, 5, 7, skin)
+    P.ell(head, 0, -5, 23, 22, skin)  # face
+    if hat == "off":  # bald
+        P.ell(head, 0, -18, 22, 17, skin)
+    # the beard
+    puffs = [(-26, 2, 10), (-28, 14, 10), (-23, 27, 11), (-13, 37, 12), (0, 41, 13), (13, 37, 12), (23, 27, 11),
+             (28, 14, 10), (26, 2, 10)]
+    if beard == "wind":  # swept to the right, the further the lower
+        puffs = [(x + max(0, y) * 0.55, y, r) for x, y, r in puffs] + [(46, 36, 9), (58, 32, 7), (68, 27, 5)]
+    if beard == "frizz":
+        spikes = []
+        for i in range(29):
+            a = math.radians(-12 + i * 204 / 28)
+            r = 40 if i % 2 == 0 else 28
+            spikes.append((r * 1.0 * math.cos(a), 12 + r * math.sin(a)))
+        P.poly(head, [(-24, 0)] + spikes[::-1] + [(24, 0)], WHITE)
+        for side in (-1, 1):  # the hair at the sides: on end
+            for k in range(4):
+                a = math.radians(-150 + k * 22) if side < 0 else math.radians(-30 - k * 22)
+                P.line(head, [(side * 24, -10), (side * 24 + 16 * math.cos(a), -10 + 16 * math.sin(a))], WHITE, 3.2)
+    else:
+        P.ell(head, 0 + (8 if beard == "wind" else 0), 20, 25, 22, WHITE)
+        for x, y, r in puffs:
+            P.ell(head, x, y, r, r, WHITE)
+    if beard == "wet":  # dripping strands
+        for x, y in ((-18, 38), (-6, 50), (6, 50), (18, 38)):
+            P.poly(head, [(x - 6, y - 8), (x + 6, y - 8), (x, y + 8)], WHITE)
+    if beard == "icy":
+        for x, y, ln in ((-20, 34, 12), (-9, 46, 15), (3, 50, 13), (14, 44, 15), (23, 32, 11)):
+            P.poly(head, [(x - 3.2, y - 2), (x + 3.2, y - 2), (x, y + ln)], ICE)
+    if hat in ("on", "burnt"):
+        _hat(P, head, hat_side, *(((128, 34, 30, 255), (78, 22, 20, 255), (170, 164, 156, 255)) if hat == "burnt" else ()))
+    head.outlined(2.0)
+    c.paste(head)
+
+    f = c.layer()
+    # the mouth (in the beard, under the mustache)
+    if mouth in ("smile", "grin", "tongue"):
+        rx, ry = {"smile": (8, 7), "grin": (11, 9), "tongue": (9, 8)}[mouth]
+        P.poly(f, [(-rx, 18)] + _arc(0, 18, rx, ry, 0, 180)[::-1] + [(rx, 18)], MOUTH)
+        P.ell(f, 0, 18 + ry * 0.62, rx * 0.55, ry * 0.32, TONGUE)
+        if mouth == "grin":
+            P.poly(f, [(-10, 18), (10, 18), (9, 21.5), (-9, 21.5)], WHITE)
+    elif mouth == "frown":
+        P.line(f, _arc(0, 27, 7, 5, 200, 340, 10), MOUTH, 2.6)
+    elif mouth == "flat":
+        P.line(f, [(-6, 22), (-2, 21), (2, 22.5), (6, 21.5)], MOUTH, 2.4)
+    elif mouth == "o":
+        P.ell(f, 0, 22, 3.8, 4.6, MOUTH)
+    elif mouth in ("yawn", "scream"):
+        rx, ry = (7, 9.5) if mouth == "yawn" else (7.5, 12)
+        P.ell(f, 0, 18 + ry, rx, ry, MOUTH)
+        P.ell(f, 0, 18 + ry * 1.55, rx * 0.62, ry * 0.32, TONGUE)
+    elif mouth == "chatter":
+        P.poly(f, [(-9, 17), (9, 17), (9, 27), (-9, 27)], MOUTH)
+        P.poly(f, [(-8, 18), (8, 18), (8, 26), (-8, 26)], WHITE)
+        P.line(f, [(-8, 22), (-5, 20), (-2, 24), (1, 20), (4, 24), (8, 21)], INK, 1.2)
+    f.outlined(0.9)
+    if mouth == "tongue":  # out, a long way
+        t = c.layer()
+        P.ell(t, 0, 29, 5.5, 7.5, TONGUE)
+        t.outlined(1.0)
+        P.line(t, [(0, 25), (0, 31)], (200, 70, 84, 255), 1.0)
+        f.paste(t)
+    # mustache
+    m = c.layer()
+    for side in (-1, 1):
+        P.ell(m, side * 9, 12, 10.5, 5.6, WHITE, side * -14)
+        P.ell(m, side * 18, 9, 4, 3.4, WHITE)
+    m.outlined(1.2)
+    f.paste(m)
+    # nose and cheeks
+    n = c.layer()
+    P.ell(n, 0, 4, 5.8, 5.2, nose)
+    n.outlined(1.0)
+    P.ell(n, -1.8, 2.4, 1.7, 1.3, (255, 220, 210, 255))
+    f.paste(n)
+    if skin != SKIN_COLD:
+        for side in (-1, 1):
+            P.ell(f, side * 15, 3, 4.8, 3.2, BLUSH)
+    # eyes
+    gx, gy = gaze
+    for side in (-1, 1):
+        ex, ey = side * 9.5, -7
+        if eyes == "open":
+            P.ell(f, ex + gx, ey + gy, 2.9, 3.7, INK)
+            P.ell(f, ex + gx + 0.9, ey + gy - 1.3, 0.9, 0.9, WHITE)
+        elif eyes == "wide":
+            P.ell(f, ex, ey, 5.2, 5.8, INK)
+            P.ell(f, ex, ey, 4.0, 4.6, WHITE)
+            P.ell(f, ex + gx, ey + gy, 1.7, 1.7, INK)
+        elif eyes == "happy":
+            P.line(f, _arc(ex, ey + 2, 4, 3.6, 200, 340, 8), INK, 1.9)
+        elif eyes == "closed":
+            P.line(f, _arc(ex, ey - 1.5, 4, 3, 20, 160, 8), INK, 1.8)
+        elif eyes == "squint":
+            P.line(f, [(ex - side * 3.5, ey - 3), (ex + side * 2.5, ey), (ex - side * 3.5, ey + 3)], INK, 1.9)
+        elif eyes == "sleepy":
+            P.ell(f, ex + gx, ey + 0.6, 2.9, 3.0, INK)
+            P.poly(f, [(ex - 4.2, ey - 4.5), (ex + 4.2, ey - 4.5), (ex + 4.2, ey + 0.3), (ex - 4.2, ey + 0.3)], skin)
+            P.line(f, [(ex - 3.8, ey + 0.3), (ex + 3.8, ey + 0.3)], INK, 1.5)
+        elif eyes == "spiral":
+            pts = [(ex + 0.55 * t * math.cos(t * 1.25 * side), ey + 0.55 * t * math.sin(t * 1.25 * side)) for t in [i * 0.25 for i in range(0, 34)]]
+            P.line(f, pts, INK, 1.2)
+    if eyes == "shades":
+        sh = c.layer()
+        for side in (-1, 1):
+            P.poly(sh, [(side * 2.5, -12), (side * 16, -12), (side * 15, -3), (side * 10, -1), (side * 4, -3)], (24, 26, 34, 255))
+        P.line(sh, [(-3, -10), (3, -10)], (24, 26, 34, 255), 2.0)
+        P.line(sh, [(-16, -11), (-24, -8)], (24, 26, 34, 255), 1.8)
+        P.line(sh, [(16, -11), (24, -8)], (24, 26, 34, 255), 1.8)
+        sh.outlined(0.8)
+        for side in (-1, 1):  # the sun in them
+            P.line(sh, [(side * 6, -9.5), (side * 9.5, -6)], (150, 200, 255, 255), 1.1)
+        f.paste(sh)
+    # brows (bushy, white)
+    b = c.layer()
+    if brows != "none":
+        for side in (-1, 1):
+            deg, dy = {"normal": (-side * 6, 0), "raised": (-side * 10, -4), "worried": (side * 22, -1),
+                       "angry": (-side * 22, 1)}[brows]
+            P.ell(b, side * 10, -15 + dy, 6.4, 2.8, WHITE, deg)
+        b.outlined(1.0)
+    f.paste(b)
+    c.paste(f)
+
+
+def mitten(c: Canvas, x, y, r=7.5, deg=0.0, color=MITT):
+    """A mitten (its middle at x, y), thumb up when deg 0."""
+    layer = c.layer()
+    layer.rot_ellipse(x, y, r, r * 1.15, deg, color)
+    a = math.radians(deg - 60)
+    layer.rot_ellipse(x + r * 0.9 * math.cos(a), y + r * 0.9 * math.sin(a), r * 0.42, r * 0.6, deg + 30, color)
+    b = math.radians(deg + 90)
+    layer.rot_ellipse(x + r * 1.1 * math.cos(b), y + r * 1.1 * math.sin(b), r * 0.95, r * 0.45, deg, WHITE)
+    layer.outlined(1.6)
+    c.paste(layer)
+
+
+def cloud(c: Canvas, x, y, w, color=CLOUD, out=1.8):
+    """A puffy cloud, w wide, its flat bottom at y."""
+    layer = c.layer()
+    h = w * 0.22
+    layer.rect(x - w / 2, y - h, x + w / 2, y, fill=color, radius=h / 2)
+    for dx, dy, r in ((-0.26, -0.22, 0.2), (0.0, -0.34, 0.27), (0.26, -0.2, 0.19)):
+        layer.ellipse(x + dx * w, y + dy * w, r * w, fill=color)
+    layer.outlined(out)
+    c.paste(layer)
+
+
+def sun(c: Canvas, x, y, r, rays=True):
+    layer = c.layer()
+    if rays:
+        for i in range(8):
+            a = math.radians(i * 45 + 22.5)
+            layer.line([(x + r * 1.3 * math.cos(a), y + r * 1.3 * math.sin(a)), (x + r * 1.75 * math.cos(a), y + r * 1.75 * math.sin(a))], GOLD, r * 0.22)
+    layer.ellipse(x, y, r, fill=GOLD)
+    layer.outlined(1.6)
+    layer.ellipse(x - r * 0.3, y - r * 0.3, r * 0.3, fill=(255, 230, 140, 255))
+    c.paste(layer)
+
+
+def moon(c: Canvas, x, y, r):
+    layer = c.layer()
+    layer.ellipse(x, y, r, fill=(244, 228, 178, 255))
+    cut = c.layer()
+    cut.ellipse(x + r * 0.55, y - r * 0.35, r * 0.85, fill=(255, 255, 255, 255))
+    layer.im.putalpha(ImageChops.subtract(layer.alpha(), cut.alpha()))
+    layer.outlined(1.6)
+    c.paste(layer)
+
+
+def zz(c: Canvas, x, y, h, color=WHITE):
+    layer = c.layer()
+    layer.line([(x, y), (x + h, y), (x, y + h), (x + h, y + h)], color, h * 0.2)
+    layer.outlined(1.2)
+    c.paste(layer)
+
+
+def bolt(c: Canvas, pts_scale, x, y, color=GOLD):
+    s = pts_scale
+    layer = c.layer()
+    layer.poly([(x + px * s, y + py * s) for px, py in ((4, 0), (16, 0), (10, 12), (18, 12), (2, 34), (6, 18), (-2, 18))], fill=color)
+    layer.outlined(1.6)
+    c.paste(layer)
+
+
+def drop(c: Canvas, x, y, r, color=RAIN, out=1.2):
+    layer = c.layer()
+    layer.ellipse(x, y, r, fill=color)
+    layer.poly([(x - r * 0.95, y - r * 0.3), (x, y - r * 2.6), (x + r * 0.95, y - r * 0.3)], fill=color)
+    layer.outlined(out)
+    layer.ellipse(x - r * 0.35, y - r * 0.1, r * 0.28, fill=(220, 240, 255, 255))
+    c.paste(layer)
+
+
+def streak(c: Canvas, x, y, ln=12, color=RAIN):
+    layer = c.layer()
+    layer.line([(x, y), (x - ln * 0.35, y + ln)], color, 3.4)
+    layer.outlined(1.0)
+    c.paste(layer)
+
+
+def wx_sunny() -> Image.Image:
+    """Sunny: Santa sunbathing - shades, a zinc nose, a coconut drink."""
+    c = Canvas(160, 160)
+    sun(c, 34, 32, 18)
+    santa(c, Pose(94, 88, 1.05, 4), eyes="shades", brows="raised", mouth="grin", skin=SKIN_SUN)
+    z = c.layer()  # sunscreen on his nose
+    P = Pose(94, 88, 1.05, 4)
+    P.poly(z, [(-5, 0.5), (5, 0.5), (5, 4), (-5, 4)], WHITE)
+    c.paste(z)
+    # the drink: a coconut with a straw and a paper umbrella
+    d = c.layer()
+    d.ellipse(36, 134, 17, 15, fill=BROWN)
+    d.ellipse(36, 124, 14, 5, fill=(250, 244, 228, 255))
+    d.line([(40, 124), (50, 92)], (60, 190, 230, 255), 3.0)
+    d.poly([(22, 104), (38, 90), (54, 104)], fill=(255, 92, 160, 255))
+    d.line([(38, 92), (32, 122)], TAN, 1.6)
+    d.outlined(1.8)
+    for x in (30, 38, 46):
+        d.line([(38, 91), (x, 104)], (200, 50, 120, 255), 1.0, caps=False)
+    c.paste(d)
+    for x, y in ((128, 52), (136, 64)):  # it's hot
+        drop(c, x, y, 3.2, (150, 210, 255, 255))
+    return c.out()
+
+
+def wx_clear_night() -> Image.Image:
+    """A clear night: Santa fast asleep on his pillow under the moon."""
+    c = Canvas(160, 160)
+    moon(c, 128, 30, 18)
+    sparkle(c, 96, 18, 6, (255, 236, 170, 255))
+    sparkle(c, 150, 64, 4.5, (255, 236, 170, 255))
+    p = c.layer()
+    p.rot_ellipse(80, 128, 62, 20, -8, (226, 232, 250, 255))
+    p.outlined(1.8)
+    p.line([(30, 124), (128, 108)], (190, 200, 226, 255), 1.4)
+    c.paste(p)
+    santa(c, Pose(76, 92, 0.95, -22), eyes="closed", brows="normal", mouth="o", hat_side=-1)
+    zz(c, 18, 40, 13)
+    zz(c, 36, 22, 9)
+    zz(c, 50, 10, 6)
+    return c.out()
+
+
+def wx_partly_cloudy() -> Image.Image:
+    """Partly cloudy: Santa peeking past a cloud at the sun."""
+    c = Canvas(160, 160)
+    sun(c, 36, 34, 18)
+    santa(c, Pose(98, 86, 1.0, 6), eyes="open", brows="raised", mouth="smile", gaze=(-2.0, -1.4))
+    cloud(c, 54, 150, 92)
+    return c.out()
+
+
+def wx_partly_cloudy_night() -> Image.Image:
+    """Partly cloudy at night: Santa, up late, with a mug of cocoa."""
+    c = Canvas(160, 160)
+    moon(c, 34, 30, 17)
+    sparkle(c, 70, 14, 5, (255, 236, 170, 255))
+    cloud(c, 132, 44, 50, CLOUD_DK)
+    santa(c, Pose(90, 90, 1.0, 0), eyes="sleepy", brows="normal", mouth="flat")
+    m = c.layer()  # the mug
+    m.rect(26, 112, 58, 152, fill=RED, radius=5)
+    m.ellipse(62, 132, 10, 11, outline=RED, width=5)
+    m.ellipse(42, 113, 15, 4, fill=BROWN)
+    m.outlined(1.8)
+    for x in (34, 46):
+        m.line([(x, 120), (x, 148)], WHITE, 3.2, caps=False)
+    c.paste(m)
+    st = c.layer()  # steam
+    for x in (36, 48):
+        st.line([(x, 104), (x - 4, 96), (x + 1, 88), (x - 3, 80)], WHITE, 2.6)
+    st.outlined(1.0)
+    c.paste(st)
+    mitten(c, 66, 140, 8, -20)
+    return c.out()
+
+
+def wx_cloudy() -> Image.Image:
+    """Cloudy: a grumpy Santa with a cloud sat right on his hat."""
+    c = Canvas(160, 160)
+    santa(c, Pose(78, 110, 0.9, 0), eyes="sleepy", brows="worried", mouth="frown")
+    cloud(c, 84, 66, 92, CLOUD_DK)
+    cloud(c, 136, 30, 40, CLOUD)
+    return c.out()
+
+
+def wx_fog() -> Image.Image:
+    """Fog: Santa squinting through it - is that a red nose out there?"""
+    c = Canvas(160, 160)
+    santa(c, Pose(70, 84, 1.0, 0), eyes="squint", brows="worried", mouth="flat")
+    f = c.layer()
+    for y, x0, x1 in ((106, 6, 118), (124, 28, 154), (142, 0, 104)):
+        f.rect(x0, y - 7, x1, y + 7, fill=(176, 184, 192, 255), radius=7)
+    f.outlined(1.6)
+    c.paste(f)
+    c.paste(glow(c, 136, 124, 26, (255, 60, 40), 210))
+    n = c.layer()
+    n.ellipse(136, 124, 6.5, fill=(255, 46, 36, 255))
+    n.outlined(1.2)
+    n.ellipse(134, 122, 1.8, fill=(255, 220, 210, 255))
+    c.paste(n)
+    q = c.layer()  # "?"
+    q.line([(132, 30), (134, 22), (142, 19), (150, 23), (150, 32), (142, 38), (142, 46)], GOLD, 5.0)
+    q.ellipse(142, 56, 3.6, fill=GOLD)
+    q.outlined(1.4)
+    c.paste(q)
+    return c.out()
+
+
+def umbrella(c: Canvas, P: Pose, R=60, H=34, shaft=84):
+    """A candy-cane umbrella: its canopy's middle at P's (0, 0), the shaft
+    down local y to `shaft`, a striped hook at its end."""
+    n = 6
+    tips = [(-R + 2 * R * k / n, 0) for k in range(n + 1)]
+    edge = []
+    for k in range(n, 0, -1):  # the scalloped hem, right to left
+        (x1, _), (x0, _) = tips[k], tips[k - 1]
+        edge += [(x1 + (x0 - x1) * i / 8, -5 * math.sin(math.pi * i / 8)) for i in range(8)]
+    dome = [(R * math.cos(math.radians(a)), H * math.sin(math.radians(a))) for a in range(180, 361, 6)]
+    canopy = c.layer()
+    P.poly(canopy, dome + edge, RED)
+    stripes = c.layer()
+    for k in range(1, n, 2):
+        P.poly(stripes, [(0, -H - 4), tips[k], tips[k + 1]], WHITE)
+    stripes.clip(canopy.alpha())
+    canopy.paste(stripes)
+    canopy.outlined(1.8)
+    for k in range(1, n):
+        P.line(canopy, [(0, -H + 2), tips[k]], (120, 20, 24, 255), 0.9)
+    stick = c.layer()
+    P.line(stick, [(0, -H - 9), (0, -H)], INK, 2.6)
+    P.line(stick, [(0, 0), (0, shaft)], (90, 70, 60, 255), 2.4)
+    hook = [(0, shaft)] + [(-7 + 7 * math.cos(math.radians(a)), shaft + 7 * math.sin(math.radians(a))) for a in range(0, 181, 15)]
+    P.line(stick, hook, WHITE, 4.6)
+    stick.outlined(1.1)
+    for i in range(0, len(hook) - 1, 2):
+        P.line(stick, hook[i:i + 2], RED, 4.0, caps=False)
+    c.paste(stick)
+    c.paste(canopy)
+
+
+def wx_rainy() -> Image.Image:
+    """Rain: Santa under his candy-cane umbrella - which drips on his nose."""
+    c = Canvas(160, 160)
+    for x, y in ((14, 92), (26, 124), (10, 150), (152, 96), (36, 152), (150, 150)):
+        streak(c, x, y, 13)
+    santa(c, Pose(66, 106, 0.86, 0), eyes="sleepy", brows="worried", mouth="frown")
+    umbrella(c, Pose(90, 46, 1.0, -16), R=64, H=32, shaft=82)
+    mitten(c, 113, 113, 8, -16)
+    drop(c, 66, 101, 3.4)
+    for x, y in ((14, 24), (152, 40), (44, 4), (130, 4)):
+        streak(c, x, y, 11)
+    return c.out()
+
+
+def wx_snowy() -> Image.Image:
+    """Snow: Santa's favorite - catching snowflakes on his tongue."""
+    c = Canvas(160, 160)
+    santa(c, Pose(80, 92, 1.02, -6), eyes="happy", brows="raised", mouth="tongue")
+    for x, y, r, rot in ((24, 30, 10, 0), (136, 26, 9, 15), (30, 118, 8, 10), (140, 112, 9, 25), (112, 146, 6, 5), (20, 76, 6, 30), (146, 70, 6, 0)):
+        snowflake(c, x, y, r, WHITE, ICE_DK, rot=rot)
+    snowflake(c, 82, 150, 5.5, WHITE, ICE_DK)
+    return c.out()
+
+
+def wx_sleet() -> Image.Image:
+    """Sleet: a frozen, teeth-chattering Santa, icicles in his beard."""
+    c = Canvas(160, 160)
+    santa(c, Pose(80, 88, 1.0, 0), eyes="wide", brows="worried", mouth="chatter", beard="icy", skin=SKIN_COLD,
+          nose=(150, 170, 230, 255))
+    sh = c.layer()  # shivers
+    for side in (-1, 1):
+        for k in range(3):
+            x = 80 + side * (44 + k * 7)
+            sh.line([(x, 74 + k * 2), (x - side * 2, 82 + k * 2), (x, 90 + k * 2)], WHITE, 2.2)
+    sh.outlined(1.0)
+    c.paste(sh)
+    for x, y in ((20, 24), (140, 30), (16, 118), (146, 124)):
+        streak(c, x, y, 12)
+    for x, y in ((34, 58), (128, 70), (32, 148), (128, 150)):
+        snowflake(c, x, y, 6.5, WHITE, ICE_DK)
+    return c.out()
+
+
+def wx_lightning() -> Image.Image:
+    """Lightning: a direct hit - beard on end, hat smoking."""
+    c = Canvas(160, 160)
+    s = c.layer()  # smoke
+    for x, y, r in ((124, 66, 7), (130, 52, 8.5), (134, 36, 10), (142, 20, 8)):
+        s.ellipse(x, y, r, fill=(128, 128, 134, 255))
+    s.outlined(1.2)
+    c.paste(s)
+    santa(c, Pose(80, 100, 0.92, 0), eyes="spiral", brows="raised", mouth="o", beard="frizz", hat="burnt")
+    bolt(c, 1.45, 74, -4)
+    sp = c.layer()
+    for x, y, r in ((26, 64, 5), (138, 60, 5), (20, 100, 4), (146, 98, 4)):
+        sparkle(sp, x, y, r, GOLD)
+    c.paste(sp)
+    return c.out()
+
+
+def wx_windy() -> Image.Image:
+    """Wind: there goes the hat (and he's bald under it)."""
+    c = Canvas(160, 160)
+    w = c.layer()
+    for y, x0, x1, curl in ((60, 2, 60, 1), (98, 0, 46, -1), (132, 4, 52, 1)):
+        w.line([(x0, y), (x1, y)], (206, 220, 232, 255), 4.2)
+        w.line(_arc(x1, y - 6 * curl, 6, 6, 90 * curl, 90 * curl - 270 * curl, 12), (206, 220, 232, 255), 4.2)
+    w.outlined(1.2)
+    c.paste(w)
+    santa(c, Pose(84, 96, 0.95, 10), eyes="squint", brows="worried", mouth="o", beard="wind", hat="off")
+    hat = c.layer()  # flying away
+    _hat(Pose(128, 44, 0.62, 38), hat, 1)
+    hat.outlined(1.6)
+    c.paste(hat)
+    hair = c.layer()  # the last few hairs
+    P = Pose(84, 96, 0.95, 10)
+    for x in (-4, 2, 8):
+        P.line(hair, [(x, -33), (x + 8, -40), (x + 16, -38)], INK, 1.1, caps=False)
+    c.paste(hair)
+    return c.out()
+
+
+def wx_exceptional() -> Image.Image:
+    """Exceptional weather: Santa can't believe his eyes."""
+    c = Canvas(160, 160)
+    t = c.layer()  # the warning sign
+    t.poly([(128, 4), (156, 54), (100, 54)], fill=(255, 166, 0, 255))
+    t.outlined(1.8)
+    t.line([(128, 20), (128, 38)], INK, 5.0)
+    t.ellipse(128, 46, 3.0, fill=INK)
+    c.paste(t)
+    santa(c, Pose(74, 92, 1.0, 0), eyes="wide", brows="raised", mouth="scream")
+    mitten(c, 40, 106, 10, 20)
+    mitten(c, 108, 106, 10, -20)
+    return c.out()
+
+
+WEATHER_ART = {name: globals()[f"wx_{name}"] for name in WEATHER}
+
+
 # ---- main ---------------------------------------------------------------------------------
 
 
@@ -1659,6 +2181,9 @@ def main() -> None:
         appl / "check_done.png": candy_done,
         appl / "wet_hourglass.png": snow_glass,
     }
+    for name in WEATHER:  # Santa big; the small ones: the default icons, unchanged
+        art[ui / f"weather_{name}.png"] = WEATHER_ART[name]
+        art[ui / f"weather_{name}_s.png"] = lambda name=name: Image.open(MASTERS / "ui" / f"weather_{name}.png")
     for path, make in art.items():
         img = make()
         master = MASTERS / path.parent.name / path.name.replace("_off.png", ".png")
@@ -1666,7 +2191,10 @@ def main() -> None:
         want = Image.open(master).size if master.exists() else OWN_ART[path.stem.replace("_off", "")]
         if img.size != want:
             raise SystemExit(f"{path.name}: {img.size}, the master is {want}")
-        img.save(path, optimize=True)
+        if path.stem.startswith("weather_") and path.stem.endswith("_s"):
+            path.write_bytes((MASTERS / "ui" / f"{path.stem[:-2]}.png").read_bytes())  # (unchanged: the very file)
+        else:
+            img.save(path, optimize=True)
         print(f"{path.relative_to(OUT)}: {img.size[0]}x{img.size[1]}")
 
 

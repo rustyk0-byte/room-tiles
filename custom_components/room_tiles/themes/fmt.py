@@ -150,7 +150,7 @@ OWN_SIZES = {
 # scaled down there
 WEATHER_ICONS = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
                  "snowy", "sleet", "lightning", "windy", "exceptional")
-WEATHER_SMALL = (80, 80)
+WEATHER_SMALL = (160, 160)  # (the big one's size: drawn for small, shown small)
 OWN_SIZES.update({f"weather_{n}_s": WEATHER_SMALL for n in WEATHER_ICONS})
 # the idle clock's other pieces: any size (clock.json says how they sit)
 CLOCK_FREE = ("clock_hour", "clock_minute", "clock_second", "clock_cap")

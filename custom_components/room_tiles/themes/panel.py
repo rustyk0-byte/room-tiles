@@ -157,11 +157,12 @@ def off_art(src: Source, stem: str, size: tuple[int, int]) -> Image.Image | None
 
 def small_art(src: Source, stem: str) -> Image.Image | None:
     """The theme's small picture of a weather icon (weather_<icon>_s), if it
-    has one - for the small places; else None (the big one, scaled)."""
+    has one - for the small places; else None (the big one, scaled). As
+    drawn (1x / 2x / 4x): scaled once, straight to each place's size."""
     if src.folder is None or not stem.startswith("weather_"):
         return None
     own = src.folder / "ui" / f"{stem}_s.png"
-    return _open(own, fmt.WEATHER_SMALL) if own.exists() else None
+    return _open(own) if own.exists() else None
 
 
 def panel_images(src: Source) -> list[tuple[str, Image.Image, int]]:
