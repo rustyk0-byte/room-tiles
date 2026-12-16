@@ -535,6 +535,8 @@ export interface GoogleHassOptions {
   onDevice?(d: GoogleDevice): void;
   /** the device's country (its own setting): the calendar tile's holidays */
   country?: string;
+  /** the device's own calendars and their events (device-calendars.ts CalendarFeed.states) */
+  calendars?(): Record<string, HassEntity>;
 }
 
 /** The Google home's `hass`, kept current by the bridge's changes. */
@@ -617,7 +619,7 @@ export async function googleHass(
     }
     // the calendar tile's days (no Home Assistant to send them: worked out here)
     days = calendarDaysState(Date.now(), opt.country);
-    return { ...states, ...made, ...(robots?.states ?? {}), [days.entity_id]: days };
+    return { ...states, ...made, ...(robots?.states ?? {}), ...(opt.calendars?.() ?? {}), [days.entity_id]: days };
   };
   let days: HassEntity | undefined;
   // a new day: the calendar tile's days again

@@ -74,6 +74,10 @@ export interface Host {
    *  secure hardware (an app: Android Keystore). Unset: the browser's own
    *  WebCrypto key - pin-store.ts */
   sealer?: Sealer;
+  /** calendar tiles show the device's own calendars (an app's Google home:
+   *  the user allows it in the Tile editor). Unset: the smart home's
+   *  calendars (Home Assistant's) - nothing to allow */
+  calendarAccess?: { granted(): Promise<boolean>; ask(): Promise<boolean>; settings?(): Promise<void> };
 }
 
 /** Turns a secret into text only this device can open again, and back. */

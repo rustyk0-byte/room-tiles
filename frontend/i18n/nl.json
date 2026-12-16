@@ -1586,6 +1586,11 @@
     "tile_editor.search_calendars": "Agenda's zoeken",
     "tile_editor.show_event_names": "Namen van afspraken tonen",
     "tile_editor.no_calendars": "Nog geen agenda's. De tegel toont toch de datum, de maan en feestdagen.",
+    "tile_editor.device_calendars": "De tegel kan de agenda's op dit apparaat tonen.",
+    "tile_editor.allow_calendars": "Toegang tot agenda toestaan",
+    "tile_editor.calendars_off": "Toegang tot de agenda staat uit. Zet deze aan voor Room Tiles in de instellingen van dit apparaat.",
+    "tile_editor.open_settings": "Instellingen openen",
+    "tile_editor.calendar_elsewhere": "niet op dit apparaat",
     "tile_editor.no_matching_calendars": "Geen passende agenda's."
   }
 }

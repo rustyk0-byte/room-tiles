@@ -23,6 +23,7 @@ import type { EditName } from "./data/shared-data";
 import { shared } from "./data/current";
 import { CALENDAR_COLORS } from "./calendar";
 import { MAX_TILE_CALENDARS } from "./core/house";
+import { host } from "./host/host";
 
 
 
@@ -49,6 +50,7 @@ export class RtTileEditor extends LitElement {
     _busy: { state: true },
     _error: { state: true },
     _draft: { state: true },
+    _calAccess: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -64,6 +66,9 @@ export class RtTileEditor extends LitElement {
   /** what the slot will hold once saved (undefined = unchanged); a Photo
    *  tile: its photo (none yet: one to pick) */
   private _draft?: Target;
+  /** calendar tiles show the device's own calendars (Host.calendarAccess):
+   *  allowed, not yet, or said no; undefined: not asked yet / not such a home */
+  private _calAccess?: "yes" | "no" | "denied";
 
   private get _tile(): Tile | null {
     return this.area?.tiles[this.layout]?.[this.slotIndex] ?? null;
@@ -168,14 +173,71 @@ export class RtTileEditor extends LitElement {
     this._error = "";
   }
 
-  /** The calendars HA has: [entity, name] by name. */
-  private _calendarChoices(): [string, string][] {
+  /** The calendars HA has: [entity, name] by name. The device's own (a
+   *  Google home in the app): also the tile's ones this device hasn't got
+   *  (another account's), to untick. */
+  private _calendarChoices(ticked: string[] = []): [string, string][] {
     const q = this._query.trim().toLowerCase();
-    return Object.keys(this.hass?.states ?? {})
-      .filter((e) => e.startsWith("calendar.") && !this.hass?.entities?.[e]?.hidden)
-      .map((e): [string, string] => [e, fullName(this.hass, e)])
+    const states = this.hass?.states ?? {};
+    const elsewhere = host().calendarAccess ? ticked.filter((e) => !states[e]) : [];
+    const away = (e: string) => {
+      const words = e.slice("calendar.".length).replace(/_[0-9a-f]{6}$/, "").replace(/_/g, " ");
+      return `${words.charAt(0).toUpperCase()}${words.slice(1)} - ${t("tile_editor.calendar_elsewhere")}`;
+    };
+    return [
+      ...Object.keys(states)
+        .filter((e) => e.startsWith("calendar.") && !this.hass?.entities?.[e]?.hidden)
+        .map((e): [string, string] => [e, fullName(this.hass, e)]),
+      ...elsewhere.map((e): [string, string] => [e, away(e)]),
+    ]
       .filter(([e, n]) => !q || n.toLowerCase().includes(q) || e.includes(q))
       .sort((a, b) => a[1].localeCompare(b[1]));
+  }
+
+  /** Whether this device's calendars may be read (asked the first time the Calendar tile shows). */
+  private _checkCalendarAccess(): void {
+    const access = host().calendarAccess;
+    if (!access) return;
+    void access.granted().then((ok) => {
+      if (ok) this._calAccess = "yes";
+      else if (this._calAccess !== "denied") this._calAccess = "no";
+    });
+  }
+
+  private async _askCalendarAccess(): Promise<void> {
+    const ok = await host().calendarAccess?.ask().catch(() => false);
+    this._calAccess = ok ? "yes" : "denied";
+  }
+
+  private readonly _onShow = () => document.visibilityState === "visible" && this._calAccess && this._calAccess !== "yes" && this._checkCalendarAccess();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener("visibilitychange", this._onShow); // (back from the device's settings)
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this._onShow);
+  }
+
+  /** In a home that shows the device's calendars: the user allows it here first. */
+  private _renderCalendarAccess() {
+    const access = host().calendarAccess;
+    if (!access || this._calAccess === "yes") return nothing;
+    if (this._calAccess === undefined) {
+      this._checkCalendarAccess();
+      return nothing;
+    }
+    const denied = this._calAccess === "denied";
+    return html`<div class="cal-access">
+      <div class="hint">${t(denied ? "tile_editor.calendars_off" : "tile_editor.device_calendars")}</div>
+      ${denied
+        ? access.settings
+          ? html`<button @click=${() => void access.settings!()}><ha-icon icon="mdi:cog-outline"></ha-icon> ${t("tile_editor.open_settings")}</button>`
+          : nothing
+        : html`<button @click=${() => void this._askCalendarAccess()}><ha-icon icon="mdi:calendar-lock-open-outline"></ha-icon> ${t("tile_editor.allow_calendars")}</button>`}
+    </div>`;
   }
 
   private _tickCalendar(entity: string, on: boolean): void {
@@ -190,7 +252,7 @@ export class RtTileEditor extends LitElement {
    *  dot's color) and whether event names show. */
   private _renderCalendars(target: Target) {
     const ticked = target.calendars ?? [];
-    const choices = this._calendarChoices();
+    const choices = this._calendarChoices(ticked);
     return html`<label class="check names">
         <input
           type="checkbox"
@@ -200,6 +262,7 @@ export class RtTileEditor extends LitElement {
         />
         ${t("tile_editor.show_event_names")}
       </label>
+      ${this._renderCalendarAccess()}
       ${choices.length
         ? choices.map(([e, name]) => {
             const i = ticked.indexOf(e);
@@ -456,6 +519,16 @@ export class RtTileEditor extends LitElement {
     }
     .check.cal {
       min-height: 44px;
+    }
+    .cal-access {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 4px 0 8px;
+    }
+    .cal-access button {
+      min-height: 48px;
     }
     .check .dot {
       flex: none;

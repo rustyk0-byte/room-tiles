@@ -1586,6 +1586,11 @@
     "tile_editor.search_calendars": "Pesquisar calendários",
     "tile_editor.show_event_names": "Mostrar os nomes dos eventos",
     "tile_editor.no_calendars": "Ainda não há calendários. O bloco mostra mesmo assim a data, a lua e os feriados.",
+    "tile_editor.device_calendars": "O bloco pode mostrar os calendários deste dispositivo.",
+    "tile_editor.allow_calendars": "Permitir acesso ao calendário",
+    "tile_editor.calendars_off": "O acesso ao calendário está desativado. Ative-o para o Room Tiles nas configurações deste dispositivo.",
+    "tile_editor.open_settings": "Abrir configurações",
+    "tile_editor.calendar_elsewhere": "não está neste dispositivo",
     "tile_editor.no_matching_calendars": "Nenhum calendário corresponde."
   }
 }

@@ -19,7 +19,15 @@ import manifest from "../../../custom_components/room_tiles/manifest.json";
 import { language, t } from "../i18n";
 import { forgetPins } from "../pin-store";
 import { homeKey } from "../host/host";
+import { CalendarFeed, type DeviceCalendars } from "../host/device-calendars";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
+
+/** The calendars on a house's calendar tiles (their events are read). */
+export function tileCalendars(doc: Partial<RoomTilesDoc> | undefined): string[] {
+  const out = new Set<string>();
+  for (const a of doc?.areas ?? []) for (const grid of Object.values(a.tiles ?? {})) for (const t of grid ?? []) if (t?.kind === "calendar") for (const c of t.calendars ?? []) out.add(c);
+  return [...out].sort();
+}
 
 /** The native plugin, as the page sees it (GoogleHomePlugin.kt). */
 export interface GooglePlugin {
@@ -149,7 +157,9 @@ export function googleSource(
   store: (home: string) => HouseStore,
   drive?: DriveToken,
   forget?: (home?: string) => Promise<boolean>,
+  deviceCalendars?: DeviceCalendars,
 ): HomeSource {
+  let feed: CalendarFeed | undefined; // (the open home's: the device's calendars)
   let restored: string | undefined; // (a copy was just restored into this home: its rooms are asked about)
   return {
     staticBase,
@@ -191,6 +201,14 @@ export function googleSource(
       if (chosenHome() === id) chooseHome(null);
     },
     homes: () => plugin.homes().then((r) => r.homes),
+    // (the device's own calendars for calendar tiles: asked for in the Tile editor)
+    calendarAccess: deviceCalendars
+      ? {
+          granted: () => deviceCalendars.granted().catch(() => false),
+          ask: () => (feed ? feed.ask() : deviceCalendars.ask().catch(() => false)),
+          settings: deviceCalendars.settings && (() => deviceCalendars.settings!()),
+        }
+      : undefined,
     homeKey: () => `google:${chosenHome() ?? ""}`,
     chosenHome,
     chooseHome,
@@ -208,7 +226,7 @@ export function googleSource(
       let structure: GoogleHome["structure"] | undefined;
       let read: GoogleHome | undefined; // (the home as last read: its names for reports)
       let ticker: ReturnType<typeof setInterval> | undefined;
-      const onShow = () => document.visibilityState === "visible" && void house?.sync();
+      const onShow = () => document.visibilityState === "visible" && (void house?.sync(), void feed?.update());
       const driveHouse = () => new DriveHouse({ token: drive!, home: homeId, folderName: `Room Tiles - ${structure!.name}` });
       let added: string[] = [];
       let now: HomeAssistant | undefined; // (the latest states: the lights button reads them)
@@ -225,6 +243,8 @@ export function googleSource(
         unlisten?.();
         views.clear();
         stopHass?.();
+        feed?.stop();
+        feed = undefined;
         void plugin.stop().catch(() => {});
         // (the home closed: nothing here moves its queue on now)
         void plugin.queueRunning?.({ on: false }).catch(() => {});
@@ -310,6 +330,8 @@ export function googleSource(
             language: navigator.language,
             // (the calendar tile's holidays)
             country: region(),
+            // (the device's calendars: their tiles' events)
+            calendars: () => feed?.states() ?? {},
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             memory,
@@ -356,6 +378,10 @@ export function googleSource(
         };
         hass = g.hass;
         rawOf = g.raw;
+        if (deviceCalendars) {
+          feed = new CalendarFeed(deviceCalendars, () => tileCalendars(house && !house.newer ? house.data : undefined), () => g.refresh());
+          feed.start();
+        }
         stopHass = g.stop;
         refresh = g.refresh;
         now ??= hass;
@@ -366,6 +392,7 @@ export function googleSource(
             view = homeView(doc, now ?? home, homeId, language(), rawOf);
             for (const v of views) v(view, true);
             g.refresh(); // (an appliance set up, changed or gone: its tile)
+            feed?.tilesChanged(); // (a calendar tile's calendars)
           },
         });
         // many devices in other rooms at once (a service linked again in

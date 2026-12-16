@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TabletModePlugin.class); // (the app's own: before the bridge starts)
         registerPlugin(GoogleDrivePlugin.class);
         registerPlugin(SecretBoxPlugin.class);
+        registerPlugin(DeviceCalendarPlugin.class);
         Class<? extends Plugin> google = googleHome();
         if (google != null) registerPlugin(google);
         super.onCreate(savedInstanceState);

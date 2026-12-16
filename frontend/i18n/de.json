@@ -1586,6 +1586,11 @@
     "tile_editor.search_calendars": "Kalender suchen",
     "tile_editor.show_event_names": "Terminnamen anzeigen",
     "tile_editor.no_calendars": "Noch keine Kalender. Die Kachel zeigt trotzdem Datum, Mond und Feiertage.",
+    "tile_editor.device_calendars": "Die Kachel kann die Kalender auf diesem Gerät anzeigen.",
+    "tile_editor.allow_calendars": "Kalenderzugriff erlauben",
+    "tile_editor.calendars_off": "Der Kalenderzugriff ist aus. In den Einstellungen dieses Geräts für Room Tiles einschalten.",
+    "tile_editor.open_settings": "Einstellungen öffnen",
+    "tile_editor.calendar_elsewhere": "nicht auf diesem Gerät",
     "tile_editor.no_matching_calendars": "Keine passenden Kalender."
   }
 }

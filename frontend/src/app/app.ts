@@ -116,6 +116,8 @@ export interface HomeSource {
   features?: Host["features"];
   /** its own terms to link (Host.policies) */
   policies?: Host["policies"];
+  /** the device's own calendars for calendar tiles (Host.calendarAccess) */
+  calendarAccess?: Host["calendarAccess"];
 }
 
 /** A device in another room than before (rooms by name; null: no room). */
@@ -736,6 +738,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
       entityIds: source.entityIds,
       features: source.features,
       policies: source.policies,
+      calendarAccess: source.calendarAccess,
       homeName: home,
       homeKey: source.homeKey?.() ?? kind,
       menu: () => [

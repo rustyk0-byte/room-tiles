@@ -13,11 +13,12 @@
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { haKey, startApp, type ScreenMode } from "../../frontend/src/app/app";
 import { googleSource, type GooglePlugin } from "../../frontend/src/app/google-source";
+import type { DeviceCalendar as DeviceCalendarRow, DeviceCalendars, DeviceEvent } from "../../frontend/src/host/device-calendars";
 import { exchangeCode, type TokenStore } from "../../frontend/src/host/ha-direct";
 import { fileStore, type MiniFs } from "../../frontend/src/data/local-shared";
 import type { PhotoFiles } from "../../frontend/src/data/local-photos";
@@ -110,6 +111,29 @@ const sealer = {
   open: (sealed: string) => SecretBox.open({ sealed }).then((r) => r.text),
 };
 
+/** The device's own calendars (DeviceCalendarPlugin.java), for calendar tiles in Google homes. */
+const DeviceCalendar = registerPlugin<{
+  granted(): Promise<{ granted: boolean }>;
+  ask(): Promise<{ granted: boolean }>;
+  settings(): Promise<void>;
+  calendars(): Promise<{ calendars: DeviceCalendarRow[] }>;
+  events(o: { ids: string[]; from: number; to: number }): Promise<{ events: DeviceEvent[] }>;
+  watch(): Promise<void>;
+  addListener(event: "change", cb: () => void): Promise<PluginListenerHandle>;
+}>("DeviceCalendar");
+const deviceCalendars: DeviceCalendars = {
+  granted: () => DeviceCalendar.granted().then((r) => r.granted),
+  ask: () => DeviceCalendar.ask().then((r) => r.granted),
+  settings: () => DeviceCalendar.settings(),
+  calendars: () => DeviceCalendar.calendars().then((r) => r.calendars),
+  events: (ids, from, to) => DeviceCalendar.events({ ids, from, to }).then((r) => r.events),
+  onChange(cb) {
+    const handle = DeviceCalendar.addListener("change", cb);
+    void DeviceCalendar.watch().catch(() => {});
+    return () => void handle.then((h) => h.remove()).catch(() => {});
+  },
+};
+
 /** A file's bytes as Filesystem.writeFile takes them. */
 const base64 = (data: Blob) =>
   new Promise<string>((ok, fail) => {
@@ -188,7 +212,14 @@ void google().then((hasGoogle) => startApp(
     demo: APP_DEMO || undefined,
     saveFile,
     sealer: Capacitor.isPluginAvailable("SecretBox") ? sealer : undefined, // (iOS: not yet - the browser's)
-    homes: hasGoogle ? { google: googleSource(GoogleHome, "static", (id) => houseStore("google", id), driveToken, (id) => forgetHouses("google", id)) } : undefined,
+    homes: hasGoogle ? { google: googleSource(
+            GoogleHome,
+            "static",
+            (id) => houseStore("google", id),
+            driveToken,
+            (id) => forgetHouses("google", id),
+            Capacitor.isPluginAvailable("DeviceCalendar") ? deviceCalendars : undefined, // (iOS: not yet)
+          ) } : undefined,
     screen(mode) {
       screen = { ...mode };
       void TabletMode.set(screen).catch(() => {}); // (iOS: not yet)

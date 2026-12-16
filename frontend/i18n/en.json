@@ -1592,6 +1592,11 @@
     "tile_editor.search_calendars": "Search calendars",
     "tile_editor.show_event_names": "Show event names",
     "tile_editor.no_calendars": "No calendars yet. The tile still shows the date, the moon and holidays.",
+    "tile_editor.device_calendars": "The tile can show the calendars on this device.",
+    "tile_editor.allow_calendars": "Allow calendar access",
+    "tile_editor.calendars_off": "Calendar access is off. Turn it on for Room Tiles in this device's settings.",
+    "tile_editor.open_settings": "Open settings",
+    "tile_editor.calendar_elsewhere": "not on this device",
     "tile_editor.no_matching_calendars": "No matching calendars."
   }
 }

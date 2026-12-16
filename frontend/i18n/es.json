@@ -1587,6 +1587,11 @@
     "tile_editor.search_calendars": "Buscar calendarios",
     "tile_editor.show_event_names": "Mostrar los nombres de los eventos",
     "tile_editor.no_calendars": "Aún no hay calendarios. El mosaico muestra igualmente la fecha, la luna y los festivos.",
+    "tile_editor.device_calendars": "El mosaico puede mostrar los calendarios de este dispositivo.",
+    "tile_editor.allow_calendars": "Permitir acceso al calendario",
+    "tile_editor.calendars_off": "El acceso al calendario está desactivado. Actívelo para Room Tiles en los ajustes de este dispositivo.",
+    "tile_editor.open_settings": "Abrir ajustes",
+    "tile_editor.calendar_elsewhere": "no está en este dispositivo",
     "tile_editor.no_matching_calendars": "No hay calendarios que coincidan."
   }
 }

@@ -1589,6 +1589,11 @@
     "tile_editor.search_calendars": "Rechercher des calendriers",
     "tile_editor.show_event_names": "Afficher le nom des événements",
     "tile_editor.no_calendars": "Pas encore de calendrier. La tuile affiche quand même la date, la lune et les jours fériés.",
+    "tile_editor.device_calendars": "La tuile peut afficher les calendriers de cet appareil.",
+    "tile_editor.allow_calendars": "Autoriser l'accès au calendrier",
+    "tile_editor.calendars_off": "L'accès au calendrier est désactivé. Activez-le pour Room Tiles dans les paramètres de cet appareil.",
+    "tile_editor.open_settings": "Ouvrir les paramètres",
+    "tile_editor.calendar_elsewhere": "absent de cet appareil",
     "tile_editor.no_matching_calendars": "Aucun calendrier correspondant."
   }
 }
