@@ -495,14 +495,19 @@ export class RtTileEditor extends LitElement {
     .area-filter {
       max-width: 45%;
     }
+    /* (a narrow screen: onto a second row, each row filled) */
     .specials {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .specials button {
+      flex: 1 1 auto;
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
+      white-space: nowrap;
       --mdc-icon-size: 18px;
     }
     .cand {
