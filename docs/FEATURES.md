@@ -37,7 +37,7 @@ home's support updates this page in the same commit.
 | Scenes | ✓ | ✗ | Google doesn't give apps the scenes other services share with Google Home. |
 | Scripts and routines | ✓ | ✗ | Home Assistant's scripts. Google lets an app run only the routines that app made. |
 | Weather | ✓ | ✗ | Google Home doesn't share the weather with apps. |
-| Calendar | ✓ | ~ | Google Home: the date, the day's holidays (for the phone's region) and the moon. No events, sunrise, sunset or tides: Google Home doesn't share calendars, and the app doesn't use a location. |
+| Calendar | ✓ | ~ | Google Home: the date, the day's holidays (for the phone's region), the moon and the events of the calendars on the device (Google, Samsung, Outlook... - any account the device keeps a calendar for, once calendar access is allowed). No sunrise, sunset or tides: the app doesn't use a location. |
 | Photo tile, Map tile | ✓ | ✓ | |
 
 ### Appliances, pools and vacuums
@@ -86,6 +86,7 @@ home's support updates this page in the same commit.
 | Theme, Language, When idle | ✓ | ✓ | ✓ | ✓ |
 | Screen brightness, 24-hour clock, Change Wi-Fi, Restart | - | - | ✓ | ✓ |
 | Keep the screen on | - | ✓ | - | - |
+| The device's own calendars on calendar tiles | - | ✓ in Google homes | - | - |
 | Several homes | ✗ | ✓ | ✗ | ✗ |
 | Tips | ✓ | ✓ | ✗ | ✗ |
 
