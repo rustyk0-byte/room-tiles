@@ -1217,6 +1217,7 @@ class CalendarEventsSensor(SensorEntity):
     _unrecorded_attributes = frozenset({"calendar", "name", "events"})
 
     EVERY = timedelta(minutes=15)
+    WAIT = 60  # (seconds for a calendar to answer: a stuck one is asked again later)
 
     def __init__(self, calendar: str) -> None:
         self.calendar = calendar
@@ -1244,7 +1245,12 @@ class CalendarEventsSensor(SensorEntity):
         self.hass.async_create_task(self._ask(), f"room_tiles calendar {self.calendar}")
 
     @callback
-    def _changed(self, _event: Event[EventStateChangedData]) -> None:
+    def _changed(self, event: Event[EventStateChangedData]) -> None:
+        if event.data["new_state"] is None:  # (the calendar removed: its events go)
+            if self._events or self._count:
+                self._events, self._count = "", 0
+                self.async_write_ha_state()
+            return
         self.hass.async_create_task(self._ask(), f"room_tiles calendar {self.calendar}")
 
     @callback
@@ -1272,15 +1278,17 @@ class CalendarEventsSensor(SensorEntity):
         first, _ = calendar_tile.day_bounds(now.date(), now.tzinfo)
         last = first + timedelta(days=calendar_tile.DAYS)
         try:
-            res = await self.hass.services.async_call(
-                "calendar", "get_events",
-                {"entity_id": self.calendar, "start_date_time": first.isoformat(), "end_date_time": last.isoformat()},
-                blocking=True, return_response=True,
-            )
-        except Exception as err:  # noqa: BLE001 - (whatever a calendar integration raises: the last events kept)
+            async with asyncio.timeout(self.WAIT):
+                res = await self.hass.services.async_call(
+                    "calendar", "get_events",
+                    {"entity_id": self.calendar, "start_date_time": first.isoformat(), "end_date_time": last.isoformat()},
+                    blocking=True, return_response=True,
+                )
+        except Exception as err:  # noqa: BLE001 - (whatever a calendar integration raises, or no answer: the last events kept)
             _LOGGER.debug("%s: no events (%s)", self.calendar, err)
             return
-        got = ((res or {}).get(self.calendar) or {}).get("events")
+        got = (res or {}).get(self.calendar) if isinstance(res, dict) else None
+        got = got.get("events") if isinstance(got, dict) else None
         if not isinstance(got, list):
             return
         text = calendar_tile.events_text(got, now.date(), now.tzinfo)

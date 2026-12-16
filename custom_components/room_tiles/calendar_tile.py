@@ -29,7 +29,7 @@ MOON_PHASES = (
     "new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous",
     "full_moon", "waning_gibbous", "last_quarter", "waning_crescent",
 )
-MAX_EVENTS = 40  # (a calendar's events for the 8 days: the panels keep them all)
+MAX_EVENTS = 80  # (a calendar's events for the 8 days: the panels keep them all)
 MAX_SUMMARY = 60  # (characters of an event's name)
 MAX_TIDES = 4
 # Room Tiles' sensors for calendar tiles (sensor.py)
@@ -241,10 +241,15 @@ def days_text(today: date, tz: tzinfo, rules: dict[str, list[tuple[str, str]]], 
 # ---- events -------------------------------------------------------------------
 
 
+# control characters and text-direction marks (they'd turn a line around)
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
 def _clean(text: Any) -> str:
-    """An event's name, safe in the text: no | ; or line breaks, at most
-    MAX_SUMMARY characters."""
-    s = " ".join(str(text or "").replace("|", "/").replace(";", ",").split())
+    """An event's name, safe in the text: no | ; line breaks or control
+    characters, at most MAX_SUMMARY characters ("": none - the tile says
+    "Event")."""
+    s = " ".join(_CONTROL.sub(" ", str(text or "")).replace("|", "/").replace(";", ",").split())
     return s if len(s) <= MAX_SUMMARY else s[: MAX_SUMMARY - 1].rstrip() + "…"
 
 
@@ -268,23 +273,53 @@ def _when(v: Any, tz: tzinfo) -> tuple[datetime, str] | None:
         return None
 
 
+def _day(d: date, tz: tzinfo) -> tuple[datetime, str]:
+    return datetime.combine(d, time(0), tz), d.isoformat()
+
+
+def _span(ev: dict[str, Any], tz: tzinfo) -> tuple[tuple[datetime, str], tuple[datetime, str]] | None:
+    """An event's start and end, the same kind both (dated / timed) - what
+    calendars send, made sense of: no end or one before the start; an
+    all-day one ending on its own day or with a time; whole days given as
+    midnight to midnight (all day)."""
+    s, e = _when(ev.get("start"), tz), _when(ev.get("end"), tz)
+    if s is None:
+        return None
+    if e is None:
+        e = s
+    if len(s[1]) == 10:  # all day: the end a later date (exclusive)
+        if len(e[1]) != 10:  # (a time: its day - the next one once past midnight)
+            e = _day(e[0].date() + timedelta(days=0 if e[0].time() == time(0) else 1), tz)
+        if e[0] <= s[0]:
+            e = _day(s[0].date() + timedelta(days=1), tz)
+        return s, e
+    if len(e[1]) == 10:  # (a date: its midnight)
+        e = (e[0], e[0].strftime("%Y-%m-%dT%H:%M"))
+    if e[0] < s[0]:
+        e = s
+    if s[0].time() == time(0) and e[0].time() == time(0) and e[0] > s[0]:
+        return _day(s[0].date(), tz), _day(e[0].date(), tz)  # (midnight to midnight: all day)
+    return s, e
+
+
 def events_text(events: Iterable[dict[str, Any]], today: date, tz: tzinfo) -> str:
     """A calendar's events from today on (HA's calendar.get_events):
     "start|end|name;..." in start order - all-day ones dated, others with
-    their time; at most MAX_EVENTS."""
+    their time; the same one twice only once; at most MAX_EVENTS."""
     first = datetime.combine(today, time(0), tz)
     last = first + timedelta(days=DAYS)
     rows = []
+    seen: set[tuple[str, str, str]] = set()
     for ev in events:
-        if not isinstance(ev, dict):
+        if not isinstance(ev, dict) or (span := _span(ev, tz)) is None:
             continue
-        s, e = _when(ev.get("start"), tz), _when(ev.get("end"), tz)
-        if s is None:
-            continue
-        if e is None or e[0] < s[0]:
-            e = s
+        s, e = span
         if s[0] >= last or not (e[0] > first or first <= s[0] == e[0]):
             continue  # (not in the 8 days)
-        rows.append((s[0], s[1], e[1], _clean(ev.get("summary"))))
+        row = (s[1], e[1], _clean(ev.get("summary")))
+        if row in seen:
+            continue
+        seen.add(row)
+        rows.append((s[0], *row))
     rows.sort(key=lambda r: (r[0], len(r[1]) != 10, r[3]))
     return ";".join(f"{s}|{e}|{name}" for _t, s, e, name in rows[:MAX_EVENTS])

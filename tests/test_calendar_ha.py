@@ -153,3 +153,50 @@ async def test_a_panel_may_place_one(hass: HomeAssistant, entry) -> None:
         data, {"service": "room_tiles.set_tile", "data": {"area": "kitchen", "layout": "5x2", "slot": 0, "kind": "calendar", "calendars": ["calendar.family"], "show_names": False}}
     )
     assert got == ("room_tiles", "set_tile", "", {"area": "kitchen", "layout": "5x2", "slot": 0, "kind": "calendar", "calendars": ["calendar.family"], "show_names": False})
+
+
+async def test_a_calendar_that_never_answers(hass: HomeAssistant, entry, monkeypatch) -> None:
+    """A stuck calendar integration: given up on after a while, and asked
+    again next time (not waited for for good). (The real clock: a frozen one
+    never runs out.)"""
+    import asyncio
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.room_tiles.sensor import CalendarEventsSensor
+
+    monkeypatch.setattr(CalendarEventsSensor, "WAIT", 0.05)
+    stuck = asyncio.Event()
+    calls = 0
+    soon = dt_util.now() + timedelta(hours=1)
+
+    async def get_events(call):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await stuck.wait()  # (no answer)
+        return {"calendar.family": {"events": [{"start": soon.isoformat(), "end": (soon + timedelta(hours=1)).isoformat(), "summary": "Cookies"}]}}
+
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("calendar.family", "off")
+    await _place(hass, calendars=["calendar.family"])
+    await asyncio.sleep(0.2)
+    await hass.async_block_till_done()
+    assert calls == 1
+    assert hass.states.get("sensor.room_tiles_calendar_family").attributes["events"] == ""
+    hass.states.async_set("calendar.family", "on")  # (a change: asked again - and answered)
+    await hass.async_block_till_done()
+    assert calls == 2
+    assert hass.states.get("sensor.room_tiles_calendar_family").attributes["events"].endswith("|Cookies")
+    stuck.set()
+
+async def test_a_removed_calendar_shows_nothing(hass: HomeAssistant, midday, entry) -> None:
+    _events_service(hass, [])
+    hass.states.async_set("calendar.family", "off")
+    await _place(hass, calendars=["calendar.family"])
+    assert hass.states.get("sensor.room_tiles_calendar_family").state == "2"
+    hass.states.async_remove("calendar.family")
+    await hass.async_block_till_done()
+    st = hass.states.get("sensor.room_tiles_calendar_family")
+    assert st.state == "0" and st.attributes["events"] == ""

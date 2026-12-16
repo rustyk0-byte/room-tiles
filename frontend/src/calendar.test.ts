@@ -8,6 +8,7 @@ import {
   tileEvents,
   eventsEntity,
   holidayNames,
+  eventName,
   mergeEvents,
   moonArt,
   nextDay,
@@ -139,5 +140,33 @@ describe("calendar tile: today's other events", () => {
     expect(extraTime(a, NOW, true)).toBe("3:00 PM");
     expect(extraTime(a, "2026-12-16T15:30", true)).toBe("Now");
     expect(extraTime(all, NOW, true)).toBe("");
+  });
+});
+
+describe("calendar tile: whatever the sensor holds", () => {
+  it("skips rows that aren't events, keeps the rest", () => {
+    const ev = parseEvents("garbage;abcdefghij|x|y;2026-1-16|2026-12-17|Bad;|||;2026-12-16T9:00|x|Bad;2026-12-16|2026-12-17|Ok");
+    expect(ev.map((e) => e.name)).toEqual(["Ok"]);
+    expect(parseEvents(undefined)).toEqual([]);
+    expect(parseEvents(42)).toEqual([]);
+  });
+  it("mends ends that make no sense", () => {
+    const [a, b, c] = parseEvents("2026-12-16|nonsense|A;2026-12-16T15:00|2026-12-16|B;2026-12-16T15:00|2026-12-16T14:00|C");
+    expect(a.end).toBe("2026-12-17");
+    expect(b.end).toBe("2026-12-16T15:00");
+    expect(c.end).toBe("2026-12-16T15:00");
+  });
+  it("shows the same event in two calendars once", () => {
+    const ev = mergeEvents([
+      parseEvents("2026-12-16T15:00|2026-12-16T16:00|Dentist", 0),
+      parseEvents("2026-12-16T15:00|2026-12-16T16:00|Dentist;2026-12-16T15:00|2026-12-16T16:00|Other", 1),
+    ]);
+    expect(ev.map((e) => `${e.name}${e.cal}`)).toEqual(["Dentist0", "Other1"]);
+  });
+  it("names one without a name", () => {
+    const [e] = parseEvents("2026-12-16|2026-12-17|");
+    expect(eventName(e, true)).toBe("Event");
+    expect(eventName(e, false)).toBe("Busy");
+    expect(eventName({ ...e, name: "Tea" }, true)).toBe("Tea");
   });
 });

@@ -74,15 +74,18 @@ export function parseTides(s: unknown): Tide[] {
     .map(([k, at]) => ({ high: k === "H", at }));
 }
 
+const DATE = /^\d{4}-\d\d-\d\d$/;
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+
 export function parseEvents(s: unknown, cal = 0): CalEvent[] {
   return String(s ?? "")
     .split(";")
     .map((e) => e.split("|"))
-    .filter((f) => f.length >= 3 && (f[0].length === 10 || f[0].length === 16))
+    .filter((f) => f.length >= 3 && (DATE.test(f[0]) || TIME.test(f[0])))
     .map(([start, end, ...name]) => {
       const allDay = start.length === 10;
       // (an all-day one: at least its own day; a timed one never ends before it starts)
-      const fixed = allDay ? (end.length === 10 && end > start ? end : nextDay(start)) : end.length === 16 && end >= start ? end : start;
+      const fixed = allDay ? (DATE.test(end) && end > start ? end : nextDay(start)) : TIME.test(end) && end >= start ? end : start;
       return { start, end: fixed, name: name.join("|"), allDay, cal };
     });
 }
@@ -130,9 +133,25 @@ export function onDay(e: CalEvent, day: string): boolean {
 }
 
 /** All the calendars' events in one list: by day, a day's all-day ones
- *  first (as the sensor orders them), then by time, then calendar. */
+ *  first (as the sensor orders them), then by time, then calendar; one in
+ *  two of the calendars (the same times and name) once - the first one's. */
 export function mergeEvents(lists: CalEvent[][]): CalEvent[] {
-  return lists.flat().sort((a, b) => (a.start.slice(0, 10) !== b.start.slice(0, 10) ? (a.start < b.start ? -1 : 1) : a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start < b.start ? -1 : a.start > b.start ? 1 : a.cal - b.cal));
+  const seen = new Set<string>();
+  return lists
+    .flat()
+    .sort((a, b) => (a.start.slice(0, 10) !== b.start.slice(0, 10) ? (a.start < b.start ? -1 : 1) : a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start < b.start ? -1 : a.start > b.start ? 1 : a.cal - b.cal))
+    .filter((e) => {
+      const key = `${e.start}|${e.end}|${e.name}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** An event's name as shown: "Busy" with names off, "Event" for one without a name. */
+export function eventName(e: CalEvent, showNames: boolean): string {
+  if (!showNames) return t("calendar.busy");
+  return e.name.trim() || t("calendar.event");
 }
 
 /** The tile's event: the next (or current) timed one today, else an
@@ -329,7 +348,7 @@ export class RtCalendar extends LitElement {
                 (e) => html`<div class="event">
                   <span class="dot" style="background:${CALENDAR_COLORS[e.cal % CALENDAR_COLORS.length]}"></span>
                   <span class="time">${eventTime(e, d.date, this.hour12)}</span>
-                  <span class="ename">${this.showNames === false ? t("calendar.busy") : e.name}</span>
+                  <span class="ename">${eventName(e, this.showNames !== false)}</span>
                 </div>`,
               )}
             </div>`;

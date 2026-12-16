@@ -53,7 +53,7 @@ import "./report";
 import "./feedback";
 import "./backup";
 import { conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
-import { CALENDAR_COLORS, calendarView, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
+import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
 import "./appliances";
 import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles, saveQuietly, SAVE_FAILED } from "./ui";
@@ -3567,7 +3567,8 @@ export class RoomTilesPanel extends LitElement {
   // day's holidays, the calendars' next event and today's others
   // (calendar.ts tileEvents: they take the tide's place, then sunrise /
   // sunset's), the next tide and sunrise / sunset - each in its own place,
-  // empty without it; a tap: the week (rt-calendar)
+  // empty without it (the events: up into the holiday line's place on a day
+  // without one); a tap: the week (rt-calendar)
   private _renderCalendar(tile: Tile, name: string): TemplateResult {
     const calendars = tile.calendars ?? [];
     const v = calendarView(this.hass, calendars, new Date());
@@ -3579,7 +3580,7 @@ export class RoomTilesPanel extends LitElement {
     const hol = holidayNames(day);
     const showNames = tile.show_names !== false;
     const moon = moonArt(day?.moon ?? -1);
-    return html`<div class="tile kind-calendar" title=${name}
+    return html`<div class="tile kind-calendar" title=${name} style="--up:${hol ? 0 : 26}"
       @click=${() => (this._calendar = { calendars, showNames, name })}>
       <div class="name">${name}</div>
       <div class="cal-day">${Number(v.today.slice(8, 10))}</div>
@@ -3589,11 +3590,11 @@ export class RoomTilesPanel extends LitElement {
       <div class="cal-hol">${hol}</div>
       ${calendars.length
         ? ev
-          ? html`<div class="cal-ev">${dot(ev)}<span>${showNames ? ev.name : t("calendar.busy")}</span></div>
+          ? html`<div class="cal-ev">${dot(ev)}<span>${eventName(ev, showNames)}</span></div>
               <div class="cal-when">${whenText(ev, v.now, this._hour12())}</div>
               ${te.extras.map(
                 (e, i) => html`<div class="cal-x" style="--i:${i}">
-                  ${dot(e)}${extraTime(e, v.now, this._hour12()) ? html`<span class="t">${extraTime(e, v.now, this._hour12())}</span>` : nothing}<span>${showNames ? e.name : t("calendar.busy")}</span>
+                  ${dot(e)}${extraTime(e, v.now, this._hour12()) ? html`<span class="t">${extraTime(e, v.now, this._hour12())}</span>` : nothing}<span>${eventName(e, showNames)}</span>
                 </div>`,
               )}
               ${te.more ? html`<div class="cal-x more" style="--i:${te.extras.length}">${t("calendar.more", { n: String(te.more) })}</div>` : nothing}`
@@ -5376,7 +5377,7 @@ export class RoomTilesPanel extends LitElement {
       font-size: calc(12 * var(--u));
     }
     .cal-ev {
-      top: calc(128 * var(--u));
+      top: calc((128 - var(--up)) * var(--u));
       color: var(--rt-text);
     }
     .cal-ev.none {
@@ -5394,7 +5395,7 @@ export class RoomTilesPanel extends LitElement {
     /* today's other events: a row each from under the first one's time */
     .cal-x {
       position: absolute;
-      top: calc((174 + var(--i) * 22) * var(--u));
+      top: calc((174 + var(--i) * 22 - var(--up)) * var(--u));
       left: calc(8 * var(--u));
       right: calc(8 * var(--u));
       white-space: nowrap;
@@ -5413,7 +5414,7 @@ export class RoomTilesPanel extends LitElement {
       color: var(--rt-text-secondary);
     }
     .cal-when {
-      top: calc(150 * var(--u));
+      top: calc((150 - var(--up)) * var(--u));
       left: calc(24 * var(--u));
       color: var(--rt-text-secondary);
     }

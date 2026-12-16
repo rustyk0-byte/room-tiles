@@ -138,6 +138,48 @@ def test_events_text() -> None:
     assert len(rows) == 4
 
 
+def test_events_from_any_calendar() -> None:
+    """What calendar integrations send, made sense of (calendar_tile._span)."""
+    today = date(2026, 12, 16)
+
+    def one(ev: dict) -> str:
+        return ct.events_text([ev], today, NY)
+
+    # no end / an end before the start: a timed one at its start, an all-day one its day
+    assert one({"start": "2026-12-16T15:00:00-05:00", "summary": "Call"}) == "2026-12-16T15:00|2026-12-16T15:00|Call"
+    assert one({"start": "2026-12-16T15:00:00-05:00", "end": "2026-12-16T14:00:00-05:00", "summary": "x"}) == "2026-12-16T15:00|2026-12-16T15:00|x"
+    assert one({"start": "2026-12-16", "summary": "Day"}) == "2026-12-16|2026-12-17|Day"
+    assert one({"start": "2026-12-16", "end": "2026-12-16", "summary": "Day"}) == "2026-12-16|2026-12-17|Day"
+    # mixed kinds: an all-day one with a timed end, a timed one with a dated end
+    assert one({"start": "2026-12-16", "end": "2026-12-17T00:00:00-05:00", "summary": "a"}) == "2026-12-16|2026-12-17|a"
+    assert one({"start": "2026-12-16", "end": "2026-12-17T09:00:00-05:00", "summary": "a"}) == "2026-12-16|2026-12-18|a"
+    assert one({"start": "2026-12-16T20:00:00-05:00", "end": "2026-12-17", "summary": "b"}) == "2026-12-16T20:00|2026-12-17T00:00|b"
+    # whole days as midnight to midnight (home time): all day
+    assert one({"start": "2026-12-16T00:00:00-05:00", "end": "2026-12-17T00:00:00-05:00", "summary": "c"}) == "2026-12-16|2026-12-17|c"
+    assert one({"start": "2026-12-16T05:00:00+00:00", "end": "2026-12-18T05:00:00+00:00", "summary": "c"}) == "2026-12-16|2026-12-18|c"
+    # ... but not midnight in another time zone (a real time here)
+    assert one({"start": "2026-12-16T00:00:00+00:00", "end": "2026-12-17T00:00:00+00:00", "summary": "d"}) == "2026-12-15T19:00|2026-12-16T19:00|d"
+    # times with no zone: the home's; datetime / date objects as well as text
+    assert one({"start": "2026-12-16T09:30:00", "end": "2026-12-16T10:00:00", "summary": "e"}) == "2026-12-16T09:30|2026-12-16T10:00|e"
+    assert one({"start": datetime(2026, 12, 16, 14, 0, tzinfo=UTC), "end": datetime(2026, 12, 16, 15, 0, tzinfo=UTC), "summary": "f"}) == "2026-12-16T09:00|2026-12-16T10:00|f"
+    assert one({"start": date(2026, 12, 17), "end": date(2026, 12, 18), "summary": "g"}) == "2026-12-17|2026-12-18|g"
+    assert one({"start": "2026-12-16T14:00:00Z", "end": "2026-12-16T15:00:00.000Z", "summary": "h"}) == "2026-12-16T09:00|2026-12-16T10:00|h"
+    # names: none, not text, control characters and direction marks
+    assert one({"start": "2026-12-16", "end": "2026-12-17"}) == "2026-12-16|2026-12-17|"
+    assert one({"start": "2026-12-16", "end": "2026-12-17", "summary": None}) == "2026-12-16|2026-12-17|"
+    assert one({"start": "2026-12-16", "end": "2026-12-17", "summary": 42}) == "2026-12-16|2026-12-17|42"
+    assert one({"start": "2026-12-16", "end": "2026-12-17", "summary": "Tea\x00\x07 \u202etime\u202c\r\n"}) == "2026-12-16|2026-12-17|Tea time"
+    # broken ones skipped, not the rest
+    bad = [None, "x", {}, {"start": ""}, {"start": "2026-13-45"}, {"start": 5}, {"summary": "no start"}]
+    assert ct.events_text([*bad, {"start": "2026-12-16", "summary": "ok"}], today, NY) == "2026-12-16|2026-12-17|ok"
+    # the same one twice (a repeat sent twice): once
+    twice = {"start": "2026-12-16T15:00:00-05:00", "end": "2026-12-16T16:00:00-05:00", "summary": "Dentist"}
+    assert one(twice) == ct.events_text([twice, dict(twice)], today, NY)
+    # a busy calendar: the first MAX_EVENTS
+    many = [{"start": f"2026-12-{16 + i // 24}T{i % 24:02}:00:00-05:00", "summary": f"e{i}"} for i in range(150)]
+    assert len(ct.events_text(many, today, NY).split(";")) == ct.MAX_EVENTS
+
+
 def test_events_entity() -> None:
     assert ct.events_entity("calendar.family") == "sensor.room_tiles_calendar_family"
 
