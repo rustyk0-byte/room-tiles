@@ -166,7 +166,7 @@ export function moonPhase(start: number, end: number): number {
 // ---- days in a time zone --------------------------------------------------------------
 
 /** Milliseconds `tz` is ahead of UTC at `ms` (undefined tz: this device's). */
-function offset(ms: number, tz?: string): number {
+export function offset(ms: number, tz?: string): number {
   if (!tz) return -new Date(ms).getTimezoneOffset() * 60000;
   const f = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
