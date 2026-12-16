@@ -1569,6 +1569,7 @@
     "calendar.tomorrow": "Mañana",
     "calendar.now": "Ahora",
     "calendar.in_min": "En {n} min",
+    "calendar.more": "+{n} más",
     "calendar.at": "{day} {time}",
     "calendar.all_day": "Todo el día",
     "calendar.until": "Hasta las {time}",

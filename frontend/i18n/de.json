@@ -1568,6 +1568,7 @@
     "calendar.tomorrow": "Morgen",
     "calendar.now": "Jetzt",
     "calendar.in_min": "In {n} Min.",
+    "calendar.more": "+{n} weitere",
     "calendar.at": "{day} {time}",
     "calendar.all_day": "Ganztägig",
     "calendar.until": "Bis {time}",

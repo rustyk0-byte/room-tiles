@@ -53,7 +53,7 @@ import "./report";
 import "./feedback";
 import "./backup";
 import { conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
-import { CALENDAR_COLORS, calendarView, holidayNames, moonArt, moonWord, nextEvent, nextTide, timeLabel, weekdayOf, whenText } from "./calendar";
+import { CALENDAR_COLORS, calendarView, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
 import "./appliances";
 import { brandIcon, navRow, rowStyles, toggle, noSelectStyles, groupStyles, touchNoteStyles, ScrollFades, stopwatch, stopwatchStyles, saveQuietly, SAVE_FAILED } from "./ui";
@@ -3554,15 +3554,18 @@ export class RoomTilesPanel extends LitElement {
 
   // MIRRORED: firmware/components/room_tiles/board_calendar.cpp build_calendar_ / paint_calendar_ - a change here must be made there too.
   // the date (its day big, the weekday and month beside it), the moon, the
-  // day's holidays, the calendars' next event (calendar.ts nextEvent), the
-  // next tide and sunrise / sunset - each in its own place, empty without
-  // it; a tap: the week (rt-calendar)
+  // day's holidays, the calendars' next event and today's others
+  // (calendar.ts tileEvents: they take the tide's place, then sunrise /
+  // sunset's), the next tide and sunrise / sunset - each in its own place,
+  // empty without it; a tap: the week (rt-calendar)
   private _renderCalendar(tile: Tile, name: string): TemplateResult {
     const calendars = tile.calendars ?? [];
     const v = calendarView(this.hass, calendars, new Date());
     const day = v.days.find((d) => d.date === v.today);
-    const ev = calendars.length ? nextEvent(v.events, v.now) : undefined;
-    const tide = nextTide(v.tides, v.now);
+    const te = tileEvents(calendars.length ? v.events : [], v.now);
+    const ev = te.main;
+    const tide = te.tide ? nextTide(v.tides, v.now) : undefined;
+    const dot = (e: { cal: number }) => html`<span class="cal-dot" style="background:${CALENDAR_COLORS[e.cal % CALENDAR_COLORS.length]}"></span>`;
     const hol = holidayNames(day);
     const showNames = tile.show_names !== false;
     const moon = moonArt(day?.moon ?? -1);
@@ -3576,14 +3579,20 @@ export class RoomTilesPanel extends LitElement {
       <div class="cal-hol">${hol}</div>
       ${calendars.length
         ? ev
-          ? html`<div class="cal-ev"><span class="cal-dot" style="background:${CALENDAR_COLORS[ev.cal % CALENDAR_COLORS.length]}"></span><span>${showNames ? ev.name : t("calendar.busy")}</span></div>
-              <div class="cal-when">${whenText(ev, v.now, this._hour12())}</div>`
+          ? html`<div class="cal-ev">${dot(ev)}<span>${showNames ? ev.name : t("calendar.busy")}</span></div>
+              <div class="cal-when">${whenText(ev, v.now, this._hour12())}</div>
+              ${te.extras.map(
+                (e, i) => html`<div class="cal-x" style="--i:${i}">
+                  ${dot(e)}${extraTime(e, v.now, this._hour12()) ? html`<span class="t">${extraTime(e, v.now, this._hour12())}</span>` : nothing}<span>${showNames ? e.name : t("calendar.busy")}</span>
+                </div>`,
+              )}
+              ${te.more ? html`<div class="cal-x more" style="--i:${te.extras.length}">${t("calendar.more", { n: String(te.more) })}</div>` : nothing}`
           : html`<div class="cal-ev none">${t("calendar.nothing")}</div>`
         : nothing}
       ${tide
         ? html`<div class="cal-row cal-tide"><img alt="" src=${this._art(tide.high ? "tide_high" : "tide_low")} /><span>${timeLabel(tide.at.slice(11), this._hour12())}</span></div>`
         : nothing}
-      ${day?.rise || day?.set
+      ${te.sun && (day?.rise || day?.set)
         ? html`<div class="cal-row cal-sun">
             ${day.rise ? html`<img alt="" src=${this._art("sunrise")} /><span>${timeLabel(day.rise, this._hour12(), false)}</span>` : nothing}
             ${day.set ? html`<img alt="" src=${this._art("sunset")} /><span>${timeLabel(day.set, this._hour12(), false)}</span>` : nothing}
@@ -5368,6 +5377,27 @@ export class RoomTilesPanel extends LitElement {
       border-radius: 50%;
       margin-right: calc(6 * var(--u));
       vertical-align: calc(1 * var(--u));
+    }
+    /* today's other events: a row each from under the first one's time */
+    .cal-x {
+      position: absolute;
+      top: calc((174 + var(--i) * 22) * var(--u));
+      left: calc(8 * var(--u));
+      right: calc(8 * var(--u));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: calc(16 * var(--u));
+      line-height: calc(20 * var(--u));
+      color: var(--rt-text);
+    }
+    .cal-x .t {
+      color: var(--rt-text-secondary);
+      margin-right: calc(6 * var(--u));
+    }
+    .cal-x.more {
+      left: calc(24 * var(--u));
+      color: var(--rt-text-secondary);
     }
     .cal-when {
       top: calc(150 * var(--u));

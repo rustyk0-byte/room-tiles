@@ -147,6 +147,42 @@ export function nextEvent(events: CalEvent[], now: string): CalEvent | undefined
   );
 }
 
+/** Rows on the tile for today's other events (the tide's and sunrise /
+ *  sunset's places once those make room). */
+export const EXTRA_ROWS = 3;
+
+/** What the tile's event part shows: its event (nextEvent) and today's
+ *  other events still to come - timed ones by time, then all-day ones. One
+ *  more event takes the tide's place; two or more also sunrise / sunset's
+ *  (EXTRA_ROWS rows; more than fit: the last row says how many more). The
+ *  week view always has everything. */
+export interface TileEvents {
+  main?: CalEvent;
+  extras: CalEvent[];
+  more: number; // (today's events not shown: "+2 more")
+  tide: boolean; // (room for the tide)
+  sun: boolean; // (room for sunrise / sunset)
+}
+export function tileEvents(events: CalEvent[], now: string): TileEvents {
+  const main = nextEvent(events, now);
+  const today = now.slice(0, 10);
+  const rest =
+    main && onDay(main, today)
+      ? events.filter((e) => e !== main && !ended(e, now) && onDay(e, today)).sort((a, b) => (a.allDay === b.allDay ? 0 : a.allDay ? 1 : -1))
+      : [];
+  if (!rest.length) return { main, extras: [], more: 0, tide: true, sun: true };
+  if (rest.length === 1) return { main, extras: rest, more: 0, tide: false, sun: true };
+  const extras = rest.length <= EXTRA_ROWS ? rest : rest.slice(0, EXTRA_ROWS - 1);
+  return { main, extras, more: rest.length - extras.length, tide: false, sun: false };
+}
+
+/** An extra event's time on the tile: its start ("3:00 PM"), "Now" once
+ *  started, "" all day. */
+export function extraTime(e: CalEvent, now: string, hour12?: boolean): string {
+  if (e.allDay) return "";
+  return e.start <= now ? t("calendar.now") : timeLabel(e.start.slice(11), hour12);
+}
+
 /** "3:00 PM" / "15:00" from "15:00" - the clock's 12 / 24-hour rule
  *  (weather.ts hourLabel); `ampm` false: "3:00" (sunrise / sunset on the
  *  tile - no room for it, and no doubt which). */

@@ -1568,6 +1568,7 @@
     "calendar.tomorrow": "Morgen",
     "calendar.now": "Nu",
     "calendar.in_min": "Over {n} min",
+    "calendar.more": "+{n} meer",
     "calendar.at": "{day} {time}",
     "calendar.all_day": "Hele dag",
     "calendar.until": "Tot {time}",

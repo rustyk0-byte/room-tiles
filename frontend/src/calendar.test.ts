@@ -4,6 +4,8 @@ import {
   dayWord,
   ended,
   eventTime,
+  extraTime,
+  tileEvents,
   eventsEntity,
   holidayNames,
   mergeEvents,
@@ -110,5 +112,32 @@ describe("calendar tile", () => {
     expect(v.events.map((e) => [e.name, e.cal])).toEqual([["B", 1]]);
     expect(v.days[0].moon).toBe(3);
     expect(v.tides).toHaveLength(1);
+  });
+});
+
+describe("calendar tile: today's other events", () => {
+  const day = (s: string) => parseEvents(s.replace(/D/g, "2026-12-16"));
+  it("make room: the tide first, then sunrise / sunset", () => {
+    const one = tileEvents(day("DT15:00|DT16:00|A"), NOW);
+    expect([one.main?.name, one.extras.length, one.tide, one.sun]).toEqual(["A", 0, true, true]);
+    const two = tileEvents(day("DT15:00|DT16:00|A;DT17:00|DT18:00|B"), NOW);
+    expect([two.extras.map((e) => e.name), two.tide, two.sun]).toEqual([["B"], false, true]);
+    const three = tileEvents(day("D|2026-12-17|All;DT15:00|DT16:00|A;DT17:00|DT18:00|B"), NOW);
+    expect([three.main?.name, three.extras.map((e) => e.name), three.more, three.tide, three.sun]).toEqual(["A", ["B", "All"], 0, false, false]);
+    const many = tileEvents(day("DT15:00|DT16:00|A;DT16:00|DT17:00|B;DT17:00|DT18:00|C;DT18:00|DT19:00|D;DT19:00|DT20:00|E"), NOW);
+    expect([many.extras.map((e) => e.name), many.more]).toEqual([["B", "C"], 2]);
+  });
+  it("only today's, still to come", () => {
+    const te = tileEvents(day("DT09:00|DT10:00|Gone;DT15:00|DT16:00|A;2026-12-17T09:00|2026-12-17T10:00|Tomorrow"), NOW);
+    expect([te.extras.length, te.tide]).toEqual([0, true]);
+    const later = tileEvents(parseEvents("2026-12-17T09:00|2026-12-17T10:00|T1;2026-12-17T11:00|2026-12-17T12:00|T2"), NOW);
+    expect([later.main?.name, later.extras.length]).toEqual(["T1", 0]); // (nothing left today: no others)
+    expect(tileEvents([], NOW)).toEqual({ main: undefined, extras: [], more: 0, tide: true, sun: true });
+  });
+  it("gives each its time", () => {
+    const [a, all] = day("DT15:00|DT16:00|A;D|2026-12-17|All");
+    expect(extraTime(a, NOW, true)).toBe("3:00 PM");
+    expect(extraTime(a, "2026-12-16T15:30", true)).toBe("Now");
+    expect(extraTime(all, NOW, true)).toBe("");
   });
 });

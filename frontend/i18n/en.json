@@ -1574,6 +1574,7 @@
     "calendar.tomorrow": "Tomorrow",
     "calendar.now": "Now",
     "calendar.in_min": "In {n} min",
+    "calendar.more": "+{n} more",
     "calendar.at": "{day} {time}",
     "calendar.all_day": "All day",
     "calendar.until": "Until {time}",
