@@ -25,7 +25,10 @@ import type { HomeAssistant, RoomTilesDoc } from "../types";
 /** The calendars on a house's calendar tiles (their events are read). */
 export function tileCalendars(doc: Partial<RoomTilesDoc> | undefined): string[] {
   const out = new Set<string>();
-  for (const a of doc?.areas ?? []) for (const grid of Object.values(a.tiles ?? {})) for (const t of grid ?? []) if (t?.kind === "calendar") for (const c of t.calendars ?? []) out.add(c);
+  for (const a of Array.isArray(doc?.areas) ? doc!.areas : [])
+    for (const grid of Object.values(a?.tiles ?? {}))
+      for (const t of Array.isArray(grid) ? grid : [])
+        if (t?.kind === "calendar" && Array.isArray(t.calendars)) for (const c of t.calendars) if (typeof c === "string" && c.startsWith("calendar.")) out.add(c);
   return [...out].sort();
 }
 

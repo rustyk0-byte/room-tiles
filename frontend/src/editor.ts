@@ -181,7 +181,7 @@ export class RtTileEditor extends LitElement {
     const states = this.hass?.states ?? {};
     const elsewhere = host().calendarAccess ? ticked.filter((e) => !states[e]) : [];
     const away = (e: string) => {
-      const words = e.slice("calendar.".length).replace(/_[0-9a-f]{6}$/, "").replace(/_/g, " ");
+      const words = e.slice("calendar.".length).replace(/_[0-9a-f]{8}$/, "").replace(/_/g, " ");
       return `${words.charAt(0).toUpperCase()}${words.slice(1)} - ${t("tile_editor.calendar_elsewhere")}`;
     };
     return [

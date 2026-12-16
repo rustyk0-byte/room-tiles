@@ -73,7 +73,7 @@ public class DeviceCalendarPlugin extends Plugin {
         call.resolve();
     }
 
-    /** {calendars: [{id, name, account, accountType, visible}]} */
+    /** {calendars: [{id, name, internal, account, accountType, visible}]} (no calendar store on the device: none) */
     @PluginMethod
     public void calendars(PluginCall call) {
         if (!allowed()) {
@@ -88,6 +88,7 @@ public class DeviceCalendarPlugin extends Plugin {
                 CalendarContract.Calendars.ACCOUNT_NAME,
                 CalendarContract.Calendars.ACCOUNT_TYPE,
                 CalendarContract.Calendars.VISIBLE,
+                CalendarContract.Calendars.NAME,
             };
             try (Cursor c = getContext().getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, cols, null, null, null)) {
                 while (c != null && c.moveToNext()) {
@@ -96,7 +97,8 @@ public class DeviceCalendarPlugin extends Plugin {
                     o.put("name", c.isNull(1) ? "" : c.getString(1));
                     o.put("account", c.isNull(2) ? "" : c.getString(2));
                     o.put("accountType", c.isNull(3) ? "" : c.getString(3));
-                    o.put("visible", c.getInt(4) != 0);
+                    o.put("visible", c.isNull(4) || c.getInt(4) != 0);
+                    o.put("internal", c.isNull(5) ? "" : c.getString(5));
                     list.put(o);
                 }
             } catch (RuntimeException e) {
@@ -147,6 +149,7 @@ public class DeviceCalendarPlugin extends Plugin {
                     while (c != null && c.moveToNext() && list.length() < MAX_EVENTS) {
                         JSObject o = new JSObject();
                         o.put("calendar", String.valueOf(c.getLong(0)));
+                        if (c.isNull(1)) continue;
                         o.put("begin", c.getLong(1));
                         o.put("end", c.isNull(2) ? c.getLong(1) : c.getLong(2));
                         o.put("allDay", c.getInt(3) != 0);
@@ -178,7 +181,12 @@ public class DeviceCalendarPlugin extends Plugin {
                     notifyListeners("change", new JSObject());
                 }
             };
-            getContext().getContentResolver().registerContentObserver(CalendarContract.CONTENT_URI, true, observer);
+            try {
+                getContext().getContentResolver().registerContentObserver(CalendarContract.CONTENT_URI, true, observer);
+            } catch (RuntimeException e) {
+                // (no calendar store on this device: no change signal - the page reads now and then)
+                observer = null;
+            }
         }
         call.resolve();
     }
