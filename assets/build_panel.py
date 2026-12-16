@@ -77,11 +77,17 @@ _KEY = re.compile(r'"([a-z][a-z0-9_]*\.[a-z0-9_.]*[a-z0-9_])"')
 _PLURAL = {"zero", "one", "two", "few", "many", "other"}
 
 
+# keys the firmware builds at run time from the data, every one wanted: the
+# calendar's holidays ("holiday." + a key of the integration's holidays.json)
+PANEL_PREFIXES = ("holiday.",)
+
+
 def on_panels(key: str, wanted: set[str]) -> bool:
     """A table key the panels ask for - or one of its plural forms (the
-    firmware adds ".one" / ".other" to a count's key)."""
+    firmware adds ".one" / ".other" to a count's key), or one of the keys it
+    builds (PANEL_PREFIXES)."""
     base, _, last = key.rpartition(".")
-    return key in wanted or (last in _PLURAL and base in wanted)
+    return key in wanted or (last in _PLURAL and base in wanted) or key.startswith(PANEL_PREFIXES)
 
 
 def panel_keys() -> set[str]:

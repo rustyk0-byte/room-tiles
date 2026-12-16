@@ -185,6 +185,7 @@ export class RtTileEditor extends LitElement {
     this._draft = { ...d, calendars: list };
   }
 
+  // MIRRORED: firmware/components/room_tiles/board_calendar.cpp open_calendar_pick_ - a change here must be made there too.
   /** The Calendar tile's choice: HA's calendars (ticked ones show their
    *  dot's color) and whether event names show. */
   private _renderCalendars(target: Target) {

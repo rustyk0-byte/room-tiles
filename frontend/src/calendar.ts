@@ -411,7 +411,7 @@ export class RtCalendar extends LitElement {
       }
       .time {
         flex: none;
-        min-width: 96px;
+        min-width: 120px;
         color: var(--rt-text-secondary);
       }
       .ename {

@@ -268,6 +268,20 @@ slot("forecast: Today", ["weather.today"], "line", ("roll", 744 // 7))
 slot("forecast: an hour's chance", ["weather.chance"], "line", ("roll", 744 // 12))
 slot("forecast: word (round)", WEATHER_KEYS + ["weather.high_low"], "line", ("name", 300))
 
+# the calendar tile (board_calendar.cpp build_calendar_): the weekday and month beside the
+# day (to the moon: 5x2 64..152, 6x3 44..131 - a list each, every item), the holidays
+# (the tile less 2 x 8: a size smaller if needed - "steps"; a 6x3 tile's already the
+# small size: cut with "..." when too long, not checked), the event rows' words; the
+# week (open_calendar_: an event's time column 110); the calendars' choice (open_calendar_pick_)
+slot("calendar tile: weekday", ["calendar.weekdays"], "items", ("roll", 88), ("roll_s", 87))
+slot("calendar tile: month", ["clock.months"], "items", ("roll", 88), ("roll_s", 87))
+slot("calendar tile: holidays", [k for k in FRONT["en"] if k.startswith("holiday.")], "steps", (["roll", "roll_s"], 198 - 16))
+slot("calendar tile: nothing planned", ["calendar.nothing"], "line", ("roll", 198 - 16), ("roll_s", 164 - 2 * px(8)))
+slot("calendar tile: when", ["calendar.today", "calendar.tomorrow", "calendar.now", "calendar.busy", "calendar.event"],
+     "line", ("roll", 198 - 32), ("roll_s", 164 - px(24) - px(8)))
+slot("calendar week: all day", ["calendar.all_day"], "line", ("roll", 120))
+slot("calendar choice: rows", ["tile_editor.calendar_tile"], "line", ("name", 540 - 56 - 12))
+slot("calendar choice: show event names", ["tile_editor.show_event_names"], "line", ("name", 664 - 46 - 8 - 12))
 
 # ---- the check ------------------------------------------------------------------------
 def check() -> tuple[list, list, list]:
@@ -294,10 +308,23 @@ def check() -> tuple[list, list, list]:
                     elif chosen != steps[0]:
                         smaller.append((what, layout, lang, chosen, words))
                     continue
+                if mode == "steps":  # (the first font that fits; none: too wide)
+                    steps, room = spec
+                    for key in keys:
+                        t = text_of(lang, key)
+                        if t is not None and min(width(f, t) for f in steps) > room:
+                            misfits.append((what, layout, lang, key, t, width(steps[-1], t), room,
+                                            "too wide even at the smallest size"))
+                    continue
                 fid, room = spec[0], spec[1]
                 for key in keys:
                     t = text_of(lang, key)
                     if t is None:
+                        continue
+                    if mode == "items":  # (a list: every item on its own)
+                        for item in t.split(","):
+                            if width(fid, item) > room:
+                                misfits.append((what, layout, lang, key, item, width(fid, item), room, ""))
                         continue
                     if mode == "pair":
                         v = max(text_of(lang, "panel.sleep_never"), text_of(lang, "panel.seconds"), "100 %",

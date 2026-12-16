@@ -120,7 +120,7 @@ def test_calendar_icons():
     assert fmt.MOON_ICONS == tuple(f"moon_{p}" for p in MOON_PHASES)
     images = {name: img for name, img, _ in panel.panel_images(panel.Source("default", None, {}))}
     for name in fmt.MOON_ICONS:
-        assert [images[n].size for n in (name, f"{name}_s", f"{name}_d")] == [(48, 48), (36, 36), (32, 32)]
+        assert [images[n].size for n in (name, f"{name}_s")] == [(32, 32), (22, 22)]
     for name in fmt.DAY_ICONS:
         assert [images[n].size for n in (name, f"{name}_s")] == [(28, 28), (22, 22)]
     assert images["calendar"].size == (40, 40)

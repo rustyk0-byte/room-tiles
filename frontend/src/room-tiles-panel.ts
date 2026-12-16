@@ -563,6 +563,15 @@ export class RoomTilesPanel extends LitElement {
     }
   }
 
+  // MIRRORED: firmware/components/room_tiles/board_calendar.cpp paint_calendar_ (the holiday line's font) - a change here must be made there too.
+  /** A calendar tile's holidays: a size smaller when they don't fit. */
+  private _fitHolidays(): void {
+    for (const el of this.renderRoot.querySelectorAll<HTMLElement>(".cal-hol")) {
+      el.classList.remove("small");
+      if (el.scrollWidth > el.clientWidth) el.classList.add("small");
+    }
+  }
+
   /** The time hidden (not cut) when the room between the buttons is too small. */
   private _fitClock(): void {
     const box = this.renderRoot.querySelector<HTMLElement>(".bar-clock");
@@ -688,6 +697,7 @@ export class RoomTilesPanel extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     this._fitClock(); // (the top bar's time: shown only when it fits)
+    this._fitHolidays();
     this._photoFollow();
     // the update / restart bar on top: the board fits under it
     const barH = this.renderRoot.querySelector<HTMLElement>(".outdated")?.offsetHeight ?? 0;
@@ -3573,7 +3583,7 @@ export class RoomTilesPanel extends LitElement {
       @click=${() => (this._calendar = { calendars, showNames, name })}>
       <div class="name">${name}</div>
       <div class="cal-day">${Number(v.today.slice(8, 10))}</div>
-      <div class="cal-wd">${t("clock.weekdays").split(",")[weekdayOf(v.today)] ?? ""}</div>
+      <div class="cal-wd">${t("calendar.weekdays").split(",")[weekdayOf(v.today)] ?? ""}</div>
       <div class="cal-mon">${t("clock.months").split(",")[Number(v.today.slice(5, 7)) - 1] ?? ""}</div>
       ${moon ? html`<img class="cal-moon" alt=${moonWord(day!.moon)} title=${moonWord(day!.moon)} src=${this._art(moon)} />` : nothing}
       <div class="cal-hol">${hol}</div>
@@ -5312,7 +5322,7 @@ export class RoomTilesPanel extends LitElement {
       position: absolute;
       left: calc(8 * var(--u));
       top: calc(44 * var(--u));
-      width: calc(66 * var(--u));
+      width: calc(52 * var(--u));
       text-align: center;
       font-size: calc(44 * var(--u));
       line-height: calc(52 * var(--u));
@@ -5322,8 +5332,8 @@ export class RoomTilesPanel extends LitElement {
     .cal-wd,
     .cal-mon {
       position: absolute;
-      left: calc(78 * var(--u));
-      width: calc(62 * var(--u));
+      left: calc(64 * var(--u));
+      width: calc(88 * var(--u));
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -5340,10 +5350,10 @@ export class RoomTilesPanel extends LitElement {
     }
     .cal-moon {
       position: absolute;
-      left: calc(142 * var(--u));
-      top: calc(46 * var(--u));
-      width: calc(48 * var(--u));
-      height: calc(48 * var(--u));
+      left: calc(156 * var(--u));
+      top: calc(50 * var(--u));
+      width: calc(32 * var(--u));
+      height: calc(32 * var(--u));
     }
     .cal-hol,
     .cal-ev,
@@ -5361,6 +5371,9 @@ export class RoomTilesPanel extends LitElement {
       top: calc(102 * var(--u));
       text-align: center;
       color: var(--rt-accent);
+    }
+    .cal-hol.small {
+      font-size: calc(12 * var(--u));
     }
     .cal-ev {
       top: calc(128 * var(--u));
