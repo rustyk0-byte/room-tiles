@@ -17,7 +17,7 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, noSelectStyles } from "./ui";
-import { assetUrl } from "./theme";
+import { assetUrl, CALENDAR_COLORS } from "./theme";
 import { staticBase } from "./host/host";
 import { t } from "./i18n";
 import { MOON_PHASES } from "./core/calendar-days";
@@ -29,9 +29,8 @@ export function eventsEntity(calendar: string): string {
   return `${DAYS_ENTITY}_${calendar.split(".", 2)[1] ?? calendar}`;
 }
 
-// MIRRORED: firmware/components/room_tiles/board_calendar.cpp CALENDAR_COLORS - a change here must be made there too.
-/** Each calendar's dot, in the tile's order. */
-export const CALENDAR_COLORS = ["#4FA6F5", "#E6483C", "#4CAF50", "#FF9800", "#AB47BC", "#26A69A"];
+/** Each calendar's dot, in the tile's order (theme.ts: colors live there). */
+export { CALENDAR_COLORS } from "./theme";
 
 export interface CalDay {
   date: string; // "2026-12-16"

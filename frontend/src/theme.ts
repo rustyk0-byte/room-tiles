@@ -159,6 +159,10 @@ const SHARED_CSS = [
  *  same in every theme, as the panels draw it (busy.cpp). */
 export const STOPWATCH = { face: "rgba(0,0,0,0.8)", hand: "#fff" } as const;
 
+// MIRRORED: firmware/components/room_tiles/board_calendar.cpp CALENDAR_COLORS - a change here must be made there too.
+/** A calendar tile's calendars: each one's dot, in the tile's order (the same in every theme). */
+export const CALENDAR_COLORS = ["#4FA6F5", "#E6483C", "#4CAF50", "#FF9800", "#AB47BC", "#26A69A"] as const;
+
 /** The theme as CSS custom properties (--rt-page, --rt-tile-border, ...). */
 export function themeCss(name: ThemeName = DEFAULT_THEME): string {
   const t = THEMES[name] ?? THEMES[DEFAULT_THEME];
