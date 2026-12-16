@@ -119,6 +119,8 @@ void Board::build_strip_(const PanelModel &model, const AreaSpec *area) {
     tv.board = this;
     tv.kind = specs[i].kind;
     tv.entity = specs[i].entity;
+    tv.calendars = specs[i].calendars;
+    tv.show_names = specs[i].show_names;
     tv.big = true;
     tv.slot = (int) i;
     tv.icon_hint = model.icon(tv.entity);
@@ -126,6 +128,8 @@ void Board::build_strip_(const PanelModel &model, const AreaSpec *area) {
     const int n = (int) this->tiles_.size() - 1;
     this->build_tile_(tv, STRIP_PAD + n * (TILE_W + STRIP_GAP), 0, TILE_W, TILE_H, cont);
     tv.name_text = specs[i].name.empty() ? model.short_name(tv.entity) : specs[i].name;
+    if (tv.kind == "calendar" && tv.name_text.empty())  // (room-tiles-panel.ts _name)
+      tv.name_text = this->rt_->t("calendar.title");
     if (tv.name != nullptr)
       lv_label_set_text(tv.name, tv.name_text.c_str());
     this->paint_(tv);
@@ -191,6 +195,8 @@ void Board::knob_press() {
     this->run_(tv);
   else if (tv.kind == "weather")  // (board.cpp on_tap_: the forecast)
     this->open_weather_(tv.entity, tv.name_text.empty() ? tv.entity : tv.name_text);
+  else if (tv.kind == "calendar")  // (board.cpp on_tap_: the week)
+    this->open_calendar_(tv.calendars, tv.show_names, tv.name_text);
   else
     this->toggle_(tv);
 }

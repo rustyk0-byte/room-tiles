@@ -235,6 +235,31 @@ class Board {
     lv_obj_t *wx_temp{nullptr};
     lv_obj_t *wx_cond{nullptr};
     lv_obj_t *wx_hl{nullptr};
+    // calendar: its calendars and whether their events' names show; what
+    // shows the day (board_calendar.cpp)
+    std::vector<std::string> calendars;
+    bool show_names{true};
+    lv_obj_t *cal_day{nullptr};
+    lv_obj_t *cal_wd{nullptr};
+    lv_obj_t *cal_mon{nullptr};
+    lv_obj_t *cal_moon{nullptr};
+    lv_obj_t *cal_hol{nullptr};
+    lv_obj_t *cal_none{nullptr};  // ("Nothing planned")
+    lv_obj_t *cal_when{nullptr};
+    lv_obj_t *cal_more{nullptr};
+    // its event rows: the next one, then today's others (calendar.ts EXTRA_ROWS)
+    lv_obj_t *cal_row[4]{};
+    lv_obj_t *cal_dot[4]{};
+    lv_obj_t *cal_time[4]{};
+    lv_obj_t *cal_name[4]{};
+    lv_obj_t *cal_tide_row{nullptr};
+    lv_obj_t *cal_tide_img{nullptr};
+    lv_obj_t *cal_tide{nullptr};
+    lv_obj_t *cal_sun_row{nullptr};
+    lv_obj_t *cal_rise_img{nullptr};
+    lv_obj_t *cal_rise{nullptr};
+    lv_obj_t *cal_set_img{nullptr};
+    lv_obj_t *cal_set{nullptr};
   };
 
   void build_bar_(const PanelModel &model, const AreaSpec *area);
@@ -285,6 +310,27 @@ class Board {
   std::string wx_entity_;  // the forecast open ("" = none)
   std::string wx_title_;
   bool wx_redraw_{false};  // (drawing it again: queued)
+  // board_calendar.cpp: the calendar tile, its week and its calendars' choice
+  void build_calendar_(TileView &tv);
+  void paint_calendar_(TileView &tv);
+  void watch_calendar_(const std::vector<std::string> &calendars);
+  bool calendar_follows_(const TileView &tv, const std::string &entity) const;
+  void open_calendar_(const std::vector<std::string> &calendars, bool show_names, const std::string &title);
+  void open_calendar_pick_(int slot, const std::vector<std::string> &calendars, bool show_names);
+  void calendar_pick_fill_();
+  std::string calendar_text_(const std::string &s, const lv_font_t *font) const;
+  bool cal_open_{false};  // the week open
+  std::vector<std::string> cal_calendars_;
+  bool cal_names_{true};
+  std::string cal_title_;
+  bool cal_redraw_{false};  // (drawing it again: queued)
+  int cal_minute_{-1};      // (the minute the calendar tiles show: loop repaints on the next)
+  // the calendars' choice (the tile picker's Calendar tile)
+  int cal_pick_slot_{-1};
+  std::vector<std::string> cal_pick_;
+  bool cal_pick_names_{true};
+  lv_obj_t *cal_pick_list_{nullptr};
+  lv_obj_t *cal_pick_names_sw_{nullptr};
   void show_photo_pictures_();  // (the Photo tiles' pictures ready since)
   uint32_t photo_gen_{0xFFFFFFFF};
   void animate_(uint32_t now);
@@ -377,6 +423,7 @@ class Board {
   int pick_cat_{0};
   std::string pick_entity_;
   bool pick_map_{false};  // the Map tile picked (no entity)
+  bool pick_calendar_{false};  // the Calendar tile picked (its calendars: chosen next)
   std::string pick_photo_;  // a Photo tile picked: its photo
   lv_obj_t *pick_list_{nullptr};
   lv_obj_t *pick_areas_{nullptr};

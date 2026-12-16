@@ -15,6 +15,10 @@ struct TileSpec {
   std::string entity;
   std::string name;  // the tile's own name ("Map"), else the entity's short name
   std::string photo;  // a Photo tile ("photo"): its photo
+  // a Calendar tile ("calendar"): its calendars (in order: their dots'
+  // colors) and whether its events' names show ("Busy" when not)
+  std::vector<std::string> calendars;
+  bool show_names{true};
 };
 
 // ---- maps (Room Tiles' map data: plan units; drawn by map_view) ------------------
@@ -166,6 +170,8 @@ struct PanelModel {
   std::vector<PhotoSpec> photos;  // (in order: an area's photos are swiped through in it)
   std::map<std::string, PopupSpec> popups;  // marker entity -> its pop-up's extras
   std::vector<RobotSpec> robots;
+  /// HA's calendars (entity, name): the Calendar tile's choice
+  std::vector<std::pair<std::string, std::string>> calendars;
   // the settings menu: the languages with wording (code -> its own name),
   // the themes, and this panel's own choices ("" = the default)
   std::map<std::string, std::string> languages;

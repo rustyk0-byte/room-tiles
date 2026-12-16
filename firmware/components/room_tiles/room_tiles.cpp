@@ -1774,12 +1774,22 @@ void RoomTiles::finish_payload_() {
               ts.entity = t["entity"] | "";
               ts.name = t["name"] | "";
               ts.photo = t["photo"] | "";
+              JsonArray cals = t["calendars"].as<JsonArray>();  // (a local: GCC 14 warns on the temporary)
+              for (JsonVariant c : cals) {
+                const char *id = c | "";
+                if (*id != '\0')
+                  ts.calendars.emplace_back(id);
+              }
+              ts.show_names = t["show_names"] | true;
             }
             out.push_back(ts);
           }
         }
         m.areas.push_back(std::move(s));
       }
+      JsonArray calendars = root["calendars"].as<JsonArray>();  // (a local: GCC 14 dangling-reference warning)
+      for (JsonArray c : calendars)
+        m.calendars.emplace_back(c[0] | "", c[1] | "");
       JsonArray catalog = root["catalog"].as<JsonArray>();
       for (JsonObject c : catalog)
         m.catalog.push_back(CatalogItem{c["entity"] | "", c["kind"] | "", c["short"] | "", c["area"] | ""});

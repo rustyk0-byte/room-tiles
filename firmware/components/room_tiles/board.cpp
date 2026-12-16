@@ -254,6 +254,8 @@ void Board::build(const PanelModel &model) {
     tv.kind = specs[i].kind;
     tv.entity = specs[i].entity;
     tv.photo = specs[i].photo;
+    tv.calendars = specs[i].calendars;
+    tv.show_names = specs[i].show_names;
     tv.big = big;
     tv.slot = (int) i;
     tv.icon_hint = model.icon(tv.entity);
@@ -266,6 +268,8 @@ void Board::build(const PanelModel &model) {
       const PhotoSpec *p = model.photo(tv.photo);
       tv.name_text = p != nullptr ? p->name : "";
     }
+    if (tv.kind == "calendar" && tv.name_text.empty())  // (room-tiles-panel.ts _name)
+      tv.name_text = this->rt_->t("calendar.title");
     if (tv.name != nullptr)
       lv_label_set_text(tv.name, tv.name_text.c_str());
     this->paint_(tv);
@@ -689,6 +693,8 @@ void Board::build_tile_(TileView &tv, int x, int y, int w, int h, lv_obj_t *pare
     this->build_photo_(tv);
   } else if (tv.kind == "weather") {
     this->build_weather_(tv);
+  } else if (tv.kind == "calendar") {
+    this->build_calendar_(tv);
   } else if (is_run(tv.kind)) {
     // one big play button in the middle
     const int d = px(96);
@@ -789,6 +795,8 @@ void Board::preload(const PanelModel &model) {
           return false;
         if (model.off_word(t.entity).empty())  // (one that can't be used: nothing to ask HA)
           this->watch_(t.kind, t.entity);
+        if (t.kind == "calendar")
+          this->watch_calendar_(t.calendars);
       }
     return true;
   };
@@ -1320,6 +1328,8 @@ void Board::paint_(TileView &tv) {
     this->paint_vacuum_(tv);
   else if (tv.kind == "weather")
     this->paint_weather_(tv);
+  else if (tv.kind == "calendar")
+    this->paint_calendar_(tv);
   if (tv.play != nullptr) {
     const uint32_t c = this->color_(tv.kind == "scene" ? "scene" : "script", tv.kind == "scene" ? 0x2EC4B6 : 0xFF8F3F);
     lv_obj_set_style_bg_color(tv.play, lv_color_hex(c), 0);
@@ -1461,6 +1471,8 @@ void Board::on_tap_(lv_event_t *e) {
     tv->board->rt_->open_queue(tv->entity);
   else if (tv->kind == "weather")
     tv->board->open_weather_(tv->entity, tv->name_text.empty() ? tv->entity : tv->name_text);
+  else if (tv->kind == "calendar")
+    tv->board->open_calendar_(tv->calendars, tv->show_names, tv->name_text);
   else if (is_run(tv->kind))
     tv->board->run_(*tv);
   else
@@ -1540,6 +1552,27 @@ void Board::entity_changed(const std::string &entity) {
         },
         this);
   }
+  if (this->cal_open_ && !this->cal_redraw_ &&
+      (entity == "sensor.room_tiles_calendar" || entity.rfind("sensor.room_tiles_calendar_", 0) == 0)) {
+    // the week open: drawn again (once its texts have all come)
+    bool mine = entity == "sensor.room_tiles_calendar";
+    for (const auto &c : this->cal_calendars_)
+      mine = mine || entity == "sensor.room_tiles_calendar_" + c.substr(c.find('.') + 1);
+    if (mine) {
+      this->cal_redraw_ = true;
+      lv_async_call(
+          [](void *p) {
+            auto *b = static_cast<Board *>(p);
+            b->cal_redraw_ = false;
+            if (!b->cal_open_)
+              return;  // (closed meanwhile)
+            const std::vector<std::string> cals = b->cal_calendars_;  // (copies: opening clears them)
+            const std::string title = b->cal_title_;
+            b->open_calendar_(cals, b->cal_names_, title);
+          },
+          this);
+    }
+  }
   std::vector<TileView *> views;
   for (auto &tv : this->tiles_)
     views.push_back(&tv);
@@ -1552,6 +1585,8 @@ void Board::entity_changed(const std::string &entity) {
         this->paint_(tv);  // (a vacuum tile: its queue changed)
       else if (!tv.weather_sensor.empty() && tv.weather_sensor == entity)
         this->paint_(tv);  // (a weather tile: its texts changed)
+      else if (tv.kind == "calendar" && this->calendar_follows_(tv, entity))
+        this->paint_(tv);  // (a calendar tile: its days or events changed)
       continue;
     }
     // HA agrees with the held value: stop holding
@@ -1609,6 +1644,19 @@ void Board::loop() {
       localtime_r(&t_now, &t);
       if ((t_now >= 1600000000 ? t.tm_hour * 60 + t.tm_min : -2) != this->clock_shown_)
         this->paint_clock();
+    }
+  }
+  {  // (a new minute: the calendar tiles' "In 25 min", a new day)
+    static uint32_t cal_checked = 0;
+    if (now - cal_checked >= 1000) {
+      cal_checked = now;
+      const int minute = (int) ((::time(nullptr) / 60) % 1440);
+      if (minute != this->cal_minute_) {
+        this->cal_minute_ = minute;
+        for (auto &tv : this->tiles_)
+          if (tv.kind == "calendar")
+            this->paint_calendar_(tv);
+      }
     }
   }
   for (auto &tv : this->tiles_)
