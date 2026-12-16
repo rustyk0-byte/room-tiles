@@ -63,7 +63,6 @@ HOME: dict[str, dict[str, list[tuple[str, str, dict]]]] = {
             ("lock.front_door", "locked", {"friendly_name": "Front Door"}),
             ("light.reading_lamp", "on", {**COLOR, "friendly_name": "Reading Lamp", "brightness": 200, "color_mode": "color_temp", "color_temp_kelvin": 2700}),
             ("switch.fireplace", "on", {"friendly_name": "Fireplace"}),
-            ("light.tv_backlight", "on", {**COLOR, "friendly_name": "TV Backlight", "brightness": 140, "hs_color": [225, 70]}),
             ("scene.movie_night", "2026-11-19T20:30:00+00:00", {"friendly_name": "Movie Night"}),
         ],
         "Kitchen": [
@@ -189,12 +188,28 @@ async def _vacuum(hass: HomeAssistant) -> None:
 
 
 WEATHER = "weather.home"
-WEATHER_ROOM = "kitchen"
+# the weather and calendar tiles: (room, layout, slot - None: the first free)
+# - the Kitchen's boards and the Living Room's, where the demo opens (5x2:
+# the calendar in the top row's middle; there's room for both on 6x3)
+WEATHER_TILES = [("kitchen", "5x2", None), ("kitchen", "6x3", None), ("living_room", "6x3", None)]
+CALENDAR_TILES = [("kitchen", "5x2", None), ("kitchen", "6x3", None), ("living_room", "5x2", 2), ("living_room", "6x3", None)]
+
+
+async def _place(hass: HomeAssistant, places, **tile) -> None:
+    """A tile in each of `places` ((room, layout, slot))."""
+    data = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
+    for area, layout, slot in places:
+        if slot is None:  # (the first empty one that's not a photo's)
+            tiles = data.area(area).tiles.get(layout) or []
+            photo = {pt.slot for p in data.photos for pt in p.tiles if pt.area == area and pt.layout == layout}
+            slot = next(i for i, t in enumerate(tiles) if (t is None or t.kind == "blank") and i not in photo)
+        await hass.services.async_call(DOMAIN, "set_tile", {"area": area, "layout": layout, "slot": slot, **tile}, blocking=True)
+    await hass.async_block_till_done()
 
 
 async def _weather(hass: HomeAssistant) -> None:
     """A weather entity (no area, as most are) with a made-up forecast from
-    now on, and its tile on the Kitchen's boards."""
+    now on, and its tiles (WEATHER_TILES)."""
     from homeassistant.core import SupportsResponse
 
     ents = er.async_get(hass)
@@ -217,14 +232,7 @@ async def _weather(hass: HomeAssistant) -> None:
     hass.states.async_set(WEATHER, "partlycloudy", {"friendly_name": "Home", "temperature": 66, "temperature_unit": "°F",
                                                     "supported_features": 3, "attribution": "Made-up weather for the demo"})
     await hass.async_block_till_done()
-    data = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
-    for layout in ("5x2", "6x3"):
-        tiles = data.area(WEATHER_ROOM).tiles.get(layout) or []
-        photo = {pt.slot for p in data.photos for pt in p.tiles if pt.area == WEATHER_ROOM and pt.layout == layout}
-        slot = next(i for i, t in enumerate(tiles) if (t is None or t.kind == "blank") and i not in photo)
-        await hass.services.async_call(DOMAIN, "set_tile", {"area": WEATHER_ROOM, "layout": layout, "slot": slot,
-                                                             "entity": WEATHER, "kind": "weather"}, blocking=True)
-    await hass.async_block_till_done()
+    await _place(hass, WEATHER_TILES, entity=WEATHER, kind="weather")
 
 
 # Two made-up calendars, their events around the day the demo is made
@@ -247,7 +255,7 @@ CALENDARS = [
 
 async def _calendar(hass: HomeAssistant) -> None:
     """The calendars (HA's calendar.get_events answered with CALENDARS) and
-    a calendar tile with both on the Kitchen's boards, beside the weather."""
+    a calendar tile with both (CALENDAR_TILES)."""
     from homeassistant.core import SupportsResponse
 
     hass.config.country = "US"  # (the holidays: HA's country)
@@ -274,14 +282,7 @@ async def _calendar(hass: HomeAssistant) -> None:
 
     hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
     await hass.async_block_till_done()
-    data = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
-    for layout in ("5x2", "6x3"):
-        tiles = data.area(WEATHER_ROOM).tiles.get(layout) or []
-        photo = {pt.slot for p in data.photos for pt in p.tiles if pt.area == WEATHER_ROOM and pt.layout == layout}
-        slot = next(i for i, t in enumerate(tiles) if (t is None or t.kind == "blank") and i not in photo)
-        await hass.services.async_call(DOMAIN, "set_tile", {"area": WEATHER_ROOM, "layout": layout, "slot": slot, "kind": "calendar",
-                                                             "calendars": [c for c, _n, _r in CALENDARS]}, blocking=True)
-    await hass.async_block_till_done()
+    await _place(hass, CALENDAR_TILES, kind="calendar", calendars=[c for c, _n, _r in CALENDARS])
 
 
 # The generated Main Floor map, changed a little: these two rooms trade
@@ -337,9 +338,9 @@ PHOTO_ROOMS = [
 ]
 PHOTO_MARKERS = {
     "photo_outside": [("cover.garage_door", 860, 790), ("light.garage", 937, 615)],
-    "photo_living": [("fan.living_room_fan", 920, 215), ("light.living_room_lamps", 253, 627), ("light.tv_backlight", 1207, 487),
+    "photo_living": [("fan.living_room_fan", 920, 215), ("light.living_room_lamps", 253, 627),
                      ("switch.fireplace", 1207, 725), ("cover.living_room_blinds", 400, 440), ("climate.thermostat", 1773, 440)],
-    "photo_fireplace": [("fan.living_room_fan", 907, 125), ("light.reading_lamp", 396, 647), ("light.tv_backlight", 1653, 373),
+    "photo_fireplace": [("fan.living_room_fan", 907, 125), ("light.reading_lamp", 396, 647),
                         ("switch.fireplace", 1653, 773), ("cover.living_room_blinds", 667, 507), ("scene.movie_night", 1300, 330)],
     "photo_entry": [("lock.front_door", 687, 673)],
     "photo_kitchen": [("light.kitchen_pendants", 840, 427), ("light.under_cabinet", 333, 627), ("light.kitchen_ceiling", 447, 227),
