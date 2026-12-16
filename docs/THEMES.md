@@ -115,6 +115,9 @@ only.
 | `icon_grid_6x3` | 36×36 | the "more tiles" button |
 | `weather_sunny`, `weather_clear_night`, `weather_partly_cloudy`, `weather_partly_cloudy_night`, `weather_cloudy`, `weather_fog`, `weather_rainy`, `weather_snowy`, `weather_sleet`, `weather_lightning`, `weather_windy`, `weather_exceptional` | 160×160 | the weather tile and its forecast (shown at 80, 56 and 40 on the panels) |
 | `<weather icon>_s` | 160×160 | the same weather icon drawn for small places: 6x3 tiles and the forecast's rows (optional; without it the big one is used there too) |
+| `moon_new_moon`, `moon_waxing_crescent`, `moon_first_quarter`, `moon_waxing_gibbous`, `moon_full_moon`, `moon_waning_gibbous`, `moon_last_quarter`, `moon_waning_crescent` | 160×160 | the calendar tile's moon (shown at 48, 36 and 32 on the panels) |
+| `sunrise`, `sunset`, `tide_high`, `tide_low` | 160×160 | beside their times on the calendar tile and in its week (shown at 28 and 22 on the panels) |
+| `calendar` | 160×160 | the calendar tile in the tile picker (shown at 40 on the panels) |
 
 ### Buttons a theme may draw - ui/
 

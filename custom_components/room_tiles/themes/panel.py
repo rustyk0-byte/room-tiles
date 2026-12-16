@@ -69,6 +69,12 @@ OWN_SIZES = {
 WEATHER_ICONS = fmt.WEATHER_ICONS
 OWN_SIZES.update({f"weather_{n}": {"": 80, "s": 56, "d": 40} for n in WEATHER_ICONS})
 WEATHER_SMALL_AT = ("s", "d")
+# the calendar tile's: the moon on a 5x2 tile, a 6x3 tile and the week's
+# rows; sunrise / sunset / tides beside their times (5x2 and the week's
+# rows, 6x3); the calendar in the tile picker's rows
+OWN_SIZES.update({n: {"": 48, "s": 36, "d": 32} for n in fmt.MOON_ICONS})
+OWN_SIZES.update({n: {"": 28, "s": 22} for n in fmt.DAY_ICONS})
+OWN_SIZES["calendar"] = {"": 40}
 
 # Off markers' gray per icon: every icon the same gray, whatever the art's
 # own brightness. MIRRORED: frontend/src/map.ts OFF_BRIGHTNESS (one table -

@@ -109,3 +109,18 @@ def test_weather_small_picture(tmp_path):
             assert img.size == fmt.WEATHER_SMALL
     with Image.open(tmp_path / "web" / "weather_rainy_s.png") as img:
         assert img.convert("RGBA").getpixel((40, 40)) == (255, 0, 0, 255)
+
+
+def test_calendar_icons():
+    """The calendar tile's icons: a picture for every moon phase the
+    integration names, each at its panel sizes."""
+    from custom_components.room_tiles.calendar_tile import MOON_PHASES
+    from custom_components.room_tiles.themes import fmt
+
+    assert fmt.MOON_ICONS == tuple(f"moon_{p}" for p in MOON_PHASES)
+    images = {name: img for name, img, _ in panel.panel_images(panel.Source("default", None, {}))}
+    for name in fmt.MOON_ICONS:
+        assert [images[n].size for n in (name, f"{name}_s", f"{name}_d")] == [(48, 48), (36, 36), (32, 32)]
+    for name in fmt.DAY_ICONS:
+        assert [images[n].size for n in (name, f"{name}_s")] == [(28, 28), (22, 22)]
+    assert images["calendar"].size == (40, 40)

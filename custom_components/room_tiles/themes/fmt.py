@@ -152,6 +152,13 @@ WEATHER_ICONS = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night",
                  "snowy", "sleet", "lightning", "windy", "exceptional")
 WEATHER_SMALL = (160, 160)  # (the big one's size: drawn for small, shown small)
 OWN_SIZES.update({f"weather_{n}_s": WEATHER_SMALL for n in WEATHER_ICONS})
+# the calendar tile's icons (masters/ui/, 160 x 160): the moon's phases
+# (calendar_tile.py MOON_PHASES - tests check they match), sunrise / sunset,
+# high / low tide, and the calendar itself (the tile picker)
+MOON_ICONS = tuple(f"moon_{p}" for p in (
+    "new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous",
+    "full_moon", "waning_gibbous", "last_quarter", "waning_crescent"))
+DAY_ICONS = ("sunrise", "sunset", "tide_high", "tide_low")
 # the idle clock's other pieces: any size (clock.json says how they sit)
 CLOCK_FREE = ("clock_hour", "clock_minute", "clock_second", "clock_cap")
 FREE_MAX_PX = 2048  # (a picture of any size: at most this a side)
