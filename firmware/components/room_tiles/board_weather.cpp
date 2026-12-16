@@ -19,7 +19,9 @@
 
 namespace esphome::room_tiles {
 
-// The 12 icons: their pictures (tile, 6x3 tile, forecast) and their words.
+// MIRRORED: frontend/src/weather.ts weatherArt (the small picture in the forecast's rows) - a change here must be made there too.
+// The 12 icons: their pictures (tile, 6x3 tile, forecast - the last two from
+// the theme's small picture when it has one) and their words.
 // (The words' keys are written out whole: the panel's string pack carries
 // only the keys its source names.)
 struct WeatherIcon {

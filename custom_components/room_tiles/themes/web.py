@@ -84,6 +84,13 @@ def build_ui(src: Source, out: Path) -> list[str]:
         if file.stem.endswith("_off") and (MASTERS / "ui" / f"{file.stem[: -len('_off')]}.png").exists():
             size = _master_size("ui", f"{file.stem[: -len('_off')]}.png")
         _copy(file, out / file.name, size)
+    # every weather icon's small picture (the forecast's rows): the theme's
+    # own (copied above), else the big one scaled down - the dashboard can
+    # always ask for it
+    for name in fmt.WEATHER_ICONS:
+        if own is None or not (own / f"weather_{name}_s.png").exists():
+            big = Image.open(out / f"weather_{name}.png").convert("RGBA")
+            fmt.at_size(big, fmt.WEATHER_SMALL).save(out / f"weather_{name}_s.png", optimize=True)
     # the top bar's pictures: each fitted into the one box
     originals = {pic: Image.open(out / f"{pic}.png").copy() for pic in fmt.BAR_ART if (out / f"{pic}.png").exists()}
     for pic, img in originals.items():

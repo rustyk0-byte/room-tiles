@@ -144,6 +144,14 @@ OWN_SIZES = {
     "clock_face": (420, 420),
     "clock_face_l": (560, 560),
 }
+# the weather tile's icons (weather.py ICON_NAMES - their default art is in
+# masters/ui/, 160 x 160): a theme may also draw each one small, for the
+# small places (a 6x3 tile, the forecast's rows); without it the big one is
+# scaled down there
+WEATHER_ICONS = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
+                 "snowy", "sleet", "lightning", "windy", "exceptional")
+WEATHER_SMALL = (80, 80)
+OWN_SIZES.update({f"weather_{n}_s": WEATHER_SMALL for n in WEATHER_ICONS})
 # the idle clock's other pieces: any size (clock.json says how they sit)
 CLOCK_FREE = ("clock_hour", "clock_minute", "clock_second", "clock_cap")
 FREE_MAX_PX = 2048  # (a picture of any size: at most this a side)

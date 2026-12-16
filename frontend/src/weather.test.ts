@@ -51,6 +51,7 @@ describe("weather tile", () => {
     for (const icon of ["sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy", "snowy", "sleet", "lightning", "windy", "exceptional"]) {
       expect(conditionWord(icon)).not.toBe(`weather.${icon}`);
       expect(weatherArt(icon)).toBe(`weather_${icon}`);
+      expect(weatherArt(icon, true)).toBe(`weather_${icon}_s`);
     }
     expect(conditionWord("")).toBe("");
     expect(weatherArt("")).toBe("");

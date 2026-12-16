@@ -98,9 +98,12 @@ export function conditionWord(icon: string): string {
   return icon ? t(`weather.${icon}`) : "";
 }
 
-/** A weather icon's picture name ("" for none). */
-export function weatherArt(icon: string): string {
-  return icon ? `weather_${icon}` : "";
+// MIRRORED: firmware/components/room_tiles/board_weather.cpp WEATHER_ICONS (big / small / cell) - a change here must be made there too.
+/** A weather icon's picture name ("" for none); `small`: its small picture
+ *  (the forecast's rows - a theme may draw it apart from the big one; the
+ *  build always makes it). */
+export function weatherArt(icon: string, small = false): string {
+  return icon ? `weather_${icon}${small ? "_s" : ""}` : "";
 }
 
 export class RtWeather extends LitElement {
@@ -121,8 +124,8 @@ export class RtWeather extends LitElement {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   };
 
-  private _art(icon: string): string {
-    return assetUrl(staticBase(), `ui/${weatherArt(icon)}.png`, this.theme);
+  private _art(icon: string, small = false): string {
+    return assetUrl(staticBase(), `ui/${weatherArt(icon, small)}.png`, this.theme);
   }
 
   render(): TemplateResult {
@@ -151,7 +154,7 @@ export class RtWeather extends LitElement {
               ${hours.map(
                 (h) => html`<div class="cell">
                   <div class="label">${hourLabel(h.hour, this.hour12)}</div>
-                  ${h.icon ? html`<img alt=${conditionWord(h.icon)} title=${conditionWord(h.icon)} src=${this._art(h.icon)} />` : html`<div class="noicon"></div>`}
+                  ${h.icon ? html`<img alt=${conditionWord(h.icon)} title=${conditionWord(h.icon)} src=${this._art(h.icon, true)} />` : html`<div class="noicon"></div>`}
                   <div class="t">${degrees(h.temp)}</div>
                   ${h.chance ? html`<div class="chance">${t("weather.chance", { chance: h.chance })}</div>` : nothing}
                 </div>`,
@@ -163,7 +166,7 @@ export class RtWeather extends LitElement {
               ${days.map(
                 (d, i) => html`<div class="cell">
                   <div class="label">${dayLabel(d.wday, i === 0)}</div>
-                  ${d.icon ? html`<img alt=${conditionWord(d.icon)} title=${conditionWord(d.icon)} src=${this._art(d.icon)} />` : html`<div class="noicon"></div>`}
+                  ${d.icon ? html`<img alt=${conditionWord(d.icon)} title=${conditionWord(d.icon)} src=${this._art(d.icon, true)} />` : html`<div class="noicon"></div>`}
                   <div class="t">${degrees(d.high)}</div>
                   <div class="t low">${degrees(d.low)}</div>
                 </div>`,

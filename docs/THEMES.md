@@ -114,6 +114,7 @@ only.
 | `icon_settings` | any (see [Top bar](#top-bar)) | the gear |
 | `icon_grid_6x3` | 36×36 | the "more tiles" button |
 | `weather_sunny`, `weather_clear_night`, `weather_partly_cloudy`, `weather_partly_cloudy_night`, `weather_cloudy`, `weather_fog`, `weather_rainy`, `weather_snowy`, `weather_sleet`, `weather_lightning`, `weather_windy`, `weather_exceptional` | 160×160 | the weather tile and its forecast (shown at 80, 56 and 40 on the panels) |
+| `<weather icon>_s` | 80×80 | the same weather icon drawn for small places: 6x3 tiles and the forecast's rows (optional; without it the big one is scaled down) |
 
 ### Buttons a theme may draw - ui/
 

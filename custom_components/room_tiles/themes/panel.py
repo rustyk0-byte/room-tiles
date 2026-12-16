@@ -63,11 +63,12 @@ OWN_SIZES = {
     "hue_ring": {"": 116},  # the colour picker's ring
     "swatch_ring": {"": None, "s": 41},  # a colour light tile's swatch: 5x2 / 6x3
 }
-# the weather tile's icons (weather.py ICON_NAMES): 5x2 tile, 6x3 tile, the
-# forecast's rows (drawn at 160)
-WEATHER_ICONS = ("sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy", "fog", "rainy",
-                 "snowy", "sleet", "lightning", "windy", "exceptional")
+# the weather tile's icons (fmt.WEATHER_ICONS): 5x2 tile, 6x3 tile, the
+# forecast's rows (drawn at 160); the small ones from the theme's small
+# picture when it has one (weather_<icon>_s - small_art)
+WEATHER_ICONS = fmt.WEATHER_ICONS
 OWN_SIZES.update({f"weather_{n}": {"": 80, "s": 56, "d": 40} for n in WEATHER_ICONS})
+WEATHER_SMALL_AT = ("s", "d")
 
 # Off markers' gray per icon: every icon the same gray, whatever the art's
 # own brightness. MIRRORED: frontend/src/map.ts OFF_BRIGHTNESS (one table -
@@ -154,6 +155,15 @@ def off_art(src: Source, stem: str, size: tuple[int, int]) -> Image.Image | None
     return _open(own, size) if own.exists() else None
 
 
+def small_art(src: Source, stem: str) -> Image.Image | None:
+    """The theme's small picture of a weather icon (weather_<icon>_s), if it
+    has one - for the small places; else None (the big one, scaled)."""
+    if src.folder is None or not stem.startswith("weather_"):
+        return None
+    own = src.folder / "ui" / f"{stem}_s.png"
+    return _open(own, fmt.WEATHER_SMALL) if own.exists() else None
+
+
 def panel_images(src: Source) -> list[tuple[str, Image.Image, int]]:
     """(slot name, RGBA image, format) for every image the panels use."""
     out: list[tuple[str, Image.Image, int]] = []
@@ -188,9 +198,11 @@ def panel_images(src: Source) -> list[tuple[str, Image.Image, int]]:
             small = (max(1, round(img.width * SMALL)), max(1, round(img.height * SMALL)))
             out.append((f"{stem}_s", shrink(img, small, snap=False), ui_format(stem)))
         elif stem in OWN_SIZES:
+            small = small_art(src, stem)
             for suffix, px in OWN_SIZES[stem].items():
                 pic = f"{stem}_{suffix}" if suffix else stem
-                out.append((pic, img if px is None else shrink(img, (px, px), snap=False), ui_format(pic)))
+                use = small if small is not None and suffix in WEATHER_SMALL_AT else img
+                out.append((pic, use if px is None else shrink(use, (px, px), snap=False), ui_format(pic)))
         else:
             out.append((stem, img, ui_format(stem)))
     # pictures only a theme has (the top bar's buttons: bar_* - each fitted
@@ -201,6 +213,8 @@ def panel_images(src: Source) -> list[tuple[str, Image.Image, int]]:
             continue  # (replaces a master: above)
         if file.stem.endswith("_off") and (MASTERS / "ui" / f"{file.stem[: -len('_off')]}.png").exists():
             continue  # (an icon's "off" picture: above)
+        if file.stem.endswith("_s") and file.stem[: -len("_s")] in OWN_SIZES:
+            continue  # (a weather icon's small picture: above)
         size = fmt.OWN_SIZES.get(file.stem)
         img = _open(file, size)
         if file.stem == "brand_bar":

@@ -81,3 +81,31 @@ def test_panel_detail_brings_out_dark_detail():
 
 def test_panel_detail_off_by_default():
     assert panel.Source("x", None, {}).detail == 0.0
+
+
+def test_weather_small_picture(tmp_path):
+    """A theme's small weather picture (weather_<icon>_s) is used for the small
+    places (6x3 tile, forecast rows) - never as a picture of its own; without
+    one the big picture is scaled. The dashboard always gets a small one."""
+    from PIL import Image
+
+    from custom_components.room_tiles.themes import fmt, web
+
+    folder = tmp_path / "small"
+    (folder / "ui").mkdir(parents=True)
+    Image.new("RGBA", fmt.WEATHER_SMALL, (255, 0, 0, 255)).save(folder / "ui" / "weather_rainy_s.png")
+    Image.new("RGBA", (320, 320), (0, 0, 255, 255)).save(folder / "ui" / "weather_snowy_s.png")  # (4x)
+    assert fmt.check_pictures(folder) == []
+    images = {name: img for name, img, _ in panel.panel_images(panel.Source("small", folder, {}))}
+    assert "weather_rainy_s_s" not in images and "weather_rainy_s" in images
+    for pic in ("weather_rainy_s", "weather_rainy_d"):
+        assert images[pic].convert("RGBA").getpixel((images[pic].width // 2, images[pic].height // 2)) == (255, 0, 0, 255)
+    assert images["weather_snowy_d"].convert("RGBA").getpixel((20, 20)) == (0, 0, 255, 255)
+    assert images["weather_rainy"].convert("RGBA").getpixel((40, 40)) != (255, 0, 0, 255)  # (the big one: as before)
+    assert images["weather_sunny_d"].size == (40, 40)
+    web.build_ui(panel.Source("small", folder, {}), tmp_path / "web")
+    for name in fmt.WEATHER_ICONS:
+        with Image.open(tmp_path / "web" / f"weather_{name}_s.png") as img:
+            assert img.size == fmt.WEATHER_SMALL
+    with Image.open(tmp_path / "web" / "weather_rainy_s.png") as img:
+        assert img.convert("RGBA").getpixel((40, 40)) == (255, 0, 0, 255)
