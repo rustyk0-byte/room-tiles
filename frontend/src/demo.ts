@@ -16,7 +16,7 @@ setHost({ staticBase: "static" }); // (the pictures: a copy beside the page)
 
 async function main(): Promise<void> {
   const data = await loadDemoHome();
-  moveTimes(data.states, data.meta.made);
+  moveTimes(data.states, data.meta);
   // the demo opens in its room every time (a visit before picked another) -
   // or the one in the address (app.html?room=laundry: the screenshots)
   const room = new URLSearchParams(location.search).get("room") ?? data.meta.start;

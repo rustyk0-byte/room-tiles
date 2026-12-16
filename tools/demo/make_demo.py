@@ -227,6 +227,63 @@ async def _weather(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
 
+# Two made-up calendars, their events around the day the demo is made
+# (demo-hass.ts moveTimes moves them to the day it's looked at): (calendar,
+# name, [(day from today, start "HH:MM" or "" all day, length - minutes, or
+# days all day - , name)])
+CALENDARS = [
+    ("calendar.family", "Family", [
+        (0, "08:00", 30, "Coffee with Sam"), (0, "12:30", 60, "Lunch with Alex"),
+        (0, "16:30", 90, "Soccer practice"), (0, "19:00", 60, "Pizza night"),
+        (1, "", 1, "Trash day"), (2, "", 3, "Grandma visits"), (3, "19:00", 120, "Book club"),
+        (5, "15:30", 45, "Piano lesson"), (6, "20:00", 120, "Movie night"),
+    ]),
+    ("calendar.school", "School", [
+        (0, "18:00", 60, "Band concert"), (1, "13:00", 0, "Early dismissal"), (4, "", 1, "Science fair"),
+        (7, "09:00", 60, "Field trip"),
+    ]),
+]
+
+
+async def _calendar(hass: HomeAssistant) -> None:
+    """The calendars (HA's calendar.get_events answered with CALENDARS) and
+    a calendar tile with both on the Kitchen's boards, beside the weather."""
+    from homeassistant.core import SupportsResponse
+
+    hass.config.country = "US"  # (the holidays: HA's country)
+    ents = er.async_get(hass)
+    src = MockConfigEntry(domain="demo_calendar", title="Demo")
+    src.add_to_hass(hass)
+    today = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    events: dict[str, list[dict]] = {}
+    for eid, name, rows in CALENDARS:
+        ents.async_get_or_create("calendar", "demo", eid.split(".")[1], suggested_object_id=eid.split(".")[1], config_entry=src)
+        hass.states.async_set(eid, "off", {"friendly_name": name})
+        events[eid] = []
+        for day, start, length, title in rows:
+            if start:
+                at = today + timedelta(days=day, hours=int(start[:2]), minutes=int(start[3:]))
+                events[eid].append({"start": at.isoformat(), "end": (at + timedelta(minutes=length)).isoformat(), "summary": title})
+            else:
+                d = (today + timedelta(days=day)).date()
+                events[eid].append({"start": d.isoformat(), "end": (d + timedelta(days=length)).isoformat(), "summary": title})
+
+    async def get_events(call):
+        ids = call.data["entity_id"]
+        return {e: {"events": events.get(e, [])} for e in ([ids] if isinstance(ids, str) else ids)}
+
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    await hass.async_block_till_done()
+    data = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
+    for layout in ("5x2", "6x3"):
+        tiles = data.area(WEATHER_ROOM).tiles.get(layout) or []
+        photo = {pt.slot for p in data.photos for pt in p.tiles if pt.area == WEATHER_ROOM and pt.layout == layout}
+        slot = next(i for i, t in enumerate(tiles) if (t is None or t.kind == "blank") and i not in photo)
+        await hass.services.async_call(DOMAIN, "set_tile", {"area": WEATHER_ROOM, "layout": layout, "slot": slot, "kind": "calendar",
+                                                             "calendars": [c for c, _n, _r in CALENDARS]}, blocking=True)
+    await hass.async_block_till_done()
+
+
 # The generated Main Floor map, changed a little: these two rooms trade
 # places (the Dining Room gets the bay window), and stairs up from the
 # Living Room - a link to the Upstairs map, in the room's upper left (clear
@@ -410,6 +467,7 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     _map_changes(entry)
     await _photos(hass, entry)
     await _weather(hass)  # (after the photos: the Kitchen's Photo tile has its slot)
+    await _calendar(hass)
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "room_tiles/subscribe"})
@@ -417,7 +475,8 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     full = (await ws.receive_json())["event"]
     assert full["type"] == "full"
     _write("feed.json", full)
-    _write("meta.json", {"made": dt_util.utcnow().isoformat(timespec="seconds"), "start": START_ROOM})
+    # (today: the home's day the dated texts - calendar events - were made for)
+    _write("meta.json", {"made": dt_util.utcnow().isoformat(timespec="seconds"), "today": dt_util.now().date().isoformat(), "start": START_ROOM})
     _write("states.json", {s.entity_id: {"entity_id": s.entity_id, "state": s.state, "attributes": dict(s.attributes)} for s in hass.states.async_all()})
     _write("entities.json", {
         e.entity_id: {"entity_id": e.entity_id, "area_id": e.area_id, "device_id": e.device_id, "platform": e.platform,

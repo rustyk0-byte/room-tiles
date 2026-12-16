@@ -121,6 +121,13 @@ await shot("map.png", {
 await shot("laundry.png", { area: "laundry" }, (page) =>
   page.locator("room-tiles-panel .tile.kind-appliance").first().screenshot({ path: join(out, "laundry.png") }),
 );
+// the weather tile and the calendar tile (the Kitchen's)
+await shot("weather.png", { area: "kitchen" }, (page) =>
+  page.locator("room-tiles-panel .tile.kind-weather").first().screenshot({ path: join(out, "weather.png") }),
+);
+await shot("calendar.png", { area: "kitchen" }, (page) =>
+  page.locator("room-tiles-panel .tile.kind-calendar").first().screenshot({ path: join(out, "calendar.png") }),
+);
 // the robot vacuum's room queue on the map
 await shot("vacuum.png", {
   area: "living_room",

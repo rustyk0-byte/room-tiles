@@ -1059,7 +1059,7 @@ export async function startApp(platform: AppPlatform, icons: Record<string, stri
     });
     try {
       const data = await loadDemoHome(`${base}data/`);
-      moveTimes(data.states, data.meta.made);
+      moveTimes(data.states, data.meta);
       try {
         if (data.meta.start) localStorage.setItem(homeKey("room-tiles:area"), data.meta.start); // (the demo's own first room)
       } catch {

@@ -7,6 +7,7 @@
 // was made, for the page to show.
 
 import { toggleAreaLights } from "../core/area-lights";
+import { dayAt, daysText, isoDay, parseIsoDay } from "../core/calendar-days";
 import type { FeedMessage, HassEntity, HomeAssistant } from "../types";
 
 export interface DemoData {
@@ -14,9 +15,15 @@ export interface DemoData {
   states: Record<string, HassEntity>;
   entities: HomeAssistant["entities"];
   devices: HomeAssistant["devices"];
-  meta: { made: string; start?: string };
+  meta: DemoMeta;
   /** the folder the home came from (its photos are in <base>photos/) */
   base?: string;
+}
+
+export interface DemoMeta {
+  made: string; // (when it was made: an ISO time)
+  today?: string; // (the home's day then: "2026-12-16" - the calendar's texts are for it)
+  start?: string;
 }
 
 export async function loadDemoHome(base = "data/"): Promise<DemoData> {
@@ -29,13 +36,45 @@ export async function loadDemoHome(base = "data/"): Promise<DemoData> {
 }
 
 /** The home as if it was made a moment ago: every time in it (a finish time)
- *  moved by how long ago the demo was built. */
-export function moveTimes(states: Record<string, HassEntity>, made: string): void {
-  const shift = Date.now() - Date.parse(made);
+ *  moved by how long ago the demo was built; Room Tiles' dated texts moved
+ *  to today - the calendar's days (moon, holidays: worked out again, as a
+ *  Google home does) and events, the weather's hours and days. */
+export function moveTimes(states: Record<string, HassEntity>, meta: DemoMeta, at = Date.now()): void {
+  const shift = at - Date.parse(meta.made);
   if (!Number.isFinite(shift)) return;
+  const today = dayAt(at);
+  const days = meta.today && /^\d{4}-\d\d-\d\d$/.test(meta.today) ? today - parseIsoDay(meta.today) : 0;
+  const moveDay = (t: string) => (/^\d{4}-\d\d-\d\d/.test(t) ? isoDay(parseIsoDay(t.slice(0, 10)) + days) + t.slice(10) : t);
+  const nextHour = (new Date(at).getHours() + 1) % 24;
+  const weekday = new Date(at).getDay();
   for (const s of Object.values(states)) {
-    if (s.attributes?.device_class === "timestamp" && !Number.isNaN(Date.parse(s.state)))
-      s.state = new Date(Date.parse(s.state) + shift).toISOString();
+    const a = s.attributes ?? {};
+    if (a.device_class === "timestamp" && !Number.isNaN(Date.parse(s.state))) s.state = new Date(Date.parse(s.state) + shift).toISOString();
+    if (s.entity_id === "sensor.room_tiles_calendar" && typeof a.days === "string") {
+      // (sunrise / sunset: the made ones - a few days don't change them much)
+      const sun = a.days.split(";").map((d: string) => d.split(",").slice(3, 5).join(","));
+      a.days = daysText(today, undefined, a.country || undefined)
+        .split(";")
+        .map((d, i) => `${d.split(",").slice(0, 3).join(",")},${sun[i] ?? ","}`)
+        .join(";");
+      s.state = isoDay(today);
+      if (typeof a.tides === "string") a.tides = a.tides.split(";").map((x: string) => x.replace(/,(.*)$/, (_m: string, t: string) => `,${moveDay(t)}`)).join(";");
+    } else if (s.entity_id.startsWith("sensor.room_tiles_calendar_") && typeof a.events === "string") {
+      a.events = a.events
+        .split(";")
+        .map((e: string) => e.split("|").map((f, i) => (i < 2 ? moveDay(f) : f)).join("|"))
+        .join(";");
+    } else if (s.entity_id.startsWith("sensor.room_tiles_weather_")) {
+      // (the hours from the next one, the days from today)
+      const turn = (text: unknown, first: number, n: number) => {
+        const rows = String(text ?? "").split(";").filter(Boolean);
+        const from = Number(rows[0]?.split(",")[0]);
+        if (!Number.isFinite(from)) return text;
+        return rows.map((r) => r.replace(/^\d+/, (h) => String((((Number(h) - from + first) % n) + n) % n))).join(";");
+      };
+      a.hours = turn(a.hours, nextHour, 24);
+      a.days = turn(a.days, weekday, 7);
+    }
   }
 }
 
