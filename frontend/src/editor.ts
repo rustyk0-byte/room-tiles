@@ -529,6 +529,14 @@ export class RtTileEditor extends LitElement {
     }
     .cal-access button {
       min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 10px;
+      padding: 7px 14px;
+      border: 1px solid var(--rt-tile-border);
+      background: var(--rt-button);
+      --mdc-icon-size: 18px;
     }
     .check .dot {
       flex: none;

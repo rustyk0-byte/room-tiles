@@ -226,7 +226,9 @@ export function googleSource(
       let structure: GoogleHome["structure"] | undefined;
       let read: GoogleHome | undefined; // (the home as last read: its names for reports)
       let ticker: ReturnType<typeof setInterval> | undefined;
-      const onShow = () => document.visibilityState === "visible" && (void house?.sync(), void feed?.update());
+      // this connection's device calendars (a home opened again: a new one - this one's close never stops it)
+      let mine: CalendarFeed | undefined;
+      const onShow = () => document.visibilityState === "visible" && (void house?.sync(), void mine?.update());
       const driveHouse = () => new DriveHouse({ token: drive!, home: homeId, folderName: `Room Tiles - ${structure!.name}` });
       let added: string[] = [];
       let now: HomeAssistant | undefined; // (the latest states: the lights button reads them)
@@ -243,8 +245,8 @@ export function googleSource(
         unlisten?.();
         views.clear();
         stopHass?.();
-        feed?.stop();
-        feed = undefined;
+        mine?.stop();
+        if (feed === mine) feed = undefined;
         void plugin.stop().catch(() => {});
         // (the home closed: nothing here moves its queue on now)
         void plugin.queueRunning?.({ on: false }).catch(() => {});
@@ -331,7 +333,7 @@ export function googleSource(
             // (the calendar tile's holidays)
             country: region(),
             // (the device's calendars: their tiles' events)
-            calendars: () => feed?.states() ?? {},
+            calendars: () => mine?.states() ?? {},
             // (the appliances set up on the Appliances page: their tiles)
             appliances: () => (house && !house.newer ? (house.data.appliances ?? []) : []),
             memory,
@@ -378,10 +380,6 @@ export function googleSource(
         };
         hass = g.hass;
         rawOf = g.raw;
-        if (deviceCalendars) {
-          feed = new CalendarFeed(deviceCalendars, () => tileCalendars(house && !house.newer ? house.data : undefined), () => g.refresh());
-          feed.start();
-        }
         stopHass = g.stop;
         refresh = g.refresh;
         now ??= hass;
@@ -392,7 +390,7 @@ export function googleSource(
             view = homeView(doc, now ?? home, homeId, language(), rawOf);
             for (const v of views) v(view, true);
             g.refresh(); // (an appliance set up, changed or gone: its tile)
-            feed?.tilesChanged(); // (a calendar tile's calendars)
+            mine?.tilesChanged(); // (a calendar tile's calendars)
           },
         });
         // many devices in other rooms at once (a service linked again in
@@ -438,6 +436,12 @@ export function googleSource(
       }
       const h = house!;
       change(hass);
+      // the device's calendars: once the home is open (read sooner, they'd be
+      // published before the home's first states above - and lost under them)
+      if (deviceCalendars) {
+        feed = mine = new CalendarFeed(deviceCalendars, () => tileCalendars(h.newer ? undefined : h.data), () => refresh());
+        mine.start();
+      }
       ticker = setInterval(() => void h.sync(), SYNC_MS);
       document.addEventListener("visibilitychange", onShow);
       const sync: HouseSync | undefined = drive
