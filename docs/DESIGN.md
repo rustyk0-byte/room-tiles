@@ -440,6 +440,13 @@ nothing that ties it back to the user or their home.**
   versions, the integration and its version, the kind and preset, the
   status sensor's own list of states, the answer as running / paused / off
   / error), then scrubs it.
+  **Report all my answers** (the end of the set-up list, once any answer
+  exists - appliances' states and vacuums' codes): the draft is just
+  `{all: true}`; HA builds `answered` (report.py build_all_answers), one row
+  per appliance unit / vacuum with answers - the same facts as above, the
+  answers in the report's words - and the title counts them ("Unknown
+  states: 3 answers for 2 devices"). Nothing records what was sent: it
+  sends every answer each time.
 - **Report a problem** (cycles.py, frontend/src/problem.ts): every set-up
   appliance's, pool's and robot vacuum's card has "Report a problem", for
   wrong behavior even when every state is known. A "cycle" is a wash / dry

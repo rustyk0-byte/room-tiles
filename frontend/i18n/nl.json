@@ -1588,6 +1588,9 @@
     "tile_editor.calendars_off": "Toegang tot de agenda staat uit. Zet deze aan voor Room Tiles in de instellingen van dit apparaat.",
     "tile_editor.open_settings": "Instellingen openen",
     "tile_editor.calendar_elsewhere": "niet op dit apparaat",
-    "tile_editor.no_matching_calendars": "Geen passende agenda's."
+    "tile_editor.no_matching_calendars": "Geen passende agenda's.",
+    "appliances.report_all": "Al mijn antwoorden melden",
+    "appliances.answers.one": "1 antwoord",
+    "appliances.answers.other": "{n} antwoorden"
   }
 }

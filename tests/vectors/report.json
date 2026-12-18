@@ -893,6 +893,132 @@
    "summary": [
     "report.has.states"
    ]
+  },
+  {
+   "name": "all my answers",
+   "doc": {
+    "kind": "unknown_state",
+    "answered": [
+     {
+      "kind_of_device": "dryer",
+      "preset": "ge_home_dryer",
+      "device": {
+       "manufacturer": "GE Appliances",
+       "model": "PTD9000SN",
+       "serial_number": "D99"
+      },
+      "answers": [
+       {
+        "role": "status",
+        "state": "steam_fresh",
+        "answer": "running"
+       }
+      ],
+      "entity_id": "sensor.edith_dryer",
+      "states": [
+       {
+        "role": "status",
+        "attributes": {
+         "options": [
+          "idle",
+          "steam_fresh"
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "kind_of_device": "toaster",
+      "answers": [
+       {
+        "role": "error",
+        "state": "mystery",
+        "answer": "needs_you"
+       },
+       {
+        "role": "error",
+        "state": "x",
+        "answer": "maybe"
+       }
+      ]
+     }
+    ]
+   },
+   "secrets": [
+    "edith dryer",
+    "edith",
+    "grandma's dryer",
+    "grandma",
+    "sensor.grandmas_dryer_status",
+    "maple",
+    "a1b2c3d4",
+    "kitchen"
+   ],
+   "out": {
+    "kind": "unknown_state",
+    "answered": [
+     {
+      "kind_of_device": "dryer",
+      "preset": "ge_home_dryer",
+      "device": {
+       "manufacturer": "GE Appliances",
+       "model": "PTD9000SN"
+      },
+      "answers": [
+       {
+        "role": "status",
+        "state": "steam_fresh",
+        "answer": "running"
+       }
+      ],
+      "states": [
+       {
+        "role": "status",
+        "attributes": {
+         "options": [
+          "idle",
+          "steam_fresh"
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "answers": [
+       {
+        "role": "error",
+        "state": "mystery",
+        "answer": "needs_you"
+       },
+       {
+        "role": "error",
+        "state": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "dropped": [
+    [
+     "answered[0].device.serial_number",
+     "not something reports send"
+    ],
+    [
+     "answered[0].entity_id",
+     "not something reports send"
+    ],
+    [
+     "answered[1].kind_of_device",
+     "not one of the choices"
+    ],
+    [
+     "answered[1].answers[1].answer",
+     "not one of the choices"
+    ]
+   ],
+   "summary": [
+    "report.has.answers"
+   ]
   }
  ],
  "warnings": [
@@ -1145,6 +1271,46 @@
    "out": {
     "title": "Unknown state: dryer",
     "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"unknown_state\",\n  \"kind_of_device\": \"dryer\",\n  \"answers\": [\n    {\"role\": \"status\", \"state\": \"x\", \"answer\": \"off\"}\n  ]\n}\n```\n",
+    "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
+    "template": "unknown_state.yml",
+    "field": "report"
+   }
+  },
+  {
+   "doc": {
+    "kind": "unknown_state",
+    "answered": [
+     {
+      "kind_of_device": "dryer",
+      "answers": [
+       {
+        "role": "status",
+        "state": "x",
+        "answer": "off"
+       },
+       {
+        "role": "status",
+        "state": "y",
+        "answer": "running"
+       }
+      ]
+     },
+     {
+      "kind_of_device": "vacuum",
+      "answers": [
+       {
+        "role": "error",
+        "state": "z",
+        "answer": "nothing"
+       }
+      ]
+     }
+    ]
+   },
+   "kind": "unknown_state",
+   "out": {
+    "title": "Unknown states: 3 answers for 2 devices",
+    "body": "Sent from Room Tiles. Scrubbed before it was shown: no names, addresses, serial numbers or times of day - times are seconds from the start.\n\n```json\n{\n  \"kind\": \"unknown_state\",\n  \"answered\": [\n    {\"kind_of_device\": \"dryer\", \"answers\": [{\"role\": \"status\", \"state\": \"x\", \"answer\": \"off\"}, {\"role\": \"status\", \"state\": \"y\", \"answer\": \"running\"}]},\n    {\"kind_of_device\": \"vacuum\", \"answers\": [{\"role\": \"error\", \"state\": \"z\", \"answer\": \"nothing\"}]}\n  ]\n}\n```\n",
     "url": "https://github.com/rustyk0-byte/room-tiles/issues/new",
     "template": "unknown_state.yml",
     "field": "report"

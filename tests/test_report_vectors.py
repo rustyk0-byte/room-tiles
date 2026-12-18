@@ -137,6 +137,19 @@ SCRUB = [
     ),
     ("not a map at all", {"kind": "bug", "browser": "chrome", "errors": {"a": 1}, "states": [1, 2]}, []),
     ("unicode states", {"kind": "unknown_state", "states": [{"role": "status", "state": "Trocknen läuft", "attributes": {"stufe": "Öko 40°"}}]}, []),
+    (
+        "all my answers",
+        {
+            "kind": "unknown_state",
+            "answered": [
+                {"kind_of_device": "dryer", "preset": "ge_home_dryer", "device": {"manufacturer": "GE Appliances", "model": "PTD9000SN", "serial_number": "D99"},
+                 "answers": [{"role": "status", "state": "steam_fresh", "answer": "running"}], "entity_id": "sensor.edith_dryer",
+                 "states": [{"role": "status", "attributes": {"options": ["idle", "steam_fresh"]}}]},
+                {"kind_of_device": "toaster", "answers": [{"role": "error", "state": "mystery", "answer": "needs_you"}, {"role": "error", "state": "x", "answer": "maybe"}]},
+            ],
+        },
+        SECRETS,
+    ),
 ]
 
 WARNINGS = [
@@ -157,6 +170,7 @@ ISSUES = [
     ({"kind": "question", "description": "Is there a dark theme?", "smart_home": "apple_home"}, "question"),
     ({"kind": "model", "outcome": "broken", "device": {"manufacturer": "LG", "model": "WM4000"}, "checklist": {"door": "works"}, "description": "Fine otherwise"}, "model"),
     ({"kind": "unknown_state", "kind_of_device": "dryer", "answers": [{"role": "status", "state": "x", "answer": "off"}]}, "unknown_state"),
+    ({"kind": "unknown_state", "answered": [{"kind_of_device": "dryer", "answers": [{"role": "status", "state": "x", "answer": "off"}, {"role": "status", "state": "y", "answer": "running"}]}, {"kind_of_device": "vacuum", "answers": [{"role": "error", "state": "z", "answer": "nothing"}]}]}, "unknown_state"),
     ({"kind": "recording", "recording": [{"t": 1.5, "role": "status", "state": "on", "attributes": {"a": "ü"}}]}, "recording"),
     ({"kind": "test"}, "test"),
 ]

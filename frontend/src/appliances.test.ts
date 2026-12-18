@@ -129,6 +129,22 @@ describe("rt-appliances", () => {
     el.remove();
   });
 
+  it("Report all my answers: shown once an answer was given, it opens one report of them all", async () => {
+    const none = await mount(doc({ appliances: [LAUNDRY] }));
+    expect(none.shadowRoot!.querySelector("button.all-answers")).toBeNull();
+    none.remove();
+    const answered = { ...LAUNDRY, units: LAUNDRY.units.map((u, i) => (i ? u : { ...u, overrides: { steam_fresh: "drying", cool_down: "off" } })) };
+    const el = await mount(doc({ appliances: [answered] }));
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>("button.all-answers")!;
+    expect(button.textContent!.replace(/\s+/g, " ").trim()).toBe("Report all my answers 2 answers");
+    button.click();
+    await el.updateComplete;
+    expect((el as unknown as { _reportAll: boolean })._reportAll).toBe(true);
+    const report = el.shadowRoot!.querySelector("rt-report") as (HTMLElement & { kind: string; draft: unknown }) | null;
+    if (report) expect([report.getAttribute("kind"), report.draft]).toEqual(["unknown_state", { all: true }]);
+    el.remove();
+  });
+
   it("lists set-up appliances with a pencil, in a scrolling list", async () => {
     const el = await mount(doc({ appliances: [LAUNDRY] }));
     const root = el.shadowRoot!;

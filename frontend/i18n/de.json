@@ -1588,6 +1588,9 @@
     "tile_editor.calendars_off": "Der Kalenderzugriff ist aus. In den Einstellungen dieses Geräts für Room Tiles einschalten.",
     "tile_editor.open_settings": "Einstellungen öffnen",
     "tile_editor.calendar_elsewhere": "nicht auf diesem Gerät",
-    "tile_editor.no_matching_calendars": "Keine passenden Kalender."
+    "tile_editor.no_matching_calendars": "Keine passenden Kalender.",
+    "appliances.report_all": "Alle meine Antworten melden",
+    "appliances.answers.one": "1 Antwort",
+    "appliances.answers.other": "{n} Antworten"
   }
 }

@@ -246,6 +246,17 @@ const REPORT: Spec = {
   browser: { name: role, version, os: role, window: size },
   errors: [{ ago_s: amount, message: errorText, where: codeAt }],
   devices: [DEVICE_ROW],
+  // Report all my answers (the Appliances page): one row per appliance / vacuum
+  answered: [
+    {
+      kind_of_device: oneOf(new Set(["washer", "dryer", "dishwasher", "pool", "vacuum"])),
+      preset,
+      integration: { domain, version },
+      device: { manufacturer: model, model, model_id: model, hw_version: version, sw_version: version },
+      answers: [{ role, state, answer: oneOf(ANSWERS) }],
+      states: [STATE_ROW],
+    },
+  ],
 };
 
 // ---- times: deltas from the report's earliest ---------------------------------------------
@@ -385,7 +396,7 @@ export function summary(doc: Record<string, any>): string[] {
   else if (yes(doc.room_tiles)) out.push("report.has.version");
   if (yes(doc.smart_home)) out.push("report.has.smart_home");
   if (yes(doc.states)) out.push("report.has.states");
-  if (yes(doc.answers)) out.push("report.has.answers");
+  if (yes(doc.answers) || yes(doc.answered)) out.push("report.has.answers");
   if (yes(doc.recording)) out.push("report.has.recording");
   if ((doc.recording ?? []).some((r: any) => r?.role === "room_tiles")) out.push("report.has.shown");
   if ((doc.events ?? []).some((e: any) => String(e?.event ?? "").startsWith("ha_"))) out.push("report.has.restarts");
@@ -588,6 +599,12 @@ export function issue(doc: Record<string, any>, kind: string): Issue {
     const what = [device.manufacturer, device.model].filter((v) => v).join(" ") || doc.kind_of_device || "Room Tiles";
     const how = kind === "model" ? OUTCOME_TITLE[String(doc.outcome)] : undefined;
     title = `${KIND_TITLE[kind] ?? "Report"}${how ? ` (${how})` : ""}: ${what}`;
+    const answered: any[] = Array.isArray(doc.answered) ? doc.answered : [];
+    if (answered.length) {
+      // (Report all my answers)
+      const n = answered.reduce((sum, r) => sum + (Array.isArray(r.answers) ? r.answers.length : 0), 0);
+      title = `Unknown states: ${n} answer${n !== 1 ? "s" : ""} for ${answered.length} device${answered.length !== 1 ? "s" : ""}`;
+    }
   }
   const data = Object.fromEntries(Object.entries(doc).filter(([k]) => k !== "description"));
   let head = "";

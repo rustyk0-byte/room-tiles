@@ -1589,6 +1589,9 @@
     "tile_editor.calendars_off": "L'accesso al calendario è disattivato. Attivarlo per Room Tiles nelle impostazioni di questo dispositivo.",
     "tile_editor.open_settings": "Apri le impostazioni",
     "tile_editor.calendar_elsewhere": "non su questo dispositivo",
-    "tile_editor.no_matching_calendars": "Nessun calendario corrispondente."
+    "tile_editor.no_matching_calendars": "Nessun calendario corrispondente.",
+    "appliances.report_all": "Segnala tutte le mie risposte",
+    "appliances.answers.one": "1 risposta",
+    "appliances.answers.other": "{n} risposte"
   }
 }

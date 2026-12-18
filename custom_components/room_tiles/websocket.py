@@ -195,6 +195,19 @@ async def ws_report_preview(
             connection.send_error(msg["id"], "not_available", "only in a developer build")
             return
         draft = sample_report()
+    elif kind == "unknown_state" and (msg.get("draft") or {}).get("all"):
+        # Report all my answers (the Appliances page): every answer given there
+        from .report import build_all_answers
+
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            connection.send_error(msg["id"], "not_set_up", "Room Tiles is not set up")
+            return
+        draft = await build_all_answers(hass, entries[0].runtime_data.data)
+        if not draft["answered"]:
+            connection.send_error(msg["id"], "not_found", "no answers yet")
+            return
+        draft["kind"] = kind
     elif kind == "unknown_state" and "robot" in (msg.get("draft") or {}):
         # (a vacuum's error code: the dashboard names the vacuum, code and answer)
         from .report import build_unknown_robot_state

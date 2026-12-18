@@ -131,10 +131,6 @@ Upload firmware), one image per board in the folder.
   shared one. Dashboard and panel packs alike. Check memory on the
   ESP32-S3 (round panel) first: every extra sheet in its pack costs PSRAM
   and pack space, so measure a pack with a full separate set.
-- **Report all my answers**: a button on the Appliances page that sends
-  every answer given there ("Dryer reported "steam_fresh" - Not running")
-  at once, as **Also tell Room Tiles** does for one (brand, preset, model,
-  the raw state and the answer - nothing else; DESIGN.md "Privacy").
 - **Report scrubber** (DESIGN.md "Privacy: what reports send") - **the
   scrubber is written 2026-11-17** (custom_components/room_tiles/report.py,
   tests/test_report.py): the report layout as an allow-list (REPORT - kind,

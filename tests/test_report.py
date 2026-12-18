@@ -316,6 +316,63 @@ async def test_unknown_state_report_is_built_from_the_appliance(hass: HomeAssist
     assert not msg["success"] and msg["error"]["code"] == "not_found"
 
 
+async def test_report_all_my_answers(hass: HomeAssistant, hass_ws_client) -> None:
+    """Report all my answers: every answer given on the Appliances page - an
+    appliance's states and a vacuum's codes - one row per device, built and
+    scrubbed like "Also tell Room Tiles"; none yet: an error."""
+    from custom_components.room_tiles.const import DOMAIN
+    from custom_components.room_tiles.model import Appliance, ApplianceUnit, RobotProfile
+
+    e = MockConfigEntry(domain=DOMAIN)
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "room_tiles/report_preview", "kind": "unknown_state", "draft": {"all": True}})
+    msg = await ws.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "not_found"
+
+    ge = MockConfigEntry(domain="ge_home", title="GE Home")
+    ge.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=ge.entry_id, identifiers={("ge_home", "D9988776655")}, manufacturer="GE Appliances",
+        model="PTD9000SN", name="Dryer", serial_number="D9988776655",
+    )
+    dr.async_get(hass).async_update_device(dev.id, name_by_user="Edith's Dryer")
+    er.async_get(hass).async_get_or_create("sensor", "ge_home", "D9988776655_status", device_id=dev.id, suggested_object_id="edith_dryer_status")
+    hass.states.async_set("sensor.edith_dryer_status", "idle", {"options": ["idle", "drying", "steam_fresh", "cool_down"], "device_class": "enum"})
+    store = e.runtime_data
+    store.data.appliances.append(
+        Appliance(id="a1", name="Edith's Dryer", units=[
+            ApplianceUnit(id="u1", label="Dryer", appliance="dryer", preset="ge_home_dryer", status="sensor.edith_dryer_status",
+                          overrides={"steam_fresh": "drying", "cool_down": "off"}),
+            ApplianceUnit(id="u2", label="Other", appliance="washer", preset="ge_home_washer", status="sensor.none"),
+        ])
+    )
+    store.data.robots.append(RobotProfile(id="r1", name="Edith's Robot", vacuum="vacuum.edith_robot", preset="matter",
+                                          overrides={"mystery_code": "attention"}))
+    await ws.send_json({"id": 2, "type": "room_tiles/report_preview", "kind": "unknown_state", "draft": {"all": True}})
+    msg = await ws.receive_json()
+    assert msg["success"], msg
+    rep = msg["result"]["report"]
+    assert rep["kind"] == "unknown_state"
+    dryer, robot = rep["answered"]  # (the unit with no answers left out)
+    assert dryer["kind_of_device"] == "dryer" and dryer["preset"] == "ge_home_dryer"
+    assert dryer["device"] == {"manufacturer": "GE Appliances", "model": "PTD9000SN"}
+    assert dryer["answers"] == [
+        {"role": "status", "state": "cool_down", "answer": "off"},
+        {"role": "status", "state": "steam_fresh", "answer": "running"},
+    ]
+    assert dryer["states"] == [{"role": "status", "attributes": {"options": ["idle", "drying", "steam_fresh", "cool_down"]}}]
+    assert robot["kind_of_device"] == "vacuum" and robot["answers"] == [{"role": "error", "state": "mystery_code", "answer": "needs_you"}]
+    assert "report.has.answers" in msg["result"]["summary"]
+    issue = msg["result"]["issue"]
+    assert issue["title"] == "Unknown states: 3 answers for 2 devices" and issue["template"] == "unknown_state.yml"
+    sent = repr(rep) + issue["body"]
+    for bad in ("Edith", "edith", "D9988776655", "sensor.", "vacuum."):
+        assert bad not in sent, bad
+
+
 def test_feedback_bug_keeps_where_panel_and_browser_only():
     """Send feedback, a bug: the words, where, the panel's board and firmware,
     the browser - anything else (a panel's name, a user agent) is dropped."""

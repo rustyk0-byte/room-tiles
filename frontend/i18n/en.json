@@ -1594,6 +1594,9 @@
     "tile_editor.calendars_off": "Calendar access is off. Turn it on for Room Tiles in this device's settings.",
     "tile_editor.open_settings": "Open settings",
     "tile_editor.calendar_elsewhere": "not on this device",
-    "tile_editor.no_matching_calendars": "No matching calendars."
+    "tile_editor.no_matching_calendars": "No matching calendars.",
+    "appliances.report_all": "Report all my answers",
+    "appliances.answers.one": "1 answer",
+    "appliances.answers.other": "{n} answers"
   }
 }

@@ -157,7 +157,9 @@ more in Settings › Automations & scenes.
   work, and a recent cycle's data. That's how a beta model gets confirmed.
 - **Unknown states** - when an appliance shows a state Room Tiles doesn't
   know, its card asks what it means; **Also tell Room Tiles** sends your
-  answer so the next release knows it.
+  answer so the next release knows it. **Report all my answers** (at the
+  end of the set-up list, once you've answered one) sends every answer you
+  gave, in one report.
 
 A bug report adds what helps find it: on this dashboard, your browser and
 Room Tiles' recent errors on the page; on an ESP32 panel, its model,

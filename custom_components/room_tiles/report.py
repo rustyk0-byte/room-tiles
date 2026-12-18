@@ -373,6 +373,19 @@ REPORT: dict[str, Any] = {
     # ... and Room Tiles' own recent errors there (frontend errors.ts)
     "errors": [{"ago_s": _amount, "message": _error_text, "where": _code_at}],
     "devices": [_DEVICE_ROW],
+    # Report all my answers (the Appliances page): every answer given there,
+    # one row per appliance / vacuum - its kind, preset, make and model,
+    # integration, the answers and the sensor's own list of states
+    "answered": [
+        {
+            "kind_of_device": _enum(frozenset({"washer", "dryer", "dishwasher", "pool", "vacuum"})),
+            "preset": _preset,
+            "integration": {"domain": _domain, "version": _version},
+            "device": {"manufacturer": _model, "model": _model, "model_id": _model, "hw_version": _version, "sw_version": _version},
+            "answers": [{"role": _role, "state": _state, "answer": _enum(ANSWERS)}],
+            "states": [_STATE_ROW],
+        }
+    ],
 }
 
 
@@ -532,7 +545,7 @@ def summary(doc: dict[str, Any]) -> list[str]:
         out.append("report.has.smart_home")
     if doc.get("states"):
         out.append("report.has.states")
-    if doc.get("answers"):
+    if doc.get("answers") or doc.get("answered"):
         out.append("report.has.answers")
     if doc.get("recording"):
         out.append("report.has.recording")
@@ -800,6 +813,10 @@ def issue(doc: dict[str, Any], kind: str) -> dict[str, str]:
         what = " ".join(v for v in (device.get("manufacturer"), device.get("model")) if v) or doc.get("kind_of_device") or "Room Tiles"
         how = _OUTCOME_TITLE.get(str(doc.get("outcome"))) if kind == "model" else None
         title = f"{_KIND_TITLE.get(kind, 'Report')}{f' ({how})' if how else ''}: {what}"
+        answered = doc.get("answered") or []
+        if answered:  # (Report all my answers)
+            n = sum(len(r.get("answers") or []) for r in answered)
+            title = f"Unknown states: {n} answer{'s' if n != 1 else ''} for {len(answered)} device{'s' if len(answered) != 1 else ''}"
     data = {k: v for k, v in doc.items() if k != "description"}
     said = ""
     if words:
@@ -1037,3 +1054,48 @@ async def build_unknown_state(hass: Any, data: Any, appliance_id: str, unit_id: 
     if isinstance(options, list) and options:
         draft["states"] = [{"role": "status", "state": state, "attributes": {"options": options}}]
     return draft
+
+
+async def build_all_answers(hass: Any, data: Any) -> dict[str, Any]:
+    """Report all my answers: every answer given on the Appliances page -
+    each appliance's states and each vacuum's codes the user said what they
+    mean - one row per appliance or vacuum, as "Also tell Room Tiles" sends
+    one (its kind, preset, make, model, integration, the sensor's own list
+    of states). Empty `answered`: no answers yet."""
+    rows: list[dict[str, Any]] = []
+    for appliance in data.appliances:
+        for unit in appliance.units:
+            if not unit.overrides:
+                continue
+            row: dict[str, Any] = {
+                "kind_of_device": unit.appliance,
+                "preset": unit.preset,
+                "answers": [
+                    {"role": "status", "state": state, "answer": _PHASE_ANSWER.get(phase, "unknown")}
+                    for state, phase in sorted(unit.overrides.items())
+                ],
+            }
+            row.update(await device_facts(hass, unit.status))
+            st = hass.states.get(unit.status)
+            options = st.attributes.get("options") if st is not None else None
+            if isinstance(options, list) and options:
+                row["states"] = [{"role": "status", "attributes": {"options": options}}]
+            rows.append(row)
+    for rb in data.robots:
+        if not rb.overrides:
+            continue
+        row = {
+            "kind_of_device": "vacuum",
+            "preset": rb.preset,
+            "answers": [
+                {"role": "error", "state": code, "answer": _ROBOT_ANSWER.get(answer, "unknown")}
+                for code, answer in sorted(rb.overrides.items())
+            ],
+        }
+        row.update(await device_facts(hass, rb.vacuum))
+        st = hass.states.get(rb.error) if rb.error else None
+        options = st.attributes.get("options") if st is not None else None
+        if isinstance(options, list) and options:
+            row["states"] = [{"role": "error", "attributes": {"options": options}}]
+        rows.append(row)
+    return {"answered": rows}

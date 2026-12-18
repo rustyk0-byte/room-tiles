@@ -27,7 +27,7 @@ import "./report";
 import { problemText, type ProblemSubject } from "./problem";
 import "./model-report";
 import { bodiesOf, tilesOf } from "./pools";
-import { listOf, num, t, th } from "./i18n";
+import { listOf, num, t, th, tn } from "./i18n";
 import { localText, wordText } from "./words";
 import { shared } from "./data/current";
 
@@ -86,6 +86,7 @@ export class RtAppliances extends LitElement {
     _robotAdding: { state: true },
     _told: { state: true },
     _report: { state: true },
+    _reportAll: { state: true },
     _problem: { state: true },
     _model: { state: true },
   };
@@ -96,6 +97,8 @@ export class RtAppliances extends LitElement {
   private _told?: Told;
   /** that report's steps open (report.ts) */
   private _report?: Told;
+  /** Report all my answers open (report.ts): every answer given on this page */
+  private _reportAll = false;
   /** "Report a problem" open for an appliance / pool / vacuum (problem.ts) */
   private _problem?: { subject: ProblemSubject; id: string; name: string; units: { id: string; label: string }[] };
   /** Report how this model works: a beta one (its beta units) */
@@ -235,6 +238,28 @@ export class RtAppliances extends LitElement {
   private _readyRecording(p: { subject: ProblemSubject; id: string }) {
     const rec = this.doc?.recordings?.[`${p.subject}:${p.id}`];
     return rec?.status === "ready" ? rec : undefined;
+  }
+
+  /** How many answers were given on this page: appliances' unknown states
+   *  and vacuums' unknown codes (what Report all my answers sends). */
+  private _answerCount(): number {
+    const units = (this.doc?.appliances ?? []).flatMap((a) => a.units);
+    return (
+      units.reduce((n, u) => n + Object.keys(u.overrides ?? {}).length, 0) +
+      (this.doc?.robots ?? []).reduce((n, r) => n + Object.keys(r.overrides ?? {}).length, 0)
+    );
+  }
+
+  /** Report all my answers: every answer given here, in one report - once
+   *  there is one (a vacuum's or an appliance's). */
+  private _allAnswersRow() {
+    const n = this._answerCount();
+    if (!n || feature("reports") === "none") return nothing;
+    return html`<button class="all-answers" @click=${() => (this._reportAll = true)}>
+      <ha-icon icon="mdi:message-reply-text-outline"></ha-icon>
+      <span class="grow">${t("appliances.report_all")}</span>
+      <span class="count">${tn("appliances.answers", n)}</span>
+    </button>`;
   }
 
   private _tellOffer(told: NonNullable<RtAppliances["_told"]>) {
@@ -466,6 +491,7 @@ export class RtAppliances extends LitElement {
                     </button>
                   </div>`,
                 )}
+                ${this._allAnswersRow()}
               </div>`
             : nothing}
           ${!set.length && !found.length && !pools.set.length && !pools.found.length && !robots.set.length && !robots.found.length
@@ -495,6 +521,17 @@ export class RtAppliances extends LitElement {
             @close=${(e: Event) => {
               e.stopPropagation(); // back to this list, not out of it
               this._report = undefined;
+            }}
+          ></rt-report>`
+        : nothing}
+      ${this._reportAll
+        ? html`<rt-report
+            .hass=${this.hass}
+            kind="unknown_state"
+            .draft=${{ all: true }}
+            @close=${(e: Event) => {
+              e.stopPropagation(); // back to this list, not out of it
+              this._reportAll = false;
             }}
           ></rt-report>`
         : nothing}
@@ -681,6 +718,30 @@ export class RtAppliances extends LitElement {
         font-size: 0.85rem;
         cursor: pointer;
         --mdc-icon-size: 18px;
+      }
+      button.all-answers {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--rt-tile-border);
+        background: none;
+        color: var(--rt-accent);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        --mdc-icon-size: 20px;
+      }
+      button.all-answers .grow {
+        flex: 1;
+      }
+      button.all-answers .count {
+        color: var(--rt-text-secondary);
+        font-size: 0.85rem;
       }
       .question .dot {
         display: inline-block;
