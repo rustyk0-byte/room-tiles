@@ -156,7 +156,7 @@ open...), its status text and the time left. A finished appliance stays
 |---|---|---|---|---|---|
 | LG | LG ThinQ (`lg_thinq`, built into HA) | Washer | Verified for F3P2CYUBE; beta for other models | F3P2CYUBE | Owner testing; the integration's state list |
 | LG | LG ThinQ (`lg_thinq`, built into HA) | Dryer | Verified for RV13D4ASJW; beta for other models | RV13D4ASJW | Owner testing; the integration's state list |
-| Fisher & Paykel | GE Home / SmartHQ (`ge_home`, custom integration from HACS) | DishDrawer (single or double) | Verified for DDD616; beta for other models | DDD616 (double) | Owner testing, 22 recorded cycles |
+| Fisher & Paykel | GE Home / SmartHQ (`ge_home`, custom integration from the Marketplace) | DishDrawer (single or double) | Verified for DDD616; beta for other models | DDD616 (double) | Owner testing, 22 recorded cycles |
 | GE Appliances | GE Home / SmartHQ (`ge_home`, custom) | Dishwasher | Beta | none yet | The GE Home SDK's cycle states (gehomesdk) |
 | GE Appliances / GE Profile | GE Home / SmartHQ (`ge_home`, custom) | Washer, dryer | Beta | none yet | gehomesdk laundry machine states; ha_gehome's entities |
 | Samsung | SmartThings (`smartthings`, built into HA) | Washer, dryer, dishwasher | Beta | none yet | HA's SmartThings integration source (job states) |

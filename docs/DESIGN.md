@@ -776,7 +776,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   subscriptions, as today.
 - **Developer build** (`DEV_BUILD`, const.py): the integration running
   straight from the Room Tiles source (`assets/build_panel.py` beside it),
-  never a released install (HACS copies only the integration). Decided once
+  never a released install (the Marketplace copies only the integration). Decided once
   at startup and logged as a warning. Every development-only behavior
   checks it - search for `DEV_BUILD` to find them all. Today: packs rebuilt
   on disk are served live, and the demo home on a panel (below).

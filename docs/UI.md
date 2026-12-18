@@ -326,7 +326,7 @@ system; Option on a Mac means "duplicate" elsewhere).
   Home Assistant to finish updating Room Tiles." with a Restart button for
   admins (one confirm), and the page does NOT reload onto the new dashboard
   meanwhile. After that Restart (the user's own) the page reloads. HA
-  also gets a repair that restarts on Fix - unless HACS raised its own restart repair for
+  also gets a repair that restarts on Fix - unless the Marketplace (or HACS on an older setup) raised its own restart repair for
   Room Tiles (one message, not two).
 
 ## Look

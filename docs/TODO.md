@@ -59,7 +59,7 @@ Upload firmware), one image per board in the folder.
   what the panel reports. Production images take chips from v3.0 up
   (`CONFIG_ESP32P4_REV_MIN_300` in the board file - ESP-IDF's default v3.1
   would refuse a v3.0 board). Left: the production builds come with the
-  HACS pre-release test (E: a release builds every board for both chip
+  Marketplace pre-release test (E: a release builds every board for both chip
   kinds); a production board booting one waits for a beta tester or the
   first users. Unknown whether production boards are sold yet: boards
   bought straight from Elecrow's store so far are engineering samples
@@ -239,9 +239,9 @@ Upload firmware), one image per board in the folder.
 - **Marketplace:** releases are stable only - no GitHub pre-releases (the
   Marketplace offers them only behind a per-repo switch, and takes the
   FIRST stable release in GitHub's list as the newest - keep the list in
-  order). Retest once: a fresh "Add from link" + Install with nothing
-  chosen picks the latest stable. Later: ask to be listed in the
-  Marketplace's main catalog (found without a link).
+  order). Room Tiles is in the Marketplace's main catalog (found by
+  searching). Retest once: a fresh install from the search with nothing
+  chosen picks the latest stable.
 - **Panel screenshots for the landing page:** the 7" ones are up ("On the
   touch panels", from the demo home on a panel - DESIGN.md "The demo home
   on a panel"); maybe later: the round panel's.
