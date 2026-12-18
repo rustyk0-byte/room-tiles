@@ -18,6 +18,7 @@ lamp, and doorways and stairs take you into the next room.
 
 <img src="tools/site/img/photo.jpg" width="640" alt="A living room photo with a marker on each lamp, the fan, the blinds and the thermostat, and links to the kitchen and the entry">
 
+- **In the Home Assistant Marketplace:** install it from your Home Assistant's Marketplace - [how](#install)
 - See it and try it: [rustyk0-byte.github.io/room-tiles](https://rustyk0-byte.github.io/room-tiles/) - a demo in your browser, and Room Tiles in real homes
 - **New: the Android app** for Home Assistant and Google Home is in testing - [try it](#android-app-testing)
 - Supported brands and models: [docs/SUPPORTED.md](docs/SUPPORTED.md)
