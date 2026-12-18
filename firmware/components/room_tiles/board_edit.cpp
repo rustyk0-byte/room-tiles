@@ -359,6 +359,7 @@ static const HelpRow QUEUE_ROWS[] = {
     {"help.queue_rooms.add_a_room.what", "help.queue_rooms.add_a_room.panel"},
     {"help.queue_rooms.take_it_off.what", "help.queue_rooms.take_it_off.touch"},
     {"help.queue_rooms.rooms_on_another_map.what", "help.queue_rooms.rooms_on_another_map.touch"},
+    {"help.queue_rooms.how_rooms_are_cleaned.what", "help.queue_rooms.how_rooms_are_cleaned.touch"},
 };
 static const HelpBtn QUEUE_BTNS[] = {
     {"\U000F040A", "help.queue_buttons.play.text"},                   // mdi:play

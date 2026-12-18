@@ -185,7 +185,7 @@ void MapView::open_queue(const PanelModel &model, const RobotSpec &robot) {
   this->queue_mode_ = true;
   auto &st = this->rt_->states();
   st.watch(robot.sensor);
-  for (const char *a : {"queue", "current", "tile", "alert"})
+  for (const char *a : {"queue", "current", "tile", "alert", "mode", "modes"})
     st.watch(robot.sensor, a);
   st.watch(robot.vacuum);
   this->queue_read_();
@@ -200,7 +200,7 @@ void MapView::open_queue(const PanelModel &model, const RobotSpec &robot) {
     this->build_();
   if (this->qbar_ == nullptr)
     this->build_queue_bar_();
-  this->set_area_(BAR_H + QBAR_H, AREA_H - QBAR_H);
+  this->set_area_(BAR_H + this->q_bar_h_(), AREA_H - this->q_bar_h_());
   this->map_.reset();  // (a full show: the queue's look)
   this->opening_queue_ = true;
   this->open(model, pick, "");
@@ -219,6 +219,7 @@ void MapView::leave_queue_() {
     lv_obj_delete(this->qbar_);
     this->qbar_ = nullptr;
     this->q_auto_ = nullptr;
+    this->q_modes_ = nullptr;
     this->q_busy_ = nullptr;
     this->q_busy_icons_.clear();
     this->q_wait_since_ = 0;
@@ -237,6 +238,25 @@ void MapView::queue_read_() {
   this->q_current_ = std::move(q.current);
   this->q_cls_ = std::move(q.cls);
   this->q_text_ = std::move(q.text);
+  auto &st = this->rt_->states();
+  this->q_mode_ = st.get(this->q_.sensor, "mode");
+  this->q_mode_list_ = parse_list(st.get(this->q_.sensor, "modes"));
+}
+
+// The cleaning choice's row came or went (the vacuum's choices arrive after
+// the queue opens): the bar's height, and the map shown again in the room left
+void MapView::queue_fit_() {
+  if (this->qbar_ == nullptr || !this->open_)
+    return;
+  const int h = this->q_bar_h_();
+  if (lv_obj_get_height(this->qbar_) == h)
+    return;
+  lv_obj_set_height(this->qbar_, h);
+  this->set_area_(BAR_H + h, AREA_H - h);
+  this->map_.reset();
+  this->opening_queue_ = true;
+  this->open(*this->model_, this->map_id_, "");
+  this->opening_queue_ = false;
 }
 
 // The rooms' looks for this queue state (tinted / dimmed, the queue's
@@ -351,7 +371,7 @@ void MapView::queue_wait_loop_() {
     this->q_busy_icons_.animate(millis());
 }
 
-void MapView::queue_action_(const char *action, const std::string &area, bool start) {
+void MapView::queue_action_(const char *action, const std::string &area, bool start, const char *mode) {
   this->q_wait_since_ = millis() | 1u;  // (0: none)
   this->q_wait_was_ = this->queue_now_();
   std::string data = std::string("{\"robot\":\"") + this->q_.robot + "\",\"action\":\"" + action + "\"";
@@ -359,6 +379,8 @@ void MapView::queue_action_(const char *action, const std::string &area, bool st
     data += ",\"area\":\"" + area + "\"";
   if (start)
     data += ",\"start\":true";
+  if (mode != nullptr)
+    data += std::string(",\"mode\":\"") + mode + "\"";
   data += "}";
   this->rt_->actions().call("room_tiles.vacuum_queue", "", data);
 }
@@ -378,12 +400,17 @@ void MapView::queue_tap_(const MapZone &z) {
 
 void MapView::build_queue_bar_() {
   this->qbar_ = lv_obj_create(this->root_);
-  lv_obj_t *bar = this->qbar_;
+  lv_obj_t *box = this->qbar_;
+  lv_obj_remove_style_all(box);
+  lv_obj_set_pos(box, 0, BAR_H);
+  lv_obj_set_size(box, 1024, this->q_bar_h_());
+  lv_obj_set_style_bg_color(box, lv_color_hex(this->rt_->color("dialog", 0x2A2A2A)), 0);
+  lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+  lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  // its first row: the status and the buttons
+  lv_obj_t *bar = lv_obj_create(box);
   lv_obj_remove_style_all(bar);
-  lv_obj_set_pos(bar, 0, BAR_H);
   lv_obj_set_size(bar, 1024, QBAR_H);
-  lv_obj_set_style_bg_color(bar, lv_color_hex(this->rt_->color("dialog", 0x2A2A2A)), 0);
-  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
   lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
 
   this->q_status_ = lv_label_create(bar);
@@ -471,6 +498,65 @@ void MapView::build_queue_bar_() {
   lv_obj_set_style_bg_color(this->q_auto_, lv_color_hex(this->rt_->color("accent", 0x4B9EF3)),
                             (lv_style_selector_t) LV_PART_INDICATOR | LV_STATE_CHECKED);
   lv_obj_set_style_bg_color(this->q_auto_, lv_color_hex(0xFFFFFF), LV_PART_KNOB);
+  this->build_mode_row_(box);
+}
+
+// MIRRORED: frontend/src/vacqueue.ts CLEAN_CHOICES + room-tiles-panel.ts _renderQueueBar's
+// queue-mode row - a change here must be made there too.
+// The queue's cleaning choice, in order: its word and icon
+static const char *const CLEAN_CHOICES[4][3] = {
+    {"vacuum", "queue.mode_vacuum", "\U000F070D"},  // mdi:robot-vacuum
+    {"mop", "queue.mode_mop", "\U000F058C"},        // mdi:water
+    {"both", "queue.mode_both", "\U000F0908"},      // mdi:robot-vacuum-variant
+    {"then", "queue.mode_then", "\U000F013E"},      // mdi:chevron-double-right
+};
+
+// The cleaning choice's row, under the bar's first row: "Cleaning", then a
+// button for each choice the vacuum has (paint_queue_bar_ shows and places them)
+void MapView::build_mode_row_(lv_obj_t *box) {
+  this->q_modes_ = lv_obj_create(box);
+  lv_obj_t *row = this->q_modes_;
+  lv_obj_remove_style_all(row);
+  lv_obj_set_pos(row, 0, QBAR_H);
+  lv_obj_set_size(row, 1024, QMODE_H);
+  lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+  const uint32_t text = this->rt_->color("text", 0xFFFFFF);
+  lv_obj_t *word = lv_label_create(row);
+  lv_label_set_text(word, this->rt_->t("queue.cleaning").c_str());
+  lv_label_set_long_mode(word, LV_LABEL_LONG_MODE_CLIP);
+  lv_obj_set_width(word, Q_MODE_X - 20 - 10);
+  lv_obj_set_style_text_font(word, this->fonts_->name, 0);
+  lv_obj_set_style_text_color(word, lv_color_hex(text), 0);
+  lv_obj_align(word, LV_ALIGN_LEFT_MID, 20, 0);
+  for (int i = 0; i < 4; i++) {
+    lv_obj_t *b = lv_obj_create(row);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, Q_MODE_W, 48);
+    lv_obj_set_style_radius(b, 24, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_user_data(b, (void *) CLEAN_CHOICES[i][0]);
+    lv_obj_add_event_cb(
+        b,
+        [](lv_event_t *e) {
+          auto *self = static_cast<MapView *>(lv_event_get_user_data(e));
+          const char *mode = static_cast<const char *>(lv_obj_get_user_data(lv_event_get_current_target_obj(e)));
+          if (self->queue_mode_ && mode != nullptr && self->q_mode_ != mode)
+            self->queue_action_("mode", "", false, mode);
+        },
+        LV_EVENT_CLICKED, this);
+    this->q_mode_icon_[i] = lv_label_create(b);
+    lv_label_set_text(this->q_mode_icon_[i], CLEAN_CHOICES[i][2]);
+    lv_obj_set_style_text_font(this->q_mode_icon_[i], this->fonts_->menu, 0);
+    lv_obj_align(this->q_mode_icon_[i], LV_ALIGN_LEFT_MID, 14, 0);
+    this->q_mode_text_[i] = lv_label_create(b);
+    lv_label_set_text(this->q_mode_text_[i],
+                      fit_lines(this->rt_->t(CLEAN_CHOICES[i][1]), this->fonts_->name_s, Q_MODE_W - 46 - 12).c_str());
+    lv_obj_set_style_text_font(this->q_mode_text_[i], this->fonts_->name_s, 0);
+    lv_obj_align(this->q_mode_text_[i], LV_ALIGN_LEFT_MID, 46, 0);
+    this->q_mode_btn_[i] = b;
+  }
 }
 
 void MapView::paint_queue_bar_() {
@@ -516,6 +602,31 @@ void MapView::paint_queue_bar_() {
   enable(this->q_skip_, !this->q_current_.empty());
   enable(this->q_stop_, !this->q_current_.empty() || n > 0 || running || paused);
   enable(this->q_clear_, n > 0);
+  // the cleaning choice: the vacuum's own choices, left to right; the queue's
+  // in the accent colour
+  if (this->q_modes_ != nullptr) {
+    const bool row = this->q_mode_list_.size() > 1;
+    if (row)
+      lv_obj_remove_flag(this->q_modes_, LV_OBJ_FLAG_HIDDEN);
+    else
+      lv_obj_add_flag(this->q_modes_, LV_OBJ_FLAG_HIDDEN);
+    int x = Q_MODE_X;
+    for (int i = 0; i < 4; i++) {
+      lv_obj_t *b = this->q_mode_btn_[i];
+      if (!has(this->q_mode_list_, CLEAN_CHOICES[i][0])) {
+        lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+        continue;
+      }
+      lv_obj_remove_flag(b, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_align(b, LV_ALIGN_LEFT_MID, x, 0);
+      x += Q_MODE_W + 8;
+      const bool on = this->q_mode_ == CLEAN_CHOICES[i][0];
+      const uint32_t fg = on ? this->rt_->color("onAccent", 0xFFFFFF) : this->rt_->color("text", 0xFFFFFF);
+      lv_obj_set_style_bg_color(b, lv_color_hex(on ? this->rt_->color("accent", 0x4B9EF3) : this->rt_->color("button", 0x333333)), 0);
+      lv_obj_set_style_text_color(this->q_mode_icon_[i], lv_color_hex(fg), 0);
+      lv_obj_set_style_text_color(this->q_mode_text_[i], lv_color_hex(fg), 0);
+    }
+  }
 }
 
 void MapView::on_queue_button_(lv_event_t *e) {

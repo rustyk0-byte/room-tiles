@@ -908,9 +908,13 @@ void MapView::entity_changed(const std::string &entity) {
     return;
   if (this->queue_mode_ && (entity == this->q_.sensor || entity == this->q_.vacuum)) {
     this->queue_read_();
+    this->paint_queue_bar_();
+    if (this->qbar_ != nullptr && lv_obj_get_height(this->qbar_) != this->q_bar_h_()) {
+      this->queue_fit_();  // (the cleaning choice's row came or went: the map again, in the room left)
+      return;
+    }
     this->queue_restyle_();
     this->build_badges_();
-    this->paint_queue_bar_();
     this->request_tiles_();
     return;
   }

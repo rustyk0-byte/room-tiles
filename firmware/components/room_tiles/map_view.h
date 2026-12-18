@@ -207,6 +207,12 @@ class MapView {
   lv_obj_t *q_status_{nullptr}, *q_start_{nullptr}, *q_start_text_{nullptr};
   lv_obj_t *q_pause_{nullptr}, *q_skip_{nullptr}, *q_stop_{nullptr}, *q_clear_{nullptr};
   lv_obj_t *q_auto_{nullptr};  // "Start queue automatically"'s switch
+  // the queue's cleaning choice (its own row, under the bar: vacuums with clean modes)
+  lv_obj_t *q_modes_{nullptr}, *q_mode_btn_[4]{}, *q_mode_text_[4]{}, *q_mode_icon_[4]{};
+  std::string q_mode_;                    // the queue's choice (robot.CLEAN_MODES)
+  std::vector<std::string> q_mode_list_;  // the choices this vacuum has
+  int q_bar_h_() const { return QBAR_H + (this->q_mode_list_.size() > 1 ? QMODE_H : 0); }
+  void queue_fit_();
   // a queue command sent and not seen yet (the bar's stopwatch): when, and the queue as it was then
   uint32_t q_wait_since_{0};
   std::string q_wait_was_;
@@ -216,6 +222,9 @@ class MapView {
   std::string queue_now_() const;
   void queue_wait_loop_();
   static constexpr int QBAR_H = 60;
+  static constexpr int QMODE_H = 56;  // (the cleaning choice's row)
+  static constexpr int Q_MODE_X = 170, Q_MODE_W = 188;  // (its buttons: the first's left, each one's width)
+  void build_mode_row_(lv_obj_t *box);
   static constexpr int Q_STATUS_W = 240;  // (the queue bar's status, left of Start)
   void queue_read_();
   void queue_restyle_();
@@ -223,7 +232,7 @@ class MapView {
   void build_queue_bar_();
   void paint_queue_bar_();
   void queue_tap_(const MapZone &z);
-  void queue_action_(const char *action, const std::string &area = "", bool start = false);
+  void queue_action_(const char *action, const std::string &area = "", bool start = false, const char *mode = nullptr);
   bool zone_shown_(const MapZone &z) const;
   static void on_queue_button_(lv_event_t *e);
   void leave_queue_();

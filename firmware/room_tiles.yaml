@@ -317,7 +317,9 @@ font:
     glyphs: ["\U000F035D", "\U000F02C1", "\U000F0821", "\U000F1254", "\U000F0493", "\U000F012C", "\U000F040A",
              "\U000F03E4", "\U000F04AD", "\U000F04DB", "\U000F0A1A", "\U000F0156",
              "\U000F09FE", "\U000F0140",  # + the map nav: layers-outline, chevron-down
-             "\U000F02EF", "\U000F0142"]  # + Help's Photos button and photo arrows
+             "\U000F02EF", "\U000F0142",  # + Help's Photos button and photo arrows
+             # + the vacuum queue's cleaning choice: robot-vacuum, water, robot-vacuum-variant, chevron-double-right
+             "\U000F070D", "\U000F058C", "\U000F0908", "\U000F013E"]
   # Material Design Icons glyphs: play (scene / script button), floor plan (Map tile)
   - file:
       type: web
