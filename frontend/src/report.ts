@@ -11,11 +11,11 @@
 //      (its name in this home: shown here only, never sent), what it holds,
 //      what it never holds, the exact payload on request (its own big
 //      dialog); Cancel / Send.
-//   4. Send: the report's text as it goes in the issue, to copy - Copy all /
-//      Open GitHub (copies it too, then opens a new issue in the kind's form
-//      with nothing filled in to paste it into - GitHub puts text it was
-//      given in an address back over a paste). The user pastes, reviews and
-//      submits it themselves. Too long to paste: saved as a file to attach.
+//   4. Send: the report's text as it goes in the issue - Copy and open GitHub
+//      (copies it, then opens a new issue in the kind's form with nothing
+//      filled in to paste it into - GitHub puts text it was given in an
+//      address back over a paste). The user pastes, reviews and submits it
+//      themselves. Too long to paste: Save and open GitHub (a file to attach).
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
@@ -96,7 +96,6 @@ export class RtReport extends LitElement {
     _raw: { state: true },
     _error: { state: true },
     _opened: { state: true },
-    _copied: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -110,8 +109,6 @@ export class RtReport extends LitElement {
   private _raw = false;
   private _error = "";
   private _opened: "" | "copied" | "uncopied" | "file" = "";
-  /** Copy all: done, or it couldn't */
-  private _copied: "" | "yes" | "no" = "";
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -153,11 +150,6 @@ export class RtReport extends LitElement {
     return (this._preview?.issue.body.length ?? 0) > MAX_BODY;
   }
 
-  private async _copyAll(): Promise<void> {
-    const issue = this._preview?.issue;
-    if (issue) this._copied = (await copyText(issue.body)) ? "yes" : "no";
-  }
-
   private async _saveFile(): Promise<void> {
     const issue = this._preview?.issue;
     if (issue) await keepFile("room-tiles-report.md", new Blob([issue.body], { type: "text/markdown" })).catch(() => {});
@@ -173,10 +165,7 @@ export class RtReport extends LitElement {
       this._opened = "file";
     } else {
       // copied for the paste - at once, in the tap, before GitHub takes the focus
-      let ok = copyNow(issue.body);
-      if (!ok) ok = await copyText(issue.body);
-      this._opened = ok ? "copied" : "uncopied";
-      if (ok) this._copied = "yes";
+      this._opened = (await copyText(issue.body)) ? "copied" : "uncopied";
     }
     window.open(issueUrl(issue), "_blank", "noopener");
   }
@@ -217,7 +206,7 @@ export class RtReport extends LitElement {
         ? t("report.attach")
         : this._opened === "copied"
           ? t("report.copied")
-          : this._opened === "uncopied" || this._copied === "no"
+          : this._opened === "uncopied"
             ? t("report.copy_failed")
             : "";
     return html`
@@ -229,14 +218,11 @@ export class RtReport extends LitElement {
             <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <pre>${issue.body}</pre>
-          ${status ? html`<p class=${this._opened === "uncopied" || this._copied === "no" ? "warn" : "done"}>${status}</p>` : nothing}
+          ${status ? html`<p class=${this._opened === "uncopied" ? "warn" : "done"}>${status}</p>` : nothing}
           <div class="buttons end">
-            ${file
-              ? html`<button @click=${this._saveFile}><ha-icon icon="mdi:file-download-outline"></ha-icon>${t("report.save_file")}</button>`
-              : html`<button @click=${this._copyAll}>
-                  <ha-icon icon=${this._copied === "yes" ? "mdi:check" : "mdi:content-copy"}></ha-icon>${t(this._copied === "yes" ? "report.copied_all" : "report.copy_all")}
-                </button>`}
-            <button class="primary" @click=${this._openGitHub}><ha-icon icon="mdi:github"></ha-icon>${t("report.open")}</button>
+            <button class="primary" @click=${this._openGitHub}>
+              <ha-icon icon="mdi:github"></ha-icon>${t(file ? "report.save_open" : "report.copy_open")}
+            </button>
           </div>
         </div>
       </div>

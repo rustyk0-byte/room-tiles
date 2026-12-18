@@ -422,9 +422,9 @@ nothing that ties it back to the user or their home.**
      holds (summary), "The report never holds names, addresses, serial
      numbers or times of day"; Cancel / **Send**.
   4. **Send** - "Copy and paste this into the GitHub issue": the issue's
-     text exactly as it goes in (its own big dialog), **Copy all** / **Open
-     GitHub**. Open GitHub copies it too (in the tap, before GitHub takes
-     the focus) and opens a new issue in the kind's form with only its
+     text exactly as it goes in (its own big dialog), and one button:
+     **Copy and open GitHub** (one button that says what it does) copies it
+     (in the tap, before GitHub takes the focus) and opens a new issue in the kind's form with only its
      title: never the report in the address - GitHub puts text it was
      given in an address back over a paste. The user pastes, reviews and
      submits it there. Under the report: what to do next, or "could not be
@@ -491,14 +491,13 @@ nothing that ties it back to the user or their home.**
     down show. The file is written at most once a minute (and when HA
     stops). When it's over, an HA notification links to the Appliances
     page, where the card says "The cycle is recorded" - Review and send /
-    Delete. After Open GitHub it asks "Did the report go through?" - Yes,
+    Delete. After Copy and open GitHub it asks "Did the report go through?" - Yes,
     delete it / Keep it (Room Tiles can't tell whether the issue was
     submitted). One recording per appliance / pool / vacuum; one nobody
     sent is deleted after 30 days.
   - **Too long to paste** (GitHub takes about 65,000 characters in an
-    issue): Send says "Attach this report to the GitHub issue" - Save as
-    file / Open GitHub (saves it too: an app's Share sheet, then GitHub -
-    host keepFile).
+    issue): Send says "Attach this report to the GitHub issue" - **Save and
+    open GitHub** (an app's Share sheet, then GitHub - host keepFile).
 - **Model reports** ("Report how this model works"; model_report.py,
   frontend/src/model-report.ts): a set-up appliance, pool or robot vacuum
   that's beta - an appliance unit whose device model isn't in its preset's

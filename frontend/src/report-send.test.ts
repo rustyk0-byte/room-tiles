@@ -8,7 +8,7 @@ import { IN_HA, setHost } from "./host/host";
 import { t } from "./i18n";
 
 // Send, for every kind of report: the report's text as it goes in the issue,
-// to copy - Copy all / Open GitHub. Open GitHub copies it too and opens a new
+// and one button - Copy and open GitHub: it copies the report and opens a new
 // issue with nothing filled in but its title (GitHub puts text it was given
 // in an address back over a paste). Too long to paste: a file to attach - in
 // an app, through its Share sheet, before GitHub opens.
@@ -82,24 +82,24 @@ const button = (el: HTMLElement, label: string) =>
   [...shadow(el).querySelectorAll("button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined;
 
 describe("Send", () => {
-  it("Check before sending: Send, not Open GitHub - and no other way to the text", async () => {
+  it("Check before sending: Send - GitHub only from the report's own view", async () => {
     const el = await dialog(report("bug", 3));
     expect(button(el, t("report.send"))).toBeDefined();
-    expect(button(el, t("report.open"))).toBeUndefined();
+    expect(button(el, t("report.copy_open"))).toBeUndefined();
   });
 
-  it.each(KINDS)("%s: Send shows the issue's text, with Copy all and Open GitHub", async (kind) => {
+  it.each(KINDS)("%s: Send shows the issue's text and one button, Copy and open GitHub", async (kind) => {
     const iss = report(kind, 3);
     const el = await dialog(iss);
     button(el, t("report.send"))!.click();
     await el.updateComplete;
     expect(shadow(el).querySelector(".dialog.sent .title")?.textContent).toBe(t("report.sent"));
     expect(shadow(el).querySelector(".dialog.sent pre")?.textContent).toBe(iss.body);
-    expect(button(el, t("report.copy_all"))).toBeDefined();
-    expect(button(el, t("report.open"))).toBeDefined();
+    const buttons = [...shadow(el).querySelectorAll(".dialog.sent .buttons button")].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual([t("report.copy_open")]);
   });
 
-  it.each(KINDS)("%s: Open GitHub copies the report, then opens an issue with only its title", async (kind) => {
+  it.each(KINDS)("%s: Copy and open GitHub copies the report, then opens an issue with only its title", async (kind) => {
     const iss = report(kind, 60);
     const el = await dialog(iss);
     await el._openGitHub();
@@ -136,20 +136,19 @@ describe("Send", () => {
     expect(shadow(el).querySelector(".dialog.sent .warn")?.textContent).toBe(t("report.copy_failed"));
   });
 
-  it("Copy all copies the whole report and says Copied", async () => {
+  it("the button again: copied again (the clipboard got something else meanwhile)", async () => {
     const iss = report("idea", 10);
     const el = await dialog(iss);
     el._raw = true;
     await el.updateComplete;
-    button(el, t("report.copy_all"))!.click();
-    await vi.waitFor(() => expect(el._copied).toBe("yes"));
-    await el.updateComplete;
-    expect(copied).toEqual([iss.body]);
-    expect(button(el, t("report.copied_all"))).toBeDefined();
-    expect(opened).toHaveLength(0);
+    button(el, t("report.copy_open"))!.click();
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    button(el, t("report.copy_open"))!.click();
+    await vi.waitFor(() => expect(opened).toHaveLength(2));
+    expect(copied).toEqual([iss.body, iss.body]);
   });
 
-  it("after Open GitHub: what to do next, under the report", async () => {
+  it("after the button: what to do next, under the report", async () => {
     const el = await dialog(report("question", 3));
     el._raw = true;
     await el._openGitHub();
@@ -157,7 +156,7 @@ describe("Send", () => {
     expect(shadow(el).querySelector(".dialog.sent .done")?.textContent).toBe(t("report.copied"));
   });
 
-  it("too long to paste, in a browser: Save as file, and Open GitHub downloads it first", async () => {
+  it("too long to paste, in a browser: Save and open GitHub downloads it, then opens GitHub", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       steps.push(`download ${this.download}`);
     });
@@ -167,8 +166,8 @@ describe("Send", () => {
     el._raw = true;
     await el.updateComplete;
     expect(shadow(el).querySelector(".dialog.sent .title")?.textContent).toBe(t("report.sent_file"));
-    expect(button(el, t("report.save_file"))).toBeDefined();
-    expect(button(el, t("report.copy_all"))).toBeUndefined();
+    expect(button(el, t("report.save_open"))).toBeDefined();
+    expect(button(el, t("report.copy_open"))).toBeUndefined();
     await el._openGitHub();
     expect(click).toHaveBeenCalledOnce();
     expect(el._opened).toBe("file");
@@ -196,7 +195,7 @@ describe("Send", () => {
     expect(opened).toHaveLength(1);
   });
 
-  it("Open GitHub tells the card (a recording asks whether it went through)", async () => {
+  it("opening GitHub tells the card (a recording asks whether it went through)", async () => {
     const el = await dialog(report("recording", 3));
     const heard = vi.fn();
     el.addEventListener("opened", heard);

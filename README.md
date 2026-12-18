@@ -218,10 +218,10 @@ hold names, addresses, serial numbers or times of day - only the words you
 write, as you wrote them (anything in them that looks personal is pointed
 out, so you can remove it).
 
-You need a GitHub account (it's free). **Send** shows the report: **Open
-GitHub** copies it and opens a new issue - paste the report into the issue,
-review it and press **Submit**. (**Copy all** copies it again; a very long
-report is saved as a file to attach instead.)
+You need a GitHub account (it's free). **Send** shows the report: **Copy
+and open GitHub** copies it and opens a new issue - paste the report into
+the issue, review it and press **Submit**. (A very long report is saved as
+a file to attach instead.)
 
 Writing an issue on GitHub yourself? Home Assistant's **Download
 diagnostics** (Settings › Devices & services › Room Tiles › ⋮) gives a file
