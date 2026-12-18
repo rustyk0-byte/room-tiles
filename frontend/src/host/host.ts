@@ -204,3 +204,21 @@ export function host(): Host {
 export function setHost(h: Host): void {
   current = h;
 }
+
+/** Hands a file the dashboard made to the user: the host's own way (an
+ *  app: the Share sheet - a WebView has no downloads), else the browser's
+ *  download. */
+export function keepFile(name: string, file: Blob): Promise<void> {
+  const save = host().saveFile;
+  if (save) return save(name, file);
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return Promise.resolve();
+}

@@ -10,7 +10,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { DialogPin } from "./dialog-pin";
 import { dialogStyles, noSelectStyles } from "./ui";
-import { host } from "./host/host";
+import { keepFile } from "./host/host";
 import { shared } from "./data/current";
 import { SharedDataError } from "./data/shared-data";
 import { readCopy } from "./data/local-shared";
@@ -50,20 +50,6 @@ export function copyWarnings(copy: { home: string; areas: string[] } | null, doc
   return out;
 }
 
-/** The browser's download (no host of its own: a page in HA or a browser). */
-function download(name: string, file: Blob): Promise<void> {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.rel = "noopener";
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return Promise.resolve();
-}
-
 export class RtBackup extends LitElement {
   readonly dialogPin = new DialogPin(this);
   static properties = {
@@ -92,7 +78,7 @@ export class RtBackup extends LitElement {
     this._saving = true;
     try {
       const file = await shared().exportFile();
-      await (host().saveFile ?? download)(copyName(), file);
+      await keepFile(copyName(), file);
     } catch (e) {
       console.warn("Room Tiles: the copy wasn't saved", (e as SharedDataError)?.code, (e as Error)?.message ?? e);
       this._error = backupError(e);

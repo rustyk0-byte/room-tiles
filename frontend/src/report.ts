@@ -18,6 +18,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
 import type { HomeAssistant, ReportPreview } from "./types";
 import { t } from "./i18n";
+import { keepFile } from "./host/host";
 
 export type ReportKind = "test" | "model" | "unknown_state" | "recording" | "problem" | FeedbackKind;
 /** Send feedback (feedback.ts): the user's words - a bug also where it happened */
@@ -120,13 +121,9 @@ export class RtReport extends LitElement {
     this._opened = "url";
     this.dispatchEvent(new CustomEvent("opened", { detail: { draft: this.draft } }));
     if (issue.body.length > MAX_BODY) {
-      // too long even to paste: saved as a file to attach on GitHub
-      const file = new Blob([issue.body], { type: "text/markdown" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = "room-tiles-report.md";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      // too long even to paste: saved as a file to attach on GitHub (an
+      // app: its Share sheet first, then GitHub)
+      await keepFile("room-tiles-report.md", new Blob([issue.body], { type: "text/markdown" })).catch(() => {});
       url = issueUrl(issue, t("report.attach_here"));
       this._opened = "file";
     } else if (url.length > MAX_URL) {
