@@ -420,11 +420,15 @@ nothing that ties it back to the user or their home.**
      scrubs the draft with this home's own words and adds the versions: the
      device it's about (its name here - shown, never sent), what the report
      holds (summary), "The report never holds names, addresses, serial
-     numbers or times of day", the exact payload on request; **Open GitHub**
-     (not "Send": nothing is sent yet) opens a new issue with the report
-     filled in - the user reviews, edits and submits it there. A report too
-     long for an address is copied instead, GitHub opened with a note to
-     paste it.
+     numbers or times of day"; Cancel / **Send**.
+  4. **Send** - "Copy and paste this into the GitHub issue": the issue's
+     text exactly as it goes in (its own big dialog), **Copy all** / **Open
+     GitHub**. Open GitHub copies it too (in the tap, before GitHub takes
+     the focus) and opens a new issue in the kind's form with only its
+     title: never the report in the address - GitHub puts text it was
+     given in an address back over a paste. The user pastes, reviews and
+     submits it there. Under the report: what to do next, or "could not be
+     copied - select it and copy it".
   A developer build has gear > Test report: a sample full of what must not
   go out (DEV_BUILD).
 - **Unknown states** (the first report): after the user answers a state an
@@ -491,12 +495,10 @@ nothing that ties it back to the user or their home.**
     delete it / Keep it (Room Tiles can't tell whether the issue was
     submitted). One recording per appliance / pool / vacuum; one nobody
     sent is deleted after 30 days.
-  - **Too long for the address** (GitHub turns away an address plus its
-    cookies past about 6.5 KB; report.ts sends up to 3,000 characters):
-    the report is copied, and the issue opens with a note to paste it.
   - **Too long to paste** (GitHub takes about 65,000 characters in an
-    issue): the report is saved as a file to attach to the issue instead
-    (an app: its Share sheet, then GitHub - host keepFile).
+    issue): Send says "Attach this report to the GitHub issue" - Save as
+    file / Open GitHub (saves it too: an app's Share sheet, then GitHub -
+    host keepFile).
 - **Model reports** ("Report how this model works"; model_report.py,
   frontend/src/model-report.ts): a set-up appliance, pool or robot vacuum
   that's beta - an appliance unit whose device model isn't in its preset's

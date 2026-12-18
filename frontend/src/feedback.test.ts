@@ -39,18 +39,19 @@ describe("feedbackDevices", () => {
 
 describe("issueUrl", () => {
   const base = "https://github.com/o/r/issues/new";
-  it("fills the kind's issue form field (the form applies its label)", () => {
-    const url = new URL(issueUrl({ title: "Bug: it froze", body: "x", url: base, template: "bug.yml", field: "report" }, "a + b & c"));
+  it("the kind's issue form and the title - never the report (it's pasted)", () => {
+    const url = new URL(issueUrl({ title: "Bug: a + b & c", body: "x", url: base, template: "bug.yml", field: "report" }));
     expect(url.searchParams.get("template")).toBe("bug.yml");
-    expect(url.searchParams.get("title")).toBe("Bug: it froze");
-    expect(url.searchParams.get("report")).toBe("a + b & c");
+    expect(url.searchParams.get("title")).toBe("Bug: a + b & c");
+    expect(url.searchParams.has("report")).toBe(false);
     expect(url.searchParams.has("body")).toBe(false);
     expect(url.search).not.toMatch(/\+/); // (spaces as %20: a literal + stays a plus)
   });
-  it("uses the plain body without a form", () => {
-    const url = new URL(issueUrl({ title: "Test report: X", body: "x", url: base }, "hello"));
-    expect(url.searchParams.get("body")).toBe("hello");
+  it("without a form: a blank issue with the title", () => {
+    const url = new URL(issueUrl({ title: "Test report: X", body: "x", url: base }));
+    expect(url.searchParams.get("title")).toBe("Test report: X");
     expect(url.searchParams.has("template")).toBe(false);
+    expect(url.searchParams.has("body")).toBe(false);
   });
 });
 

@@ -7,10 +7,11 @@ import { issue, type Issue } from "./core/report";
 import { IN_HA, setHost } from "./host/host";
 import { t } from "./i18n";
 
-// Open GitHub, for every kind of report: a short one goes in the new issue's
-// address; one too long for an address (GitHub turns away an address plus
-// cookies past ~6.5 KB) is copied; one too long to paste is a file to
-// attach - in an app, through its Share sheet, before GitHub opens.
+// Send, for every kind of report: the report's text as it goes in the issue,
+// to copy - Copy all / Open GitHub. Open GitHub copies it too and opens a new
+// issue with nothing filled in but its title (GitHub puts text it was given
+// in an address back over a paste). Too long to paste: a file to attach - in
+// an app, through its Share sheet, before GitHub opens.
 
 const KINDS = ["model", "unknown_state", "problem", "bug", "idea", "question", "test", "recording"];
 const FORMS: Record<string, string> = {
@@ -29,87 +30,150 @@ function report(kind: string, rows: number): Issue {
 
 const opened: string[] = [];
 const steps: string[] = [];
+let copied: string[];
+let execOk: boolean;
 let writeText: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   opened.length = 0;
   steps.length = 0;
+  copied = [];
+  execOk = true;
   vi.spyOn(window, "open").mockImplementation((url) => {
     opened.push(String(url));
     steps.push("open");
     return null;
   });
-  writeText = vi.fn(async () => void steps.push("copy"));
+  // the copy in the tap (a selected text box + execCommand)
+  Object.defineProperty(document, "execCommand", {
+    value: vi.fn(() => {
+      if (!execOk) return false;
+      const area = document.querySelector("textarea");
+      copied.push(area?.value ?? "");
+      steps.push("copy");
+      return true;
+    }),
+    configurable: true,
+  });
+  writeText = vi.fn(async (text: string) => {
+    copied.push(text);
+    steps.push("clipboard");
+  });
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   setHost(IN_HA);
+  document.body.innerHTML = "";
 });
 
-async function send(iss: Issue): Promise<HTMLElement & Record<string, any>> {
+async function dialog(iss: Issue): Promise<HTMLElement & Record<string, any>> {
   const el = document.createElement("rt-report") as HTMLElement & Record<string, any>;
-  el._preview = { issue: iss };
-  await el._openGitHub();
+  el._step = "check";
+  el._preview = { issue: iss, report: {}, summary: [] };
+  document.body.append(el);
+  await el.updateComplete;
   return el;
 }
 
-describe("Open GitHub", () => {
-  it.each(KINDS)("%s: a short report goes in the address, in its issue form", async (kind) => {
+const shadow = (el: HTMLElement) => el.shadowRoot!;
+const button = (el: HTMLElement, label: string) =>
+  [...shadow(el).querySelectorAll("button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined;
+
+describe("Send", () => {
+  it("Check before sending: Send, not Open GitHub - and no other way to the text", async () => {
+    const el = await dialog(report("bug", 3));
+    expect(button(el, t("report.send"))).toBeDefined();
+    expect(button(el, t("report.open"))).toBeUndefined();
+  });
+
+  it.each(KINDS)("%s: Send shows the issue's text, with Copy all and Open GitHub", async (kind) => {
     const iss = report(kind, 3);
-    const el = await send(iss);
-    expect(el._opened).toBe("url");
-    expect(opened).toEqual([issueUrl(iss, iss.body)]);
-    expect(opened[0].length).toBeLessThanOrEqual(3000);
-    const q = new URL(opened[0]).searchParams;
-    if (FORMS[kind]) {
-      expect(q.get("template")).toBe(FORMS[kind]);
-      expect(q.get("report")).toBe(iss.body);
-    } else {
-      expect(q.get("template")).toBeNull();
-      expect(q.get("body")).toBe(iss.body);
-    }
-    expect(writeText).not.toHaveBeenCalled();
+    const el = await dialog(iss);
+    button(el, t("report.send"))!.click();
+    await el.updateComplete;
+    expect(shadow(el).querySelector(".dialog.sent .title")?.textContent).toBe(t("report.sent"));
+    expect(shadow(el).querySelector(".dialog.sent pre")?.textContent).toBe(iss.body);
+    expect(button(el, t("report.copy_all"))).toBeDefined();
+    expect(button(el, t("report.open"))).toBeDefined();
   });
 
-  it.each(KINDS)("%s: a report too long for an address is copied, then GitHub opens", async (kind) => {
+  it.each(KINDS)("%s: Open GitHub copies the report, then opens an issue with only its title", async (kind) => {
     const iss = report(kind, 60);
-    expect(issueUrl(iss, iss.body).length).toBeGreaterThan(3000);
-    const el = await send(iss);
-    expect(el._opened).toBe("copied");
-    expect(writeText).toHaveBeenCalledWith(iss.body);
+    const el = await dialog(iss);
+    await el._openGitHub();
     expect(steps).toEqual(["copy", "open"]);
-    expect(opened[0]).toBe(issueUrl(iss, t("report.paste_here")));
-    expect(opened[0].length).toBeLessThanOrEqual(3000);
+    expect(copied).toEqual([iss.body]);
+    expect(el._opened).toBe("copied");
+    expect(opened).toEqual([issueUrl(iss)]);
+    const q = new URL(opened[0]).searchParams;
+    expect(q.get("title")).toBe(iss.title);
+    expect(q.get("template")).toBe(FORMS[kind] ?? null);
+    expect(q.get("report")).toBeNull();
+    expect(q.get("body")).toBeNull();
+    expect(opened[0].length).toBeLessThan(400);
   });
 
-  it("the report the old limit let through (~6,000 characters) is copied now", async () => {
-    const iss = report("problem", 45);
-    const url = issueUrl(iss, iss.body).length;
-    expect(url).toBeGreaterThan(5000);
-    expect(url).toBeLessThan(7000);
-    expect((await send(iss))._opened).toBe("copied");
+  it("the copy in the tap fails: the clipboard's own way, still before GitHub", async () => {
+    execOk = false;
+    const iss = report("problem", 5);
+    const el = await dialog(iss);
+    await el._openGitHub();
+    expect(steps).toEqual(["clipboard", "open"]);
+    expect(el._opened).toBe("copied");
   });
 
-  it("no clipboard: the report is shown to copy by hand, and GitHub still opens", async () => {
+  it("nothing can copy: says so (select it and copy it), and GitHub still opens", async () => {
+    execOk = false;
     writeText.mockRejectedValueOnce(new Error("not allowed"));
-    const el = await send(report("bug", 60));
-    expect(el._raw).toBe(true);
+    const el = await dialog(report("bug", 5));
+    el._raw = true;
+    await el._openGitHub();
+    await el.updateComplete;
+    expect(el._opened).toBe("uncopied");
     expect(opened).toHaveLength(1);
+    expect(shadow(el).querySelector(".dialog.sent .warn")?.textContent).toBe(t("report.copy_failed"));
   });
 
-  it("too long to paste, in a browser: downloaded as a file, then GitHub opens", async () => {
+  it("Copy all copies the whole report and says Copied", async () => {
+    const iss = report("idea", 10);
+    const el = await dialog(iss);
+    el._raw = true;
+    await el.updateComplete;
+    button(el, t("report.copy_all"))!.click();
+    await vi.waitFor(() => expect(el._copied).toBe("yes"));
+    await el.updateComplete;
+    expect(copied).toEqual([iss.body]);
+    expect(button(el, t("report.copied_all"))).toBeDefined();
+    expect(opened).toHaveLength(0);
+  });
+
+  it("after Open GitHub: what to do next, under the report", async () => {
+    const el = await dialog(report("question", 3));
+    el._raw = true;
+    await el._openGitHub();
+    await el.updateComplete;
+    expect(shadow(el).querySelector(".dialog.sent .done")?.textContent).toBe(t("report.copied"));
+  });
+
+  it("too long to paste, in a browser: Save as file, and Open GitHub downloads it first", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       steps.push(`download ${this.download}`);
     });
     const iss = report("problem", 1500);
     expect(iss.body.length).toBeGreaterThan(60000);
-    const el = await send(iss);
+    const el = await dialog(iss);
+    el._raw = true;
+    await el.updateComplete;
+    expect(shadow(el).querySelector(".dialog.sent .title")?.textContent).toBe(t("report.sent_file"));
+    expect(button(el, t("report.save_file"))).toBeDefined();
+    expect(button(el, t("report.copy_all"))).toBeUndefined();
+    await el._openGitHub();
     expect(click).toHaveBeenCalledOnce();
     expect(el._opened).toBe("file");
     expect(steps).toEqual(["download room-tiles-report.md", "open"]);
-    expect(opened[0]).toBe(issueUrl(iss, t("report.attach_here")));
+    expect(copied).toEqual([]);
   });
 
   it("too long to paste, in an app: its Share sheet first, then GitHub", async () => {
@@ -119,15 +183,25 @@ describe("Open GitHub", () => {
     });
     setHost({ ...IN_HA, saveFile });
     const iss = report("recording", 1500);
-    const el = await send(iss);
+    const el = await dialog(iss);
+    await el._openGitHub();
     expect(el._opened).toBe("file");
     expect(steps).toEqual([`share room-tiles-report.md ${new Blob([iss.body]).size}`, "open"]);
   });
 
   it("the Share sheet failing still opens GitHub", async () => {
     setHost({ ...IN_HA, saveFile: async () => Promise.reject(new Error("no app")) });
-    await send(report("problem", 1500));
+    const el = await dialog(report("problem", 1500));
+    await el._openGitHub();
     expect(opened).toHaveLength(1);
+  });
+
+  it("Open GitHub tells the card (a recording asks whether it went through)", async () => {
+    const el = await dialog(report("recording", 3));
+    const heard = vi.fn();
+    el.addEventListener("opened", heard);
+    await el._openGitHub();
+    expect(heard).toHaveBeenCalledOnce();
   });
 });
 

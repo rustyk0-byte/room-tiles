@@ -10,9 +10,12 @@
 //      (scrubbed in HA with this home's own words): which device it's about
 //      (its name in this home: shown here only, never sent), what it holds,
 //      what it never holds, the exact payload on request (its own big
-//      dialog); Cancel / Open
-//      GitHub. Open GitHub opens a new issue with it filled in - the user
-//      reviews it there and submits it themselves.
+//      dialog); Cancel / Send.
+//   4. Send: the report's text as it goes in the issue, to copy - Copy all /
+//      Open GitHub (copies it too, then opens a new issue in the kind's form
+//      with nothing filled in to paste it into - GitHub puts text it was
+//      given in an address back over a paste). The user pastes, reviews and
+//      submits it themselves. Too long to paste: saved as a file to attach.
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, noSelectStyles, ScrollFades } from "./ui";
@@ -25,22 +28,50 @@ export type ReportKind = "test" | "model" | "unknown_state" | "recording" | "pro
 export type FeedbackKind = "bug" | "idea" | "question";
 const FEEDBACK: readonly string[] = ["bug", "idea", "question"];
 
-/** The address of a new issue with the report filled in: in its kind's
- *  issue form (it applies the kind's label) when it has one. */
-export function issueUrl(issue: ReportPreview["issue"], body: string): string {
+/** The address of a new issue: its title, in its kind's issue form (it
+ *  applies the kind's label) when it has one. The report itself is never in
+ *  it: GitHub puts text from the address back over what's pasted. */
+export function issueUrl(issue: ReportPreview["issue"]): string {
   const q = new URLSearchParams();
   if (issue.template) q.set("template", issue.template);
   q.set("title", issue.title);
-  q.set(issue.template && issue.field ? issue.field : "body", body);
   return `${issue.url}?${q.toString().replace(/\+/g, "%20")}`;
+}
+
+/** Copies text, there and then (still inside the tap: before GitHub opens
+ *  and takes the focus) - or false. */
+function copyNow(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+  document.body.append(area);
+  let ok = false;
+  try {
+    area.select();
+    area.setSelectionRange(0, text.length);
+    ok = typeof document.execCommand === "function" && document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
+/** Copies text: at once where it can, else the clipboard's own way. */
+async function copyText(text: string): Promise<boolean> {
+  if (copyNow(text)) return true;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const GITHUB_OK = "room_tiles.github_ok"; // (this browser: the user has a GitHub account)
 const SIGN_UP = "https://github.com/signup";
-// (GitHub turns away a request whose address and cookies together pass about
-// 6.5 KB - a signed-in browser's GitHub cookies take 1.5-3 KB of that; a longer
-// report is copied instead)
-const MAX_URL = 3000;
+
 const MAX_BODY = 60000; // (GitHub's limit for an issue is 65,536 characters: longer goes as a file to attach)
 
 function githubOk(): boolean {
@@ -65,6 +96,7 @@ export class RtReport extends LitElement {
     _raw: { state: true },
     _error: { state: true },
     _opened: { state: true },
+    _copied: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -77,7 +109,9 @@ export class RtReport extends LitElement {
   private _preview?: ReportPreview;
   private _raw = false;
   private _error = "";
-  private _opened: "" | "url" | "copied" | "file" = "";
+  private _opened: "" | "copied" | "uncopied" | "file" = "";
+  /** Copy all: done, or it couldn't */
+  private _copied: "" | "yes" | "no" = "";
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -114,30 +148,37 @@ export class RtReport extends LitElement {
     }
   }
 
+  /** too long to paste in an issue: a file to attach instead */
+  private get _tooLong(): boolean {
+    return (this._preview?.issue.body.length ?? 0) > MAX_BODY;
+  }
+
+  private async _copyAll(): Promise<void> {
+    const issue = this._preview?.issue;
+    if (issue) this._copied = (await copyText(issue.body)) ? "yes" : "no";
+  }
+
+  private async _saveFile(): Promise<void> {
+    const issue = this._preview?.issue;
+    if (issue) await keepFile("room-tiles-report.md", new Blob([issue.body], { type: "text/markdown" })).catch(() => {});
+  }
+
   private async _openGitHub(): Promise<void> {
     const issue = this._preview?.issue;
     if (!issue) return;
-    let url = issueUrl(issue, issue.body);
-    this._opened = "url";
     this.dispatchEvent(new CustomEvent("opened", { detail: { draft: this.draft } }));
-    if (issue.body.length > MAX_BODY) {
-      // too long even to paste: saved as a file to attach on GitHub (an
-      // app: its Share sheet first, then GitHub)
-      await keepFile("room-tiles-report.md", new Blob([issue.body], { type: "text/markdown" })).catch(() => {});
-      url = issueUrl(issue, t("report.attach_here"));
+    if (this._tooLong) {
+      // saved as a file to attach (an app: its Share sheet first, then GitHub)
+      await this._saveFile();
       this._opened = "file";
-    } else if (url.length > MAX_URL) {
-      // too long for an address: copied, and GitHub opened with a note to paste it
-      try {
-        await navigator.clipboard.writeText(issue.body);
-      } catch {
-        /* (no clipboard: the report is still shown here to copy by hand) */
-        this._raw = true;
-      }
-      url = issueUrl(issue, t("report.paste_here"));
-      this._opened = "copied";
+    } else {
+      // copied for the paste - at once, in the tap, before GitHub takes the focus
+      let ok = copyNow(issue.body);
+      if (!ok) ok = await copyText(issue.body);
+      this._opened = ok ? "copied" : "uncopied";
+      if (ok) this._copied = "yes";
     }
-    window.open(url, "_blank", "noopener");
+    window.open(issueUrl(issue), "_blank", "noopener");
   }
 
   render(): TemplateResult {
@@ -160,23 +201,43 @@ export class RtReport extends LitElement {
         ${this._step === "how" ? this._renderHow() : nothing}
         ${this._step === "check" ? this._renderCheck() : nothing}
       </div>
-      ${this._raw && this._step === "check" && this._preview ? this._renderSent(this._preview) : nothing}
+      <div class="sent-host">${this._raw && this._step === "check" && this._preview ? this._renderSent(this._preview.issue) : nothing}</div>
     `;
   }
 
-  /** Exactly what's sent: its own dialog over the report, as big as the
-   *  screen allows - easy to read through. */
-  private _renderSent(p: ReportPreview): TemplateResult {
+  /** Send: the report's text as it goes in the issue - its own dialog over
+   *  the report, as big as the screen allows, easy to read through - to copy
+   *  and paste into the new issue on GitHub (or a file to attach). */
+  private _renderSent(issue: ReportPreview["issue"]): TemplateResult {
     const close = () => (this._raw = false);
+    const file = this._tooLong;
+    const title = t(file ? "report.sent_file" : "report.sent");
+    const status =
+      this._opened === "file"
+        ? t("report.attach")
+        : this._opened === "copied"
+          ? t("report.copied")
+          : this._opened === "uncopied" || this._copied === "no"
+            ? t("report.copy_failed")
+            : "";
     return html`
       <div class="sent-layer">
         <div class="scrim"></div>
-        <div class="dialog sent" role="dialog" aria-label=${t("report.sent")}>
+        <div class="dialog sent" role="dialog" aria-label=${title}>
           <div class="head">
-            <div class="title">${t("report.sent")}</div>
+            <div class="title">${title}</div>
             <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
-          <pre>${JSON.stringify(p.report, null, 2)}</pre>
+          <pre>${issue.body}</pre>
+          ${status ? html`<p class=${this._opened === "uncopied" || this._copied === "no" ? "warn" : "done"}>${status}</p>` : nothing}
+          <div class="buttons end">
+            ${file
+              ? html`<button @click=${this._saveFile}><ha-icon icon="mdi:file-download-outline"></ha-icon>${t("report.save_file")}</button>`
+              : html`<button @click=${this._copyAll}>
+                  <ha-icon icon=${this._copied === "yes" ? "mdi:check" : "mdi:content-copy"}></ha-icon>${t(this._copied === "yes" ? "report.copied_all" : "report.copy_all")}
+                </button>`}
+            <button class="primary" @click=${this._openGitHub}><ha-icon icon="mdi:github"></ha-icon>${t("report.open")}</button>
+          </div>
         </div>
       </div>
     `;
@@ -227,17 +288,11 @@ export class RtReport extends LitElement {
           ${p.summary.map((key) => html`<li>${t(key)}</li>`)}
         </ul>
         <p>${p.report.description ? t("report.never_data") : t("report.never")}</p>
-        <button class="link" aria-haspopup="dialog" @click=${() => (this._raw = true)}>
-          <ha-icon icon="mdi:chevron-right"></ha-icon>${t("report.show")}
-        </button>
         <p class="note">${t("report.github_note")}</p>
-        ${this._opened === "url" ? html`<p class="done">${t("report.opened")}</p>` : nothing}
-        ${this._opened === "copied" ? html`<p class="done">${t("report.copied")}</p>` : nothing}
-        ${this._opened === "file" ? html`<p class="done">${t("report.attach")}</p>` : nothing}
       </div>
       <div class="buttons end">
         <button @click=${this._close}>${this._opened ? t("common.close") : t("common.cancel")}</button>
-        <button class="primary" @click=${this._openGitHub}><ha-icon icon="mdi:github"></ha-icon>${t("report.open")}</button>
+        <button class="primary" aria-haspopup="dialog" @click=${() => (this._raw = true)}><ha-icon icon="mdi:send"></ha-icon>${t("report.send")}</button>
       </div>
     `;
   }
@@ -395,17 +450,6 @@ export class RtReport extends LitElement {
         border-color: var(--rt-accent);
         background: var(--rt-accent);
         color: var(--rt-on-accent);
-      }
-      button.link {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        align-self: flex-start;
-        border: none;
-        background: none;
-        padding: 6px 0;
-        color: var(--rt-accent);
-        --mdc-icon-size: 20px;
       }
     `,
   ];
