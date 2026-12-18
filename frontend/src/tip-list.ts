@@ -184,6 +184,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
       return [
         { id: "queue.rooms", anchor: at(".mapscreen .queue-areas .qchips") },
         { id: "queue.start", anchor: at(".mapscreen .queuebar .pill.primary") },
+        { id: "queue.mode", anchor: at(".mapscreen .queue-mode .qchips") },
         // (once a room is in the queue)
         { id: "queue.order", anchor: at(".mapscreen .queue-line .qchips .qchip") },
         { id: "queue.auto", anchor: at(".mapscreen .queuebar .qauto") },

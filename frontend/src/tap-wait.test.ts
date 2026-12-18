@@ -73,7 +73,7 @@ describe("a vacuum queue command waiting for the vacuum", () => {
       connection: { subscribeMessage: async () => async () => {} },
     } as unknown as HomeAssistant;
     panel._doc = { areas: [{ id: "kitchen", name: "Kitchen" }], catalog: { entries: [], hidden: [] }, vacuums: { "vacuum.matic": { areas: ["kitchen"] } } };
-    const q = () => ({ robot: "matic", sensor: "sensor.room_tiles_matic", vacuum: "vacuum.matic", name: "Matic", queue: panel.hass.states["sensor.room_tiles_matic"].attributes.queue, current: null, cleanable: ["kitchen"], cls: "docked" });
+    const q = () => ({ robot: "matic", sensor: "sensor.room_tiles_matic", vacuum: "vacuum.matic", name: "Matic", queue: panel.hass.states["sensor.room_tiles_matic"].attributes.queue, current: null, cleanable: ["kitchen"], cls: "docked", mode: "both", modes: [], vacuumed: [], dock: false });
     const draw = () => {
       const el = document.createElement("div");
       render(panel._renderQueueBar(q()), el);
@@ -109,5 +109,29 @@ describe("waiting for Home Assistant", () => {
     expect(draw()).not.toBeNull();
     panel.hass = { states: {}, connected: true } as unknown as HomeAssistant;
     expect(draw()).toBeNull();
+  });
+
+  it("the cleaning choice: only the vacuum's own choices; a tap sends it; rooms still to mop marked", () => {
+    const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
+    const calls: unknown[] = [];
+    panel.hass = {
+      states: { "vacuum.matic": { entity_id: "vacuum.matic", state: "returning", attributes: {} } },
+      callService: async (_d: string, _s: string, data: unknown) => void calls.push(data),
+      connection: { subscribeMessage: async () => async () => {} },
+    } as unknown as HomeAssistant;
+    panel._doc = { areas: [{ id: "kitchen", name: "Kitchen" }, { id: "hall", name: "Hall" }], catalog: { entries: [], hidden: [] } };
+    const q = { robot: "matic", sensor: "sensor.room_tiles_matic", vacuum: "vacuum.matic", name: "Matic", queue: ["hall", "kitchen"], current: null, cleanable: ["kitchen", "hall"], cls: "returning", mode: "then", modes: ["vacuum", "mop", "then"], vacuumed: ["kitchen"], dock: true };
+    const el = document.createElement("div");
+    render(panel._renderQueueBar(q), el);
+    const modes = [...el.querySelectorAll(".queue-mode .qmode")];
+    expect(modes.map((b) => b.textContent!.trim())).toEqual(["Vacuum", "Mop", "Vacuum, then mop"]);
+    expect(modes.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+    (modes[1] as HTMLElement).click();
+    expect(calls).toEqual([{ robot: "matic", action: "mode", mode: "mop" }]);
+    const chips = [...el.querySelectorAll(".queue-line .qchip")];
+    expect(chips.map((c) => !!c.querySelector(".qmop"))).toEqual([false, true]);
+    expect(el.querySelector(".queue-line .hint")!.textContent).toBe("Mopping starts at the dock");
+    render(panel._renderQueueBar({ ...q, modes: [] }), el);
+    expect(el.querySelector(".queue-mode")!.hasAttribute("hidden")).toBe(true);
   });
 });

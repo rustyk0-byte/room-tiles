@@ -170,11 +170,16 @@ async def _vacuum(hass: HomeAssistant) -> None:
     ents.async_get_or_create("vacuum", "demo", "robot_vacuum", suggested_object_id="robot_vacuum", config_entry=src, device_id=dev.id)
     ents.async_update_entity_options(VACUUM, "vacuum", {"area_mapping": {a: [str(i + 1)] for i, a in enumerate(VACUUM_ROOMS)}})
     hass.states.async_set(VACUUM, "docked", {"friendly_name": "Robot Vacuum", "supported_features": VACUUM_FEATURES, "battery_level": 86})
+    # its clean mode (a Matter vacuum's "Clean mode" select): the queue's cleaning choice
+    ents.async_get_or_create("select", "demo", "robot_vacuum_clean_mode", suggested_object_id="robot_vacuum_clean_mode",
+                             config_entry=src, device_id=dev.id, original_name="Clean mode")
+    hass.states.async_set("select.robot_vacuum_clean_mode", "Vacuum and mop",
+                          {"friendly_name": "Robot Vacuum Clean mode", "options": ["Vacuum", "Mop", "Vacuum and mop"]})
 
     async def nothing(call):  # (what a real HA and the vacuum's integration answer)
         pass
 
-    for domain, service in (("vacuum", "clean_area"), ("vacuum", "start"), ("vacuum", "pause"), ("vacuum", "return_to_base"),
+    for domain, service in (("select", "select_option"), ("vacuum", "clean_area"), ("vacuum", "start"), ("vacuum", "pause"), ("vacuum", "return_to_base"),
                             ("persistent_notification", "create"), ("persistent_notification", "dismiss")):
         hass.services.async_register(domain, service, nothing)
     call = lambda service, **data: hass.services.async_call(DOMAIN, service, data, blocking=True)  # noqa: E731

@@ -148,7 +148,21 @@ export interface QueueInfo {
   current: string | null;
   cleanable: string[]; // HA areas it cleans (its segment mapping)
   cls: string; // what the vacuum is doing (its tile class: cleaning, paused, attention, error...)
+  mode: string; // the queue's cleaning choice (robot.CLEAN_MODES)
+  modes: string[]; // the choices this vacuum has (none: no clean modes)
+  vacuumed: string[]; // vacuum, then mop: rooms vacuumed, their mopping still to come
+  dock: boolean; // waiting for the dock to change the clean mode
 }
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === "string") : []);
+
+/** The queue's cleaning choices, in order, with their labels and icons. */
+export const CLEAN_CHOICES: [string, string, string][] = [
+  ["vacuum", "queue.mode_vacuum", "mdi:robot-vacuum"],
+  ["mop", "queue.mode_mop", "mdi:water"],
+  ["both", "queue.mode_both", "mdi:robot-vacuum-variant"],
+  ["then", "queue.mode_then", "mdi:chevron-double-right"],
+];
 
 /** The queue behind a vacuum tile / marker: the Room Tiles robot sensor (or
  *  the one for a vacuum entity). None: not a queue-capable vacuum (no
@@ -167,10 +181,14 @@ export function queueInfo(hass: HomeAssistant | undefined, doc: RoomTilesDoc | u
     sensor: st.entity_id,
     vacuum,
     name: String(a.own_name ?? a.friendly_name ?? a.robot),
-    queue: Array.isArray(a.queue) ? a.queue.filter((x: unknown): x is string => typeof x === "string") : [],
+    queue: strings(a.queue),
     current: typeof a.current === "string" && a.current ? a.current : null,
     cleanable,
     cls: String(a.tile ?? "").split("|")[0],
+    mode: String(a.mode ?? "both"),
+    modes: strings(a.modes),
+    vacuumed: strings(a.vacuumed),
+    dock: a.queue_waiting === true,
   };
 }
 

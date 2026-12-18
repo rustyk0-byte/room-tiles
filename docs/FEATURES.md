@@ -80,6 +80,7 @@ home's support updates this page in the same commit.
 | Weather forecast, the calendar's week | ✓ | ✓ | ✓ | ✓ as a page |
 | Map, room photos | ✓ | ✓ | ✓ | ✗ |
 | Robot vacuum's room queue | ✓ | ✓ | ✓ | ✗ |
+| The queue's cleaning choice (vacuum, mop, both, vacuum then mop) | ✓ | ✓ | ✓ | ✗ |
 | Home Assistant's controls (a tap on a tile's body) | ✓ | ✗ | - | - |
 | Tile editor | ✓ | ✓ | ✓ the room it shows | ✗ (edit its tiles on the dashboard) |
 | Map, Layer and Photo editors; Rooms; Short names; Appliances | ✓ | ✓ | ✗ | ✗ |

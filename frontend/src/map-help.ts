@@ -237,6 +237,7 @@ const QUEUE_ROOMS: [string, string, string][] = [
   ["help.queue_rooms.take_it_off.what", "help.queue_rooms.take_it_off.touch", "help.queue_rooms.take_it_off.mouse"],
   ["help.queue_rooms.change_the_order.what", "help.queue_rooms.change_the_order.touch", "help.same"],
   ["help.queue_rooms.rooms_on_another_map.what", "help.queue_rooms.rooms_on_another_map.touch", "help.same"],
+  ["help.queue_rooms.how_rooms_are_cleaned.what", "help.queue_rooms.how_rooms_are_cleaned.touch", "help.same"],
 ];
 
 const QUEUE_BUTTONS: [string, string][] = [

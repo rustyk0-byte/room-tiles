@@ -209,6 +209,14 @@ export function demoHass(data: DemoData, on: DemoEvents): HomeAssistant {
         set({ ...states, [entity]: { ...s, state: busy ? s.state : "idle", attributes: { ...s.attributes, units } } });
         return {};
       }
+      if (domain === "room_tiles" && service === "vacuum_queue" && svcData?.action === "mode") {
+        // the queue's cleaning choice (the integration keeps it on the robot sensor)
+        const entity = Object.keys(states).find((id) => states[id].attributes?.robot === svcData?.robot);
+        if (!entity) return {};
+        const s = states[entity];
+        set({ ...states, [entity]: { ...s, attributes: { ...s.attributes, mode: svcData?.mode } } });
+        return {};
+      }
       if (domain === "room_tiles") {
         unsaved();
         return {};

@@ -40,7 +40,7 @@ import { assetUrl } from "./theme";
 import "./controls";
 import { lightSwatch } from "./colorpicker";
 import { iconOn, layersOf, markerActive } from "./map";
-import { queueInfo, queueMaps, queueProblem, queueView, roomState, ROOM_STATES, tileMap, type QueueInfo } from "./vacqueue";
+import { CLEAN_CHOICES, queueInfo, queueMaps, queueProblem, queueView, roomState, ROOM_STATES, tileMap, type QueueInfo } from "./vacqueue";
 import { canBeTile, fullName, offWord, profileSources } from "./picker";
 import { NAV_IN_TOOLBAR_FROM, navFit, type NavFit } from "./nav-fit";
 import "./editor";
@@ -1378,7 +1378,7 @@ export class RoomTilesPanel extends LitElement {
     return age >= WAIT_SHOW_MS && age < QUEUE_WAIT_MAX_MS ? { area: w.area } : undefined;
   }
 
-  private _queue(q: QueueInfo, action: string, area?: string, index?: number, start = false): void {
+  private _queue(q: QueueInfo, action: string, area?: string, index?: number, start = false, mode?: string): void {
     this._queueWait = { sensor: q.sensor, area, was: this._queueNow(q), since: Date.now() };
     window.setTimeout(() => this.requestUpdate(), WAIT_SHOW_MS + 20);
     window.setTimeout(() => this.requestUpdate(), QUEUE_WAIT_MAX_MS + 20);
@@ -1388,6 +1388,7 @@ export class RoomTilesPanel extends LitElement {
       ...(area ? { area } : {}),
       ...(index !== undefined ? { index } : {}),
       ...(start ? { start: true } : {}),
+      ...(mode ? { mode } : {}),
     });
   }
 
@@ -1464,6 +1465,16 @@ export class RoomTilesPanel extends LitElement {
           ? html`<button class="pill" title=${t("queue.ha_card_tip")} @click=${() => this._moreInfo(q.vacuum)}>${t("queue.ha_card")}</button>`
           : nothing /* (an app: no Home Assistant cards) */}
       </div>
+      <div class="context queue-mode" ?hidden=${q.modes.length < 2 /* (no clean modes: it only vacuums - or only mops) */}>
+            <span class="tool-name"><ha-icon icon="mdi:spray-bottle"></ha-icon>${t("queue.cleaning")}</span>
+            <span class="qchips" role="group" aria-label=${t("queue.cleaning")}>
+              ${CLEAN_CHOICES.filter(([m]) => q.modes.includes(m)).map(
+                ([m, key, icon]) => html`<button class="qarea qmode ${q.mode === m ? "on" : ""}" aria-pressed=${q.mode === m} @click=${() => q.mode !== m && this._queue(q, "mode", undefined, undefined, false, m)}>
+                  <ha-icon icon=${icon}></ha-icon>${t(key)}
+                </button>`,
+              )}
+            </span>
+          </div>
       <div class="context queue-areas">
         <span class="tool-name"><ha-icon icon="mdi:floor-plan"></ha-icon>${t("queue.rooms")}</span>
         <span class="qchips">
@@ -1495,13 +1506,13 @@ export class RoomTilesPanel extends LitElement {
         ${n
           ? html`<span class="qchips">
               ${q.queue.map(
-                (a, k) => html`<span class="qchip">
-                  <b>${k + 1}</b> ${this._areaLabel(a)}
+                (a, k) => html`<span class="qchip" title=${q.vacuumed.includes(a) ? t("queue.mop_pass") : nothing}>
+                  <b>${k + 1}</b>${q.vacuumed.includes(a) ? html`<ha-icon class="qmop" icon="mdi:water"></ha-icon>` : nothing} ${this._areaLabel(a)}
                   ${k > 0 ? html`<button class="qmini" title=${t("common.earlier")} @click=${() => this._queue(q, "move", a, k - 1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
                   ${k < n - 1 ? html`<button class="qmini" title=${t("common.later")} @click=${() => this._queue(q, "move", a, k + 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : nothing}
                   <button class="qmini" title=${t("common.remove")} @click=${() => this._queue(q, "remove", a)}><ha-icon icon="mdi:close"></ha-icon></button>
                 </span>`,
-              )}
+              )}${q.dock ? html`<span class="hint">${t("queue.mop_at_dock")}</span>` : nothing}
             </span>
             <button class="pill" title=${t("queue.clear_tip")} @click=${() => this._queue(q, "clear")}>${t("queue.clear")}</button>`
           : html`<span class="hint">${q.current ? t("queue.nothing_next") : t("queue.tap_rooms")}</span>`}
@@ -4556,6 +4567,9 @@ export class RoomTilesPanel extends LitElement {
     .context.ask .hint {
       color: var(--rt-text);
     }
+    .context[hidden] {
+      display: none;
+    }
     .context {
       flex: none;
       display: flex;
@@ -5709,6 +5723,14 @@ export class RoomTilesPanel extends LitElement {
     .error {
       --q: var(--rt-vac-error);
     }
+    .qmode.on {
+      background: var(--rt-accent);
+      color: var(--rt-on-accent);
+      border-color: var(--rt-accent);
+    }
+    .qmop {
+      color: var(--rt-vac-queued);
+    }
     .qarea.queued {
       background: var(--q);
       border-color: var(--q);
@@ -5743,7 +5765,8 @@ export class RoomTilesPanel extends LitElement {
       border-radius: 3px;
       background: var(--q);
     }
-    .queue-areas .qchips {
+    .queue-areas .qchips,
+    .queue-mode .qchips {
       display: flex;
       gap: 6px;
       overflow-x: auto;

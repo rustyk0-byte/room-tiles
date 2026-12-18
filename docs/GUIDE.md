@@ -115,6 +115,16 @@ Room lights are set on the dashboard only. ESP32 panels use what's set
 there - for their lights button, and for **Screen off when the following
 room lights are off** (see Panel settings).
 
+### The vacuum's room queue
+
+A tap on a vacuum's tile opens its room queue on the map. Tap the rooms to
+add them: the vacuum cleans them one at a time, in order. **Cleaning**
+chooses how: **Vacuum**, **Mop**, **Vacuum and mop**, or **Vacuum, then
+mop** - every room vacuumed first, then mopped. Only the vacuum's own
+choices are shown. A vacuum without a "vacuum, then mop" mode of its own
+goes over the rooms twice, and the mopping starts once it is back at its
+dock.
+
 ### A vacuum from an NFC tag
 
 Send a robot vacuum to a room with an NFC tag - for a vacuum that cleans
@@ -186,7 +196,8 @@ appliance presets - with no names or entity ids.
 ### Panel or dashboard?
 
 Everyday use works on both: switching rooms, tiles (the weather and
-calendars too), the lights button, the map and room photos. Some things live in only one place
+calendars too), the lights button, the map, room photos and the vacuum's
+room queue (with its **Cleaning** choice). Some things live in only one place
 (every screen and smart home side by side: [docs/FEATURES.md](FEATURES.md)):
 
 **Only on the dashboard** (phone, tablet or computer):

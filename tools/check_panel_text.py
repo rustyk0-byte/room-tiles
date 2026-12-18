@@ -257,6 +257,9 @@ slot("queue: Start / Resume", ["queue.start", "queue.resume"], "line", ("name", 
 slot("queue: status", ["robot.idle", "robot.docked", "robot.returning", "robot.paused"], "line", ("name", 240))
 slot("queue: Clear", ["queue.clear"], "line", ("name", 140 - 24))
 slot("queue: Start automatically", ["queue.auto_start"], "fit", ("roll_s", 80, 3))  # (48 px tall)
+slot("queue: Cleaning (its row's word)", ["queue.cleaning"], "line", ("name", 170 - 20 - 10))
+slot("queue: cleaning choices", ["queue.mode_vacuum", "queue.mode_mop", "queue.mode_both", "queue.mode_then"], "fit",
+     ("name_s", 188 - 46 - 12, 2))  # (48 px tall)
 slot("pop-up tag (group / scene)", ["popup.group", "popup.scene"], "line", ("roll_s", 90 - 12))
 # the weather tile (board_weather.cpp build_weather_): its word and today's high / low, the
 # tile less 2 x 8; its forecast's hour / day cells (open_weather_: 744 / 12, 744 / 7)

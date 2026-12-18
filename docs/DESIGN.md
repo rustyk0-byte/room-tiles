@@ -1529,6 +1529,16 @@ show and use what the integration holds; nothing about a house is compiled in.
   done, or let go (a stop in the vacuum's own app). A room sent more than
   2 hours before and over by then: the queue is cleared instead (no vacuum
   heading out hours after the rooms were picked).
+- **The queue's cleaning choice** (robot.py CLEAN_MODES, MIRRORED in
+  core/robot.ts): one for the whole queue - vacuum, mop, both, or "then"
+  (vacuum, then mop); offered when the vacuum's clean modes have it
+  (`clean_modes`: picked by words, Matter's VacuumThenMop tag in Google
+  homes). "Then" is the vacuum's own mode where it has one; otherwise two
+  passes: each room sent vacuuming goes back on the queue's end (`vacuumed`),
+  then is sent mopping. A room in a different mode from the one running
+  waits for the vacuum at rest (`waiting`) - see the next point. Changing
+  away from two passes drops the mop passes (to "vacuum": the rooms already
+  vacuumed come off).
 - **The clean mode is the job's:** set only as a job starts (the vacuum
   docked or idle), never between rooms - a vacuum mid-job refuses it
   (Matter's CleaningInProgress); refused anyway, the room goes in the mode
