@@ -314,4 +314,4 @@ export class RtIdleClock extends LitElement {
   `;
 }
 
-customElements.define("rt-idle-clock", RtIdleClock);
+if (!customElements.get("rt-idle-clock")) customElements.define("rt-idle-clock", RtIdleClock);

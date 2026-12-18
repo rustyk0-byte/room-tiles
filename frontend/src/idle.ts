@@ -221,4 +221,4 @@ export class RtIdle extends LitElement {
   `;
 }
 
-customElements.define("rt-idle", RtIdle);
+if (!customElements.get("rt-idle")) customElements.define("rt-idle", RtIdle);
