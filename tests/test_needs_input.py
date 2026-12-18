@@ -48,3 +48,18 @@ async def test_edited_to_need_an_input_and_back(hass: HomeAssistant, entry) -> N
 
     await _reload(hass, PLAIN)
     assert store.needs_input == []
+
+
+async def test_renamed_script_still_needs_its_input(hass: HomeAssistant, entry) -> None:
+    """A script's action keeps its unique id when the entity id is renamed."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.room_tiles.defaults import needs_inputs
+
+    er.async_get(hass).async_update_entity("script.pool_party", new_entity_id="script.party_time")
+    await hass.async_block_till_done()
+    assert not needs_inputs(hass, "script.party_time")
+    await _reload(hass, WITH_INPUT)
+    assert needs_inputs(hass, "script.party_time")
+    assert not needs_inputs(hass, "script.no_such_script")
+    assert not needs_inputs(hass, "light.pool")

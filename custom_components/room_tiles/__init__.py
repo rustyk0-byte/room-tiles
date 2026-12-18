@@ -280,7 +280,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
     @callback
     def script_registered(event: Event) -> None:
         if event.data.get("domain") == "script":
-            check_scripts()  # (a script edited and reloaded: its action again, with its inputs)
+            # (a script edited and reloaded: its action again, with its inputs -
+            # its description comes right after the action, so look once both are in)
+            hass.loop.call_soon(check_scripts)
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_SERVICE_REGISTERED, script_registered))
 

@@ -38,6 +38,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service import async_get_cached_service_description
 
 from . import arealights, ops, wording
 from .const import (
@@ -341,10 +342,13 @@ def needs_inputs(hass: HomeAssistant, entity: str) -> bool:
     dashboard's needsInputs - it reads HA's action descriptions)."""
     if not entity.startswith("script."):
         return False
-    comp = hass.data.get("script")
-    ent = comp.get_entity(entity) if comp is not None and hasattr(comp, "get_entity") else None
-    fields = getattr(ent, "fields", None) or {}
-    return any(isinstance(f, dict) and f.get("required") for f in fields.values())
+    # A script's action is named after its unique id, which stays the same
+    # when the entity id is renamed.
+    reg = er.async_get(hass).async_get(entity)
+    action = reg.unique_id if reg is not None else entity.split(".", 1)[1]
+    desc = async_get_cached_service_description(hass, "script", action) or {}
+    fields = desc.get("fields") or {}
+    return isinstance(fields, dict) and any(isinstance(f, dict) and f.get("required") for f in fields.values())
 
 
 def run_item(hass: HomeAssistant, e: er.RegistryEntry) -> Item | None:
