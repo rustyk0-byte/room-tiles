@@ -10,8 +10,8 @@
 //      (scrubbed in HA with this home's own words): which device it's about
 //      (its name in this home: shown here only, never sent), what it holds,
 //      what it never holds, the exact payload on request (its own big
-//      dialog); Cancel / Send.
-//   4. Send: the report's text as it goes in the issue - Copy and open GitHub
+//      dialog); Cancel / Review and send.
+//   4. Review and send: the report's text as it goes in the issue - Copy and open GitHub
 //      (copies it, then opens a new issue in the kind's form with nothing
 //      filled in to paste it into - GitHub puts text it was given in an
 //      address back over a paste). The user pastes, reviews and submits it
@@ -278,7 +278,7 @@ export class RtReport extends LitElement {
       </div>
       <div class="buttons end">
         <button @click=${this._close}>${this._opened ? t("common.close") : t("common.cancel")}</button>
-        <button class="primary" aria-haspopup="dialog" @click=${() => (this._raw = true)}><ha-icon icon="mdi:send"></ha-icon>${t("report.send")}</button>
+        <button class="primary" aria-haspopup="dialog" @click=${() => (this._raw = true)}><ha-icon icon="mdi:eye-outline"></ha-icon>${t("report.send")}</button>
       </div>
     `;
   }

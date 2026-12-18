@@ -218,8 +218,8 @@ hold names, addresses, serial numbers or times of day - only the words you
 write, as you wrote them (anything in them that looks personal is pointed
 out, so you can remove it).
 
-You need a GitHub account (it's free). **Send** shows the report: **Copy
-and open GitHub** copies it and opens a new issue - paste the report into
+You need a GitHub account (it's free). **Review and send** shows the report:
+**Copy and open GitHub** copies it and opens a new issue - paste the report into
 the issue, review it and press **Submit**. (A very long report is saved as
 a file to attach instead.)
 

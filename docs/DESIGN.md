@@ -420,8 +420,9 @@ nothing that ties it back to the user or their home.**
      scrubs the draft with this home's own words and adds the versions: the
      device it's about (its name here - shown, never sent), what the report
      holds (summary), "The report never holds names, addresses, serial
-     numbers or times of day"; Cancel / **Send**.
-  4. **Send** - "Copy and paste this into the GitHub issue": the issue's
+     numbers or times of day"; Cancel / **Review and send** (not a bare "Send":
+     it must not sound as if the report goes out now).
+  4. **Review and send** - "Copy and paste this into the GitHub issue": the issue's
      text exactly as it goes in (its own big dialog), and one button:
      **Copy and open GitHub** (one button that says what it does) copies it
      (in the tap, before GitHub takes the focus) and opens a new issue in the kind's form with only its
@@ -496,7 +497,7 @@ nothing that ties it back to the user or their home.**
     submitted). One recording per appliance / pool / vacuum; one nobody
     sent is deleted after 30 days.
   - **Too long to paste** (GitHub takes about 65,000 characters in an
-    issue): Send says "Attach this report to the GitHub issue" - **Save and
+    issue): the view says "Attach this report to the GitHub issue" - **Save and
     open GitHub** (an app's Share sheet, then GitHub - host keepFile).
 - **Model reports** ("Report how this model works"; model_report.py,
   frontend/src/model-report.ts): a set-up appliance, pool or robot vacuum
