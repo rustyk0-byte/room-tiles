@@ -49,9 +49,8 @@ tablet and computer, and the ESP32 touch panels - or in the **Android app**
 2. Install **Room Tiles**, then restart Home Assistant.
 
 Updates show under Settings › **Updates**, like Home Assistant's own; the
-ESP32 panels' firmware comes with them. A new version shows up after Home
-Assistant's next restart, or within two days - **Refresh information** on
-Room Tiles' Marketplace page looks right away.
+ESP32 panels' firmware comes with them. A new version can take a day or
+two to show up.
 
 (Or download `room_tiles.zip` from a release, unzip it into
 `config/custom_components/room_tiles`, and restart.)
