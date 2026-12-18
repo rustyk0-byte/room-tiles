@@ -90,5 +90,5 @@ home's support updates this page in the same commit.
 | Several homes | ✗ | ✓ | ✗ | ✗ |
 | Tips | ✓ | ✓ | ✗ | ✗ |
 
-More on the panels and the dashboard: the README's
-[Panel or dashboard?](../README.md#panel-or-dashboard).
+More on the panels and the dashboard: the user guide's
+[Panel or dashboard?](GUIDE.md#panel-or-dashboard).

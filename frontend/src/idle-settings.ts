@@ -1,5 +1,5 @@
 // This device's idle settings - the panel's gear, on a tablet or a browser
-// (README "Panel settings"; core/screen-policy.ts decides what they mean).
+// (docs/GUIDE.md "Panel settings"; core/screen-policy.ts decides what they mean).
 // Each device its own (localStorage), as each panel keeps its own.
 
 /** When idle: as the panel's (room_tiles.h IdleMode) */

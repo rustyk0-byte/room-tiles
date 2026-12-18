@@ -85,8 +85,8 @@ helps too.
 
 ## Android phones and tablets (Room Tiles app)
 
-The Android app is in testing (to try it, see the README's Support
-section). What a phone or tablet needs depends on
+The Android app is in testing (to try it, see
+[Android app (testing)](../README.md#android-app-testing)). What a phone or tablet needs depends on
 the smart home you use it with. **Check this before buying a tablet for
 Google Home.**
 
