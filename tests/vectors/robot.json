@@ -2223,6 +2223,21 @@
   },
   {
    "options": [
+    "Quick Vacuum",
+    "Vacuum",
+    "Deep Vacuum",
+    "Quick Mop",
+    "Mop",
+    "Deep Mop",
+    "Quick Vacuum+Mop",
+    "Vacuum+Mop",
+    "Deep Vacuum+Mop"
+   ],
+   "mode": "then",
+   "option": null
+  },
+  {
+   "options": [
     "Sweep",
     "Sweep and mop",
     "Mop only"
@@ -2250,6 +2265,15 @@
   },
   {
    "options": [
+    "Sweep",
+    "Sweep and mop",
+    "Mop only"
+   ],
+   "mode": "then",
+   "option": null
+  },
+  {
+   "options": [
     "Auto",
     "Turbo"
    ],
@@ -2270,6 +2294,14 @@
     "Turbo"
    ],
    "mode": "both",
+   "option": null
+  },
+  {
+   "options": [
+    "Auto",
+    "Turbo"
+   ],
+   "mode": "then",
    "option": null
   },
   {
@@ -2302,6 +2334,15 @@
   {
    "options": [
     "Mop",
+    "Vacuum",
+    "Deep Vacuum"
+   ],
+   "mode": "then",
+   "option": null
+  },
+  {
+   "options": [
+    "Mop",
     "Deep Mop"
    ],
    "mode": "vacuum",
@@ -2324,6 +2365,14 @@
    "option": null
   },
   {
+   "options": [
+    "Mop",
+    "Deep Mop"
+   ],
+   "mode": "then",
+   "option": null
+  },
+  {
    "options": [],
    "mode": "vacuum",
    "option": null
@@ -2337,6 +2386,190 @@
    "options": [],
    "mode": "both",
    "option": null
+  },
+  {
+   "options": [],
+   "mode": "then",
+   "option": null
+  },
+  {
+   "options": [
+    "Sweeping",
+    "Mopping",
+    "Sweeping and mopping",
+    "Mopping after sweeping"
+   ],
+   "mode": "vacuum",
+   "option": "Sweeping"
+  },
+  {
+   "options": [
+    "Sweeping",
+    "Mopping",
+    "Sweeping and mopping",
+    "Mopping after sweeping"
+   ],
+   "mode": "mop",
+   "option": "Mopping"
+  },
+  {
+   "options": [
+    "Sweeping",
+    "Mopping",
+    "Sweeping and mopping",
+    "Mopping after sweeping"
+   ],
+   "mode": "both",
+   "option": "Sweeping and mopping"
+  },
+  {
+   "options": [
+    "Sweeping",
+    "Mopping",
+    "Sweeping and mopping",
+    "Mopping after sweeping"
+   ],
+   "mode": "then",
+   "option": "Mopping after sweeping"
+  },
+  {
+   "options": [
+    "Vacuum",
+    "Mop",
+    "Vac & Mop",
+    "Vac then Mop",
+    "Vac -> Mop"
+   ],
+   "mode": "vacuum",
+   "option": "Vacuum"
+  },
+  {
+   "options": [
+    "Vacuum",
+    "Mop",
+    "Vac & Mop",
+    "Vac then Mop",
+    "Vac -> Mop"
+   ],
+   "mode": "mop",
+   "option": "Mop"
+  },
+  {
+   "options": [
+    "Vacuum",
+    "Mop",
+    "Vac & Mop",
+    "Vac then Mop",
+    "Vac -> Mop"
+   ],
+   "mode": "both",
+   "option": "Vac & Mop"
+  },
+  {
+   "options": [
+    "Vacuum",
+    "Mop",
+    "Vac & Mop",
+    "Vac then Mop",
+    "Vac -> Mop"
+   ],
+   "mode": "then",
+   "option": "Vac -> Mop"
+  }
+ ],
+ "offered": [
+  {
+   "options": [
+    "Quick Vacuum",
+    "Vacuum",
+    "Deep Vacuum",
+    "Quick Mop",
+    "Mop",
+    "Deep Mop",
+    "Quick Vacuum+Mop",
+    "Vacuum+Mop",
+    "Deep Vacuum+Mop"
+   ],
+   "modes": [
+    "vacuum",
+    "mop",
+    "both",
+    "then"
+   ]
+  },
+  {
+   "options": [
+    "Sweep",
+    "Sweep and mop",
+    "Mop only"
+   ],
+   "modes": [
+    "vacuum",
+    "mop",
+    "both",
+    "then"
+   ]
+  },
+  {
+   "options": [
+    "Auto",
+    "Turbo"
+   ],
+   "modes": []
+  },
+  {
+   "options": [
+    "Mop",
+    "Vacuum",
+    "Deep Vacuum"
+   ],
+   "modes": [
+    "vacuum",
+    "mop",
+    "then"
+   ]
+  },
+  {
+   "options": [
+    "Mop",
+    "Deep Mop"
+   ],
+   "modes": [
+    "mop"
+   ]
+  },
+  {
+   "options": [],
+   "modes": []
+  },
+  {
+   "options": [
+    "Sweeping",
+    "Mopping",
+    "Sweeping and mopping",
+    "Mopping after sweeping"
+   ],
+   "modes": [
+    "vacuum",
+    "mop",
+    "both",
+    "then"
+   ]
+  },
+  {
+   "options": [
+    "Vacuum",
+    "Mop",
+    "Vac & Mop",
+    "Vac then Mop",
+    "Vac -> Mop"
+   ],
+   "modes": [
+    "vacuum",
+    "mop",
+    "both",
+    "then"
+   ]
   }
  ],
  "runs": [
@@ -2354,7 +2587,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2371,7 +2609,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2389,7 +2632,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2407,7 +2655,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2426,7 +2679,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2446,11 +2704,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "clean",
-     "area": "hall"
+     "area": "hall",
+     "mode": "both"
     }
    },
    {
@@ -2467,7 +2731,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2486,7 +2755,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2506,11 +2780,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "clean",
-     "area": "kitchen"
+     "area": "kitchen",
+     "mode": "both"
     }
    },
    {
@@ -2526,7 +2806,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 2
+     "sends": 2,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2544,7 +2829,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 2
+     "sends": 2,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2559,7 +2849,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 2
+     "sends": 2,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2575,7 +2870,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 2
+     "sends": 2,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2592,7 +2892,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 2
+     "sends": 2,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    }
@@ -2611,7 +2916,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2629,11 +2939,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "clean",
-     "area": "kitchen"
+     "area": "kitchen",
+     "mode": "both"
     }
    },
    {
@@ -2647,7 +2963,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2661,7 +2982,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2677,7 +3003,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2694,7 +3025,12 @@
      "error_since": 1000,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "gave_up": false
    },
@@ -2713,11 +3049,17 @@
      "error_since": 1000,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "clean",
-     "area": "kitchen"
+     "area": "kitchen",
+     "mode": "both"
     }
    },
    {
@@ -2732,7 +3074,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "gave_up": true
    }
@@ -2751,7 +3098,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2768,7 +3120,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2784,7 +3141,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2802,7 +3164,12 @@
      "error_since": null,
      "taken_over": true,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2819,7 +3186,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2836,7 +3208,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2854,11 +3231,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "resume",
-     "area": null
+     "area": null,
+     "mode": "both"
     }
    },
    {
@@ -2871,11 +3254,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 2,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "dock",
-     "area": null
+     "area": null,
+     "mode": "both"
     }
    }
   ],
@@ -2893,7 +3282,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 0
+     "sends": 0,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2907,7 +3301,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2925,7 +3324,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2942,7 +3346,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -2959,7 +3368,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2972,7 +3386,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -2985,11 +3404,17 @@
      "error_since": null,
      "taken_over": false,
      "gen": 0,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": {
      "action": "dock",
-     "area": null
+     "area": null,
+     "mode": "both"
     }
    },
    {
@@ -3002,7 +3427,12 @@
      "error_since": null,
      "taken_over": true,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     }
    },
    {
@@ -3018,7 +3448,12 @@
      "error_since": null,
      "taken_over": false,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
     },
     "step": null
    },
@@ -3034,7 +3469,657 @@
      "error_since": null,
      "taken_over": false,
      "gen": 1,
-     "sends": 1
+     "sends": 1,
+     "mode": "both",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    }
+   }
+  ],
+  [
+   {
+    "op": [
+     "set_mode",
+     "then",
+     true
+    ],
+    "after": {
+     "queue": [],
+     "current": null,
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 0,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "add",
+     "kitchen"
+    ],
+    "after": {
+     "queue": [
+      "kitchen"
+     ],
+     "current": null,
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 0,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "add",
+     "hall"
+    ],
+    "after": {
+     "queue": [
+      "kitchen",
+      "hall"
+     ],
+     "current": null,
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 0,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "start",
+     "docked",
+     "none",
+     true
+    ],
+    "after": {
+     "queue": [
+      "kitchen",
+      "hall"
+     ],
+     "current": null,
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 0,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "kitchen",
+     "mode": "vacuum"
+    }
+   },
+   {
+    "op": [
+     "sent",
+     "kitchen",
+     "vacuum"
+    ],
+    "after": {
+     "queue": [
+      "hall",
+      "kitchen"
+     ],
+     "current": "kitchen",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 1,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "kitchen"
+     ],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "on_state",
+     "cleaning",
+     "returning",
+     "none"
+    ],
+    "after": {
+     "queue": [
+      "hall",
+      "kitchen"
+     ],
+     "current": "kitchen",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 1,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "kitchen"
+     ],
+     "current_mode": "vacuum",
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "hall",
+     "mode": "vacuum"
+    }
+   },
+   {
+    "op": [
+     "sent",
+     "hall",
+     "vacuum"
+    ],
+    "after": {
+     "queue": [
+      "kitchen",
+      "hall"
+     ],
+     "current": "hall",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 2,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "kitchen",
+      "hall"
+     ],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "on_state",
+     "cleaning",
+     "returning",
+     "none"
+    ],
+    "after": {
+     "queue": [
+      "kitchen",
+      "hall"
+     ],
+     "current": "hall",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 2,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "kitchen",
+      "hall"
+     ],
+     "current_mode": "vacuum",
+     "waiting": true
+    },
+    "step": null
+   },
+   {
+    "op": [
+     "on_state",
+     "returning",
+     "docked",
+     "none"
+    ],
+    "after": {
+     "queue": [
+      "kitchen",
+      "hall"
+     ],
+     "current": "hall",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 2,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "kitchen",
+      "hall"
+     ],
+     "current_mode": "vacuum",
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "kitchen",
+     "mode": "mop"
+    }
+   },
+   {
+    "op": [
+     "sent",
+     "kitchen",
+     "mop"
+    ],
+    "after": {
+     "queue": [
+      "hall"
+     ],
+     "current": "kitchen",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 3,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "hall"
+     ],
+     "current_mode": "mop",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "add",
+     "office"
+    ],
+    "after": {
+     "queue": [
+      "hall",
+      "office"
+     ],
+     "current": "kitchen",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 3,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "hall"
+     ],
+     "current_mode": "mop",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "on_state",
+     "cleaning",
+     "idle",
+     "none"
+    ],
+    "after": {
+     "queue": [
+      "hall",
+      "office"
+     ],
+     "current": "kitchen",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 3,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "hall"
+     ],
+     "current_mode": "mop",
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "hall",
+     "mode": "mop"
+    }
+   },
+   {
+    "op": [
+     "sent",
+     "hall",
+     "mop"
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "hall",
+     "error_since": null,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 4,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "mop",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "on_alert",
+     "attention",
+     5
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "hall",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 4,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "mop",
+     "waiting": false
+    },
+    "gave_up": false
+   },
+   {
+    "op": [
+     "start",
+     "cleaning",
+     "attention",
+     true
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "hall",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 4,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "mop",
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "hall",
+     "mode": "mop"
+    }
+   },
+   {
+    "op": [
+     "set_mode",
+     "vacuum"
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "hall",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 4,
+     "mode": "vacuum",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "mop",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "on_state",
+     "cleaning",
+     "returning",
+     "none"
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "hall",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 4,
+     "mode": "vacuum",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "mop",
+     "waiting": true
+    },
+    "step": null
+   },
+   {
+    "op": [
+     "sent",
+     "office",
+     "vacuum"
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 5,
+     "mode": "vacuum",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "set_mode",
+     "then",
+     true
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 5,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "sent",
+     "office",
+     "vacuum"
+    ],
+    "after": {
+     "queue": [
+      "office"
+     ],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [
+      "office"
+     ],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "remove",
+     "office"
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "set_mode",
+     "polish"
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": true,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "set_mode",
+     "then",
+     false
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "add",
+     "bar"
+    ],
+    "after": {
+     "queue": [
+      "bar"
+     ],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "start",
+     "docked",
+     "none",
+     true
+    ],
+    "after": {
+     "queue": [
+      "bar"
+     ],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    },
+    "step": {
+     "action": "clean",
+     "area": "bar",
+     "mode": "then"
+    }
+   },
+   {
+    "op": [
+     "clear"
+    ],
+    "after": {
+     "queue": [],
+     "current": "office",
+     "error_since": 5,
+     "taken_over": false,
+     "gen": 0,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": "vacuum",
+     "waiting": false
+    }
+   },
+   {
+    "op": [
+     "stop_and_clear"
+    ],
+    "after": {
+     "queue": [],
+     "current": null,
+     "error_since": null,
+     "taken_over": false,
+     "gen": 1,
+     "sends": 6,
+     "mode": "then",
+     "two_pass": false,
+     "vacuumed": [],
+     "current_mode": null,
+     "waiting": false
+    },
+    "step": {
+     "action": "dock",
+     "area": null,
+     "mode": "both"
     }
    }
   ]

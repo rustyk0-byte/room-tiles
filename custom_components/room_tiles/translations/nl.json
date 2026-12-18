@@ -754,7 +754,7 @@
         },
         "action": {
           "name": "Actie",
-          "description": "add, remove, move, clear, start, pause, skip of stop."
+          "description": "add, remove, move, clear, start, pause, skip of stop / mode."
         },
         "area": {
           "name": "Ruimte",
@@ -767,6 +767,10 @@
         "start": {
           "name": "Schoonmaken starten",
           "description": "Met add: start de wachtrij als de stofzuiger niets doet (hervat nooit een gepauzeerde)."
+        },
+        "mode": {
+          "name": "Schoonmaakwijze",
+          "description": "Met de actie mode: hoe de kamers in de wachtrij worden schoongemaakt - vacuum (zuigen), mop (dweilen), both (beide tegelijk) of then (eerst zuigen, dan dweilen). Vanaf de volgende kamer."
         }
       }
     },

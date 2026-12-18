@@ -15,7 +15,7 @@
 // Nothing here is Home Assistant's: HA runs all of it in the integration.
 
 import type { HassEntity, HomeAssistant, RobotProfile, RoomTilesDoc, VacuumAreas } from "../types";
-import { CLEAN_AREA, OURS_S, RoomQueue, idleIsAStop, modeOption, robotView, tileText, unknownCode, type Alert, type QueueState, type QueueStep } from "../core/robot";
+import { CLEAN_AREA, CLEAN_MODES, DEFAULT_CLEAN_MODE, OURS_S, RoomQueue, cleanModes, idleIsAStop, modeOption, robotView, tileText, unknownCode, type Alert, type CleanMode, type QueueState, type QueueStep } from "../core/robot";
 import { robotEntity } from "../core/house";
 import { wordText } from "../words";
 import { tn } from "../i18n";
@@ -27,6 +27,32 @@ import type { GoogleCommand, GoogleDevice, GoogleVacuum, GoogleVacuumMode } from
 export const TAG_IDLE = 16384;
 export const TAG_CLEANING = 16385;
 export const TAG_MAPPING = 16386;
+/** RvcCleanMode: the vacuum's own "vacuum, then mop" */
+export const TAG_VACUUM_THEN_MOP = 16387;
+
+/** A vacuum's clean modes' labels (none: no choice). */
+export const modeLabels = (v: GoogleVacuum | undefined): string[] => (v?.cleanModes ?? []).map((m) => m.label);
+
+/** The vacuum's own clean mode for vacuum / mop / both / then - "then" by its
+ *  Matter tag first, else by the words (robot.ts modeOption); none: none of
+ *  its own ("then": two passes). */
+export function cleanModeFor(v: GoogleVacuum | undefined, mode: CleanMode): number | undefined {
+  const modes = v?.cleanModes ?? [];
+  if (mode === "then") {
+    const tagged = modes.find((m) => m.tags.includes(TAG_VACUUM_THEN_MOP));
+    if (tagged) return tagged.mode;
+  }
+  const want = modeOption(modes.map((m) => m.label), mode);
+  return want !== undefined ? modes.find((m) => m.label === want)?.mode : undefined;
+}
+
+/** The ways the vacuum can clean the queue (robot.ts cleanModes, plus its
+ *  own "then" by its tag). */
+export function vacuumCleanModes(v: GoogleVacuum | undefined): CleanMode[] {
+  const out = cleanModes(modeLabels(v));
+  if (!out.includes("then") && cleanModeFor(v, "then") !== undefined) out.push("then");
+  return out;
+}
 
 /** RvcOperationalState: 0 stopped, 1 running, 2 paused, 3 error, 64 seeking
  *  the charger, 65 charging, 66 docked, 67 emptying the dust bin, 68 cleaning
@@ -214,6 +240,11 @@ export function keptQueue(raw: unknown): KeptQueue {
     taken_over: r.taken_over === true,
     gen: n(r.gen),
     sends: n(r.sends),
+    mode: CLEAN_MODES.includes(r.mode as CleanMode) ? (r.mode as CleanMode) : DEFAULT_CLEAN_MODE,
+    two_pass: r.two_pass === true,
+    vacuumed: strs(r.vacuumed),
+    current_mode: CLEAN_MODES.includes(r.current_mode as CleanMode) ? (r.current_mode as CleanMode) : null,
+    waiting: r.waiting === true,
     sent_at: n(r.sent_at),
     claimed_at: n(r.claimed_at),
     sent_areas: nums(r.sent_areas),
@@ -237,6 +268,8 @@ export function robotStates(
   vacuums: Readonly<Record<string, VacuumAreas>>,
   doc: Pick<RoomTilesDoc, "areas"> | undefined,
   lang: string,
+  /** the ways each vacuum can clean the queue (vacuumCleanModes) */
+  modesOf: (vacuum: string) => CleanMode[] = () => [],
 ): Record<string, HassEntity> {
   const out: Record<string, HassEntity> = {};
   for (const rb of robots) {
@@ -264,6 +297,11 @@ export function robotStates(
         clean_area: !!(Number(vac?.attributes.supported_features ?? 0) & CLEAN_AREA),
         queue: [...q.queue],
         current: q.current,
+        mode: q.mode,
+        modes: modesOf(rb.vacuum),
+        vacuumed: [...q.vacuumed],
+        current_mode: q.current_mode,
+        queue_waiting: q.waiting,
         queue_error_since: q.error_since,
         taken_over: q.taken_over,
         questions: unknownCode(code) && !rb.overrides?.[(code ?? "").trim().toLowerCase()] ? [{ code: (code ?? "").trim().toLowerCase() }] : [],
@@ -342,8 +380,14 @@ export class VacuumRunner {
   }
 
   /** A room claimed for sending (before it goes: two devices never both send it). */
+  /** "Then" as two passes when the vacuum has no mode of its own for it. MIRRORED: sensor.py _sync_two_pass */
+  private syncTwoPass(q: RoomQueue, v: GoogleVacuum | undefined): void {
+    const two = q.mode === "then" && cleanModeFor(v, "then") === undefined;
+    if (two !== q.two_pass) q.setMode(q.mode, two);
+  }
+
   private claim(q: RoomQueue, k: KeptQueue, step: QueueStep, areas: number[]): void {
-    q.sent(step.area!);
+    q.sent(step.area!, step.mode);
     k.sent_at = k.claimed_at = this.now();
     k.sent_areas = areas;
   }
@@ -362,17 +406,24 @@ export class VacuumRunner {
     const index = typeof data.index === "number" ? data.index : undefined;
     const vs = this.h.state(rb.vacuum)?.state;
     const alert = this.alertOf(rb);
+    const v = this.h.device(rb.vacuum)?.traits.vacuum;
     const step = await this.change(rb.id, (q, k) => {
       q.taken_over = false; // (the queue is in use again: the note goes)
+      this.syncTwoPass(q, v);
       let s: QueueStep | null = null;
-      if (action === "add" && area) {
+      if (action === "mode") {
+        // (from the next room on; one this vacuum can't do: ignored. MIRRORED: sensor.py queue_action)
+        const mode = String(data.mode ?? "") as CleanMode;
+        if (!vacuumCleanModes(v).includes(mode)) return false;
+        q.setMode(mode, cleanModeFor(v, "then") === undefined);
+      } else if (action === "add" && area) {
         q.add(area);
         if (data.start && (vs ?? "").toLowerCase() !== "paused") s = q.start(vs, alert, false);
       } else if (action === "remove" && area) q.remove(area);
       else if (action === "move" && area && index !== undefined) q.move(area, index);
       else if (action === "clear") q.clear();
       else if (action === "start") s = q.start(vs, alert, true);
-      else if (action === "pause") s = { action: "pause" };
+      else if (action === "pause") s = { action: "pause", mode: q.mode };
       else if (action === "skip") s = q.skip();
       else if (action === "stop") s = q.stopAndClear();
       else return false;
@@ -422,6 +473,7 @@ export class VacuumRunner {
       if (q.onAlert(alert, t / 1000)) return null; // (12 h: given up - cleared)
       // (a room just sent: its moves are the room before it ending, seen late, or its answer - alerts only)
       if (was.state === now || t - k.claimed_at < SETTLE_MS) return null;
+      this.syncTwoPass(q, this.h.device(rb.vacuum)?.traits.vacuum);
       const s = q.onState(was.state, now, alert, ours, idleStops);
       if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
       return s;
@@ -450,6 +502,7 @@ export class VacuumRunner {
         q.gen += 1;
         return null;
       }
+      this.syncTwoPass(q, this.h.device(rb.vacuum)?.traits.vacuum);
       const s = q.onState("cleaning", st.state, alert, false, idleStops);
       if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
       return s;
@@ -482,8 +535,7 @@ export class VacuumRunner {
       if (step.action === "clean") {
         const areas = this.areasFor(rb, step.area!);
         if (!areas.length) throw new Error(`room ${step.area} has none of the vacuum's rooms`);
-        const want = step.mode && v.cleanModes ? modeOption(v.cleanModes.map((m) => m.label), step.mode) : undefined;
-        const clean = want !== undefined ? v.cleanModes!.find((m) => m.label === want)?.mode : undefined;
+        const clean = cleanModeFor(v, step.mode);
         // (the clean mode is the job's: set when a job starts, never between
         // rooms - Matter's CleaningInProgress; refused anyway: the room goes
         // in the mode it has. MIRRORED: sensor.py _set_clean_mode)

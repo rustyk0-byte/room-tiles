@@ -127,6 +127,77 @@ def test_clean_mode_option():
 
 
 
+def test_clean_modes_offered_and_then():
+    from custom_components.room_tiles.robot import clean_modes, mode_option
+
+    matic = ["Quick Vacuum", "Vacuum", "Deep Vacuum", "Quick Mop", "Mop", "Deep Mop", "Quick Vacuum+Mop", "Vacuum+Mop", "Deep Vacuum+Mop"]
+    assert clean_modes(matic) == ["vacuum", "mop", "both", "then"]  # (then: two passes)
+    assert mode_option(matic, "then") is None
+    dreame = ["Sweeping", "Mopping", "Sweeping and mopping", "Mopping after sweeping"]
+    assert clean_modes(dreame) == ["vacuum", "mop", "both", "then"]
+    assert mode_option(dreame, "then") == "Mopping after sweeping" and mode_option(dreame, "both") == "Sweeping and mopping"
+    tapo = ["Vacuum", "Mop", "Vac & Mop", "Vac then Mop"]
+    assert mode_option(tapo, "both") == "Vac & Mop" and mode_option(tapo, "then") == "Vac then Mop"
+    assert clean_modes(["Vacuum", "Turbo vacuum"]) == ["vacuum"]
+    assert clean_modes([]) == [] and clean_modes(["Auto", "Quiet"]) == []
+
+
+def test_vacuum_then_mop_in_two_passes():
+    """"Then" on a vacuum with no mode of its own for it: every room vacuumed,
+    then every room mopped - a room's mop pass joins the end as its vacuum
+    pass goes out; the mode changes only with the vacuum at rest."""
+    from custom_components.room_tiles.robot import QueueStep, RoomQueue
+
+    q = RoomQueue(queue=[])
+    q.set_mode("then", two_pass=True)
+    q.add("kitchen")
+    q.add("hall")
+    step = q.start("docked", "none")
+    assert step == QueueStep("clean", "kitchen", "vacuum")
+    q.sent("kitchen", "vacuum")
+    assert q.queue == ["hall", "kitchen"] and q.vacuumed == ["kitchen"]
+    # kitchen vacuumed: hall's vacuum pass next, same mode - straight on
+    assert q.on_state("cleaning", "returning", "none") == QueueStep("clean", "hall", "vacuum")
+    q.sent("hall", "vacuum")
+    assert q.queue == ["kitchen", "hall"]
+    # hall vacuumed: kitchen's mop pass needs the other mode - not while returning
+    assert q.on_state("cleaning", "returning", "none") is None and q.waiting
+    assert q.on_state("returning", "docked", "none") == QueueStep("clean", "kitchen", "mop") and not q.waiting
+    q.sent("kitchen", "mop")
+    assert q.queue == ["hall"] and q.vacuumed == ["hall"]
+    assert q.on_state("cleaning", "returning", "none") == QueueStep("clean", "hall", "mop")
+    q.sent("hall", "mop")
+    assert q.queue == [] and q.vacuumed == []
+    assert q.on_state("cleaning", "returning", "none") is None and q.current is None
+
+
+def test_clean_mode_changes_and_clearing():
+    from custom_components.room_tiles.robot import QueueStep, RoomQueue
+
+    q = RoomQueue(queue=["a", "b"])
+    q.set_mode("then", two_pass=True)
+    q.sent("a", "vacuum")
+    assert q.queue == ["b", "a"]
+    # vacuum only from now on: a was vacuumed - its mop pass goes
+    q.set_mode("vacuum")
+    assert q.queue == ["b"] and q.vacuumed == [] and not q.two_pass
+    assert q.on_state("cleaning", "returning", "none") == QueueStep("clean", "b", "vacuum")
+    # removing / clearing takes the mop pass too; an unknown mode is ignored
+    q = RoomQueue(queue=["a"])
+    q.set_mode("then", two_pass=True)
+    q.sent("a", "vacuum")
+    q.remove("a")
+    assert q.queue == [] and q.vacuumed == []
+    q.set_mode("polish")
+    assert q.mode == "then"
+    # one pass ("then" the vacuum's own, or both): the mode stays the queue's
+    q = RoomQueue(queue=["a", "b"])
+    q.set_mode("then", two_pass=False)
+    assert q.start("docked", "none") == QueueStep("clean", "a", "then")
+    q.sent("a", "then")
+    assert q.queue == ["b"] and q.on_state("cleaning", "returning", "none") == QueueStep("clean", "b", "then")
+
+
 def test_unknown_codes_and_the_users_answers():
     """An error code Room Tiles has no words for is asked about; the user's
     answer (needs me / a fault / nothing) decides how it shows."""

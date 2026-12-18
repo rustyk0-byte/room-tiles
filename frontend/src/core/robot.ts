@@ -103,31 +103,51 @@ export function idleIsAStop(manufacturer: string | null | undefined): boolean {
 /** after a command of Room Tiles' own, the vacuum's moves this long are its answer to it */
 export const OURS_S = 20;
 
-export type CleanMode = "vacuum" | "mop" | "both";
+/** How the queue's rooms are cleaned (one choice for the whole queue):
+ *  vacuum, mop, both at once, or "then" - vacuumed, then mopped ("then" on a
+ *  vacuum with no mode of its own for it: two passes - each room's mop pass
+ *  joins the end of the queue as its vacuum pass goes out). MIRRORED: robot.py */
+export type CleanMode = "vacuum" | "mop" | "both" | "then";
+export const CLEAN_MODES: readonly CleanMode[] = ["vacuum", "mop", "both", "then"];
 export const DEFAULT_CLEAN_MODE: CleanMode = "both";
+/** the vacuum's states it can change its clean mode in (a job's mode is the job's) */
+export const AT_REST = ["docked", "idle"];
 
-/** The vacuum's clean-mode option for vacuum / mop / both, by the words in
- *  it - the plain one first (the shortest). Both where the vacuum can't do
- *  both at once: vacuum only. MIRRORED: robot.py mode_option */
+function modeKind(option: string): CleanMode | undefined {
+  const low = option.toLowerCase();
+  const v = low.includes("vacuum") || low.includes("vac") || low.includes("sweep");
+  const m = low.includes("mop");
+  if (v && m) return low.includes(" then ") || low.includes("after") || low.includes("->") || low.includes("→") ? "then" : "both";
+  return v ? "vacuum" : m ? "mop" : undefined;
+}
+
+/** The vacuum's clean-mode option for vacuum / mop / both / then, by the
+ *  words in it - the plain one first (the shortest). Both where the vacuum
+ *  can't do both at once: vacuum only. Then: only the vacuum's own.
+ *  MIRRORED: robot.py mode_option */
 export function modeOption(options: readonly string[], mode: CleanMode): string | undefined {
-  const kind = (o: string): CleanMode | undefined => {
-    const low = o.toLowerCase();
-    const v = low.includes("vacuum") || low.includes("vac") || low.includes("sweep");
-    const m = low.includes("mop");
-    return v && m ? "both" : v ? "vacuum" : m ? "mop" : undefined;
-  };
   let best: string | undefined;
-  for (const o of options) if (kind(o) === mode && (best === undefined || o.length < best.length)) best = o;
+  for (const o of options) if (modeKind(o) === mode && (best === undefined || o.length < best.length)) best = o;
   return best ?? (mode === "both" ? modeOption(options, "vacuum") : undefined);
+}
+
+/** The ways this vacuum can clean the queue (its clean-mode options); empty:
+ *  no choice to offer. MIRRORED: robot.py clean_modes */
+export function cleanModes(options: readonly string[]): CleanMode[] {
+  const kinds = new Set(options.map(modeKind));
+  const out = (["vacuum", "mop", "both"] as CleanMode[]).filter((m) => kinds.has(m));
+  if (kinds.has("then") || (kinds.has("vacuum") && kinds.has("mop"))) out.push("then");
+  return out;
 }
 
 export interface QueueStep {
   action: "clean" | "resume" | "pause" | "dock";
   area?: string;
-  mode?: CleanMode;
+  mode: CleanMode;
 }
 
-const step = (action: QueueStep["action"], area?: string): QueueStep => (area === undefined ? { action } : { action, area, mode: DEFAULT_CLEAN_MODE });
+const step = (action: QueueStep["action"], area?: string, mode: CleanMode = DEFAULT_CLEAN_MODE): QueueStep =>
+  area === undefined ? { action, mode } : { action, area, mode };
 
 /** The queue's state as kept (the house data in a Google home). */
 export interface QueueState {
@@ -137,6 +157,11 @@ export interface QueueState {
   taken_over: boolean;
   gen: number;
   sends: number;
+  mode: CleanMode;
+  two_pass: boolean;
+  vacuumed: string[];
+  current_mode: CleanMode | null;
+  waiting: boolean;
 }
 
 export class RoomQueue implements QueueState {
@@ -146,6 +171,11 @@ export class RoomQueue implements QueueState {
   taken_over: boolean;
   gen: number;
   sends: number;
+  mode: CleanMode;
+  two_pass: boolean;
+  vacuumed: string[];
+  current_mode: CleanMode | null;
+  waiting: boolean;
 
   constructor(s: Partial<QueueState> = {}) {
     this.queue = [...(s.queue ?? [])];
@@ -154,10 +184,50 @@ export class RoomQueue implements QueueState {
     this.taken_over = s.taken_over ?? false;
     this.gen = s.gen ?? 0;
     this.sends = s.sends ?? 0;
+    this.mode = CLEAN_MODES.includes(s.mode as CleanMode) ? (s.mode as CleanMode) : DEFAULT_CLEAN_MODE;
+    this.two_pass = s.two_pass ?? false;
+    this.vacuumed = [...(s.vacuumed ?? [])];
+    this.current_mode = s.current_mode ?? null;
+    this.waiting = s.waiting ?? false;
   }
 
   state(): QueueState {
-    return { queue: [...this.queue], current: this.current, error_since: this.error_since, taken_over: this.taken_over, gen: this.gen, sends: this.sends };
+    return {
+      queue: [...this.queue],
+      current: this.current,
+      error_since: this.error_since,
+      taken_over: this.taken_over,
+      gen: this.gen,
+      sends: this.sends,
+      mode: this.mode,
+      two_pass: this.two_pass,
+      vacuumed: [...this.vacuumed],
+      current_mode: this.current_mode,
+      waiting: this.waiting,
+    };
+  }
+
+  /** How `area` is cleaned when it goes out next. */
+  stepMode(area: string): CleanMode {
+    if (this.mode === "then" && this.two_pass) return this.vacuumed.includes(area) ? "mop" : "vacuum";
+    return this.mode;
+  }
+
+  cleanStep(area: string): QueueStep {
+    return step("clean", area, this.stepMode(area));
+  }
+
+  /** A new way to clean, from the next room on. Leaving two passes: the mop
+   *  passes left wait no more - with vacuum only, those rooms are done. */
+  setMode(mode: string, twoPass = false): void {
+    if (!CLEAN_MODES.includes(mode as CleanMode)) return;
+    const two = mode === "then" && twoPass;
+    if (!two && this.vacuumed.length) {
+      if (mode === "vacuum") this.queue = this.queue.filter((a) => !this.vacuumed.includes(a));
+      this.vacuumed = [];
+    }
+    this.mode = mode as CleanMode;
+    this.two_pass = two;
   }
 
   add(area: string): void {
@@ -167,6 +237,7 @@ export class RoomQueue implements QueueState {
 
   remove(area: string): void {
     this.queue = this.queue.filter((a) => a !== area);
+    this.vacuumed = this.vacuumed.filter((a) => a !== area);
   }
 
   move(area: string, index: number): void {
@@ -179,17 +250,29 @@ export class RoomQueue implements QueueState {
   start(vacuumState: string | null | undefined, alert: Alert, manual = true): QueueStep | null {
     const vs = (vacuumState ?? "").toLowerCase();
     if (vs === "paused") return step("resume");
-    if (alert !== "none" && this.current) return step("clean", this.current); // try that room again
+    if (alert !== "none" && this.current) return step("clean", this.current, this.current_mode ?? this.stepMode(this.current)); // try that room again
     if (vs === "cleaning") return null;
-    if ((manual || !this.current) && this.queue.length) return step("clean", this.queue[0]);
+    if ((manual || !this.current) && this.queue.length) {
+      this.waiting = false;
+      return this.cleanStep(this.queue[0]);
+    }
     return null;
   }
 
-  /** The room went out: it's the room in progress now. */
-  sent(area: string): void {
+  /** The room went out (cleaned `mode`): it's the room in progress now. Two
+   *  passes: a vacuum pass puts its mop pass at the end. */
+  sent(area: string, mode: CleanMode | null = null): void {
     this.current = area;
+    this.current_mode = mode;
+    this.waiting = false;
     this.queue = this.queue.filter((a) => a !== area);
     this.sends += 1;
+    if (this.mode === "then" && this.two_pass) {
+      if (mode === "vacuum") {
+        this.vacuumed = [...this.vacuumed.filter((a) => a !== area), area];
+        this.queue.push(area);
+      } else if (mode === "mop") this.vacuumed = this.vacuumed.filter((a) => a !== area);
+    }
   }
 
   stamp(): [number, number] {
@@ -198,6 +281,8 @@ export class RoomQueue implements QueueState {
 
   clear(): void {
     this.queue = [];
+    this.vacuumed = [];
+    this.waiting = false;
   }
 
   skip(): QueueStep {
@@ -207,6 +292,9 @@ export class RoomQueue implements QueueState {
   letGo(): void {
     this.queue = [];
     this.current = null;
+    this.current_mode = null;
+    this.vacuumed = [];
+    this.waiting = false;
     this.error_since = null;
     this.taken_over = true;
     this.gen += 1;
@@ -215,6 +303,9 @@ export class RoomQueue implements QueueState {
   stopAndClear(): QueueStep {
     this.queue = [];
     this.current = null;
+    this.current_mode = null;
+    this.vacuumed = [];
+    this.waiting = false;
     this.error_since = null;
     this.gen += 1;
     return step("dock");
@@ -231,9 +322,23 @@ export class RoomQueue implements QueueState {
     }
     const ends = idleStops ? ["docked"] : ["docked", "idle"];
     const done = alert === "none" && ((a === "returning" && b !== "returning") || (b === "cleaning" && ends.includes(a)));
-    if (!done) return null;
-    if (this.queue.length) return step("clean", this.queue[0]);
+    if (!done) {
+      if (this.waiting && AT_REST.includes(a) && !AT_REST.includes(b) && alert === "none" && this.queue.length) {
+        this.waiting = false; // at rest now: the room in its other mode goes out
+        return this.cleanStep(this.queue[0]);
+      }
+      return null;
+    }
+    if (this.queue.length) {
+      const next = this.cleanStep(this.queue[0]);
+      if (this.current_mode && next.mode !== this.current_mode && !AT_REST.includes(a)) {
+        this.waiting = true; // (another clean mode: once it's at rest)
+        return null;
+      }
+      return next;
+    }
     this.current = null;
+    this.current_mode = null;
     return null;
   }
 
@@ -247,6 +352,9 @@ export class RoomQueue implements QueueState {
     if (now - this.error_since >= QUEUE_GIVE_UP_S) {
       this.queue = [];
       this.current = null;
+      this.current_mode = null;
+      this.vacuumed = [];
+      this.waiting = false;
       this.error_since = null;
       return true;
     }

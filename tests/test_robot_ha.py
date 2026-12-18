@@ -422,3 +422,71 @@ async def test_the_clean_mode_is_set_as_a_job_starts_only(hass: HomeAssistant, e
     hass.states.async_set("vacuum.matic", "returning", {"supported_features": 29212})
     await hass.async_block_till_done()
     assert sent == [("clean_area", ["hall"])]
+
+
+async def test_the_queue_clean_mode_and_two_passes(hass: HomeAssistant, entry) -> None:
+    """The queue's clean mode (action mode): offered from the vacuum's own
+    options; "then" on a vacuum without a mode for it = two passes - every room
+    vacuumed, then mopped, the mode changed only once it's docked."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "matic")})
+    reg = er.async_get(hass)
+    reg.async_get_or_create("vacuum", "test", "matic_vac", device_id=dev.id, suggested_object_id="matic")
+    sel = reg.async_get_or_create("select", "test", "matic_mode", device_id=dev.id, suggested_object_id="matic_clean_mode", translation_key="clean_mode")
+    hass.states.async_set(sel.entity_id, "Vacuum+Mop", {"options": ["Vacuum", "Mop", "Vacuum+Mop"]})
+    sent: list = []
+
+    async def select_option(call):
+        sent.append(("mode", call.data["option"]))
+        hass.states.async_set(sel.entity_id, call.data["option"], {"options": ["Vacuum", "Mop", "Vacuum+Mop"]})
+
+    async def clean_area(call):
+        sent.append(("clean", call.data["cleaning_area_id"][0]))
+
+    async def plain(call):
+        pass
+
+    hass.services.async_register("select", "select_option", select_option)
+    hass.services.async_register("vacuum", "clean_area", clean_area)
+    for name in ("start", "pause", "return_to_base"):
+        hass.services.async_register("vacuum", name, plain)
+    feats = {"supported_features": 29212}
+    hass.states.async_set("vacuum.matic", "docked", feats)
+    await _call(hass, "set_robot", robot={"id": "matic", "name": "Matic", "vacuum": "vacuum.matic", "preset": "matter"})
+    await hass.async_block_till_done()
+    q = lambda: hass.states.get("sensor.room_tiles_matic").attributes  # noqa: E731
+    assert q()["modes"] == ["vacuum", "mop", "both", "then"] and q()["mode"] == "both"
+    await _call(hass, "vacuum_queue", robot="matic", action="mode", mode="then")
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="kitchen")
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="hall")
+    await _call(hass, "vacuum_queue", robot="matic", action="start")
+    await hass.async_block_till_done()
+    assert sent == [("mode", "Vacuum"), ("clean", "kitchen")]
+    assert q()["mode"] == "then" and q()["queue"] == ["hall", "kitchen"] and q()["vacuumed"] == ["kitchen"]
+
+    async def room_done(then: str = "returning") -> None:
+        hass.states.async_set("vacuum.matic", "cleaning", feats)
+        await hass.async_block_till_done()
+        hass.states.async_set("vacuum.matic", then, feats)
+        await hass.async_block_till_done()
+
+    sent.clear()
+    await room_done()  # kitchen vacuumed: hall's vacuum pass, no mode change
+    assert sent == [("clean", "hall")]
+    sent.clear()
+    await room_done()  # hall vacuumed: the mop passes wait for the dock
+    assert sent == [] and q()["queue_waiting"] is True
+    hass.states.async_set("vacuum.matic", "docked", feats)
+    await hass.async_block_till_done()
+    assert sent == [("mode", "Mop"), ("clean", "kitchen")]
+    sent.clear()
+    await room_done()
+    assert sent == [("clean", "hall")] and q()["vacuumed"] == []
+    # a mode the vacuum can't do is ignored
+    await _call(hass, "vacuum_queue", robot="matic", action="mode", mode="vacuum")
+    assert q()["mode"] == "vacuum"
+    hass.states.async_set(sel.entity_id, "Vacuum", {"options": ["Vacuum"]})
+    await _call(hass, "vacuum_queue", robot="matic", action="mode", mode="mop")
+    assert q()["mode"] == "vacuum" and q()["modes"] == ["vacuum"]
+

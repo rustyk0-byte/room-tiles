@@ -551,6 +551,7 @@ vacuum_queue:
             - pause
             - skip
             - stop
+            - mode
     area:
       example: kitchen
       selector:
@@ -565,6 +566,15 @@ vacuum_queue:
       example: true
       selector:
         boolean:
+    mode:
+      example: then
+      selector:
+        select:
+          options:
+            - vacuum
+            - mop
+            - both
+            - then
 
 clear_appliance:
   fields:

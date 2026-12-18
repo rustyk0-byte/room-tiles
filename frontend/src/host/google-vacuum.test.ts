@@ -448,6 +448,40 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     expect(h.queue()).toMatchObject({ current: "hall", queue: [] });
   });
 
+  it("vacuum, then mop: every room vacuumed, then mopped - the mode changed only at the dock (MIRRORED: test_robot_ha.py two passes)", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "mode", mode: "then" });
+    expect(h.queue()).toMatchObject({ mode: "then", two_pass: true });
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen" });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.a.action({ robot: "matic", action: "start" });
+    expect(h.sent.slice(0, 2)).toEqual([
+      { trait: "vacuum", action: "clean", mode: 1 },
+      { trait: "vacuum", action: "areas", areas: [KITCHEN] },
+    ]);
+    expect(h.queue()).toMatchObject({ current: "kitchen", queue: ["hall", "kitchen"], vacuumed: ["kitchen"] });
+    const roomDone = async () => {
+      await h.vacuum(1);
+      h.tick(SETTLE_MS + 1000);
+      h.sent.length = 0;
+      await h.vacuum(64);
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    await roomDone(); // kitchen vacuumed: hall's vacuum pass, no mode change
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action !== "run")).toEqual([{ trait: "vacuum", action: "areas", areas: [HALLWAY] }]);
+    await roomDone(); // hall vacuumed: the mop passes wait for the dock
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action !== "run")).toEqual([]);
+    expect(h.queue()).toMatchObject({ waiting: true, queue: ["kitchen", "hall"] });
+    h.tick(SETTLE_MS + 1000);
+    await h.vacuum(66);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.sent.filter((c) => c.trait === "vacuum" && c.action !== "run")).toEqual([
+      { trait: "vacuum", action: "clean", mode: 4 },
+      { trait: "vacuum", action: "areas", areas: [KITCHEN] },
+    ]);
+    expect(h.queue()).toMatchObject({ current: "kitchen", current_mode: "mop", queue: ["hall"], waiting: false });
+  });
+
   it("a clean mode change refused as a job starts: the room still goes out", async () => {
     const h = home();
     h.device().traits.vacuum!.clean = 4;

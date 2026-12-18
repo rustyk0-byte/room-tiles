@@ -754,7 +754,7 @@
         },
         "action": {
           "name": "Acción",
-          "description": "add, remove, move, clear, start, pause, skip o stop."
+          "description": "add, remove, move, clear, start, pause, skip o stop / mode."
         },
         "area": {
           "name": "Área",
@@ -767,6 +767,10 @@
         "start": {
           "name": "Empezar a limpiar",
           "description": "Con add: empieza la cola si el robot está inactivo (nunca reanuda uno en pausa)."
+        },
+        "mode": {
+          "name": "Modo de limpieza",
+          "description": "Con la acción mode: cómo se limpian las habitaciones de la cola - vacuum (aspirar), mop (fregar), both (ambos a la vez) o then (aspirar y después fregar). A partir de la siguiente habitación."
         }
       }
     },

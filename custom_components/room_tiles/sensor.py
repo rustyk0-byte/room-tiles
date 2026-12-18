@@ -40,7 +40,7 @@ from .const import KIND_CALENDAR, KIND_WEATHER
 from . import calendar_tile
 from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS
 from .panels import LINK_ENTITY
-from .robot import CLEAN_AREA, OURS_S, QueueStep, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
+from .robot import CLEAN_AREA, CLEAN_MODES, OURS_S, QueueStep, clean_modes, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
@@ -677,6 +677,14 @@ class RobotSensor(SensorEntity, RestoreEntity):
             self.rq.taken_over = a.get("taken_over") is True
             since = a.get("queue_error_since")
             self.rq.error_since = float(since) if isinstance(since, (int, float)) else None
+            mode = a.get("mode")
+            if mode in CLEAN_MODES:
+                self.rq.mode = mode
+            self.rq.vacuumed = [x for x in (a.get("vacuumed") or []) if isinstance(x, str)]
+            cm = a.get("current_mode")
+            self.rq.current_mode = cm if cm in CLEAN_MODES else None
+            self.rq.waiting = a.get("queue_waiting") is True
+            self._sync_two_pass()
             self._questions = [str(q["code"]) for q in a.get("questions") or [] if isinstance(q, dict) and q.get("code")]
         self._alert = self._view()[0].alert
         self._subscribe()
@@ -700,6 +708,7 @@ class RobotSensor(SensorEntity, RestoreEntity):
         if event.data.get("entity_id") == self._rb.vacuum:
             old = event.data.get("old_state")
             ours = event.context.id in self._ours or time.monotonic() - self._sent_at < OURS_S
+            self._sync_two_pass()
             step = self.rq.on_state(
                 old.state if old else None, vac.state if vac else None, v.alert, ours, idle_is_a_stop(self._maker())
             )
@@ -838,7 +847,7 @@ class RobotSensor(SensorEntity, RestoreEntity):
             self.async_write_ha_state()
             if not self.rq.queue:
                 return
-            step, stamp = QueueStep("clean", self.rq.queue[0]), self.rq.stamp()
+            step, stamp = self.rq.clean_step(self.rq.queue[0]), self.rq.stamp()
 
     async def _do(self, step: QueueStep, stamp: tuple[int, int]) -> None:
         """Send the queue's step to the vacuum. clean_area goes out BEFORE the
@@ -871,7 +880,7 @@ class RobotSensor(SensorEntity, RestoreEntity):
                 "vacuum", "clean_area", {**target, "cleaning_area_id": [step.area]}, blocking=True, context=ctx
             )
             if self.rq.gen == stamp[0]:  # (stopped meanwhile: the queue stays empty)
-                self.rq.sent(step.area)
+                self.rq.sent(step.area, step.mode)
         elif step.action in ("resume", "pause"):
             await self.hass.services.async_call(
                 "vacuum", "start" if step.action == "resume" else "pause", target, blocking=True, context=ctx
@@ -894,6 +903,18 @@ class RobotSensor(SensorEntity, RestoreEntity):
                 return e.entity_id
         return None
 
+    def _mode_options(self) -> list[str]:
+        """The vacuum's clean-mode options (its clean-mode select's) - none: no choice."""
+        sel = self._clean_mode_select()
+        st = self.hass.states.get(sel) if sel else None
+        return [str(o) for o in (st.attributes.get("options") or [])] if st else []
+
+    def _sync_two_pass(self) -> None:
+        """"Then" as two passes when the vacuum has no mode of its own for it."""
+        two = self.rq.mode == "then" and mode_option(self._mode_options(), "then") is None
+        if two != self.rq.two_pass:
+            self.rq.set_mode(self.rq.mode, two)
+
     async def _set_clean_mode(self, mode: str, ctx: Context | None = None) -> None:
         """Before a room: the vacuum's clean mode for it (vacuum / mop / both),
         when it has one and an option for that mode - only as a job starts
@@ -914,13 +935,20 @@ class RobotSensor(SensorEntity, RestoreEntity):
             except HomeAssistantError as err:
                 _LOGGER.warning("%s: clean mode not changed: %s", self._rb.name, err)
 
-    async def queue_action(self, action: str, area: str | None = None, index: int | None = None, start: bool = False) -> None:
+    async def queue_action(
+        self, action: str, area: str | None = None, index: int | None = None, start: bool = False, mode: str | None = None
+    ) -> None:
         """The room queue's service (services.py vacuum_queue)."""
         v, vac = self._view()
         state = vac.state if vac else None
         step: QueueStep | None = None
         self.rq.taken_over = False  # (the queue is in use again: the note goes)
-        if action == "add" and area:
+        self._sync_two_pass()
+        if action == "mode" and mode:
+            # (from the next room on; one this vacuum can't do: ignored)
+            if mode in clean_modes(self._mode_options()):
+                self.rq.set_mode(mode, mode_option(self._mode_options(), "then") is None)
+        elif action == "add" and area:
             self.rq.add(area)
             # adding never resumes a paused vacuum; it starts only an idle queue
             if start and (state or "").lower() != "paused":
@@ -970,6 +998,15 @@ class RobotSensor(SensorEntity, RestoreEntity):
             # the room queue: HA area ids waiting (in order), the one being cleaned
             "queue": list(self.rq.queue),
             "current": self.rq.current,
+            # how the queue's rooms are cleaned, the ways this vacuum can (none:
+            # no choice), the rooms waiting for their mop pass (two passes), how
+            # the room in progress is cleaned, and a room waiting for the
+            # vacuum to be at rest to change its mode
+            "mode": self.rq.mode,
+            "modes": clean_modes(self._mode_options()),
+            "vacuumed": list(self.rq.vacuumed),
+            "current_mode": self.rq.current_mode,
+            "queue_waiting": self.rq.waiting,
             "queue_error_since": self.rq.error_since,
             # cleared because something else took the vacuum over (shown until it docks)
             "taken_over": self.rq.taken_over,

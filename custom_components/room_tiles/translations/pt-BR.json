@@ -754,7 +754,7 @@
         },
         "action": {
           "name": "Ação",
-          "description": "add, remove, move, clear, start, pause, skip ou stop."
+          "description": "add, remove, move, clear, start, pause, skip ou stop / mode."
         },
         "area": {
           "name": "Área",
@@ -767,6 +767,10 @@
         "start": {
           "name": "Iniciar limpeza",
           "description": "Com add: inicia a fila se o robô aspirador estiver inativo (nunca retoma uma fila pausada)."
+        },
+        "mode": {
+          "name": "Modo de limpeza",
+          "description": "Com a ação mode: como os cômodos da fila são limpos - vacuum (aspirar), mop (passar pano), both (os dois juntos) ou then (aspirar e depois passar pano). A partir do próximo cômodo."
         }
       }
     },

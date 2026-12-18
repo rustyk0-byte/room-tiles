@@ -754,7 +754,7 @@
         },
         "action": {
           "name": "Action",
-          "description": "add, remove, move, clear, start, pause, skip ou stop."
+          "description": "add, remove, move, clear, start, pause, skip ou stop / mode."
         },
         "area": {
           "name": "Zone",
@@ -767,6 +767,10 @@
         "start": {
           "name": "Lancer le nettoyage",
           "description": "Avec add : lance la file si l'aspirateur est inactif (ne reprend jamais un aspirateur en pause)."
+        },
+        "mode": {
+          "name": "Mode de nettoyage",
+          "description": "Avec l'action mode : comment les pièces de la file sont nettoyées - vacuum (aspirer), mop (laver), both (les deux à la fois) ou then (aspirer, puis laver). À partir de la pièce suivante."
         }
       }
     },

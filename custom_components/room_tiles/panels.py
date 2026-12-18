@@ -444,7 +444,7 @@ TARGET_KEYS = {"entity_id", "device_id", "area_id", "floor_id", "label_id"}  # n
 # Room Tiles' own services a panel may call on a tile's entity (its pool /
 # spa sensor), and the data each may carry ("entity" is always the tile's)
 ROOM_TILES_SERVICES: dict[str, set[str]] = {
-    "vacuum_queue": {"robot", "action", "area", "index", "start"},  # (checked by its robot, not its entity)
+    "vacuum_queue": {"robot", "action", "area", "index", "start", "mode"},  # (checked by its robot, not its entity)
     "pool_set_on": {"on"},
     "pool_set_heater": {"heater"},
     "pool_set_target": {"temperature"},

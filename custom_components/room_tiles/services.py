@@ -731,7 +731,7 @@ async def _suggest_short_name(call: ServiceCall) -> dict[str, Any]:
 SET_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): dict})
 REMOVE_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string})
 CLEAR_APPLIANCE_SCHEMA = vol.Schema({vol.Required("appliance"): cv.string, vol.Optional("unit"): cv.string})
-QUEUE_ACTIONS = ("add", "remove", "move", "clear", "start", "pause", "skip", "stop")
+QUEUE_ACTIONS = ("add", "remove", "move", "clear", "start", "pause", "skip", "stop", "mode")
 VACUUM_QUEUE_SCHEMA = vol.All(
     vol.Schema(
         {
@@ -743,6 +743,8 @@ VACUUM_QUEUE_SCHEMA = vol.All(
             vol.Optional("area"): cv.string,
             vol.Optional("index"): vol.Coerce(int),
             vol.Optional("start", default=False): cv.boolean,
+            # how the queue's rooms are cleaned (action "mode"; robot.py CLEAN_MODES)
+            vol.Optional("mode"): vol.In(["vacuum", "mop", "both", "then"]),
         }
     ),
     cv.has_at_least_one_key("robot", "vacuum"),
@@ -762,7 +764,9 @@ async def _vacuum_queue(call: ServiceCall) -> None:
         raise ServiceValidationError(f"no Room Tiles robot vacuum '{d.get('robot') or d.get('vacuum')}'")
     if d["action"] in ("add", "remove", "move") and not d.get("area"):
         raise ServiceValidationError("an area is needed")
-    await ent.queue_action(d["action"], d.get("area"), d.get("index"), d["start"])
+    if d["action"] == "mode" and not d.get("mode"):
+        raise ServiceValidationError("a clean mode is needed")
+    await ent.queue_action(d["action"], d.get("area"), d.get("index"), d["start"], d.get("mode"))
 
 
 def _place_new(hass: HomeAssistant, w: RoomTilesData, new: list, ask: list[str]) -> set[str]:

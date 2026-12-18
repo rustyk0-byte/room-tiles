@@ -754,7 +754,7 @@
         },
         "action": {
           "name": "Aktion",
-          "description": "add, remove, move, clear, start, pause, skip oder stop."
+          "description": "add, remove, move, clear, start, pause, skip oder stop / mode."
         },
         "area": {
           "name": "Bereich",
@@ -767,6 +767,10 @@
         "start": {
           "name": "Reinigung starten",
           "description": "Mit add: die Warteschlange starten, wenn der Sauger untätig ist (setzt nie einen pausierten fort)."
+        },
+        "mode": {
+          "name": "Reinigungsart",
+          "description": "Mit der Aktion mode: wie die Räume der Warteschlange gereinigt werden - vacuum (saugen), mop (wischen), both (beides zugleich) oder then (erst saugen, dann wischen). Ab dem nächsten Raum."
         }
       }
     },

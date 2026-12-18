@@ -706,7 +706,7 @@
         },
         "action": {
           "name": "Action",
-          "description": "add, remove, move, clear, start, pause, skip or stop."
+          "description": "add, remove, move, clear, start, pause, skip or stop or mode."
         },
         "area": {
           "name": "Area",
@@ -719,6 +719,10 @@
         "start": {
           "name": "Start cleaning",
           "description": "With add: start the queue if the vacuum is idle (never resumes a paused one)."
+        },
+        "mode": {
+          "name": "Clean mode",
+          "description": "With action mode: how the queue's rooms are cleaned - vacuum, mop, both (at once) or then (vacuumed, then mopped). From the next room on."
         }
       }
     },

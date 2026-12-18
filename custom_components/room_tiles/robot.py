@@ -15,7 +15,7 @@ current room + queue stay empty until the room queue add-on (clean_area).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .wording import Word, has, render, tile_words, w
 
@@ -175,27 +175,50 @@ def idle_is_a_stop(manufacturer: str | None) -> bool:
 # answer to it (a blip of idle while it switches rooms - not a takeover)
 OURS_S = 20
 
-# How a queued room is cleaned: vacuum / mop / both. For now every room is
-# cleaned with both (per-room choices come later).
-CLEAN_MODES = ("vacuum", "mop", "both")
+# How the queue's rooms are cleaned (one choice for the whole queue): vacuum,
+# mop, both at once, or "then" - vacuumed, then mopped. "Then" on a vacuum
+# with no mode of its own for it (Matic: Vacuum / Mop / Vacuum+Mop) is two
+# passes: each room's mop pass joins the end of the queue as its vacuum pass
+# goes out - every room vacuumed before any is mopped (`two_pass`).
+CLEAN_MODES = ("vacuum", "mop", "both", "then")
 DEFAULT_CLEAN_MODE = "both"
+# the vacuum's states it can change its clean mode in (a job's mode is the
+# job's: Matter's CleaningInProgress)
+AT_REST = ("docked", "idle")
+
+
+def _mode_kind(option: str) -> str | None:
+    """Which way a clean-mode option cleans: vacuum / mop / both / then (by its words)."""
+    low = option.lower()
+    v, m = "vacuum" in low or "vac" in low or "sweep" in low, "mop" in low
+    if v and m:
+        return "then" if (" then " in low or "after" in low or "->" in low or "→" in low) else "both"
+    return "vacuum" if v else "mop" if m else None
 
 
 def mode_option(options: list[str], mode: str) -> str | None:
-    """The vacuum's clean-mode option for vacuum / mop / both (Matter's RVC
-    clean mode select: "Quick Vacuum", "Vacuum", "Deep Vacuum+Mop"...): by
+    """The vacuum's clean-mode option for vacuum / mop / both / then (Matter's
+    RVC clean mode select: "Quick Vacuum", "Vacuum", "Deep Vacuum+Mop"...): by
     the words in it - the plain one first (no Quick / Deep: the shortest).
-    Both where the vacuum can't do both at once: vacuum only.
+    Both where the vacuum can't do both at once: vacuum only. Then: only the
+    vacuum's own (none: two passes - the queue's).
     MIRRORED: robot.ts modeOption"""
-    def kind(o: str) -> str | None:
-        low = o.lower()
-        v, m = "vacuum" in low or "vac" in low or "sweep" in low, "mop" in low
-        return "both" if v and m else "vacuum" if v else "mop" if m else None
-
-    found = [o for o in options if kind(o) == mode]
+    found = [o for o in options if _mode_kind(o) == mode]
     if found:
         return min(found, key=len)
     return mode_option(options, "vacuum") if mode == "both" else None
+
+
+def clean_modes(options: list[str]) -> list[str]:
+    """The ways this vacuum can clean the queue (its clean-mode options): vacuum,
+    mop, both (its own), then (its own, or two passes when it vacuums and
+    mops). None: no clean modes - no choice to offer.
+    MIRRORED: robot.ts cleanModes"""
+    kinds = {_mode_kind(o) for o in options}
+    out = [m for m in ("vacuum", "mop", "both") if m in kinds]
+    if "then" in kinds or ("vacuum" in kinds and "mop" in kinds):
+        out.append("then")
+    return out
 
 
 @dataclass
@@ -205,7 +228,7 @@ class QueueStep:
 
     action: str  # clean / resume / pause / dock
     area: str | None = None
-    mode: str = DEFAULT_CLEAN_MODE  # clean: vacuum / mop / both
+    mode: str = DEFAULT_CLEAN_MODE  # clean: vacuum / mop / both / then
 
 
 @dataclass
@@ -218,6 +241,40 @@ class RoomQueue:
     # goes out - a clean step decided before either is stale, never sent)
     gen: int = 0
     sends: int = 0
+    # how the rooms are cleaned (CLEAN_MODES; the whole queue's); `two_pass`:
+    # "then" as two passes (the vacuum has no mode of its own for it - set
+    # by whoever knows its options); `vacuumed`: rooms waiting for their mop
+    # pass; `current_mode`: how the room in progress is cleaned; `waiting`:
+    # the next room needs another clean mode - it goes out once the vacuum
+    # is at rest (docked / idle)
+    mode: str = DEFAULT_CLEAN_MODE
+    two_pass: bool = False
+    vacuumed: list[str] = field(default_factory=list)
+    current_mode: str | None = None
+    waiting: bool = False
+
+    def step_mode(self, area: str) -> str:
+        """How `area` is cleaned when it goes out next."""
+        if self.mode == "then" and self.two_pass:
+            return "mop" if area in self.vacuumed else "vacuum"
+        return self.mode
+
+    def clean_step(self, area: str) -> QueueStep:
+        return QueueStep("clean", area, self.step_mode(area))
+
+    def set_mode(self, mode: str, two_pass: bool = False) -> None:
+        """A new way to clean, from the next room on (the one in progress keeps
+        its own). Leaving two passes: the mop passes left wait no more - with
+        vacuum only, those rooms are done (they were vacuumed)."""
+        if mode not in CLEAN_MODES:
+            return
+        two = mode == "then" and two_pass
+        if not two and self.vacuumed:
+            if mode == "vacuum":
+                self.queue = [a for a in self.queue if a not in self.vacuumed]
+            self.vacuumed = []
+        self.mode = mode
+        self.two_pass = two
 
     def add(self, area: str) -> None:
         if area == self.current:
@@ -226,6 +283,7 @@ class RoomQueue:
 
     def remove(self, area: str) -> None:
         self.queue = [a for a in self.queue if a != area]
+        self.vacuumed = [a for a in self.vacuumed if a != area]
 
     def move(self, area: str, index: int) -> None:
         if area not in self.queue:
@@ -239,18 +297,28 @@ class RoomQueue:
         if vs == "paused":
             return QueueStep("resume")
         if alert != "none" and self.current:
-            return QueueStep("clean", self.current)  # try that room again
+            return QueueStep("clean", self.current, self.current_mode or self.step_mode(self.current))  # try that room again
         if vs == "cleaning":
             return None
         if (manual or not self.current) and self.queue:
-            return QueueStep("clean", self.queue[0])
+            self.waiting = False
+            return self.clean_step(self.queue[0])
         return None
 
-    def sent(self, area: str) -> None:
-        """clean_area for `area` went out: it's the room in progress now."""
+    def sent(self, area: str, mode: str | None = None) -> None:
+        """clean_area for `area` went out (cleaned `mode`): it's the room in
+        progress now. Two passes: a vacuum pass puts its mop pass at the end."""
         self.current = area
+        self.current_mode = mode
+        self.waiting = False
         self.queue = [a for a in self.queue if a != area]
         self.sends += 1
+        if self.mode == "then" and self.two_pass:
+            if mode == "vacuum":
+                self.vacuumed = [a for a in self.vacuumed if a != area] + [area]
+                self.queue.append(area)
+            elif mode == "mop":
+                self.vacuumed = [a for a in self.vacuumed if a != area]
 
     def stamp(self) -> tuple[int, int]:
         """Where the queue is: a clean step remembers it (stale once it moved)."""
@@ -260,6 +328,8 @@ class RoomQueue:
         """The waiting rooms go - not a stop: a room on its way still
         becomes the room in progress."""
         self.queue = []
+        self.vacuumed = []
+        self.waiting = False
 
     def skip(self) -> QueueStep:
         return QueueStep("dock")  # back to base: "returning" moves on to the next room
@@ -269,6 +339,9 @@ class RoomQueue:
         command stands - nothing is sent)."""
         self.queue = []
         self.current = None
+        self.current_mode = None
+        self.vacuumed = []
+        self.waiting = False
         self.error_since = None
         self.taken_over = True
         self.gen += 1
@@ -276,6 +349,9 @@ class RoomQueue:
     def stop_and_clear(self) -> QueueStep:
         self.queue = []
         self.current = None
+        self.current_mode = None
+        self.vacuumed = []
+        self.waiting = False
         self.error_since = None
         self.gen += 1
         return QueueStep("dock")
@@ -299,10 +375,18 @@ class RoomQueue:
         ends = ("docked",) if idle_stops else ("docked", "idle")
         done = alert == "none" and ((a == "returning" and b != "returning") or (b == "cleaning" and a in ends))
         if not done:
+            if self.waiting and a in AT_REST and b not in AT_REST and alert == "none" and self.queue:
+                self.waiting = False  # at rest now: the room in its other mode goes out
+                return self.clean_step(self.queue[0])
             return None
         if self.queue:
-            return QueueStep("clean", self.queue[0])  # (current stays until it's sent)
+            step = self.clean_step(self.queue[0])  # (current stays until it's sent)
+            if self.current_mode and step.mode != self.current_mode and a not in AT_REST:
+                self.waiting = True  # (another clean mode: once it's at rest)
+                return None
+            return step
         self.current = None
+        self.current_mode = None
         return None
 
     def on_alert(self, alert: str, now: float) -> bool:
@@ -316,6 +400,9 @@ class RoomQueue:
         if now - self.error_since >= QUEUE_GIVE_UP_S:
             self.queue = []
             self.current = None
+            self.current_mode = None
+            self.vacuumed = []
+            self.waiting = False
             self.error_since = None
             return True
         return False

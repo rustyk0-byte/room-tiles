@@ -7,7 +7,7 @@
 import type { HomeSource } from "./app";
 import { ApplianceMemory, deviceRow, googleHass, type GoogleBridge, type UnitMemory, type GoogleCommand, type GoogleDevice, type GoogleHome } from "../host/google-home";
 import { deviceIds, deviceRooms, homeVacuums, homeView, houseHome, keepIds, roomMoves, roomNames, backByRoom, syncHouse } from "../host/google-doc";
-import { VacuumRunner, robotStates, runningText } from "../host/google-vacuum";
+import { VacuumRunner, robotStates, runningText, vacuumCleanModes } from "../host/google-vacuum";
 import { robotEntity } from "../core/house";
 import { LIVE_KEY, LocalHouse, homeTag, type HouseStore } from "../data/local-shared";
 import { DriveHouse, type DriveToken } from "../data/drive";
@@ -343,7 +343,7 @@ export function googleSource(
             // (the robot vacuums set up: their sensors, as the integration's)
             robots: (states) => {
               const list = robotsNow();
-              const made = robotStates(list, states, queues(), homeVacuums(house!.data, { ...(now ?? hass ?? ({} as HomeAssistant)), states } as HomeAssistant, rawOf), house!.data, language());
+              const made = robotStates(list, states, queues(), homeVacuums(house!.data, { ...(now ?? hass ?? ({} as HomeAssistant)), states } as HomeAssistant, rawOf), house!.data, language(), (vac) => vacuumCleanModes(rawOf(vac)?.traits.vacuum));
               return { states: made, vacuums: Object.fromEntries(list.map((r) => [robotEntity(r.id), r.vacuum])) };
             },
             onDevice: (d) => runner.onDevice(d),
