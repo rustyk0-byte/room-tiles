@@ -491,8 +491,12 @@ nothing that ties it back to the user or their home.**
     delete it / Keep it (Room Tiles can't tell whether the issue was
     submitted). One recording per appliance / pool / vacuum; one nobody
     sent is deleted after 30 days.
+  - **Too long for the address** (GitHub turns away an address plus its
+    cookies past about 6.5 KB; report.ts sends up to 3,000 characters):
+    the report is copied, and the issue opens with a note to paste it.
   - **Too long to paste** (GitHub takes about 65,000 characters in an
-    issue): the report is saved as a file to attach to the issue instead.
+    issue): the report is saved as a file to attach to the issue instead
+    (an app: its Share sheet, then GitHub - host keepFile).
 - **Model reports** ("Report how this model works"; model_report.py,
   frontend/src/model-report.ts): a set-up appliance, pool or robot vacuum
   that's beta - an appliance unit whose device model isn't in its preset's
