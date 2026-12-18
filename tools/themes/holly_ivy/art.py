@@ -415,6 +415,45 @@ def frames(w, h):
          + sprig(52 * sx, 72 * sy, 0.75 * min(sx, sy), -10))
     return svg(b, w, h)
 
+# ---- a Photo tile while its picture loads: one brass frame, the cottage on a snowy night ----
+def frame_cottage(w, h):
+    sx, sy = w / 304, h / 232
+    b = (f'<g transform="scale({sx},{sy})">'
+         f'<rect x="24" y="14" width="256" height="204" rx="12" fill="url(#brassV)" {BR}/>'
+         f'<rect x="48" y="38" width="208" height="156" fill="url(#night)" {OUT}/>'
+         '<circle cx="214" cy="68" r="11" fill="#FFF3C4" opacity="0.9"/>'
+         '<path d="M48,194 L48,160 C98,140 170,144 256,156 L256,194 Z" fill="url(#ivory)"/>'
+         f'<path d="M94,172 L94,120 L142,86 L190,120 L190,172 Z" fill="url(#stone)" {OUT}/>'
+         '<path d="M86,126 L142,80 L198,126" fill="none" stroke="#5E2B22" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'
+         f'<rect x="108" y="128" width="26" height="22" rx="2" fill="url(#pane)" {OUT}/>'
+         f'<path d="M152,172 L152,142 C152,130 172,130 172,142 L172,172 Z" fill="url(#velvet)" {OUT}/>'
+         '</g>'
+         + sprig(56 * sx, 26 * sy, 0.95 * min(sx, sy), -10))
+    return svg(b, w, h)
+
+# ---- a photo link's icon on the maps (18 px, drawn 4x): a small brass frame, a lit window ----
+def frame_mini(w=72):
+    s = w / 72
+    b = (f'<g transform="scale({s})">'
+         '<rect x="4" y="10" width="64" height="52" rx="5" fill="url(#brassV)" stroke="#5A3A0C" stroke-width="3"/>'
+         '<rect x="12" y="18" width="48" height="36" fill="url(#night)" stroke="#2A1A10" stroke-width="2.5"/>'
+         '<path d="M12,54 L12,46 C26,40 44,41 60,45 L60,54 Z" fill="url(#ivory)"/>'
+         '<path d="M26,48 L26,34 L36,26 L46,34 L46,48 Z" fill="url(#stone)" stroke="#2A1A10" stroke-width="2"/>'
+         '<rect x="32" y="36" width="8" height="7" fill="#FFD98A"/>'
+         + berry(10, 13, 6) + '</g>')
+    return svg(b, w, w)
+
+# ---- the photo view's previous / next arrows (36 px, drawn 4x): a brass chevron, an ivy leaf ----
+def brass_arrow(next_=True, w=144):
+    s = w / 144
+    flip = '' if next_ else ' transform="translate(144,0) scale(-1,1)"'
+    b = (f'<g transform="scale({s})"><g{flip}>'
+         '<path d="M50,26 L96,72 L50,118" fill="none" stroke="#5A3A0C" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>'
+         '<path d="M50,26 L96,72 L50,118" fill="none" stroke="url(#brass)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>'
+         '<path d="M54,32 L92,70" fill="none" stroke="#FFF3C4" stroke-width="4" stroke-linecap="round" opacity="0.55"/>'
+         + ivy_leaf(44, 120, -150, 0.55) + '</g></g>')
+    return svg(b, w, w)
+
 # ---- the run button: a brass lantern, lit ----
 def lantern(w=240):
     s = w / 240
@@ -538,6 +577,9 @@ ART = {
     "icon_robot_vacuum": vacuum, "icon_matic": matic,
     "icon_pool": pool, "icon_spa": spa, "icon_script": scroll, "icon_settings": gear,
     "bar_photos": lambda: frames(304, 232),
+    "tile_photo": lambda: frame_cottage(304, 232), "tile_photo_s": lambda: frame_cottage(208, 160),
+    "link_photo": lambda: frame_mini(72),
+    "photo_prev": lambda: brass_arrow(False), "photo_next": lambda: brass_arrow(True),
     "bar_map": lambda: cottage(304, 232), "tile_map": lambda: cottage(304, 232), "tile_map_s": lambda: cottage(208, 160),
     "run_gift": lambda: lantern(240), "run_gift_s": lambda: lantern(164),
     "knob_switch": lambda: knob(120), "knob_grip_v": lambda: knob(160),

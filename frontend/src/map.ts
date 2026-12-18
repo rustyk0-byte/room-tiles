@@ -33,7 +33,7 @@ import { ZOOM_EPS, zoomBox, zoomLabel, zoomStyles } from "./zoom-box";
 import { LitElement, css, html, nothing, svg, unsafeCSS, type PropertyValues } from "lit";
 import { SHEET_COLS, SHEET_ROWS, markerAnimation } from "./appliance";
 import { homeKey, staticBase } from "./host/host";
-import { assetUrl, iconArt, type ThemeName } from "./theme";
+import { assetUrl, hasArt, iconArt, type ThemeName } from "./theme";
 import type { HassEntity, HomeAssistant, PhotoData, RoomTilesDoc, TileKind } from "./types";
 import { EDGE_SPEED, LONG_PRESS_MS, applySelect, boxSelectMode, edgePull, isTouch, selectMode, startsBox, type SelectMode } from "./input";
 import { bbox, pointIn, polyArea } from "./geom";
@@ -1722,7 +1722,9 @@ export class RtMap extends LitElement {
     >
       <title>${area ? `${area} · ${p?.name ?? ""}` : p?.name ?? ""}</title>
       <rect x=${(-w / 2) * s} y=${(-h / 2) * s} width=${w * s} height=${h * s} rx=${(h / 2) * s}></rect>
-      <svg x=${(-w / 2 + 10) * s} y=${-icon / 2} width=${icon} height=${icon} viewBox="0 0 24 24"><path d=${mdiImageOutline}></path></svg>
+      ${hasArt(this.theme, "link_photo")
+        ? svg`<image class="plink-art" x=${(-w / 2 + 10) * s} y=${-icon / 2} width=${icon} height=${icon} href=${this._art("link_photo")}></image>`
+        : svg`<svg x=${(-w / 2 + 10) * s} y=${-icon / 2} width=${icon} height=${icon} viewBox="0 0 24 24"><path d=${mdiImageOutline}></path></svg>`}
       <text x=${10 * s} font-size=${13 * s}>${name}</text>
     </g>`;
   }

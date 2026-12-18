@@ -131,6 +131,9 @@ Without one, the button shows its plain symbol.
 | `bar_area_lights` (+ `_off`) | any | the top bar's lights button |
 | `bar_help` | any | the top bars' Help button |
 | `tile_map`, `tile_map_s` | 76×58, 52×40 | the Map tile, on big and small tiles |
+| `tile_photo`, `tile_photo_s` | 76×58, 52×40 | a Photo tile while its photo loads, on big and small tiles |
+| `link_photo` | 18×18 | a photo link's icon on the maps |
+| `photo_prev`, `photo_next` | 36×36 | the photo view's previous / next arrows |
 | `run_gift`, `run_gift_s` | 60×60, 41×41 | the scene / script button, on big and small tiles |
 | `brand_bar` | 48×48 | the Room Tiles icon in the top bar |
 

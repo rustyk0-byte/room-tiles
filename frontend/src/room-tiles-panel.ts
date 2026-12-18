@@ -927,10 +927,10 @@ export class RoomTilesPanel extends LitElement {
   private _photoArrows(count: number): unknown {
     if (count < 2) return nothing;
     return html`<button class="photo-arrow prev" aria-label=${t("photos.prev")} title=${t("photos.prev")} @click=${() => this._stepPhoto(-1)}>
-        <ha-icon icon="mdi:chevron-left"></ha-icon>
+        ${hasArt(this.theme, "photo_prev") ? html`<img class="photo-art" alt="" src=${this._art("photo_prev")} />` : html`<ha-icon icon="mdi:chevron-left"></ha-icon>`}
       </button>
       <button class="photo-arrow next" aria-label=${t("photos.next")} title=${t("photos.next")} @click=${() => this._stepPhoto(1)}>
-        <ha-icon icon="mdi:chevron-right"></ha-icon>
+        ${hasArt(this.theme, "photo_next") ? html`<img class="photo-art" alt="" src=${this._art("photo_next")} />` : html`<ha-icon icon="mdi:chevron-right"></ha-icon>`}
       </button>`;
   }
 
@@ -3673,6 +3673,9 @@ export class RoomTilesPanel extends LitElement {
       const p = this._doc?.photos?.find((x) => x.id === tile.photo);
       return html`<div class="tile kind-photo" title=${p?.name ?? ""} @click=${() => tile.photo && this._openLinkedPhoto(tile.photo)}>
         <div class="name">${name}</div>
+        ${hasArt(this.theme, "tile_photo")
+          ? html`<img class="map-icon map-art" alt="" src=${this._art("tile_photo")} />`
+          : nothing /* (the theme's picture while the photo loads - the photo covers it) */}
         ${p ? html`<rt-photo-img class="tile-photo-box" .hass=${this.hass} .file=${p.file} .crop=${p.crop} size="tile"></rt-photo-img>` : nothing}
       </div>`;
     }
@@ -4771,6 +4774,10 @@ export class RoomTilesPanel extends LitElement {
       justify-content: center;
       cursor: pointer;
       --mdc-icon-size: 36px;
+    }
+    .photo-art {
+      width: 36px;
+      height: 36px;
     }
     .photo-arrow.prev {
       left: 12px;

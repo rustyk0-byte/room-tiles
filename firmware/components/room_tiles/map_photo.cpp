@@ -188,11 +188,20 @@ void MapView::build_photo_arrows_() {
       lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_set_ext_click_area(b, 10);
       lv_obj_set_pos(b, side == 0 ? 12 : 1024 - 12 - 52, BAR_H + AREA_H / 2 - 26);
-      lv_obj_t *g = lv_label_create(b);
-      lv_label_set_text(g, side == 0 ? "\U000F0141" : "\U000F0142");  // mdi:chevron-left / -right
-      lv_obj_set_style_text_font(g, this->fonts_->glyph, 0);
-      lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
-      lv_obj_center(g);
+      // the theme's own arrows (photo_prev / photo_next), else the chevrons
+      // MIRRORED: frontend/src/room-tiles-panel.ts _photoArrows - a change here must be made there too.
+      if (const lv_image_dsc_t *art = this->rt_->image(side == 0 ? IMG_PHOTO_PREV : IMG_PHOTO_NEXT)) {
+        lv_obj_t *g = lv_image_create(b);
+        lv_image_set_src(g, art);
+        lv_obj_remove_flag(g, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_center(g);
+      } else {
+        lv_obj_t *g = lv_label_create(b);
+        lv_label_set_text(g, side == 0 ? "\U000F0141" : "\U000F0142");  // mdi:chevron-left / -right
+        lv_obj_set_style_text_font(g, this->fonts_->glyph, 0);
+        lv_obj_set_style_text_color(g, lv_color_hex(text), 0);
+        lv_obj_center(g);
+      }
       lv_obj_add_event_cb(
           b,
           [](lv_event_t *e) {

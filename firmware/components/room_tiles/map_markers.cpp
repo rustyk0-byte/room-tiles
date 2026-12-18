@@ -316,16 +316,26 @@ void MapView::build_links_() {
     lv_obj_add_flag(chip, LV_OBJ_FLAG_EVENT_BUBBLE);  // (a drag from it pans)
     lv_obj_set_ext_click_area(chip, 18);              // (62 px to hit: easy on the 7")
     const uint32_t tc = this->rt_->color("text", 0xFFFFFF);
-    lv_obj_t *arrow = lv_label_create(chip);
-    lv_label_set_text(arrow, c.photo ? "\U000F0976" : "\U000F005C");  // mdi:image-outline / mdi:arrow-top-right
-    lv_obj_set_style_text_font(arrow, this->fonts_->tiny, 0);
-    lv_obj_set_style_text_color(arrow, lv_color_hex(tc), 0);
+    // a photo link: the theme's own picture (link_photo), else the icon
+    // MIRRORED: frontend/src/map.ts _renderPhotoLink - a change here must be made there too.
+    const lv_image_dsc_t *art = c.photo ? this->rt_->image(IMG_LINK_PHOTO) : nullptr;
+    lv_obj_t *arrow;
+    if (art != nullptr) {
+      arrow = lv_image_create(chip);
+      lv_image_set_src(arrow, art);
+      lv_obj_remove_flag(arrow, LV_OBJ_FLAG_CLICKABLE);  // (the chip takes the tap)
+    } else {
+      arrow = lv_label_create(chip);
+      lv_label_set_text(arrow, c.photo ? "\U000F0976" : "\U000F005C");  // mdi:image-outline / mdi:arrow-top-right
+      lv_obj_set_style_text_font(arrow, this->fonts_->tiny, 0);
+      lv_obj_set_style_text_color(arrow, lv_color_hex(tc), 0);
+    }
     lv_obj_set_align(arrow, LV_ALIGN_LEFT_MID);
     lv_obj_t *name = lv_label_create(chip);
     lv_label_set_text(name, text.c_str());
     lv_obj_set_style_text_font(name, this->fonts_->roll_s, 0);
     lv_obj_set_style_text_color(name, lv_color_hex(tc), 0);
-    lv_obj_align(name, LV_ALIGN_LEFT_MID, 18, 0);
+    lv_obj_align(name, LV_ALIGN_LEFT_MID, art != nullptr ? 22 : 18, 0);
     lv_obj_set_pos(chip, (int) lroundf((c.at.x - m.bounds[0]) * this->k_) + this->off_x_,
                    (int) lroundf((c.at.y - m.bounds[1]) * this->k_) + this->off_y_ - 13);
     lv_obj_set_style_translate_x(chip, lv_pct(-50), 0);

@@ -41,6 +41,11 @@ OWN_ART = {
     "bar_photos": (44, 34),
     "tile_map": (76, 58),
     "tile_map_s": (52, 40),
+    "tile_photo": (76, 58),
+    "tile_photo_s": (52, 40),
+    "link_photo": (18, 18),
+    "photo_prev": (36, 36),
+    "photo_next": (36, 36),
     "run_gift": (60, 60),
     "run_gift_s": (41, 41),
     "brand_bar": (48, 48),
@@ -1153,6 +1158,71 @@ def photo_frames(size: tuple[int, int] = (44, 34)) -> Image.Image:
     return c.out(size=size)
 
 
+def framed_night(size: tuple[int, int] = (76, 58)) -> Image.Image:
+    """A Photo tile while its picture loads: one gold picture frame, a snowy
+    night with a little pine, a holly sprig on its corner (the Photos button's
+    front picture) - drawn in 76 x 58 units."""
+    c = Canvas(76, 58, ss=max(SS, round(SS * size[0] / 76)))
+    f = c.layer()
+    f.rect(8, 6, 68, 54, fill=GOLD, radius=2)
+    f.outlined(1.2)
+    d = f.layer()
+    d.rect(13, 11, 63, 49, fill=(36, 52, 96, 255))  # a night sky
+    for x, y in ((20, 17), (30, 15), (47, 18), (56, 15), (38, 22)):
+        d.ellipse(x, y, 0.9, fill=WHITE)  # stars
+
+    def hill(x0, x1, top, base, color):
+        pts = [(x0 + (x1 - x0) * i / 24, base - (base - top) * math.sin(math.pi * i / 24)) for i in range(25)]
+        d.poly(pts + [(x1, 49), (x0, 49)], fill=color)
+
+    hill(13, 63, 36, 49, (232, 238, 246, 255))
+    hill(13, 44, 39, 49, WHITE)
+    d.poly([(46, 20), (39, 41), (53, 41)], fill=GREEN)  # a little pine
+    d.rect(45, 41, 47, 44, fill=(110, 60, 28, 255))
+    d.rect(13, 11, 63, 49, outline=GOLD_DK, width=1.0)
+    f.paste(d)
+    c.paste(f)
+    holly(c, 14, 10, 0.95, rot=-30, berries=2)
+    return c.out(size=size)
+
+
+def framed_mini() -> Image.Image:
+    """A photo link's icon on the maps (18 x 18): a small gold frame, a snowy
+    hill and a pine under a night sky - few details, it's small."""
+    c = Canvas(18, 18, ss=SS * 4)
+    f = c.layer()
+    f.rect(1.2, 2.6, 16.8, 15.4, fill=GOLD, radius=0.8)
+    f.outlined(0.7)
+    d = f.layer()
+    d.rect(3.2, 4.6, 14.8, 13.4, fill=(36, 52, 96, 255))
+    d.poly([(3.2, 13.4), (3.2, 11.0), (8.0, 9.6), (14.8, 11.2), (14.8, 13.4)], fill=WHITE)
+    d.poly([(10.8, 5.6), (8.6, 11.6), (13.0, 11.6)], fill=GREEN)
+    d.ellipse(5.8, 7.0, 0.55, fill=WHITE)
+    f.paste(d)
+    c.paste(f)
+    c.ellipse(2.6, 3.6, 1.1, fill=RED)  # a holly berry on the corner
+    return c.out()
+
+
+def cane_arrow(next_: bool) -> Image.Image:
+    """The photo view's previous / next arrows (36 x 36): a candy-cane
+    chevron, red and white stripes, outlined."""
+    c = Canvas(36, 36)
+    a = c.layer()
+    a.line([(13, 7), (24, 18), (13, 29)], fill=WHITE, width=7)
+    mask = a.alpha()
+    stripes = c.layer()
+    for i in range(-6, 12):
+        x = i * 6.0
+        stripes.poly([(x, 0), (x + 3, 0), (x + 3 - 36, 36), (x - 36, 36)], fill=RED)
+    stripes.clip(mask)
+    a.paste(stripes)
+    a.outlined(1.1)
+    c.paste(a)
+    img = c.out()
+    return img if next_ else img.transpose(Image.FLIP_LEFT_RIGHT)
+
+
 def gift(size: int) -> Image.Image:
     """Scene / script tiles' play button: a present to open (white box, red
     ribbon - it reads on the teal, the orange and the gray)."""
@@ -2157,6 +2227,11 @@ def main() -> None:
         ui / "bar_photos.png": photo_frames,
         ui / "tile_map.png": lambda: gingerbread_house((76, 58)),
         ui / "tile_map_s.png": lambda: gingerbread_house((52, 40)),
+        ui / "tile_photo.png": framed_night,
+        ui / "tile_photo_s.png": lambda: framed_night((52, 40)),
+        ui / "link_photo.png": framed_mini,
+        ui / "photo_prev.png": lambda: cane_arrow(False),
+        ui / "photo_next.png": lambda: cane_arrow(True),
         ui / "run_gift.png": lambda: gift(60),
         ui / "run_gift_s.png": lambda: gift(41),
         ui / "brand_bar.png": wreath_icon,

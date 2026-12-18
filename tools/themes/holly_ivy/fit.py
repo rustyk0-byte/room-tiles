@@ -14,6 +14,7 @@ from pathlib import Path
 from PIL import Image
 
 SIZES = {"run_gift": (60, 60), "run_gift_s": (41, 41), "tile_map": (76, 58), "tile_map_s": (52, 40),
+         "tile_photo": (76, 58), "tile_photo_s": (52, 40), "link_photo": (18, 18), "photo_prev": (36, 36), "photo_next": (36, 36),
          "knob_switch": (30, 30), "track_switch_open_green": (100, 32), "track_switch_closed": (100, 32),
          "track_switch_locked_purple": (120, 32), "track_switch_unlocked": (120, 32), "knob_grip_v": (40, 40), "lock_padlock_closed": (76, 84), "lock_padlock_open": (76, 84)}
 

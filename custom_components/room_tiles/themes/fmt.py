@@ -138,6 +138,11 @@ def fit_bar_art(img, box: tuple[int, int], pair=None):
 OWN_SIZES = {
     "tile_map": (76, 58),
     "tile_map_s": (52, 40),
+    "tile_photo": (76, 58),  # (a Photo tile while its picture loads)
+    "tile_photo_s": (52, 40),
+    "link_photo": (18, 18),  # (a photo link's icon on the maps)
+    "photo_prev": (36, 36),  # (the photo view's arrows)
+    "photo_next": (36, 36),
     "run_gift": (60, 60),
     "run_gift_s": (41, 41),
     "brand_bar": (48, 48),

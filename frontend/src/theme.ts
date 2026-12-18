@@ -72,6 +72,9 @@ export const OFF_ART: Record<ThemeName, readonly string[]> = DATA.offArt;
  *    bar_map                   the top bar's Map
  *    bar_photos                the top bar's Photos (room photos)
  *    tile_map                  the Map tile's picture
+ *    tile_photo                a Photo tile's picture while its photo loads
+ *    link_photo                a photo link's icon on the maps
+ *    photo_prev, photo_next    the photo view's arrows
  *    run_gift                  the scene / script tiles' play button
  *    icon_settings             the gear */
 export const BUTTON_ART: Record<ThemeName, readonly string[]> = DATA.buttonArt;

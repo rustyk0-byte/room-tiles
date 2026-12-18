@@ -645,11 +645,19 @@ void Board::build_photo_(TileView &tv) {
   // until it's here; a tap anywhere opens the photo
   lv_obj_add_flag(tv.box, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(tv.box, &Board::on_tap_, LV_EVENT_CLICKED, &tv);
-  tv.photo_glyph = lv_label_create(tv.box);
-  lv_label_set_text(tv.photo_glyph, "\U000F0976");  // mdi:image-outline
-  lv_obj_set_style_text_font(tv.photo_glyph, tv.big ? this->fonts_.play : this->fonts_.play_s, 0);
-  lv_obj_set_style_text_color(tv.photo_glyph, lv_color_hex(this->color_("accent", 0x4B9EF3)), 0);
-  lv_obj_align(tv.photo_glyph, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
+  // MIRRORED: frontend/src/theme.ts BUTTON_ART (tile_photo) - a change here must be made there too.
+  if (const lv_image_dsc_t *art = this->rt_->image(tv.big ? IMG_TILE_PHOTO : IMG_TILE_PHOTO_S)) {  // (the theme's own)
+    tv.photo_glyph = lv_image_create(tv.box);
+    lv_image_set_src(tv.photo_glyph, art);
+    lv_obj_remove_flag(tv.photo_glyph, LV_OBJ_FLAG_CLICKABLE);  // (the tile takes the tap)
+    lv_obj_align(tv.photo_glyph, LV_ALIGN_CENTER, 0, (int) (14 * (tv.big ? 1.0f : 0.68f)));
+  } else {
+    tv.photo_glyph = lv_label_create(tv.box);
+    lv_label_set_text(tv.photo_glyph, "\U000F0976");  // mdi:image-outline
+    lv_obj_set_style_text_font(tv.photo_glyph, tv.big ? this->fonts_.play : this->fonts_.play_s, 0);
+    lv_obj_set_style_text_color(tv.photo_glyph, lv_color_hex(this->color_("accent", 0x4B9EF3)), 0);
+    lv_obj_align(tv.photo_glyph, LV_ALIGN_CENTER, 0, (int) (12 * (tv.big ? 1.0f : 0.68f)));
+  }
   // (sizes in whole 16 px blocks - the JPEG engine's - 10-11 px in from the
   // sides, under the name: 5x2 198 x 254 -> 176 x 208; 6x3 164 x 173 -> 144 x 128)
   tv.photo_w = tv.big ? 176 : 144;
