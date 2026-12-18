@@ -43,10 +43,8 @@ tablet and computer, and the ESP32 touch panels - or in the **Android app**
 [![Open Room Tiles in your Home Assistant's Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rustyk0-byte&repository=room-tiles&category=integration)
 
 1. Click the button above - it opens Room Tiles in your Home Assistant's
-   Marketplace. (Or: Settings › **Marketplace** › **Add from link**, and
-   enter `rustyk0-byte/room-tiles` - it's an **Integration**.) Adding a
-   repository by link needs the Marketplace's GitHub connection (Settings ›
-   Devices & services › Marketplace).
+   Marketplace. (Or: Settings › **Marketplace**, and search for
+   **Room Tiles**.)
 2. Install **Room Tiles**, then restart Home Assistant.
 
 Updates show under Settings › **Updates**, like Home Assistant's own; the
