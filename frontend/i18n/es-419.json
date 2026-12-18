@@ -410,7 +410,7 @@
     "feedback.choose_devices": "Elegir dispositivos",
     "feedback.continue": "Continuar",
     "feedback.device": "Algo falla en un electrodoméstico, piscina o robot aspiradora",
-    "feedback.device_info": "Reporte el problema desde allí para enviar también los datos del ciclo: así es mucho más fácil encontrar el problema.",
+    "feedback.device_info": "El informe incluye los datos del ciclo reciente del dispositivo: así es mucho más fácil encontrar el problema.",
     "feedback.device_data": "Incluir datos de los dispositivos para ayudar a resolver el problema",
     "feedback.hint_bug": "Por ejemplo: el reloj se paró después de reiniciarse el panel.",
     "feedback.hint_idea": "Por ejemplo: mostrar la puerta del garaje en el mapa.",

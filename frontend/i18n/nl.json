@@ -410,7 +410,7 @@
     "feedback.choose_devices": "Apparaten kiezen",
     "feedback.continue": "Doorgaan",
     "feedback.device": "Er is iets mis met een apparaat, zwembad of robotstofzuiger",
-    "feedback.device_info": "Meld het daar, dan gaan ook de cyclusgegevens mee - zo is het probleem veel makkelijker te vinden.",
+    "feedback.device_info": "De melding bevat de recente cyclusgegevens van het apparaat - zo is het probleem veel makkelijker te vinden.",
     "feedback.device_data": "Apparaatgegevens meesturen om te helpen bij het oplossen",
     "feedback.hint_bug": "Bijvoorbeeld: de klok stopte nadat het paneel opnieuw was opgestart.",
     "feedback.hint_idea": "Bijvoorbeeld: de garagedeur op de kaart tonen.",

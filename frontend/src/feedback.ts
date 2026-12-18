@@ -325,6 +325,16 @@ export class RtFeedback extends LitElement {
     `;
   }
 
+  /** Where it happened. An appliance, pool or vacuum: its list comes below -
+   *  brought into view (it can start below the dialog's edge). */
+  private _pickWhere(w: Where): void {
+    this._where = w;
+    if (w !== "device") return;
+    void this.updateComplete.then(() =>
+      (this.renderRoot.querySelector(".units") as HTMLElement | null)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+    );
+  }
+
   private _renderWhere(): TemplateResult {
     const options: [Where, string][] = [
       ["dashboard", t("feedback.where_dashboard")],
@@ -335,7 +345,7 @@ export class RtFeedback extends LitElement {
     return html`
       <div class="ask">${t("feedback.where")}</div>
       <div class="choices" role="radiogroup" aria-label=${t("feedback.where")}>
-        ${options.map(([w, label]) => this._radio(this._where === w, label, () => (this._where = w)))}
+        ${options.map(([w, label]) => this._radio(this._where === w, label, () => this._pickWhere(w)))}
       </div>
     `;
   }
@@ -353,9 +363,9 @@ export class RtFeedback extends LitElement {
    *  cycle data too - which one? (or send it without the data) */
   private _renderToDevice(): TemplateResult {
     return html`
-      <p class="note">${t("feedback.device_info")}</p>
+      <p class="dim">${t("feedback.device_info")}</p>
       <div class="ask">${t("problem.which_unit")}</div>
-      <div class="choices" role="radiogroup" aria-label=${t("problem.which_unit")}>
+      <div class="choices units" role="radiogroup" aria-label=${t("problem.which_unit")}>
         ${feedbackDevices(this.doc).map((d) => this._deviceChoice(d, () => (this._device = d), true))}
       </div>
     `;
@@ -414,12 +424,6 @@ export class RtFeedback extends LitElement {
       }
       .dim {
         color: var(--rt-text-secondary);
-      }
-      .note {
-        padding: 8px 10px;
-        border-radius: 10px;
-        border: 1px solid var(--rt-accent);
-        line-height: 1.4;
       }
       .scroll {
         display: flex;

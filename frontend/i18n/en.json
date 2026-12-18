@@ -411,7 +411,7 @@
     "feedback.choose_devices": "Choose devices",
     "feedback.continue": "Continue",
     "feedback.device": "Something's wrong with an appliance, pool or vacuum",
-    "feedback.device_info": "Report the problem there to send the device's cycle data too - that makes the problem much easier to find.",
+    "feedback.device_info": "The report includes the device's recent cycle data - that makes the problem much easier to find.",
     "feedback.device_data": "Include device data to help troubleshoot",
     "feedback.hint_bug": "For example: The clock stopped after the panel restarted.",
     "feedback.hint_idea": "For example: Show the garage door on the map.",

@@ -410,7 +410,7 @@
     "feedback.choose_devices": "Geräte auswählen",
     "feedback.continue": "Weiter",
     "feedback.device": "Etwas stimmt nicht mit einem Gerät, Pool oder Saugroboter",
-    "feedback.device_info": "Das Problem dort melden, dann gehen auch die Zyklusdaten des Geräts mit - so ist das Problem viel leichter zu finden.",
+    "feedback.device_info": "Der Bericht enthält die letzten Zyklusdaten des Geräts - so ist das Problem viel leichter zu finden.",
     "feedback.device_data": "Gerätedaten zur Fehlersuche mitsenden",
     "feedback.hint_bug": "Zum Beispiel: Die Uhr blieb stehen, nachdem das Panel neu gestartet ist.",
     "feedback.hint_idea": "Zum Beispiel: Das Garagentor auf der Karte zeigen.",
