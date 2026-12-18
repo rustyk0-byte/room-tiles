@@ -192,8 +192,9 @@ more in Settings › Automations & scenes.
 
 - **Send feedback** (settings menu) - report a bug, suggest an idea or ask
   a question. For a bug, say where it happened: this dashboard, a touch
-  panel or somewhere else. A problem with an appliance, pool or vacuum goes
-  to its own **Report a problem**, which can send what it did.
+  panel, an appliance, pool or vacuum, or somewhere else. An appliance, pool
+  or vacuum goes on to its own **Report a problem**, which can send what it
+  did.
 - **Report a problem** (Appliances, on each appliance's, pool's and
   vacuum's card) - say what went wrong and when: a recent cycle, pump run
   or clean, or for a pool the last 6 or 24 hours. Or choose **Record the

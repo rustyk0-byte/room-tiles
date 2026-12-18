@@ -1,11 +1,10 @@
 // <rt-feedback>: Send feedback (settings menu). What would you like to send?
-//   - Something's wrong with an appliance, pool or vacuum: which one, then
-//     its card's Report a problem (<rt-problem>) - that sends its cycle data.
 //   - Report a bug: what happened, and where - this dashboard (the browser
 //     and Room Tiles' recent errors go with it: errors.ts), an ESP32 panel
 //     (HA adds its board, firmware, memory and restarts), an appliance,
-//     pool or vacuum (handed to its Report a problem as above, the words
-//     kept; "Send without the data" goes on as a bug), somewhere else.
+//     pool or vacuum (which one - a tap hands it to that one's Report a
+//     problem, <rt-problem>, with the words: it sends the cycle data too),
+//     somewhere else.
 //   - Suggest an idea / Ask a question: the user's words.
 //   - A bug or a question can carry device data: the devices picked (up to
 //     MAX_PICKED), what the smart home says about each - added and scrubbed
@@ -86,11 +85,9 @@ export class RtFeedback extends LitElement {
     hass: { attribute: false },
     doc: { attribute: false },
     _kind: { state: true },
-    _picking: { state: true },
     _words: { state: true },
     _where: { state: true },
     _panel: { state: true },
-    _device: { state: true },
     _problem: { state: true },
     _report: { state: true },
     _withDevices: { state: true },
@@ -102,14 +99,11 @@ export class RtFeedback extends LitElement {
   doc?: RoomTilesDoc;
   /** what's being written (else: "What would you like to send?") */
   private _kind?: FeedbackKind;
-  /** "Something's wrong with an appliance, pool or vacuum": which one? */
-  private _picking = false;
   private _words = "";
   private _where?: Where;
   /** an ESP32 panel's device id (Which panel?) */
   private _panel = "";
   /** the appliance, pool or vacuum a bug happened with */
-  private _device?: FeedbackDevice;
   /** handed over to Report a problem */
   private _problem?: FeedbackDevice;
   /** the report steps, with what to build it from */
@@ -199,7 +193,7 @@ export class RtFeedback extends LitElement {
           <div class="title">${title}</div>
           <button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${this._close}><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        ${this._kind ? this._renderWrite(this._kind) : this._picking ? this._renderPickDevice() : this._renderStart()}
+        ${this._kind ? this._renderWrite(this._kind) : this._renderStart()}
       </div>
       <div class="over">${this._choosing
         ? html`<rt-entity-picker
@@ -228,7 +222,6 @@ export class RtFeedback extends LitElement {
   }
 
   private _renderStart(): TemplateResult {
-    const devices = feedbackDevices(this.doc);
     const kind = (k: FeedbackKind) => () => {
       this._kind = k;
       this._where = undefined;
@@ -239,7 +232,6 @@ export class RtFeedback extends LitElement {
       <div class="scroll">
         <div class="ask">${t("feedback.what")}</div>
         <div class="choices">
-          ${devices.length ? row("mdi:washing-machine-alert", t("feedback.device"), () => (this._picking = true)) : nothing}
           ${row("mdi:bug-outline", t("feedback.bug"), kind("bug"))}
           ${row("mdi:lightbulb-on-outline", t("feedback.idea"), kind("idea"))}
           ${row("mdi:help-circle-outline", t("feedback.question"), kind("question"))}
@@ -251,40 +243,18 @@ export class RtFeedback extends LitElement {
     `;
   }
 
-  /** Which appliance, pool or vacuum? - then its Report a problem. */
-  private _renderPickDevice(): TemplateResult {
-    return html`
-      <div class="scroll">
-        <div class="ask">${t("problem.which_unit")}</div>
-        <p class="dim">${t("feedback.device_info")}</p>
-        <div class="choices">${feedbackDevices(this.doc).map((d) => this._deviceChoice(d, () => (this._problem = d), false))}</div>
-      </div>
-      <div class="buttons end">
-        <button @click=${() => (this._picking = false)}>${t("common.back")}</button>
-      </div>
-    `;
-  }
-
   /** A device to pick: its name, and its recording when one is going (it
    *  can't take another - the card says when it's ready). */
-  private _deviceChoice(d: FeedbackDevice, go: () => void, radio: boolean): TemplateResult {
+  private _deviceChoice(d: FeedbackDevice): TemplateResult {
     const rec = this._recording(d);
     const busy = rec?.status === "waiting" || rec?.status === "recording";
-    const on = radio && this._device === d;
-    return html`<button
-      class="choice ${on ? "on" : ""}"
-      ?disabled=${busy}
-      role=${radio ? "radio" : "button"}
-      aria-checked=${radio ? (on ? "true" : "false") : nothing}
-      @click=${go}
-    >
-      ${radio ? html`<ha-icon icon=${on ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}></ha-icon>` : nothing}
+    return html`<button class="choice" ?disabled=${busy} @click=${() => (this._problem = d)}>
       <span class="grow">
         ${d.name}
         ${busy ? html`<span class="sub">${problemText(rec!.status, d.subject)}</span>` : nothing}
         ${rec?.status === "ready" ? html`<span class="sub">${problemText("ready", d.subject)}</span>` : nothing}
       </span>
-      ${radio ? nothing : html`<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon>`}
+      <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon>
     </button>`;
   }
 
@@ -312,15 +282,8 @@ export class RtFeedback extends LitElement {
       </div>
 
       <div class="buttons end">
-        ${toDevice
-          ? html`<button class="plain-link" ?disabled=${!words} @click=${this._next}>${t("feedback.without_data")}</button>`
-          : nothing}
         <button @click=${() => (this._kind = undefined)}>${t("common.back")}</button>
-        ${toDevice
-          ? html`<button class="primary" ?disabled=${!words || !this._device} @click=${() => (this._problem = this._device)}>
-              ${t("feedback.continue")}
-            </button>`
-          : html`<button class="primary" ?disabled=${!ready} @click=${this._next}>${t("problem.next")}</button>`}
+        ${toDevice ? nothing : html`<button class="primary" ?disabled=${!ready} @click=${this._next}>${t("problem.next")}</button>`}
       </div>
     `;
   }
@@ -359,14 +322,14 @@ export class RtFeedback extends LitElement {
     `;
   }
 
-  /** A bug with an appliance, pool or vacuum: its Report a problem sends the
-   *  cycle data too - which one? (or send it without the data) */
+  /** A bug with an appliance, pool or vacuum: which one? A tap opens its
+   *  Report a problem with the words written here (it sends the cycle data). */
   private _renderToDevice(): TemplateResult {
     return html`
       <p class="dim">${t("feedback.device_info")}</p>
       <div class="ask">${t("problem.which_unit")}</div>
-      <div class="choices units" role="radiogroup" aria-label=${t("problem.which_unit")}>
-        ${feedbackDevices(this.doc).map((d) => this._deviceChoice(d, () => (this._device = d), true))}
+      <div class="choices units">
+        ${feedbackDevices(this.doc).map((d) => this._deviceChoice(d))}
       </div>
     `;
   }
@@ -546,14 +509,6 @@ export class RtFeedback extends LitElement {
         border-color: var(--rt-accent);
         background: var(--rt-accent);
         color: var(--rt-on-accent);
-      }
-      .buttons button.plain-link {
-        margin-right: auto;
-        border: none;
-        background: none;
-        padding: 8px 4px;
-        color: var(--rt-accent);
-        font-size: 0.92rem;
       }
       .buttons button:disabled {
         opacity: 0.5;

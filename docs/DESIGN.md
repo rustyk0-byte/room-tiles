@@ -519,9 +519,6 @@ nothing that ties it back to the user or their home.**
   model-report.
 - **Send feedback** (settings menu, frontend/src/feedback.ts): "What would
   you like to send?"
-  - **Something's wrong with an appliance, pool or vacuum** (only when one
-    is set up): which one, then its card's Report a problem - the cycle data
-    is what finds those problems, so they're sent there.
   - **Report a bug:** "What happened?" and **"Where did it happen?"** - this
     dashboard (the browser goes with it: its name, major version, system and
     window size - never the whole user agent; and Room Tiles' own last 10
@@ -536,9 +533,10 @@ nothing that ties it back to the user or their home.**
     heap / largest block / PSRAM, the asset area's size, and its restarts
     over the last 24 hours from the uptime's history - how long ago each,
     never when), an
-    appliance, pool or vacuum (the same hand-over as above, the words kept,
-    with why: its cycle data makes the problem much easier to find;
-    "Send without the data" goes on as a bug), or somewhere else.
+    appliance, pool or vacuum (only when one is set up; the list of them
+    shows right away, and a tap opens that one's Report a problem with the
+    words kept - its cycle data is what finds those problems; the note says
+    so), or somewhere else.
   - **Suggest an idea / Ask a question:** the user's words.
   - **Include device data to help troubleshoot** (a bug or a question; off
     by default, dimmed while a bug goes to an appliance's Report a problem):

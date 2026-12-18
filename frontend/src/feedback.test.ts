@@ -124,6 +124,39 @@ describe("rt-feedback", () => {
     el2.remove();
   });
 
+  it("the first screen: a bug, an idea or a question - an appliance is a bug's where, not a choice of its own", async () => {
+    const el = document.createElement("rt-feedback") as El;
+    el.doc = { appliances: [{ id: "a1", name: "Washer", units: [] }] } as unknown as RoomTilesDoc;
+    el.hass = { states: {} };
+    document.body.append(el);
+    await el.updateComplete;
+    const rows = [...el.shadowRoot!.querySelectorAll("button.choice")].map((b) => b.textContent!.trim());
+    expect(rows).toEqual(["Report a bug", "Suggest an idea", "Ask a question"]);
+    el.remove();
+  });
+
+  it("a bug with an appliance: which one - a tap opens its Report a problem with the words written", async () => {
+    const doc = { appliances: [{ id: "a1", name: "Washer", units: [] }, { id: "a2", name: "Dryer", units: [] }] } as unknown as RoomTilesDoc;
+    const el = await openBug(doc);
+    const root = el.shadowRoot!;
+    const words = root.querySelector("textarea")!;
+    words.value = "The tile said Done too early.";
+    words.dispatchEvent(new Event("input"));
+    expect(choices(el)).toEqual(["This dashboard", "An appliance, pool or vacuum", "Somewhere else"]);
+    [...root.querySelectorAll<HTMLButtonElement>('button.choice[role="radio"]')].find((b) => b.textContent!.includes("appliance"))!.click();
+    await el.updateComplete;
+    // (no Next: a tap on the appliance goes on)
+    expect([...root.querySelectorAll("button.primary")]).toHaveLength(0);
+    const units = [...root.querySelectorAll<HTMLButtonElement>(".units button.choice")];
+    expect(units.map((b) => b.textContent!.trim())).toEqual(["Dryer", "Washer"]); // (by name)
+    units[1].click();
+    await el.updateComplete;
+    const problem = root.querySelector("rt-problem") as (HTMLElement & { target?: string; words?: string }) | null;
+    expect(problem?.target).toBe("a1");
+    expect(problem?.words).toBe("The tile said Done too early.");
+    el.remove();
+  });
+
   it("device data stays in view but dimmed while the bug goes to an appliance's Report a problem", async () => {
     const doc = { appliances: [{ id: "a1", name: "Washer", units: [] }] } as unknown as RoomTilesDoc;
     const el = await openBug(doc);
