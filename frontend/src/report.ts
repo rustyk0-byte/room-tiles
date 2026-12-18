@@ -36,7 +36,10 @@ export function issueUrl(issue: ReportPreview["issue"], body: string): string {
 
 const GITHUB_OK = "room_tiles.github_ok"; // (this browser: the user has a GitHub account)
 const SIGN_UP = "https://github.com/signup";
-const MAX_URL = 7000; // (GitHub turns away longer addresses: then the report is copied instead)
+// (GitHub turns away a request whose address and cookies together pass about
+// 6.5 KB - a signed-in browser's GitHub cookies take 1.5-3 KB of that; a longer
+// report is copied instead)
+const MAX_URL = 3000;
 const MAX_BODY = 60000; // (GitHub's limit for an issue is 65,536 characters: longer goes as a file to attach)
 
 function githubOk(): boolean {
