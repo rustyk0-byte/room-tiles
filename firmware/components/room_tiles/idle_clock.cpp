@@ -49,8 +49,6 @@ void IdleClock::show(RoomTiles *rt, const Fonts &fonts, int face, bool seconds, 
   this->hide();
   this->rt_ = rt;
   this->fonts_ = &fonts;
-  this->face_ = face;
-  this->seconds_ = seconds && face != DIGITAL;
   this->root_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->root_);
   lv_obj_set_size(this->root_, w, h);
@@ -62,17 +60,79 @@ void IdleClock::show(RoomTiles *rt, const Fonts &fonts, int face, bool seconds, 
   lv_obj_add_event_cb(this->root_, &IdleClock::on_release_, LV_EVENT_RELEASED, this);
   const uint32_t text = rt->color("text", 0xFFFFFF), dim = rt->color("textSecondary", 0x9E9E9E);
 
-  if (face == THEME && !this->build_theme_(w, h)) {
+  // MIRRORED: frontend/src/idle-page.ts idleLayout - a change here must be made there too.
+  // the page's layout: the parts beside the clock (none on the round panel),
+  // a small clock only with something beside it (always the one line)
+  const auto &home = rt->model().idle;
+  const bool round = rt->board().strip();
+  const bool wx = !round && rt->idle_weather_mode() == RoomTiles::IDLE_WX_BESIDE && !home.weather.empty();
+  const bool cal = !round && rt->idle_calendar();
+  const int parts = (wx ? 1 : 0) + (cal ? 1 : 0);
+  const bool small = parts > 0 && rt->idle_small();
+  if (small)
+    face = LINE;
+  this->face_ = face;
+  this->seconds_ = seconds && face != DIGITAL && face != LINE;
+  // (Weather on the clock: not on the small clock's line)
+  this->weather_entity_ = face == LINE ? "" : rt->idle_weather();
+  const int GAP = 16, LINE_H = 68;
+  // the clock's box: all of it, the left half (Big, parts beside), the line on top (Small)
+  const int bw = parts == 0 ? w : small ? w : w / 2, bh = small ? LINE_H : h;
+  this->box_ = lv_obj_create(this->root_);
+  lv_obj_remove_style_all(this->box_);
+  lv_obj_set_size(this->box_, bw, bh);
+  lv_obj_set_pos(this->box_, 0, 0);
+  lv_obj_remove_flag(this->box_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_remove_flag(this->box_, LV_OBJ_FLAG_SCROLLABLE);
+  // the parts' boxes (tiles, the tile colours)
+  auto part = [&](int x, int y, int pw, int ph) {
+    lv_obj_t *o = lv_obj_create(this->root_);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, pw, ph);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_style_bg_color(o, lv_color_hex(rt->color("tile", 0x1E1E1E)), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, 1, 0);
+    lv_obj_set_style_border_color(o, lv_color_hex(rt->color("tileBorder", 0x4A4A4A)), 0);
+    lv_obj_set_style_radius(o, 12, 0);
+    lv_obj_set_style_pad_hor(o, 18, 0);
+    lv_obj_set_style_pad_ver(o, 12, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    return o;
+  };
+  if (parts > 0 && !small) {
+    // the right half: one part, or the weather (2/5) over the calendar
+    const int x = w / 2, y = GAP, pw = w / 2 - GAP, ph = h - 2 * GAP;
+    const int wh = parts == 2 ? (ph - GAP) * 2 / 5 : ph;
+    if (wx)
+      this->wx_part_ = part(x, y, pw, wh);
+    if (cal)
+      this->cal_part_ = part(x, wx ? y + wh + GAP : y, pw, wx ? ph - wh - GAP : ph);
+    this->wx_days_ = parts == 1;
+  } else if (parts > 0) {
+    // under the line: side by side, or one at full width
+    const int y = LINE_H, ph = h - LINE_H - GAP, aw = w - 2 * GAP;
+    const int pw = parts == 2 ? (aw - GAP) / 2 : aw;
+    if (wx)
+      this->wx_part_ = part(GAP, y, pw, ph);
+    if (cal)
+      this->cal_part_ = part(wx ? GAP + pw + GAP : GAP, y, pw, ph);
+    this->wx_days_ = true;
+  }
+
+  if (face == THEME && !this->build_theme_(bw, bh)) {
     // (its clock incomplete or unreadable: the analog one - without the
     // theme's pieces made before it gave up)
-    lv_obj_clean(this->root_);
+    lv_obj_clean(this->box_);
     this->time_ = this->ampm_ = this->date_ = nullptr;
+    this->weather_img_ = this->weather_text_ = nullptr;
     this->hour_ = this->minute_ = this->second_ = Hand{};
     this->face_ = face = ANALOG;
   }
   if (face == ANALOG) {
-    const int s = std::min(w, h) * 4 / 5;
-    lv_obj_t *dial = lv_obj_create(this->root_);
+    const int s = std::min(bw, bh) * 4 / 5;
+    lv_obj_t *dial = lv_obj_create(this->box_);
     lv_obj_remove_style_all(dial);
     lv_obj_set_size(dial, s, s);
     lv_obj_center(dial);
@@ -80,20 +140,48 @@ void IdleClock::show(RoomTiles *rt, const Fonts &fonts, int face, bool seconds, 
     this->build_analog_(dial, s);
   } else if (face == DIGITAL) {
     // the time big, AM / PM beside it (12-hour languages), the date
-    this->time_ = lv_label_create(this->root_);
+    this->time_ = lv_label_create(this->box_);
     lv_obj_set_style_text_font(this->time_, fonts.clock != nullptr ? fonts.clock : fonts.thermo, 0);
     lv_obj_set_style_text_color(this->time_, lv_color_hex(text), 0);
     lv_obj_align(this->time_, LV_ALIGN_CENTER, 0, -20);
-    this->ampm_ = lv_label_create(this->root_);
+    this->ampm_ = lv_label_create(this->box_);
     lv_obj_set_style_text_font(this->ampm_, fonts.name, 0);
     lv_obj_set_style_text_color(this->ampm_, lv_color_hex(dim), 0);
-    this->date_ = lv_label_create(this->root_);
+    this->date_ = lv_label_create(this->box_);
     lv_obj_set_style_text_font(this->date_, fonts.name, 0);
     lv_obj_set_style_text_color(this->date_, lv_color_hex(dim), 0);
     lv_obj_align(this->date_, LV_ALIGN_CENTER, 0, 60);
+    // the weather under the date
+    this->weather_(this->box_, bw / 2, bh / 2 + 130, 0, 56, fonts.name, dim);
+  } else if (face == LINE) {
+    // MIRRORED: frontend/src/idle-clock.ts _line - a change here must be made there too.
+    // the small clock: the time (AM / PM) and the long date on one line, in
+    // the middle; their feet on one line
+    lv_obj_t *row = lv_obj_create(this->box_);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_column(row, 8, 0);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(row, LV_ALIGN_CENTER, 0, 4);
+    this->time_ = lv_label_create(row);
+    lv_obj_set_style_text_font(this->time_, fonts.clock_s != nullptr ? fonts.clock_s : fonts.thermo, 0);
+    lv_obj_set_style_text_color(this->time_, lv_color_hex(text), 0);
+    this->ampm_ = lv_label_create(row);
+    lv_obj_set_style_text_font(this->ampm_, fonts.name, 0);
+    lv_obj_set_style_text_color(this->ampm_, lv_color_hex(dim), 0);
+    lv_obj_set_style_pad_bottom(this->ampm_, 6, 0);
+    this->date_ = lv_label_create(row);
+    lv_obj_set_style_text_font(this->date_, fonts.date, 0);
+    lv_obj_set_style_text_color(this->date_, lv_color_hex(dim), 0);
+    lv_obj_set_style_pad_left(this->date_, 16, 0);
+    lv_obj_set_style_pad_bottom(this->date_, 5, 0);
   }
   this->shown_ = -1;
   this->painted_min_ = -1;
+  this->parts_key_.clear();
+  this->parts_checked_ms_ = 0;
   this->tick();
 }
 
@@ -126,6 +214,8 @@ void IdleClock::build_analog_(lv_obj_t *parent, int s) {
   }
   // (the date under the middle, before the hands: they pass over it)
   this->date_label_(parent, (int) c, (int) (c + r * 0.36f), "center", this->fonts_->date, dim);
+  // (the weather above it, as far up - the icon left of the middle, the temperature right of it)
+  this->weather_(parent, (int) c, (int) (c - r * 0.36f), 2, 56, this->fonts_->date, dim);
   auto hand = [&](Hand &h, float reach, int width, uint32_t colour) {
     h.obj = lv_line_create(parent);
     lv_obj_set_size(h.obj, s, s);
@@ -173,7 +263,7 @@ bool IdleClock::build_theme_(int w, int h) {
   const int cx = sc(c["center"][0] | 210.0f), cy = sc(c["center"][1] | 210.0f);
   // each piece, made in the theme's order (back to front)
   auto make_face = [&]() {
-    lv_obj_t *img = lv_image_create(this->root_);
+    lv_obj_t *img = lv_image_create(this->box_);
     lv_image_set_src(img, face);
     lv_obj_set_pos(img, fx, fy);
     lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
@@ -185,12 +275,28 @@ bool IdleClock::build_theme_(int w, int h) {
     const char *colour = d["color"] | "text";
     const uint32_t col = colour[0] == '#' ? strtoul(colour + 1, nullptr, 16) : rt->color(colour, 0xFFFFFF);
     const char *font = d["font"] | "small";
-    this->date_label_(this->root_, fx + (d["at"].isNull() ? cx : sc(d["at"][0] | 210.0f)),
+    this->date_label_(this->box_, fx + (d["at"].isNull() ? cx : sc(d["at"][0] | 210.0f)),
                       fy + (d["at"].isNull() ? cy + 60 : sc(d["at"][1] | 270.0f)), d["align"] | "center",
                       strcmp(font, "large") == 0    ? this->fonts_->date
                       : strcmp(font, "medium") == 0 ? this->fonts_->name
                                                     : this->fonts_->prefix,
                       col);
+  };
+  // MIRRORED: themes/fmt.py CLOCK_WEATHER_DEFAULT / CLOCK_WEATHER_ABOVE and
+  // frontend/src/idle-clock.ts WEATHER_ICON / WEATHER_ABOVE - a change here must be made there too.
+  auto make_weather = [&]() {
+    JsonObject d = c["weather"];  // (none: centered, 70 above the middle)
+    const char *colour = d["color"] | "text";
+    const uint32_t col = colour[0] == '#' ? strtoul(colour + 1, nullptr, 16) : rt->color(colour, 0xFFFFFF);
+    const char *font = d["font"] | "small";
+    const char *align = d["align"] | "center";
+    this->weather_(this->box_, fx + (d["at"].isNull() ? cx : sc(d["at"][0] | 210.0f)),
+                   fy + (d["at"].isNull() ? cy - sc(70) : sc(d["at"][1] | 140.0f)),
+                   strcmp(align, "left") == 0 ? -1 : strcmp(align, "right") == 0 ? 1 : 0, sc(d["icon"] | 48.0f),
+                   strcmp(font, "large") == 0    ? this->fonts_->date
+                   : strcmp(font, "medium") == 0 ? this->fonts_->name
+                                                 : this->fonts_->prefix,
+                   col);
   };
   auto make_hand = [&](const char *name, AssetId small, AssetId big, Hand &hand) {
     JsonObject hj = c["hands"][name];
@@ -203,7 +309,7 @@ bool IdleClock::build_theme_(int w, int h) {
     const int ax = hj["at"].isNull() ? cx : sc(hj["at"][0] | 210.0f);
     const int ay = hj["at"].isNull() ? cy : sc(hj["at"][1] | 210.0f);
     const float length = hj["length"] | 1.0f;
-    lv_obj_t *o = lv_image_create(this->root_);
+    lv_obj_t *o = lv_image_create(this->box_);
     lv_image_set_src(o, pic);
     lv_obj_set_pos(o, fx + ax - px, fy + ay - py);
     lv_image_set_pivot(o, px, py);
@@ -217,7 +323,7 @@ bool IdleClock::build_theme_(int w, int h) {
       return;
     const int ax = c["cap"]["at"].isNull() ? cx : sc(c["cap"]["at"][0] | 210.0f);
     const int ay = c["cap"]["at"].isNull() ? cy : sc(c["cap"]["at"][1] | 210.0f);
-    lv_obj_t *o = lv_image_create(this->root_);
+    lv_obj_t *o = lv_image_create(this->box_);
     lv_image_set_src(o, pic);
     lv_obj_set_pos(o, fx + ax - (int) pic->header.w / 2, fy + ay - (int) pic->header.h / 2);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
@@ -227,6 +333,8 @@ bool IdleClock::build_theme_(int w, int h) {
       make_face();
     else if (strcmp(piece, "date") == 0)
       make_date();
+    else if (strcmp(piece, "weather") == 0)
+      make_weather();
     else if (strcmp(piece, "hour") == 0)
       make_hand("hour", IMG_CLOCK_HOUR, IMG_CLOCK_HOUR_L, this->hour_);
     else if (strcmp(piece, "minute") == 0)
@@ -236,19 +344,30 @@ bool IdleClock::build_theme_(int w, int h) {
     else if (strcmp(piece, "cap") == 0)
       make_cap();
   };
+  // MIRRORED: frontend/src/idle-clock.ts withWeather - a change here must be made there too.
+  // (the weather left out of the order: right after the date - no date: after the face)
   JsonArray order = c["order"].as<JsonArray>();
   if (order.isNull() || order.size() == 0) {
-    for (const char *p : {"face", "date", "hour", "minute", "second", "cap"})
+    for (const char *p : {"face", "date", "weather", "hour", "minute", "second", "cap"})
       make(p);
   } else {
-    for (JsonVariant p : order)
-      make(p | "");
+    bool has_weather = false, has_date = false;
+    for (JsonVariant p : order) {
+      has_weather = has_weather || strcmp(p | "", "weather") == 0;
+      has_date = has_date || strcmp(p | "", "date") == 0;
+    }
+    for (JsonVariant p : order) {
+      const char *piece = p | "";
+      make(piece);
+      if (!has_weather && strcmp(piece, has_date ? "date" : "face") == 0)
+        make("weather");
+    }
   }
   if (this->hour_.obj == nullptr || this->minute_.obj == nullptr)
     return false;
   // (a theme without a second hand: a thin one in its accent colour)
   if (this->seconds_ && this->second_.obj == nullptr) {
-    this->second_.obj = lv_line_create(this->root_);
+    this->second_.obj = lv_line_create(this->box_);
     lv_obj_set_size(this->second_.obj, w, h);
     lv_obj_set_pos(this->second_.obj, 0, 0);
     this->second_.pts[0] = this->second_.pts[1] = {(lv_value_precise_t) (fx + cx), (lv_value_precise_t) (fy + cy)};
@@ -270,10 +389,89 @@ void IdleClock::date_label_(lv_obj_t *parent, int x, int y, const char *align, c
   this->date_align_ = strcmp(align, "left") == 0 ? -1 : strcmp(align, "right") == 0 ? 1 : 0;
 }
 
+// the weather's icon and temperature (paint_weather_ fills them in)
+void IdleClock::weather_(lv_obj_t *parent, int x, int y, int align, int icon, const lv_font_t *font,
+                         uint32_t colour) {
+  if (this->weather_entity_.empty() || this->weather_text_ != nullptr)
+    return;
+  this->weather_img_ = lv_image_create(parent);
+  lv_obj_remove_flag(this->weather_img_, LV_OBJ_FLAG_CLICKABLE);
+  this->weather_text_ = lv_label_create(parent);
+  lv_obj_set_style_text_font(this->weather_text_, font, 0);
+  lv_obj_set_style_text_color(this->weather_text_, lv_color_hex(colour), 0);
+  lv_obj_set_y(this->weather_text_, y - lv_font_get_line_height(font) / 2);
+  this->weather_x_ = x;
+  this->weather_y_ = y;
+  this->weather_align_ = align;
+  this->weather_px_ = icon;
+  this->weather_shown_.clear();
+  lv_obj_add_flag(this->weather_img_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(this->weather_text_, LV_OBJ_FLAG_HIDDEN);
+}
+
+// MIRRORED: frontend/src/weather.ts clockWeather - a change here must be made there too.
+// The weather now, read straight from the weather entity (its condition and
+// temperature; night icons while sun.sun is below the horizon) - redrawn
+// only when it changes. Unavailable: nothing.
+void IdleClock::paint_weather_() {
+  if (this->weather_text_ == nullptr)
+    return;
+  StateHub &st = this->rt_->states();
+  const std::string &state = st.get(this->weather_entity_);
+  std::string icon, key = "-";
+  std::string temp;
+  if (!state.empty() && state != "unavailable" && state != "unknown") {
+    icon = weather_icon_for(state, st.get("sun.sun") == "below_horizon");
+    temp = whole_degrees(st.get(this->weather_entity_, "temperature"));
+    key = icon + "|" + temp;
+  }
+  if (key == this->weather_shown_)
+    return;
+  this->weather_shown_ = key;
+  if (key == "-") {
+    lv_obj_add_flag(this->weather_img_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(this->weather_text_, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  // the picture nearest the size asked for (the 6x3 tile's 56 px or the
+  // tile's 80), scaled to it about its middle
+  const int px = this->weather_px_;
+  const lv_image_dsc_t *pic = icon.empty() ? nullptr : weather_picture(this->rt_, icon, px <= 56);
+  const int d = pic != nullptr ? px : 0, gap = pic != nullptr ? 8 : 0;
+  lv_label_set_text(this->weather_text_, ((temp.empty() ? std::string("--") : temp) + "\u00B0").c_str());
+  lv_obj_remove_flag(this->weather_text_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_update_layout(this->weather_text_);
+  const int tw = lv_obj_get_width(this->weather_text_);
+  const int x = this->weather_x_;
+  // where the icon starts and the temperature starts
+  int left, text_x;
+  if (this->weather_align_ == 2) {  // (analog: either side of the middle)
+    left = x - 4 - d;
+    text_x = x + 4;
+  } else {
+    const int total = d + gap + tw;
+    left = this->weather_align_ < 0 ? x : this->weather_align_ > 0 ? x - total : x - total / 2;
+    text_x = left + d + gap;
+  }
+  lv_obj_set_x(this->weather_text_, text_x);
+  if (pic == nullptr) {
+    lv_obj_add_flag(this->weather_img_, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_image_set_src(this->weather_img_, pic);
+  const int w = pic->header.w, h = pic->header.h;
+  lv_obj_set_pos(this->weather_img_, left + d / 2 - w / 2, this->weather_y_ - h / 2);
+  lv_image_set_pivot(this->weather_img_, w / 2, h / 2);
+  lv_image_set_scale(this->weather_img_, (uint32_t) lroundf(d * (float) LV_SCALE_NONE / std::max(1, w)));
+  lv_obj_remove_flag(this->weather_img_, LV_OBJ_FLAG_HIDDEN);
+}
+
 void IdleClock::hide() {
   if (this->root_ != nullptr)
     lv_obj_delete(this->root_);
-  this->root_ = this->time_ = this->ampm_ = this->date_ = nullptr;
+  this->root_ = this->box_ = this->wx_part_ = this->cal_part_ = nullptr;
+  this->time_ = this->ampm_ = this->date_ = nullptr;
+  this->weather_img_ = this->weather_text_ = nullptr;
   this->hour_ = this->minute_ = this->second_ = Hand{};
   this->pressed_ = false;
 }
@@ -281,6 +479,19 @@ void IdleClock::hide() {
 void IdleClock::tick() {
   if (this->root_ == nullptr)
     return;
+  this->paint_weather_();
+  // the parts: drawn again when what they show changes (looked at every 2 s)
+  if ((this->wx_part_ != nullptr || this->cal_part_ != nullptr) && millis() - this->parts_checked_ms_ >= 2000) {
+    this->parts_checked_ms_ = millis();
+    const auto &home = this->rt_->model().idle;
+    static const std::vector<std::pair<std::string, std::string>> NONE;
+    const std::string key = this->rt_->board().idle_parts_key(this->wx_part_ != nullptr ? home.weather : "",
+                                                              this->cal_part_ != nullptr ? home.calendars : NONE);
+    if (key != this->parts_key_) {
+      this->parts_key_ = key;
+      this->build_parts_();
+    }
+  }
   const time_t now = ::time(nullptr);
   struct tm t;
   localtime_r(&now, &t);
@@ -306,7 +517,7 @@ void IdleClock::paint_() {
   struct tm t;
   localtime_r(&now, &t);
   const bool known = now >= 1600000000;
-  if (this->face_ != DIGITAL) {
+  if (this->face_ != DIGITAL && this->face_ != LINE) {
     if (!known)
       return;
     // the hour and minute hands and the date change once a minute (each
@@ -355,7 +566,10 @@ void IdleClock::paint_() {
   lv_label_set_text(this->ampm_,
                     known && h12 ? (t.tm_hour < 12 ? tr(this->rt_, "clock.am", "AM") : tr(this->rt_, "clock.pm", "PM")).c_str() : "");
   lv_obj_update_layout(this->time_);
-  lv_obj_align_to(this->ampm_, this->time_, LV_ALIGN_OUT_RIGHT_BOTTOM, 8, -16);
+  if (this->face_ == DIGITAL)
+    lv_obj_align_to(this->ampm_, this->time_, LV_ALIGN_OUT_RIGHT_BOTTOM, 8, -16);
+  else if (!(known && h12))
+    lv_obj_add_flag(this->ampm_, LV_OBJ_FLAG_HIDDEN);  // (24-hour: no gap for it)
   std::string date;
   if (known) {
     date = tr(this->rt_, "clock.date", "{weekday}, {month} {day}");
@@ -371,6 +585,24 @@ void IdleClock::paint_() {
     put("{day}", std::to_string(t.tm_mday));
   }
   lv_label_set_text(this->date_, date.c_str());
+}
+
+// the parts' insides, drawn again (their boxes stay)
+void IdleClock::build_parts_() {
+  const auto &home = this->rt_->model().idle;
+  Board &board = this->rt_->board();
+  if (this->wx_part_ != nullptr) {
+    lv_obj_clean(this->wx_part_);
+    lv_obj_update_layout(this->wx_part_);
+    board.build_idle_weather(this->wx_part_, lv_obj_get_content_width(this->wx_part_), lv_obj_get_content_height(this->wx_part_),
+                             home.weather, this->wx_days_);
+  }
+  if (this->cal_part_ != nullptr) {
+    lv_obj_clean(this->cal_part_);
+    lv_obj_update_layout(this->cal_part_);
+    board.build_idle_agenda(this->cal_part_, lv_obj_get_content_width(this->cal_part_), lv_obj_get_content_height(this->cal_part_),
+                            home.calendars, home.times_only);
+  }
 }
 
 void IdleClock::on_press_(lv_event_t *e) { static_cast<IdleClock *>(lv_event_get_user_data(e))->pressed_ = true; }

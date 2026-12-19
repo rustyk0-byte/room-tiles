@@ -215,8 +215,8 @@ screens.
   its own spot on the face. `hour` and `minute` are required.
 - `date` (optional): where the date sits; `font` small, medium or large;
   `color` a `#rrggbb` or a color name from above.
-- `weather` (optional): where the weather sits when **Weather on the
-  clock** is on - its icon (your theme's weather picture) and the
+- `weather` (optional): where the weather sits when When idle › **Weather**
+  is **On the clock** - its icon (your theme's weather picture) and the
   temperature, side by side; `at`, `align`, `font` and `color` as the
   date's, `icon` the icon's size (24 - 96, default 48). Without it: centered,
   70 above the middle.

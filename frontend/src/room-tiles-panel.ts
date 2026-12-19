@@ -3317,7 +3317,7 @@ export class RoomTilesPanel extends LitElement {
     saveQuietly(shared().edit("set_settings", change));
   }
 
-  // MIRRORED: firmware/components/room_tiles/idle_page.cpp open_idle_page_ (the panel's When idle page) - the same groups, settings, words and ranges.
+  // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_idle_page_ (the panel's When idle page) - the same groups, settings, words and ranges.
   // Every row always there, whatever is picked (nothing appears or disappears
   // while setting it) - one that doesn't apply is dimmed: with Go idle after
   // at Never everything but Show now; the Clock group unless Show is Clock;

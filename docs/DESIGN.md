@@ -812,15 +812,15 @@ show and use what the integration holds; nothing about a house is compiled in.
   English - or analog: a dial drawn in the theme's colours - or the theme's
   own face: Theme clock, the analog one in a theme without a clock; the
   setting stays as chosen whatever the theme). A second hand (on by default; switched off
-  in the list; analog / theme); the analog and theme faces show a short date ("Sat 14"). With "Animations
-  keep tiles visible" (off by default) a tile in view that animates keeps the
+  in the list; analog / theme); the analog and theme faces show a short date ("Sat 14"). With "Running
+  appliances keep the tiles up" (off by default) a tile in view that animates keeps the
   clock away: the round panel's centered tile or both halves of a split, a
   panel's whole board (not while the map or a photo covers it) - the board
   stays up dimmed instead (with Screen off too: the screen stays on while
   it animates). Idle has its own
   brightness (in the list, under the switches; 10 % up to the screen's
   brightness - at it, it follows it; shown live while the slider moves): a
-  dim clock at night. **Screen off when the following room lights are off** (off by
+  dim clock at night. **Screen off while the room's lights are off** (off by
   default; under the brightness): the lights of the room the panel is IN -
   its HA device's area, NOT the area it shows (people switch that) - by
   that room's area lights entity, the one its lights button uses (the
@@ -836,25 +836,63 @@ show and use what the integration holds; nothing about a house is compiled in.
   touch on the clock brings the board back, at full brightness, on its
   release. Kept on the panel (its own record); a round panel starts on
   the digital clock after 30 s.
-  The list (a panel's settings menu) stays open for more than one change:
-  the four faces two by two, a pick shown in place; its own X, or a tap
-  beside it, closes it.
-- **Weather on the clock** (idle_clock.cpp, idle-clock.ts - MIRRORED): the
+  **The When idle page** (board_edit.cpp open_idle_page_, the dashboard's
+  _renderIdle - MIRRORED; the same groups, words and rules): the settings
+  menu's When idle row says what it does ("Clock after 60 s"; Never) and
+  opens it, full screen, two columns - left **When** (Go idle after - it
+  moved here from the menu - and **Show now**), **Show** (Screen off /
+  Tiles, dimmed / Clock: the stored mode numbers, Clock = the face
+  picked), **Screen** (Brightness when idle, Running appliances keep the
+  tiles up, Screen off while the room's lights are off + its room); right
+  **Clock** (Face, Second hand, Clock size, Weather, Calendar) and the
+  whole home's choices, read only ("Weather: Home", "Calendars: ...",
+  "Change these on the dashboard"). Every row always there; one that
+  doesn't apply is dimmed and takes no taps: Never - all but Go idle after
+  and Show now; the Clock group unless Show is Clock; Second hand for a
+  digital clock; Clock size until something is beside the clock; Face
+  while Small (it shows Digital; the face picked is kept for Big);
+  Weather in a home without weather. A choice draws the page again. The
+  face, Clock size, Weather (0 off, 1 on the clock, 2 beside) and Calendar
+  are their own record ("RTIP"; none yet: the face the clock had). The
+  round panel's list keeps its five choices with the same words for what
+  it has - no weather or calendar beside its clock.
+  **Show now**: idle at once (the screen policy's preview: whatever the
+  sleep time, Never too), until the next touch.
+- **The idle page** (idle_clock.cpp + board_weather.cpp build_idle_weather
+  + board_calendar.cpp build_idle_agenda; idle-page.ts - MIRRORED): the
+  clock with the weather and calendar beside it. Layouts: nothing beside -
+  the clock alone; Big with one part - halves (the clock left); Big with
+  both - the clock left, the weather (2/5) over the calendar right; Small -
+  the time and the long date on one line on top (68 px; always digital,
+  no weather on it), the parts under it side by side or one at full
+  width. Parts are tiles (the tile colors, 16 px apart). **The weather
+  part**: the weather now (picture, temperature, word, high / low), the
+  next 6 hours and, where there's room (not over the calendar), the next 5
+  days - from Room Tiles' forecast sensor for that weather, in the middle
+  of its part. **The calendar part**: an agenda - "TODAY", the rest of
+  today (an event going on: Now; none left: "Nothing more today"), then
+  "TOMORROW" and its events (none: no heading); each row 40 px: the
+  calendar's dot, its time (All day), its name (**Times only**: "Busy");
+  as many rows as fit, a heading never last; no calendars picked: "Choose
+  calendars on the dashboard". Drawn again when what they show changes
+  (looked at every 2 s; the minute too). **Weather On the clock**: the
   weather's icon (the theme's weather picture) and the temperature on the
-  idle clock - under the date (digital), above the middle with the icon
-  left of it and the temperature right of it (analog), where the theme's
-  clock.json says (theme; none said: centered, 70 above the middle). Read
-  straight from HA's weather entity - its condition and `temperature`,
+  clock - under the date (digital), above the middle with the icon left of
+  it and the temperature right of it (analog), where the theme's
+  clock.json says (theme; none said: centered, 70 above the middle) - read
+  straight from HA's weather entity (its condition and `temperature`,
   rounded as weather.py does, night icons while sun.sun is below the
-  horizon - not the weather tile's sensor (that one exists only while a
-  weather tile is placed). Which weather: the panel's payload lists the
-  home's weather entities by name (`weathers`; none for the round panel,
-  whose clock has no weather); the panel keeps on / off and the one picked
-  as a short code of its entity id ("RTIW"; gone or none picked: the
-  first). Its row in the list: a tap goes off -> the first -> the next ...
-  -> off; under the word, the weather it shows; a home without weather:
-  dimmed, "No weather in this home". On the dashboard: a switch and, under
-  it, a list of the weathers (each browser's own).
+  horizon). **The whole home's choices** (When idle › For the whole home,
+  on the dashboard; Room Tiles settings via set_settings: `idle_weather`,
+  `idle_calendars`, `idle_times_only`): the weather (the one picked, else
+  the home's first by name - panels.py idle_weather, idle-page.ts
+  idleWeather), the calendars (their dots in the order picked), Times
+  only. The integration keeps the forecast sensor for that weather and the
+  events sensors for those calendars, tile or not (the days sensor stays
+  the calendar tile's). The panel payload's `idle` ({weather: [entity,
+  name] or [], calendars: [[entity, name]], times_only}; empty for the
+  round panel). Google homes: no weather; calendars as on their calendar
+  tiles.
 - **Screen states** (screen_policy.cpp - plain C++, its rules tested on a
   PC: firmware/tests/screen_policy_test.cpp, GitHub's "Firmware tests"):
   one place decides what the screen shows - **lit**, **dimmed** (a board
@@ -887,11 +925,14 @@ show and use what the integration holds; nothing about a house is compiled in.
   HA's absence doesn't (idle as before it). An automatic update made while
   dark stays dark and stores its reason ("RTQB"): the next start is dark
   for the same reason and idle until used - its room's lights coming on
-  bring the clock.
-- **When idle on the dashboard** (idle.ts, idle-clock.ts, idle-settings.ts;
-  core/screen-policy.ts is screen_policy.cpp's MIRRORED twin, with the same
-  scenarios as tests): the panel's idle settings in the settings menu, each
-  browser's own (localStorage). A new browser: Go idle after **Never** - the
+  bring the clock. **Show now** (When idle): idle at once, whatever the
+  sleep time (Never too), until the next use.
+- **When idle on the dashboard** (idle.ts, idle-page.ts, idle-clock.ts,
+  idle-settings.ts; core/screen-policy.ts is screen_policy.cpp's MIRRORED
+  twin, with the same scenarios as tests): the panel's When idle page as a
+  dialog (the same groups; Show now calls the idle element's showNow),
+  each browser's own (localStorage), then **For the whole home** (the
+  idle page's weather, calendars and Times only - shared, in HA). A new browser: Go idle after **Never** - the
   settings are for tablets kept on as a dashboard. Every row stays in view;
   while Never the rest are dimmed and can't be changed. A browser can't set
   the screen's brightness: dimmed is a dark layer as dark as the idle

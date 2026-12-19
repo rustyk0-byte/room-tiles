@@ -41,7 +41,7 @@ Screen ScreenPolicy::target_(const ScreenFacts &f, bool idle, DarkWhy &why) cons
 Screen ScreenPolicy::step(const ScreenFacts &f) {
   // used since the last step (its idle time went back): no longer idle anyway
   if (f.idle_ms < this->last_idle_ms_)
-    this->idle_anyway_ = false;
+    this->idle_anyway_ = this->previewing_ = false;
   this->last_idle_ms_ = f.idle_ms;
   // the room's lights came on: off before, on now (unknown in between
   // doesn't count as either)
@@ -64,7 +64,7 @@ Screen ScreenPolicy::step(const ScreenFacts &f) {
     return this->cur_;
   }
 
-  const bool idle = f.sleep_ms > 0 && (this->idle_anyway_ || f.idle_ms > f.sleep_ms);
+  const bool idle = this->previewing_ || (f.sleep_ms > 0 && (this->idle_anyway_ || f.idle_ms > f.sleep_ms));
   DarkWhy why;
   const Screen want = this->target_(f, idle, why);
 
@@ -80,7 +80,7 @@ Screen ScreenPolicy::step(const ScreenFacts &f) {
 }
 
 bool ScreenPolicy::touched() {
-  this->idle_anyway_ = false;
+  this->idle_anyway_ = this->previewing_ = false;
   if (this->cur_ != Screen::DARK)
     return false;
   this->cur_ = Screen::LIT;
@@ -106,6 +106,11 @@ void ScreenPolicy::updating(bool on, bool wake) {
     this->cur_ = Screen::LIT;
     this->why_ = DarkWhy::NONE;
   }
+}
+
+void ScreenPolicy::show_now() {
+  this->previewing_ = true;
+  this->last_idle_ms_ = 0;
 }
 
 void ScreenPolicy::start_dark(DarkWhy why) {

@@ -156,6 +156,26 @@ int main() {
     t.f.sleep_ms = 0;
     expect("hours later", t.wait(120 * MIN), Screen::LIT);
   });
+  test("show now: idle at once - with the sleep time at never too - until used", [] {
+    Panel t;
+    t.f.sleep_ms = 0;
+    t.wait(5000);
+    t.touch();  // (the Show now tap)
+    t.p.show_now();
+    expect("at once", t.wait(1000), Screen::CLOCK);
+    expect("stays", t.wait(10 * MIN), Screen::CLOCK);
+    t.touch();
+    expect("used: lit", t.step(), Screen::LIT);
+    expect("never idle again by itself", t.wait(120 * MIN), Screen::LIT);
+  });
+  test("show now with the screen off set: dark, a touch only wakes", [] {
+    Panel t;
+    t.f.clock = false;
+    t.p.show_now();
+    expect("dark at once", t.wait(1000), Screen::DARK);
+    expect_true("a touch only wakes", t.touch());
+    expect("lit", t.step(), Screen::LIT);
+  });
   test("sleep time never: dark by choice still stays dark until touched", [] {
     Panel t;
     t.f.sleep_ms = 0;

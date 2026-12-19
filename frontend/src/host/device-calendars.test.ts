@@ -234,5 +234,7 @@ describe("device calendars", () => {
     // (whatever a damaged copy holds)
     expect(tileCalendars({ areas: [null, { tiles: { "5x2": "x" } }, { tiles: { "5x2": [{ kind: "calendar", calendars: "calendar.x" }, { kind: "calendar", calendars: [5, "light.x", "calendar.ok"] }] } }] } as never)).toEqual(["calendar.ok"]);
     expect(tileCalendars({ areas: "x" } as never)).toEqual([]);
+    // (the idle page's calendars too)
+    expect(tileCalendars({ ...doc, settings: { idle_calendars: ["calendar.c", "calendar.a", 3] } } as never)).toEqual(["calendar.a", "calendar.b", "calendar.c"]);
   });
 });

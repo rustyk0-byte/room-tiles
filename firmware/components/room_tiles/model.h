@@ -172,6 +172,14 @@ struct PanelModel {
   std::vector<RobotSpec> robots;
   /// HA's calendars (entity, name): the Calendar tile's choice
   std::vector<std::pair<std::string, std::string>> calendars;
+  /// The idle page's choices for the whole home (set on the dashboard; none
+  /// on the round panel): its weather (entity, name - "" none), calendars
+  /// (entity, name) and Times only
+  struct IdleHome {
+    std::string weather, weather_name;
+    std::vector<std::pair<std::string, std::string>> calendars;
+    bool times_only{false};
+  } idle;
   // the settings menu: the languages with wording (code -> its own name),
   // the themes, and this panel's own choices ("" = the default)
   std::map<std::string, std::string> languages;

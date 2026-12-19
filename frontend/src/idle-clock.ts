@@ -201,7 +201,7 @@ export class RtIdleClock extends LitElement {
     </div>`;
   }
 
-  // MIRRORED: idle_page.cpp (the small clock's line)
+  // MIRRORED: firmware/components/room_tiles/idle_clock.cpp show (LINE) - a change here must be made there too.
   // the small clock: the time (AM / PM) and the date on one line
   private _line(p: ReturnType<typeof timeParts>): TemplateResult {
     const h12 = this.hour12 ?? t("clock.hours12") === "1";

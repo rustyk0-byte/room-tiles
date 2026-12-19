@@ -232,18 +232,31 @@ slot("settings buttons", ["menu.tile_editor", "menu.language", "panel.screenshot
 # the 24-hour clock switch: its word left of On / Off (board_edit.cpp open_settings_)
 slot("settings: 24-hour clock switch", ["panel.clock_24h"], "line", ("name", 256 - 18 - 16 - 10 - 56))
 slot("settings: On / Off", ["common.on", "common.off"], "line", ("name", 56))
-# When idle (board_edit.cpp open_idle_list_: 540 wide, its choices two by two;
-# the round panel's switches board_strip.cpp: 210 wide)
-slot("When idle: choices", ["panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"], "line",
-     ("name", (540 - 12 - 6) // 2 - 28))
-slot("When idle: switches", ["panel.idle_seconds", "panel.idle_anim"], "fit", ("prefix", 540 - 12 - 18 - 80, 2))
-slot("When idle: switches (round)", ["panel.idle_seconds", "panel.idle_anim"], "fit", ("prefix", 210, 2))
-# Screen off when the following area lights are off: its word over the room it follows
+# When idle (board_edit.cpp open_idle_page_: two columns 470 wide; the
+# round panel's list board_strip.cpp: 300 wide, its switches' words 210)
+IW = 470
+slot("When idle: headings", ["idle.when", "idle.show", "idle.screen", "idle.clock", "idle.whole_home"], "line", ("roll_mid_s", IW))
+slot("When idle: slider names", ["panel.sleep", "idle.brightness"], "line", ("prefix", IW - 4 - 110))  # (its value right of it)
+slot("When idle: Show now", ["idle.show_now"], "line", ("name", IW - 24))
+slot("When idle: three choices", ["panel.idle_off", "idle.tiles_dimmed", "idle.clock", "idle.digital", "idle.analog", "idle.theme",
+                                  "common.off", "idle.on_clock", "idle.beside"], "fit", ("roll", (IW - 12) // 3 - 12, 2))
+slot("When idle: two choices", ["idle.big", "idle.small", "common.off", "idle.beside"], "fit", ("roll", (IW - 6) // 2 - 12, 2))
+slot("When idle: row names", ["idle.face", "idle.clock_size", "idle.weather", "idle.calendar"], "line", ("prefix", IW))
+slot("When idle: switches", ["panel.idle_seconds", "idle.appliances_keep"], "fit", ("prefix", IW - 18 - 80, 2))
+slot("When idle: switches (round)", ["panel.idle_seconds", "idle.appliances_keep"], "fit", ("prefix", 210, 3))  # (its row grows)
+slot("When idle: choices (round)", ["panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"],
+     "line", ("name", 300 - 28))
+# Screen off while the room's lights are off: its word over the room it follows
 # (one line each; on the round panel three / two - its row grows)
 ROOM_KEYS = ["panel.idle_room_where", "panel.idle_room_none", "panel.idle_room_no_lights"]
-slot("When idle: room switch", ["panel.idle_room_dark"] + ROOM_KEYS, "line", ("prefix", 540 - 12 - 18 - 80))
-slot("When idle: room switch (round)", ["panel.idle_room_dark"], "fit", ("prefix", 210, 3))  # (its row grows)
-slot("When idle: weather switch", ["panel.idle_weather", "panel.idle_weather_none"], "line", ("prefix", 540 - 12 - 18 - 80))
+slot("When idle: room switch", ["idle.room_dark"] + ROOM_KEYS, "fit", ("prefix", IW - 18 - 80, 2))  # (its row grows)
+slot("When idle: room switch (round)", ["idle.room_dark"], "fit", ("prefix", 210, 3))  # (its row grows)
+slot("When idle: the whole home's lines", ["idle.home_weather", "idle.home_calendars", "idle.home_no_calendars",
+                                           "panel.idle_weather_none", "idle.change_on_dashboard"], "line", ("prefix", IW))
+# the idle page's calendar part (board_calendar.cpp build_idle_agenda: the
+# smallest part - the small clock's two side by side: (1024 - 3 x 16) / 2 less 2 x 18)
+slot("idle page: agenda words", ["calendar.today", "calendar.tomorrow", "idle.nothing_today"], "line", ("name", (1024 - 48) // 2 - 36))
+slot("idle page: no calendars", ["idle.pick_calendars_panel"], "fit", ("name", (1024 - 48) // 2 - 36, 3))
 slot("When idle: room line (round)", ROOM_KEYS, "fit", ("prefix", 210, 2))
 slot("restart confirm: buttons", ["common.cancel", "screen.restart"], "line", ("name", 180 - 20))
 slot("area picker: Map button", ["help.title.view"], "line", ("name", 216 - 18 - 28 - 10 - 12))

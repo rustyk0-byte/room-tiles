@@ -10,9 +10,12 @@
 //   credit: the weather provider's own line
 // MIRRORED: frontend/src/weather.ts - a change here must be made there too.
 
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <vector>
+
+#include <tuple>
 
 #include "board.h"
 #include "room_tiles.h"
@@ -52,6 +55,47 @@ static const WeatherIcon *weather_icon(const std::string &name) {
     if (name == w.name)
       return &w;
   return nullptr;
+}
+
+// MIRRORED: custom_components/room_tiles/weather.py ICONS / NIGHT / icon() and
+// frontend/src/weather.ts conditionIcon - a change here must be made there too.
+// HA's 15 conditions on Room Tiles' 12 icons (close ones share one)
+std::string weather_icon_for(const std::string &condition, bool night) {
+  static const char *const ICONS[][2] = {
+      {"sunny", "sunny"},       {"clear-night", "clear_night"}, {"partlycloudy", "partly_cloudy"},
+      {"cloudy", "cloudy"},     {"fog", "fog"},                 {"rainy", "rainy"},
+      {"pouring", "rainy"},     {"snowy", "snowy"},             {"snowy-rainy", "sleet"},
+      {"hail", "sleet"},        {"lightning", "lightning"},     {"lightning-rainy", "lightning"},
+      {"windy", "windy"},       {"windy-variant", "windy"},     {"exceptional", "exceptional"},
+  };
+  for (const auto &c : ICONS)
+    if (condition == c[0]) {
+      const std::string name = c[1];
+      if (night && name == "sunny")
+        return "clear_night";
+      if (night && name == "partly_cloudy")
+        return "partly_cloudy_night";
+      return name;
+    }
+  return "";
+}
+
+// MIRRORED: weather.py _num (Python's round: a half to the even number) and
+// frontend/src/weather.ts wholeDegrees - a change here must be made there too.
+std::string whole_degrees(const std::string &v) {
+  if (v.empty())
+    return "";
+  char *end = nullptr;
+  const double n = strtod(v.c_str(), &end);
+  if (end == v.c_str() || *end != '\0' || !std::isfinite(n))
+    return "";
+  const double r = std::nearbyint(n);  // (the default rounding: a half to the even number)
+  return std::to_string((long) r == 0 ? 0L : (long) r);
+}
+
+const lv_image_dsc_t *weather_picture(RoomTiles *rt, const std::string &icon, bool small) {
+  const WeatherIcon *w = weather_icon(icon);
+  return w != nullptr ? rt->image(small ? w->small : w->big) : nullptr;
 }
 
 static std::vector<std::string> split(const std::string &s, char sep) {
@@ -370,6 +414,93 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(l, X0, y + 4);
   }
+}
+
+// MIRRORED: frontend/src/idle-page.ts RtIdlePage _weather - a change here must be made there too.
+// The idle page's weather part: the weather now (picture, temperature, word,
+// high / low), the next hours and (where there's room) the next days in rows
+// of cells - in the middle of `box` (w x h).
+void Board::build_idle_weather(lv_obj_t *box, int w, int h, const std::string &weather, bool days) {
+  static const int HOURS = 6, DAYS = 5;  // (idle-page.ts HOURS / DAYS)
+  auto &st = this->rt_->states();
+  const std::string helper = weather_helper_(weather);
+  const uint32_t fg = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E),
+                 line = this->color_("tileBorder", 0x4A4A4A);
+  const auto now = split(st.get(helper, "now"), '|');
+  auto at = [&now](size_t i) { return i < now.size() ? now[i] : std::string(); };
+  struct Cell {
+    std::string label, icon, a, b;  // (b: a day's low)
+  };
+  std::vector<Cell> hours, day_cells;
+  for (const auto &e : split(st.get(helper, "hours"), ';')) {
+    const auto f = split(e, ',');
+    if (f.size() >= 3 && is_number(f[0]) && (int) hours.size() < HOURS)
+      hours.push_back({this->weather_hour_(atoi(f[0].c_str())), f[1], f[2], ""});
+  }
+  if (days)
+    for (const auto &e : split(st.get(helper, "days"), ';')) {
+      const auto f = split(e, ',');
+      if (f.size() >= 4 && f[0].size() == 1 && f[0][0] >= '0' && f[0][0] <= '6' && (int) day_cells.size() < DAYS)
+        day_cells.push_back({this->weather_day_(f[0][0] - '0', day_cells.empty()), f[1], f[2], f[3]});
+    }
+  const int now_h = 88, hours_h = hours.empty() ? 0 : 104, days_h = day_cells.empty() ? 0 : 126;
+  int y = std::max(0, (h - now_h - hours_h - days_h) / 2);
+  // the weather now
+  const WeatherIcon *wi = weather_icon(at(0));
+  if (const lv_image_dsc_t *img = wi != nullptr ? this->rt_->image(wi->big) : nullptr) {
+    lv_obj_t *i = lv_image_create(box);
+    lv_image_set_src(i, img);
+    lv_obj_set_pos(i, 0, y);
+  }
+  lv_obj_t *temp = text(box, degrees(at(1)), this->fonts_.thermo, fg);
+  lv_obj_set_pos(temp, 94, y + 14);
+  lv_obj_update_layout(temp);
+  const int wx = 94 + lv_obj_get_width(temp) + 14;
+  // (the word and high / low beside it: one line each, "..." when too long)
+  auto beside = [&](const std::string &s, const lv_font_t *font, uint32_t colour, int dy) {
+    lv_obj_t *l = text(box, s, font, colour);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(l, std::max(40, w - wx), lv_font_get_line_height(font));
+    lv_obj_set_pos(l, wx, y + dy);
+  };
+  beside(this->weather_word_(at(0)), this->fonts_.name, fg, 14);
+  beside(this->weather_high_low_(at(2), at(3)), this->fonts_.roll, dim, 46);
+  y += now_h;
+  // the hours' and the days' rows of cells
+  auto strip = [&](const std::vector<Cell> &cells, int n, bool day) {
+    if (cells.empty())
+      return;
+    lv_obj_t *rule = lv_obj_create(box);
+    lv_obj_remove_style_all(rule);
+    lv_obj_set_size(rule, w, 1);
+    lv_obj_set_style_bg_color(rule, lv_color_hex(line), 0);
+    lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
+    lv_obj_set_pos(rule, 0, y);
+    const int cw = w / n;
+    for (int i = 0; i < (int) cells.size(); i++) {
+      const Cell &c = cells[i];
+      const int cx = i * cw;
+      auto centered = [&](const std::string &s, uint32_t colour, int top, bool bold = false) {
+        lv_obj_t *l = text(box, s, bold ? this->fonts_.roll_mid_s : this->fonts_.roll, colour);
+        lv_obj_set_width(l, cw);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(l, cx, top);
+      };
+      centered(c.label, dim, y + 8);
+      const WeatherIcon *ci = weather_icon(c.icon);
+      if (const lv_image_dsc_t *img = ci != nullptr ? this->rt_->image(ci->cell) : nullptr) {
+        lv_obj_t *im = lv_image_create(box);
+        lv_image_set_src(im, img);
+        lv_obj_set_pos(im, cx + (cw - 40) / 2, y + 30);
+      }
+      centered(degrees(c.a), fg, y + 74, true);
+      if (day)
+        centered(degrees(c.b), dim, y + 96);
+    }
+    y += day ? days_h : hours_h;
+  };
+  strip(hours, HOURS, false);
+  strip(day_cells, DAYS, true);
 }
 
 }  // namespace esphome::room_tiles

@@ -22,9 +22,13 @@ import { homeKey } from "../host/host";
 import { CalendarFeed, type DeviceCalendars } from "../host/device-calendars";
 import type { HomeAssistant, RoomTilesDoc } from "../types";
 
-/** The calendars on a house's calendar tiles (their events are read). */
+// MIRRORED: custom_components/room_tiles/sensor.py sync_calendar (its want) - a change here must be made there too.
+/** The calendars on a house's calendar tiles and the idle page's (When
+ *  idle › For the whole home): their events are read. */
 export function tileCalendars(doc: Partial<RoomTilesDoc> | undefined): string[] {
   const out = new Set<string>();
+  const idle = doc?.settings?.idle_calendars;
+  for (const c of Array.isArray(idle) ? idle : []) if (typeof c === "string" && c.startsWith("calendar.")) out.add(c);
   for (const a of Array.isArray(doc?.areas) ? doc!.areas : [])
     for (const grid of Object.values(a?.tiles ?? {}))
       for (const t of Array.isArray(grid) ? grid : [])

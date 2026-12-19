@@ -19,8 +19,8 @@ enum class Screen : uint8_t { LIT, DIMMED, CLOCK, DARK };
 // why it's dark - kept over a restart after an update made while dark
 // (the numbers are stored: never renumber; 1 = what older firmware wrote)
 enum class DarkWhy : uint8_t { NONE = 0, IDLE = 1, ROOM = 2, AWAY = 3, CHOICE = 4 };
-// the lights of the room the panel is in, for "Screen off when the
-// following area lights are off": UNKNOWN when that's off, the room has
+// the lights of the room the panel is in, for "Screen off while the
+// room's lights are off": UNKNOWN when that's off, the room has
 // none, or none reported yet
 enum class Lights : uint8_t { UNKNOWN, ON, OFF };
 
@@ -34,7 +34,7 @@ struct ScreenFacts {
   Lights room{Lights::UNKNOWN};
   bool clock{false};      // idle brings a clock (else: the screen off)
   bool tiles{false};      // idle keeps the screen up as it is, dimmed (When idle: Tiles - the board, map or a photo)
-  bool animating{false};  // "Animations keep tiles visible" and a tile in view animates
+  bool animating{false};  // "Running appliances keep the tiles up" and a tile in view animates
 };
 
 class ScreenPolicy {
@@ -60,6 +60,9 @@ class ScreenPolicy {
   /// The first start after an update made while dark: dark again, for the
   /// same reason, and idle until used.
   void start_dark(DarkWhy why);
+  /// Show now (When idle): idle at once - whatever the sleep time, Never too -
+  /// until the next use. (Its own tap is over: the idle time counts from here.)
+  void show_now();
 
   Screen now() const { return this->cur_; }
   bool dark() const { return this->cur_ == Screen::DARK; }
@@ -79,6 +82,7 @@ class ScreenPolicy {
   uint32_t board_back_at_{0};
   bool updating_{false};
   bool idle_anyway_{false};  // (start_dark: idle until used)
+  bool previewing_{false};   // (Show now: idle at once, whatever the sleep time, until used)
   uint32_t last_idle_ms_{0};
 };
 

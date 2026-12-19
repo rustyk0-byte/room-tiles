@@ -85,7 +85,9 @@ home's support updates this page in the same commit.
 | Tile editor | ✓ | ✓ | ✓ the room it shows | ✗ (edit its tiles on the dashboard) |
 | Map, Layer and Photo editors; Rooms; Short names; Appliances | ✓ | ✓ | ✗ | ✗ |
 | Theme, Language, When idle | ✓ | ✓ | ✓ | ✓ |
-| Weather on the idle clock | ✓ | ✓ in Home Assistant homes | ✓ | ✗ |
+| The idle page: weather on or beside the clock | ✓ | ✓ in Home Assistant homes | ✓ | ✗ |
+| The idle page: calendar beside the clock | ✓ | ✓ | ✓ | ✗ |
+| Choosing the idle page's weather and calendars (for the whole home) | ✓ | ✓ | ✗ (shown) | ✗ |
 | Screen brightness, 24-hour clock, Change Wi-Fi, Restart | - | - | ✓ | ✓ |
 | Keep the screen on | - | ✓ | - | - |
 | The device's own calendars on calendar tiles | - | ✓ in Google homes | - | - |

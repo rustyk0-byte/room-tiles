@@ -264,7 +264,7 @@ lv_obj_t *Board::dialog_(int w, int h, const std::string &title) {
 // ---- the Help page (the dashboard's, map-help.ts "tiles") ---------------------------------
 
 // "Buttons" -> "BUTTONS" (the section headings; Latin-1 letters too: "ä" -> "Ä")
-static std::string upper(const std::string &s) {
+std::string upper(const std::string &s) {
   std::string out = s;
   for (size_t i = 0; i < out.size(); i++) {
     const unsigned char c = out[i];
@@ -495,9 +495,10 @@ void Board::open_settings_() {
   // in its firmware)
   const bool wifi = this->rt_->generic();
   // (taller with a third row of buttons: language or Change Wi-Fi shown);
-  // the theme's and "When idle" share a row
-  const int grid_y = 240 + 68;  // the buttons, under that row
-  lv_obj_t *d = this->dialog_(580, (langs || wifi ? 468 : 400) + 68, this->rt_->t("common.settings"));
+  // the theme's and "When idle" share a row, under the brightness
+  const int pick_y = 150;           // that row
+  const int grid_y = pick_y + 68;   // the buttons, under it
+  lv_obj_t *d = this->dialog_(580, (langs || wifi ? 468 : 400) + 68 - 90, this->rt_->t("common.settings"));
   this->theme_row_ = nullptr;
   this->idle_row_ = nullptr;
   const uint32_t text = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E);
@@ -526,21 +527,7 @@ void Board::open_settings_() {
     lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
     self->rt_->set_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
   });
-  // the screen off after 5-90 s untouched, in 5s; 0 = never
-  slider_row(150, this->rt_->t("panel.sleep"), 0, 18, this->rt_->sleep_seconds() / 5, [](lv_event_t *e) {
-    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
-    lv_obj_t *sl = lv_event_get_current_target_obj(e);
-    const int secs = lv_slider_get_value(sl) * 5;
-    std::string v = self->rt_->t("panel.sleep_never");
-    if (secs > 0) {
-      v = self->rt_->t("panel.seconds");
-      const size_t at = v.find("{n}");
-      if (at != std::string::npos)
-        v.replace(at, 3, std::to_string(secs));
-    }
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), v.c_str());
-    self->rt_->set_sleep(secs, lv_event_get_code(e) == LV_EVENT_RELEASED);
-  });
+  // (Go idle after: on the When idle page)
 
   // MIRRORED: frontend/src/room-tiles-panel.ts _renderMenu (⚙ → Theme) - a change here must be made there too.
   // the theme: a drop-down row like the dashboard's (its name, the theme in
@@ -548,7 +535,7 @@ void Board::open_settings_() {
   // a drop-down row: its name, what's chosen (cut short to fit), the triangle
   auto dropdown_row = [&](int x, int w, const std::string &name, const std::string &value, lv_event_cb_t cb) {
     lv_obj_t *row = button(d, w, 56, this->color_("button", 0x3A3A3A));
-    lv_obj_set_pos(row, x, 240);
+    lv_obj_set_pos(row, x, pick_y);
     lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, this);
     lv_obj_t *n = label(row, name, this->fonts_.name, text);
     lv_obj_align(n, LV_ALIGN_LEFT_MID, 16, 0);
@@ -570,11 +557,11 @@ void Board::open_settings_() {
     this->theme_row_ = dropdown_row(24, 262, this->rt_->t("menu.theme"), this->theme_name_(now),
                                     [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->open_theme_list_(); });
   }
-  // MIRRORED: board_strip.cpp open_strip_settings_ (the round panel's "When idle") - a change here must be made there too.
-  static const char *const IDLE_KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"};  // (by its stored number)
-  this->idle_row_ = dropdown_row(themes ? 294 : 24, themes ? 262 : 532, this->rt_->t("panel.idle"),
-                                 this->rt_->t(IDLE_KEYS[std::max(0, std::min(4, this->rt_->idle_mode()))]),
-                                 [](lv_event_t *e) { static_cast<Board *>(lv_event_get_user_data(e))->open_idle_list_(); });
+  // When idle: what it shows and when ("Clock after 30 s"); a tap: its page
+  this->idle_row_ = dropdown_row(themes ? 294 : 24, themes ? 262 : 532, this->rt_->t("panel.idle"), this->idle_summary_(),
+                                 [](lv_event_t *e) {
+                                   lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, lv_event_get_user_data(e));
+                                 });
 
   struct Row {
     const char *key;
@@ -874,162 +861,277 @@ void Board::open_languages_() {
     dragbar_attach(d, list, this->color_("textSecondary", 0x9E9E9E));
 }
 
-// MIRRORED: board_strip.cpp open_strip_settings_ (the round panel's "When idle") - a change here must be made there too.
-// "When idle": the screen off / a digital / an analog / the theme's clock
-// (two by two), the second hand's and the animations' switches, the idle
-// brightness, and "Screen off when the following area lights are off". It stays open for more
-// than one change: a choice is shown in place (the list drawn again); its X
-// or a tap beside it closes it.
-void Board::open_idle_list_() {
-  if (this->idle_row_ == nullptr || !lv_obj_is_valid(this->idle_row_))
-    return;
-  lv_obj_t *row = this->idle_row_;
-  lv_obj_t *d = lv_obj_get_parent(row);
-  lv_obj_update_layout(d);
-  lv_obj_t *catcher = lv_obj_create(d);
-  lv_obj_remove_style_all(catcher);
-  lv_obj_set_size(catcher, lv_obj_get_width(d), lv_obj_get_height(d));
-  lv_obj_set_pos(catcher, 0, 0);
-  lv_obj_add_flag(catcher, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(
-      catcher,
-      [](lv_event_t *e) {
-        if (lv_event_get_target(e) == lv_event_get_current_target(e))
-          lv_obj_delete_async(lv_event_get_current_target_obj(e));
-      },
-      LV_EVENT_CLICKED, nullptr);
-  // (Theme clock stays in the list in every theme: a theme without one shows
-  // the analog clock - the setting doesn't change with the theme)
-  static const char *const KEYS[] = {"panel.idle_off", "panel.idle_digital", "panel.idle_analog", "panel.idle_theme", "panel.idle_tiles"};  // (by its stored number)
-  // shown two by two: the screen off and the tiles, then the clocks
-  static const int ORDER[] = {RoomTiles::IDLE_OFF, RoomTiles::IDLE_TILES, RoomTiles::IDLE_DIGITAL, RoomTiles::IDLE_ANALOG, RoomTiles::IDLE_THEME};
-  const int now = this->rt_->idle_mode();
-  const int row_h = 52, gap = 6, step = row_h + gap, w = 540, head_h = 48, bright_h = 76;
-  const int bw = (w - 12 - gap) / 2;                // (a choice: half the list)
-  const int y_modes = 6 + head_h + 10;              // (clear of the X)
-  const int y_switches = y_modes + 3 * step;        // the second hand, the animations
-  const int y_bright = y_switches + 2 * step;       // the idle brightness
-  const int y_lights = y_bright + bright_h + gap;   // Screen off when the following area lights are off
-  const int room_h = 64;                            // (its word + the room it follows)
-  const int h = y_lights + room_h + 6;
-  lv_obj_t *list = lv_obj_create(catcher);
-  lv_obj_remove_style_all(list);
-  lv_obj_set_size(list, w, h);
-  lv_obj_set_style_bg_color(list, lv_color_hex(this->color_("dialog", 0x2A2A2A)), 0);
-  lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_width(list, 1, 0);
-  lv_obj_set_style_border_color(list, lv_color_hex(this->color_("tileBorder", 0x4A4A4A)), 0);
-  lv_obj_set_style_radius(list, 12, 0);
-  lv_obj_add_flag(list, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_remove_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-  const int x = std::max(10, std::min((int) lv_obj_get_width(d) - 10 - w, (int) (lv_obj_get_x(row) + lv_obj_get_width(row) - w)));
-  int y = lv_obj_get_y(row) + lv_obj_get_height(row) + 4;
-  if (y + h > lv_obj_get_height(d) - 10)
-    y = std::max(10, (int) lv_obj_get_height(d) - 10 - h);
-  lv_obj_set_pos(list, x, y);
-  const uint32_t text = this->color_("text", 0xFFFFFF), on_accent = this->color_("onAccent", 0xFFFFFF);
-  const uint32_t accent = this->color_("accent", 0x4B9EF3);
-  // its name and X (framed like every close on the panel): closes the list
-  lv_obj_align(label(list, this->rt_->t("panel.idle"), this->fonts_.name, text), LV_ALIGN_TOP_LEFT, 18, 6 + 12);
-  lv_obj_t *close = bar_button(list, this->color_("button", 0x333333), this->color_("tileBorder", 0x4A4A4A), 6);
-  lv_obj_align(close, LV_ALIGN_TOP_RIGHT, -8, 8);
-  lv_obj_add_event_cb(
-      close, [](lv_event_t *e) { lv_obj_delete_async(lv_obj_get_parent(lv_obj_get_parent(lv_event_get_current_target_obj(e)))); },
-      LV_EVENT_CLICKED, nullptr);
-  lv_obj_center(label(close, "\U000F0156", this->fonts_.glyph, text));  // mdi:close
-  // the five choices, two by two: a tap picks one and the list stays (drawn
-  // again, the menu's row saying the new one)
-  for (int n = 0; n < 5; n++) {
-    const int i = ORDER[n];
-    const bool on = i == now;
-    lv_obj_t *b = button(list, bw, row_h, on ? accent : this->color_("button", 0x3A3A3A));
-    lv_obj_set_pos(b, 6 + (n % 2) * (bw + gap), y_modes + (n / 2) * step);
-    lv_obj_set_user_data(b, (void *) (intptr_t) i);
+// What Show is: 0 Screen off, 1 Tiles, dimmed, 2 Clock (the stored mode: its face)
+static int show_of(int mode) { return mode == RoomTiles::IDLE_OFF ? 0 : mode == RoomTiles::IDLE_TILES ? 1 : 2; }
+
+// "Clock after 30 s" (Go idle after Never: "Never")
+std::string Board::idle_summary_() const {
+  const int secs = this->rt_->sleep_seconds();
+  if (secs <= 0)
+    return this->rt_->t("panel.sleep_never");
+  static const char *const SHOW[] = {"panel.idle_off", "idle.tiles_dimmed", "idle.clock"};
+  std::string time = this->rt_->t("panel.seconds"), s = this->rt_->t("idle.summary");
+  const size_t n = time.find("{n}");
+  if (n != std::string::npos)
+    time.replace(n, 3, std::to_string(secs));
+  for (auto [key, with] : {std::pair<const char *, std::string>{"{show}", this->rt_->t(SHOW[show_of(this->rt_->idle_mode())])},
+                           std::pair<const char *, std::string>{"{time}", time}}) {
+    const size_t at = s.find(key);
+    if (at != std::string::npos)
+      s.replace(at, strlen(key), with);
+  }
+  return s;
+}
+
+// MIRRORED: frontend/src/room-tiles-panel.ts _renderIdle (the dashboard's When idle) - a change here must be made there too.
+// "When idle": a page of its own, two columns - left: When (Go idle after,
+// Show now), Show (Screen off / Tiles, dimmed / Clock), Screen (Brightness
+// when idle, Running appliances keep the tiles up, Screen off while the
+// room's lights are off + the room); right: Clock (Face, Second hand, Clock
+// size, Weather, Calendar), then the whole home's choices (set on the
+// dashboard: read here). Every row always there; one that doesn't apply is
+// dimmed: with Go idle after at Never everything but Show now; the Clock
+// group unless Show is Clock; Second hand for a digital clock; Clock size
+// until something is beside the clock (Small: Face shows Digital, the one
+// picked kept for Big); Weather in a home without weather. A choice: the
+// page drawn again.
+void Board::open_idle_page_() {
+  RoomTiles *rt = this->rt_;
+  lv_obj_t *d = this->dialog_(1004, 584, rt->t("panel.idle"));
+  const uint32_t text = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E);
+  const uint32_t accent = this->color_("accent", 0x4B9EF3), on_accent = this->color_("onAccent", 0xFFFFFF);
+  const uint32_t btn = this->color_("button", 0x3A3A3A);
+  const int L = 18, R = 516, W = 470, BH = 48, GAP = 8;
+  const auto &home = this->model_ != nullptr ? this->model_->idle : PanelModel::IdleHome{};
+  const bool never = rt->sleep_seconds() <= 0;
+  const int show = show_of(rt->idle_mode());
+  const bool has_weather = !home.weather.empty();
+  const int weather = has_weather ? rt->idle_weather_mode() : RoomTiles::IDLE_WX_OFF;
+  const bool beside = weather == RoomTiles::IDLE_WX_BESIDE || rt->idle_calendar();
+  const bool small = rt->idle_small() && beside;
+  const int face = small ? (int) RoomTiles::IDLE_DIGITAL : rt->idle_face();
+  // dimmed: half seen, nothing in it answers a tap
+  auto dimmed = [](lv_obj_t *o, bool off) {
+    if (!off)
+      return;
+    lv_obj_set_style_opa(o, LV_OPA_50, 0);
+    lv_obj_add_state(o, LV_STATE_DISABLED);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+      lv_obj_add_state(lv_obj_get_child(o, i), LV_STATE_DISABLED);
+  };
+  auto heading = [&](int x, int y, const char *key) {
+    lv_obj_set_pos(label(d, upper(rt->t(key)), this->fonts_.roll_mid_s, dim), x, y);
+  };
+  auto row_label = [&](int x, int y, const char *key, bool off) {
+    lv_obj_t *l = label(d, rt->t(key), this->fonts_.prefix, text);
+    lv_obj_set_pos(l, x, y);
+    dimmed(l, off);
+  };
+  // a choice of a few: buttons side by side, the one in use in the accent
+  // colour; each button's user data: row * 16 + its value
+  enum : int { ROW_SHOW = 1, ROW_FACE, ROW_SIZE, ROW_WEATHER, ROW_CALENDAR };
+  auto choices = [&](int x, int y, int row, std::initializer_list<std::pair<int, const char *>> list, int now, bool off) {
+    lv_obj_t *box = lv_obj_create(d);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, W, BH);
+    lv_obj_set_pos(box, x, y);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    const int n = (int) list.size(), bw = (W - (n - 1) * 6) / n;
+    int i = 0;
+    for (const auto &[value, key] : list) {
+      const bool on = value == now;
+      lv_obj_t *b = button(box, bw, BH, on ? accent : btn);
+      lv_obj_set_pos(b, i * (bw + 6), 0);
+      lv_obj_set_user_data(b, (void *) (intptr_t) (row * 16 + value));
+      lv_obj_add_event_cb(
+          b,
+          [](lv_event_t *e) {
+            auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+            RoomTiles *r = self->rt_;
+            const int code = (int) (intptr_t) lv_obj_get_user_data(lv_event_get_current_target_obj(e));
+            const int v = code % 16;
+            switch (code / 16) {
+              case ROW_SHOW:
+                r->set_idle(v == 0 ? RoomTiles::IDLE_OFF : v == 1 ? RoomTiles::IDLE_TILES : r->idle_face(), r->idle_anim_keep(),
+                            r->idle_seconds(), true);
+                break;
+              case ROW_FACE:
+                r->set_idle_look(v, r->idle_small(), r->idle_weather_mode(), r->idle_calendar());
+                r->set_idle(v, r->idle_anim_keep(), r->idle_seconds(), true);
+                break;
+              case ROW_SIZE:
+                r->set_idle_look(r->idle_face(), v == 1, r->idle_weather_mode(), r->idle_calendar());
+                break;
+              case ROW_WEATHER:
+                r->set_idle_look(r->idle_face(), r->idle_small(), v, r->idle_calendar());
+                break;
+              case ROW_CALENDAR:
+                r->set_idle_look(r->idle_face(), r->idle_small(), r->idle_weather_mode(), v == 1);
+                break;
+            }
+            lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
+          },
+          LV_EVENT_CLICKED, this);
+      // (two lines when long: "Mosaicos atenuados")
+      lv_obj_t *l = label(b, rt->t(key), this->fonts_.roll, on ? on_accent : text);
+      lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+      lv_obj_set_width(l, bw - 12);
+      lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_center(l);
+      i++;
+    }
+    dimmed(box, off);
+  };
+  // a switch: its word, On / Off at the right (`sub`: under the word - the
+  // row as tall as they are)
+  auto toggle = [&](int x, int y, const char *key, bool v, lv_event_cb_t cb, bool off, const std::string &sub = "") {
+    lv_obj_t *b = button(d, W, BH, btn);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_t *word = label(b, rt->t(key), this->fonts_.prefix, text);
+    lv_label_set_long_mode(word, LV_LABEL_LONG_MODE_WRAP);  // (two lines when long; clear of On / Off)
+    lv_obj_set_width(word, W - 18 - 80);
+    lv_obj_align(word, sub.empty() ? LV_ALIGN_LEFT_MID : LV_ALIGN_TOP_LEFT, 18, sub.empty() ? 0 : 10);
+    if (!sub.empty()) {
+      lv_obj_t *s = label(b, sub, this->fonts_.prefix, dim);
+      lv_label_set_long_mode(s, LV_LABEL_LONG_MODE_WRAP);
+      lv_obj_set_width(s, W - 18 - 80);
+      lv_obj_update_layout(word);
+      lv_obj_align_to(s, word, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 4);
+      lv_obj_update_layout(s);
+      lv_obj_set_height(b, std::max(64, (int) (lv_obj_get_y2(s) - lv_obj_get_y(b)) + 10 + 1));
+    }
+    lv_obj_t *state = label(b, rt->t(v ? "common.on" : "common.off"), this->fonts_.name, accent);
+    lv_obj_align(state, LV_ALIGN_RIGHT_MID, -16, 0);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, this);
+    dimmed(b, off);
+  };
+  // a slider: its name, its value on the right, the slider under them
+  auto slider_row = [&](int y, const char *key, int lo, int hi, int value, lv_event_cb_t cb, bool off) {
+    lv_obj_t *box = lv_obj_create(d);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, W, 70);
+    lv_obj_set_pos(box, L, y);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(label(box, rt->t(key), this->fonts_.prefix, text), 0, 4);
+    lv_obj_t *v = label(box, "", this->fonts_.name, accent);
+    lv_obj_align(v, LV_ALIGN_TOP_RIGHT, -4, 0);
+    lv_obj_t *sl = slider(box, W - 24, lo, hi, value, btn, accent);
+    lv_obj_set_pos(sl, 12, 40);
+    lv_obj_set_user_data(sl, v);
+    lv_obj_add_event_cb(sl, cb, LV_EVENT_VALUE_CHANGED, this);
+    lv_obj_add_event_cb(sl, cb, LV_EVENT_RELEASED, this);
+    lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, nullptr);  // (its value shown)
+    dimmed(box, off);
+  };
+
+  // ---- left: When, Show, Screen
+  heading(L, 64, "idle.when");
+  // MIRRORED: board_strip.cpp open_strip_settings_ (the round panel's Go idle after) - a change here must be made there too.
+  // Go idle after: 5-90 s untouched, in 5s; 0 = never (let go: the page
+  // drawn again - Never dims the rest)
+  slider_row(88, "panel.sleep", 0, 18, rt->sleep_seconds() / 5, [](lv_event_t *e) {
+    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+    lv_obj_t *sl = lv_event_get_current_target_obj(e);
+    const int secs = lv_slider_get_value(sl) * 5;
+    std::string v = self->rt_->t("panel.sleep_never");
+    if (secs > 0) {
+      v = self->rt_->t("panel.seconds");
+      const size_t at = v.find("{n}");
+      if (at != std::string::npos)
+        v.replace(at, 3, std::to_string(secs));
+    }
+    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), v.c_str());
+    const bool released = lv_event_get_code(e) == LV_EVENT_RELEASED;
+    self->rt_->set_sleep(secs, released);
+    if (released)
+      lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
+  }, false);
+  // Show now: the idle screen at once (the next touch: back)
+  {
+    lv_obj_t *b = button(d, W, BH, btn);
+    lv_obj_set_pos(b, L, 166);
+    lv_obj_center(label(b, rt->t("idle.show_now"), this->fonts_.name, text));
     lv_obj_add_event_cb(
         b,
         [](lv_event_t *e) {
           auto *self = static_cast<Board *>(lv_event_get_user_data(e));
-          lv_obj_t *b = lv_event_get_current_target_obj(e);
-          const int k = (int) (intptr_t) lv_obj_get_user_data(b);
-          self->rt_->set_idle(k, self->rt_->idle_anim_keep(), self->rt_->idle_seconds(), true);
-          if (self->idle_row_ != nullptr && lv_obj_is_valid(self->idle_row_))
-            lv_label_set_text(lv_obj_get_child(self->idle_row_, 2), self->rt_->t(KEYS[k]).c_str());  // (its value)
-          lv_obj_delete_async(lv_obj_get_parent(lv_obj_get_parent(b)));                            // (the catcher)
-          lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_list_(); }, self);          // (then again)
+          self->close_dialog_();
+          self->rt_->show_idle_now();
         },
         LV_EVENT_CLICKED, this);
-    lv_obj_t *l = label(b, this->rt_->t(KEYS[i]), this->fonts_.name, on ? on_accent : text);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_width(l, bw - 28);
-    lv_obj_align(l, LV_ALIGN_LEFT_MID, 14, 0);
   }
-  // a switch: its word, On / Off at the right (switched in place)
-  // (`bh` taller: a second line under the word - the room it follows)
-  auto toggle = [&](int ty, const char *key, bool v, lv_event_cb_t cb, int bh = 0) {
-    lv_obj_t *b = button(list, w - 12, bh ? bh : row_h, this->color_("button", 0x3A3A3A));
-    lv_obj_set_pos(b, 6, ty);
-    lv_obj_t *word = label(b, this->rt_->t(key), this->fonts_.prefix, text);
-    lv_label_set_long_mode(word, LV_LABEL_LONG_MODE_WRAP);  // (two lines when long; clear of On / Off)
-    lv_obj_set_width(word, w - 12 - 18 - 80);
-    lv_obj_align(word, LV_ALIGN_LEFT_MID, 18, 0);
-    if (bh) {
-      lv_obj_t *sub = label(b, this->room_line_(), this->fonts_.prefix, this->color_("textSecondary", 0x9E9E9E));
-      lv_label_set_long_mode(sub, LV_LABEL_LONG_MODE_DOTS);
-      lv_obj_set_width(sub, w - 12 - 18 - 80);
-      lv_obj_align(word, LV_ALIGN_TOP_LEFT, 18, 10);
-      lv_obj_align(sub, LV_ALIGN_BOTTOM_LEFT, 18, -10);
-    }
-    lv_obj_t *state = label(b, this->rt_->t(v ? "common.on" : "common.off"), this->fonts_.name, accent);
-    lv_obj_align(state, LV_ALIGN_RIGHT_MID, -16, 0);
-    lv_obj_set_user_data(b, state);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, this);
-  };
-  toggle(y_switches, "panel.idle_seconds", this->rt_->idle_seconds(), [](lv_event_t *e) {
-    auto *r = static_cast<Board *>(lv_event_get_user_data(e))->rt_;
-    r->set_idle(r->idle_mode(), r->idle_anim_keep(), !r->idle_seconds(), true);
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(lv_event_get_current_target_obj(e))),
-                      r->t(r->idle_seconds() ? "common.on" : "common.off").c_str());
-  });
-  toggle(y_switches + step, "panel.idle_anim", this->rt_->idle_anim_keep(), [](lv_event_t *e) {
-    auto *r = static_cast<Board *>(lv_event_get_user_data(e))->rt_;
-    r->set_idle(r->idle_mode(), !r->idle_anim_keep(), r->idle_seconds(), true);
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(lv_event_get_current_target_obj(e))),
-                      r->t(r->idle_anim_keep() ? "common.on" : "common.off").c_str());
-  });
+  heading(L, 234, "idle.show");
+  choices(L, 258, ROW_SHOW, {{0, "panel.idle_off"}, {1, "idle.tiles_dimmed"}, {2, "idle.clock"}}, show, never);
+  heading(L, 318, "idle.screen");
   // MIRRORED: board_strip.cpp open_strip_settings_ (the idle brightness) - a change here must be made there too.
-  // the idle brightness (the clock's, or a board an animation keeps): the
+  // Brightness when idle (the clock's, or a board an animation keeps): the
   // brightness slider's scale (10-100 % in 5s), its knob never past the
   // screen's brightness; shown live while it moves
-  {
-    lv_obj_t *name = label(list, this->rt_->t("panel.idle_brightness"), this->fonts_.prefix, text);
-    lv_obj_set_pos(name, 18, y_bright + 8);
-    lv_obj_t *v = label(list, "", this->fonts_.name, accent);
-    lv_obj_align(v, LV_ALIGN_TOP_RIGHT, -22, y_bright + 4);
-    lv_obj_t *sl = slider(list, w - 60, 2, 20, this->rt_->idle_brightness() / 5, this->color_("button", 0x3A3A3A), accent);
-    lv_obj_set_pos(sl, 30, y_bright + 50);
-    lv_obj_set_user_data(sl, v);
-    lv_event_cb_t cb = [](lv_event_t *e) {
-      auto *self = static_cast<Board *>(lv_event_get_user_data(e));
-      lv_obj_t *sl = lv_event_get_current_target_obj(e);
-      const int most = std::max(2, self->rt_->brightness() / 5);
-      if (lv_slider_get_value(sl) > most)
-        lv_slider_set_value(sl, most, LV_ANIM_OFF);  // (no brighter than the screen)
-      const int pct = lv_slider_get_value(sl) * 5;
-      lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
-      self->rt_->set_idle_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
-    };
-    lv_obj_add_event_cb(sl, cb, LV_EVENT_VALUE_CHANGED, this);
-    lv_obj_add_event_cb(sl, cb, LV_EVENT_RELEASED, this);
-    lv_label_set_text(v, (std::to_string(this->rt_->idle_brightness()) + " %").c_str());
+  slider_row(342, "idle.brightness", 2, 20, rt->idle_brightness() / 5, [](lv_event_t *e) {
+    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+    lv_obj_t *sl = lv_event_get_current_target_obj(e);
+    const int most = std::max(2, self->rt_->brightness() / 5);
+    if (lv_slider_get_value(sl) > most)
+      lv_slider_set_value(sl, most, LV_ANIM_OFF);  // (no brighter than the screen)
+    const int pct = lv_slider_get_value(sl) * 5;
+    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
+    self->rt_->set_idle_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
+  }, never);
+  toggle(L, 420, "idle.appliances_keep", rt->idle_anim_keep(), [](lv_event_t *e) {
+    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+    RoomTiles *r = self->rt_;
+    r->set_idle(r->idle_mode(), !r->idle_anim_keep(), r->idle_seconds(), true);
+    lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
+  }, never || show == 1);
+  // the room's lights all off (where the panel is): the screen off when
+  // idle, not dimmed - its word, and under it the room it follows
+  toggle(L, 476, "idle.room_dark", rt->idle_lights_off(), [](lv_event_t *e) {
+    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+    self->rt_->set_idle_lights_off(!self->rt_->idle_lights_off());
+    lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
+  }, never, this->room_line_());
+
+  // ---- right: Clock (dimmed unless Show is Clock), then the whole home's
+  const bool clock_off = never || show != 2;
+  heading(R, 64, "idle.clock");
+  row_label(R, 88, "idle.face", clock_off || small);
+  choices(R, 112, ROW_FACE, {{RoomTiles::IDLE_DIGITAL, "idle.digital"}, {RoomTiles::IDLE_ANALOG, "idle.analog"}, {RoomTiles::IDLE_THEME, "idle.theme"}},
+          face, clock_off || small);
+  toggle(R, 168, "panel.idle_seconds", rt->idle_seconds(), [](lv_event_t *e) {
+    auto *self = static_cast<Board *>(lv_event_get_user_data(e));
+    RoomTiles *r = self->rt_;
+    r->set_idle(r->idle_mode(), r->idle_anim_keep(), !r->idle_seconds(), true);
+    lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
+  }, clock_off || face == RoomTiles::IDLE_DIGITAL);
+  row_label(R, 224, "idle.clock_size", clock_off || !beside);
+  choices(R, 248, ROW_SIZE, {{0, "idle.big"}, {1, "idle.small"}}, small ? 1 : 0, clock_off || !beside);
+  row_label(R, 304, "idle.weather", clock_off || !has_weather);
+  choices(R, 328, ROW_WEATHER, {{RoomTiles::IDLE_WX_OFF, "common.off"}, {RoomTiles::IDLE_WX_CLOCK, "idle.on_clock"}, {RoomTiles::IDLE_WX_BESIDE, "idle.beside"}},
+          weather, clock_off || !has_weather);
+  row_label(R, 384, "idle.calendar", clock_off);
+  choices(R, 408, ROW_CALENDAR, {{0, "common.off"}, {1, "idle.beside"}}, rt->idle_calendar() ? 1 : 0, clock_off);
+  // the whole home's (every panel and dashboard shows these - set on the dashboard)
+  heading(R, 468, "idle.whole_home");
+  auto put = [](std::string s, const char *key, const std::string &with) {
+    const size_t at = s.find(key);
+    if (at != std::string::npos)
+      s.replace(at, strlen(key), with);
+    return s;
+  };
+  std::string names;
+  for (const auto &c : home.calendars)
+    names += (names.empty() ? "" : ", ") + c.second;
+  const std::string lines[] = {
+      has_weather ? put(rt->t("idle.home_weather"), "{name}", home.weather_name) : rt->t("panel.idle_weather_none"),
+      home.calendars.empty() ? rt->t("idle.home_no_calendars") : put(rt->t("idle.home_calendars"), "{names}", names),
+      rt->t("idle.change_on_dashboard"),
+  };
+  for (int i = 0; i < 3; i++) {
+    lv_obj_t *l = label(d, lines[i], this->fonts_.prefix, i == 2 ? dim : text);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(l, W, lv_font_get_line_height(this->fonts_.prefix));
+    lv_obj_set_pos(l, R, 494 + i * 26);
   }
-  // the room's lights all off (where the panel is): the screen off when idle,
-  // not dimmed - its word, and under it the room it follows
-  toggle(y_lights, "panel.idle_room_dark", this->rt_->idle_lights_off(), [](lv_event_t *e) {
-    auto *r = static_cast<Board *>(lv_event_get_user_data(e))->rt_;
-    r->set_idle_lights_off(!r->idle_lights_off());
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(lv_event_get_current_target_obj(e))),
-                      r->t(r->idle_lights_off() ? "common.on" : "common.off").c_str());
-  }, room_h);
 }
 
 // MIRRORED: board_strip.cpp open_strip_settings_ (the same line) - a change here must be made there too.

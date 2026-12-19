@@ -50,11 +50,15 @@ struct Fonts {
   const lv_font_t *menu{nullptr};
   // the idle clock's digits (big)
   const lv_font_t *clock{nullptr};
+  const lv_font_t *clock_s{nullptr};  // (the idle page's small clock: one line on top)
   const lv_font_t *date{nullptr};  // the idle clock's date (analog; a theme's "large")
   const lv_font_t *keys{nullptr};  // Wi-Fi setup's keyboard (letters + backspace / shift)
   // the Room Tiles icon at the top bars' far left (tiles and map)
   const lv_image_dsc_t *brand{nullptr};
 };
+
+/// "Buttons" -> "BUTTONS": a section heading's word (Latin-1 letters too) - board_edit.cpp.
+std::string upper(const std::string &s);
 
 /// A top bar name that opens a list when tapped (the area's, the map's): the
 /// name, then the drop-down triangle (the dashboard's mdi:menu-down) - the
@@ -85,6 +89,14 @@ lv_obj_t *gear_dot(lv_obj_t *gear, uint32_t colour, lv_obj_t **slot = nullptr);
 /// (`fallback` when there's no icon).
 static constexpr int BRAND_PX = 36;
 int brand_icon(lv_obj_t *parent, const Fonts &fonts, int mid_y, int fallback, const lv_image_dsc_t *themed);
+
+/// Room Tiles' weather icon for an HA condition ("" for none it knows);
+/// `night`: the sun is down (board_weather.cpp - MIRRORED with weather.py).
+std::string weather_icon_for(const std::string &condition, bool night);
+/// A temperature as a whole number, a half to the even one ("" if it isn't one).
+std::string whole_degrees(const std::string &v);
+/// A weather icon's picture: the tile's (80 px), `small` the 6x3 tile's (56 px).
+const lv_image_dsc_t *weather_picture(RoomTiles *rt, const std::string &icon, bool small);
 
 class Board {
  public:
@@ -151,6 +163,19 @@ class Board {
   /// Take the pop-up tiles down (before their parent is deleted).
   void popup_clear();
   static constexpr int POPUP_W = 198, POPUP_H = 254;
+  // the idle page's parts (idle_clock.cpp: drawn in its boxes, drawn again
+  // when idle_parts_key changes)
+  static std::string weather_helper(const std::string &weather) { return weather_helper_(weather); }
+  void watch_calendars(const std::vector<std::string> &calendars) { this->watch_calendar_(calendars); }
+  /// The weather part (board_weather.cpp): the weather now, the next hours
+  /// and (`days`) the next days - in `box` (w x h), in its middle.
+  void build_idle_weather(lv_obj_t *box, int w, int h, const std::string &weather, bool days);
+  /// The calendar part (board_calendar.cpp): the rest of today, then
+  /// tomorrow - as many rows as fit; no calendars: a hint.
+  void build_idle_agenda(lv_obj_t *box, int w, int h, const std::vector<std::pair<std::string, std::string>> &calendars,
+                         bool times_only);
+  /// What the parts show now, as one text (a change: drawn again).
+  std::string idle_parts_key(const std::string &weather, const std::vector<std::pair<std::string, std::string>> &calendars) const;
 
  protected:
   // A vacuum tile's map picture (board_kinds.cpp): RGB565 in PSRAM, drawn
@@ -358,11 +383,12 @@ class Board {
   void open_area_picker_();
   void open_languages_();
   void open_theme_list_();
-  void open_idle_list_();
-  /// The line under "Screen off when the following area lights are off": the room it
+  void open_idle_page_();
+  std::string idle_summary_() const;  // (the settings menu's When idle row: "Clock after 30 s")
+  /// The line under "Screen off while the room's lights are off": the room it
   /// follows (where the panel is - its HA device's area), or what's missing.
   std::string room_line_() const;
-  lv_obj_t *idle_row_{nullptr};  // the settings menu's "When idle" row (its list opens over it)
+  lv_obj_t *idle_row_{nullptr};  // the settings menu's "When idle" row (it opens the When idle page)
   void confirm_restart_();
   // a lock that wants its code (HA's code_format): the number pad before
   // the unlock (board_edit.cpp) - the code never kept, never logged

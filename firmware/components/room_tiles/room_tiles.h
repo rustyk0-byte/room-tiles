@@ -131,6 +131,21 @@ class RoomTiles : public Component {
   /// back. Kept on the panel.
   bool idle_lights_off() const { return this->idle_lights_ != 0; }
   void set_idle_lights_off(bool on);
+  /// The idle page's look (When idle > Clock), kept on the panel: the clock's
+  /// face (kept while Show is Screen off / Tiles; IDLE_DIGITAL..IDLE_THEME),
+  /// Clock size Small, Weather (IDLE_WX_OFF / _CLOCK / _BESIDE), Calendar
+  /// beside it. MIRRORED: frontend/src/idle-settings.ts - a change here must be made there too.
+  enum IdleWeatherMode : int { IDLE_WX_OFF = 0, IDLE_WX_CLOCK = 1, IDLE_WX_BESIDE = 2 };
+  int idle_face() const { return this->idle_look_.face; }
+  bool idle_small() const { return this->idle_look_.small != 0; }
+  int idle_weather_mode() const { return this->idle_look_.weather; }
+  bool idle_calendar() const { return this->idle_look_.calendar != 0; }
+  void set_idle_look(int face, bool small, int weather, bool calendar);
+  /// The weather entity on the clock ("" none: Weather isn't On the clock,
+  /// or the home has none).
+  std::string idle_weather() const;
+  /// Show now (When idle): idle at once, until the next touch.
+  void show_idle_now();
   /// The clocks (the top bar's, the digital idle clock): 12-hour with AM / PM
   /// or 24-hour. Until it's switched: the language's way (clock.hours12).
   /// Kept on the panel.
@@ -436,8 +451,18 @@ class RoomTiles : public Component {
   uint8_t idle_lights_{0};
   ESPPreferenceObject idle_lights_pref_;
   std::string lights_watched_;  // (the room's lights watched for it)
+  // the idle page's look: its own record
+  struct IdleLook {
+    uint8_t face{IDLE_DIGITAL};
+    uint8_t small{0};
+    uint8_t weather{IDLE_WX_OFF};
+    uint8_t calendar{0};
+  } idle_look_;
+  ESPPreferenceObject idle_look_pref_;
+  std::string page_watched_;  // (what the idle page reads, watched ahead)
+  void watch_idle_page_();
   /// The lights of the room the panel is in (its lights button), for "Screen
-  /// off when the following area lights are off" - UNKNOWN with it off.
+  /// off while the room's lights are off" - UNKNOWN with it off.
   Lights room_lights_();
 #ifdef USE_UPDATE
   update::UpdateEntity *wifi_chip_waiting_{nullptr};  // (an update due: once the language is picked)

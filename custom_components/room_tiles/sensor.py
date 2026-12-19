@@ -248,6 +248,7 @@ async def async_setup_entry(
         if sections is not None and SECTION_AREAS not in sections and SECTION_SETTINGS not in sections:
             return
         tiles = [t for a in store.data.areas for grid in a.tiles.values() for t in grid if t.kind == KIND_CALENDAR]
+        # MIRRORED: frontend/src/app/google-source.ts tileCalendars (a Google home's) - a change here must be made there too.
         want = {c for t in tiles for c in t.calendars} | set(store.data.settings.idle_calendars)
         nonlocal calendar_first
         reg = er.async_get(hass)

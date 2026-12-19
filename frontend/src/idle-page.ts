@@ -1,4 +1,4 @@
-// MIRRORED: firmware/components/room_tiles/idle_page.cpp - a change here must
+// MIRRORED: firmware/components/room_tiles/idle_clock.cpp (the layouts), board_weather.cpp build_idle_weather and board_calendar.cpp build_idle_agenda (the parts) - a change here must
 // be made there too (the layouts, the parts, what they show).
 //
 // The idle page (docs/DESIGN.md "The idle page"): the idle clock with the
@@ -42,7 +42,7 @@ import type { ClockFace } from "./idle-clock";
 import type { IdleSettings } from "./idle-settings";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
 
-/** an agenda row's height (the panel's: idle_page.cpp ROW_H) */
+/** an agenda row's height (the panel's: board_calendar.cpp build_idle_agenda ROW_H) */
 const ROW_PX = 40;
 const ROW_PX_CSS = css`40px`;
 /** the next hours and the days shown */
@@ -62,7 +62,7 @@ export interface IdleLayout {
   parts: IdlePart[];
 }
 
-// MIRRORED: idle_page.cpp idle_layout
+// MIRRORED: firmware/components/room_tiles/idle_clock.cpp show (its layout) - a change here must be made there too.
 /** The layout: the weather beside only where the home has weather; Small
  *  only with something beside (else the big clock); the small clock is
  *  always digital (the face picked is kept for Big). */

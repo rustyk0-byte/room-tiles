@@ -1048,4 +1048,119 @@ void Board::calendar_pick_fill_() {
   }
 }
 
+// ---- the idle page's calendar part ---------------------------------------------------
+
+// MIRRORED: frontend/src/idle-page.ts agenda - a change here must be made there too.
+// The calendar part's rows: today's heading, the rest of today (Now for one
+// going on; none left: "Nothing more today"), then tomorrow's heading and
+// its events (none: no heading)
+struct AgendaRow {
+  std::string day;      // a heading
+  const CalEvent *event{nullptr};
+  std::string time;     // "3:00 PM" / "Now" / "All day"
+  bool none{false};
+};
+static std::vector<AgendaRow> agenda(RoomTiles *rt, const std::vector<CalEvent> &events, const std::string &now) {
+  const std::string today = now.substr(0, 10), tomorrow = next_day(today);
+  std::vector<AgendaRow> rows;
+  rows.push_back({rt->t("calendar.today")});
+  const size_t first = rows.size();
+  for (const auto &e : events)
+    if (on_day(e, today) && !ended(e, now))
+      rows.push_back({"", &e, !e.all_day && e.start <= now ? rt->t("calendar.now") : event_time(rt, e, today)});
+  if (rows.size() == first) {
+    AgendaRow none;
+    none.none = true;
+    rows.push_back(none);
+  }
+  bool heading = false;
+  for (const auto &e : events)
+    if (on_day(e, tomorrow)) {
+      if (!heading)
+        rows.push_back({rt->t("calendar.tomorrow")});
+      heading = true;
+      rows.push_back({"", &e, event_time(rt, e, tomorrow)});
+    }
+  return rows;
+}
+
+std::string Board::idle_parts_key(const std::string &weather,
+                                  const std::vector<std::pair<std::string, std::string>> &calendars) const {
+  auto &st = this->rt_->states();
+  std::string key = wall_clock();  // (the minute: Now, what's left of today)
+  if (!weather.empty()) {
+    const std::string helper = weather_helper_(weather);
+    for (const char *a : {"now", "hours", "days"})
+      key += "|" + st.get(helper, a);
+  }
+  for (const auto &c : calendars)
+    key += "|" + st.get(events_sensor(c.first), "events");
+  return key;
+}
+
+// MIRRORED: frontend/src/idle-page.ts RtIdlePage _calendar - a change here must be made there too.
+// The idle page's calendar part: the agenda's rows (40 px each) as many as
+// fit in `box` (w x h) - a heading with nothing under it left off; each
+// event: its calendar's dot, its time, its name ("Busy" with Times only).
+// No calendars picked for the home: a hint.
+void Board::build_idle_agenda(lv_obj_t *box, int w, int h, const std::vector<std::pair<std::string, std::string>> &calendars,
+                              bool times_only) {
+  static const int ROW_H = 40;  // (idle-page.ts ROW_PX)
+  const uint32_t fg = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E);
+  auto line = [&](const std::string &s, const lv_font_t *font, uint32_t colour, int x, int y, int lw) {
+    lv_obj_t *l = text(box, font, colour);
+    lv_label_set_text(l, s.c_str());
+    one_line(l, font);
+    lv_obj_set_width(l, std::max(20, lw));
+    lv_obj_set_pos(l, x, y + (ROW_H - lv_font_get_line_height(font)) / 2);
+    return l;
+  };
+  if (calendars.empty()) {
+    lv_obj_t *l = text(box, this->fonts_.name, dim);
+    lv_label_set_text(l, this->rt_->t("idle.pick_calendars_panel").c_str());
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(l, w);
+    lv_obj_set_pos(l, 0, 8);
+    return;
+  }
+  const std::string now = wall_clock();
+  if (now.empty())
+    return;  // (the time not known yet)
+  std::vector<CalEvent> events;
+  auto &st = this->rt_->states();
+  for (size_t i = 0; i < calendars.size(); i++)
+    parse_events(st.get(events_sensor(calendars[i].first), "events"), (int) i, events);
+  sort_events(events);
+  auto rows = agenda(this->rt_, events, now);
+  const size_t fit = (size_t) std::max(1, h / ROW_H);
+  if (rows.size() > fit)
+    rows.resize(fit);
+  if (!rows.empty() && !rows.back().day.empty())
+    rows.pop_back();  // (a heading with nothing under it)
+  // (the times' column: as wide as its widest, at most 40 %)
+  int time_w = 0;
+  for (const auto &r : rows)
+    if (r.event != nullptr) {
+      lv_point_t size;
+      lv_text_get_size(&size, r.time.c_str(), this->fonts_.name, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      time_w = std::max(time_w, (int) size.x);
+    }
+  time_w = std::min(time_w, w * 2 / 5);
+  int y = 0;
+  for (const auto &r : rows) {
+    if (!r.day.empty()) {
+      line(upper(r.day), this->fonts_.roll_mid_s, dim, 0, y, w);
+    } else if (r.none) {
+      line(this->rt_->t("idle.nothing_today"), this->fonts_.name, dim, 0, y, w);
+    } else {
+      lv_obj_t *d = dot(box, 10, cal_color(r.event->cal));
+      lv_obj_set_pos(d, 0, y + (ROW_H - 10) / 2);
+      line(r.time, this->fonts_.name, dim, 20, y, time_w);
+      const std::string name = times_only ? this->rt_->t("calendar.busy") : this->calendar_text_(r.event->name, this->fonts_.name);
+      line(name, this->fonts_.name, fg, 20 + time_w + 16, y, w - (20 + time_w + 16));
+    }
+    y += ROW_H;
+  }
+}
+
 }  // namespace esphome::room_tiles

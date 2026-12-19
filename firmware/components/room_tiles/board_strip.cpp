@@ -282,6 +282,7 @@ void Board::open_strip_areas_() {
 
 // Settings (round): brightness, the screen's sleep, the theme, the language
 // - as on the wall panels' menu, one column.
+// (No Weather on the clock: the round panel's clock shows no weather.)
 void Board::open_strip_settings_() {
   if (this->model_ == nullptr)
     return;
@@ -347,7 +348,7 @@ void Board::open_strip_settings_() {
     self->rt_->set_sleep(secs, lv_event_get_code(e) == LV_EVENT_RELEASED);
   });
   // when idle: the screen off / a clock, and the animations' switch
-  // MIRRORED: board_edit.cpp open_settings_ / open_idle_list_ - a change here must be made there too.
+  // MIRRORED: board_edit.cpp open_settings_ / open_idle_page_ - a change here must be made there too.
   {
     lv_obj_t *h = lv_label_create(list);
     lv_label_set_text(h, this->rt_->t("panel.idle").c_str());
@@ -391,7 +392,7 @@ void Board::open_strip_settings_() {
     }
     // the switches: second hand, animations, 24-hour clock
     // MIRRORED: board_edit.cpp open_settings_ (the 24-hour clock) - a change here must be made there too.
-    static const char *const SWITCHES[] = {"panel.idle_seconds", "panel.idle_anim", "panel.clock_24h"};
+    static const char *const SWITCHES[] = {"panel.idle_seconds", "idle.appliances_keep", "panel.clock_24h"};
     for (int t = 0; t < 3; t++) {
       lv_obj_t *b = lv_obj_create(list);
       lv_obj_remove_style_all(b);
@@ -409,6 +410,10 @@ void Board::open_strip_settings_() {
       lv_obj_set_style_text_font(w, this->fonts_.prefix, 0);
       lv_obj_set_style_text_color(w, lv_color_hex(text), 0);
       lv_obj_align(w, LV_ALIGN_LEFT_MID, 14, 0);
+      // (three lines - "Gli elettrodomestici in funzione mantengono i riquadri": the row taller)
+      lv_obj_update_layout(w);
+      const int bh = std::max(52, (int) lv_obj_get_height(w) + 20);
+      lv_obj_set_height(b, bh);
       const bool v = t == 0 ? this->rt_->idle_seconds() : t == 1 ? this->rt_->idle_anim_keep() : !this->rt_->hours12();
       lv_obj_t *st = lv_label_create(b);
       lv_label_set_text(st, this->rt_->t(v ? "common.on" : "common.off").c_str());
@@ -437,12 +442,12 @@ void Board::open_strip_settings_() {
                               r->t(r->idle_anim_keep() ? "common.on" : "common.off").c_str());
           },
           LV_EVENT_CLICKED, this);
-      y += 60;
+      y += bh + 8;
     }
     y += 8;
-    // MIRRORED: board_edit.cpp open_idle_list_ (the idle brightness) - a change here must be made there too.
+    // MIRRORED: board_edit.cpp open_idle_page_ (Brightness when idle) - a change here must be made there too.
     // the idle brightness: never past the screen's; live while it moves
-    slider(this->rt_->t("panel.idle_brightness"), 2, 20, this->rt_->idle_brightness() / 5, [](lv_event_t *e) {
+    slider(this->rt_->t("idle.brightness"), 2, 20, this->rt_->idle_brightness() / 5, [](lv_event_t *e) {
       auto *self = static_cast<Board *>(lv_event_get_user_data(e));
       lv_obj_t *sl = lv_event_get_current_target_obj(e);
       const int most = std::max(2, self->rt_->brightness() / 5);
@@ -452,7 +457,7 @@ void Board::open_strip_settings_() {
       lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
       self->rt_->set_idle_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
     });
-    // MIRRORED: board_edit.cpp open_idle_list_ (Screen off when the following area lights are off) - a change here must be made there too.
+    // MIRRORED: board_edit.cpp open_idle_page_ (Screen off while the room's lights are off) - a change here must be made there too.
     // the room's lights all off (where the panel is): the screen off when
     // idle, not dimmed - its word, and under it the room it follows
     {
@@ -467,7 +472,7 @@ void Board::open_strip_settings_() {
       lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
       lv_obj_t *w = lv_label_create(b);
-      lv_label_set_text(w, this->rt_->t("panel.idle_room_dark").c_str());
+      lv_label_set_text(w, this->rt_->t("idle.room_dark").c_str());
       lv_label_set_long_mode(w, LV_LABEL_LONG_MODE_WRAP);
       lv_obj_set_width(w, 210);
       lv_obj_set_style_text_font(w, this->fonts_.prefix, 0);

@@ -148,6 +148,14 @@ void RoomTiles::setup() {
   this->idle_lights_pref_ = global_preferences->make_preference<uint8_t>(0x5254494Cu /* "RTIL" */);
   if (!this->idle_lights_pref_.load(&this->idle_lights_) || this->idle_lights_ > 1)
     this->idle_lights_ = 0;
+  this->idle_look_pref_ = global_preferences->make_preference<IdleLook>(0x52544950u /* "RTIP" */);
+  if (!this->idle_look_pref_.load(&this->idle_look_) || this->idle_look_.face < IDLE_DIGITAL || this->idle_look_.face > IDLE_THEME ||
+      this->idle_look_.weather > IDLE_WX_BESIDE) {
+    // (none yet: the face the clock had)
+    this->idle_look_ = IdleLook{};
+    if (this->idle_.mode >= IDLE_DIGITAL && this->idle_.mode <= IDLE_THEME)
+      this->idle_look_.face = this->idle_.mode;
+  }
   this->wifi_chip_pref_ = global_preferences->make_preference<uint32_t>(0x52545743u /* "RTWC" */);
   // the panel's own key, from Room Tiles (set_key) - a factory reset forgets it
   this->key_pref_ = global_preferences->make_preference<KeyRecord>(0x52544B59u /* "RTKY" */);
@@ -499,6 +507,54 @@ void RoomTiles::set_idle_lights_off(bool on) {
   this->idle_lights_pref_.save(&this->idle_lights_);
 }
 
+void RoomTiles::set_idle_look(int face, bool small, int weather, bool calendar) {
+  this->idle_look_.face = (uint8_t) std::max((int) IDLE_DIGITAL, std::min((int) IDLE_THEME, face));
+  this->idle_look_.small = small ? 1 : 0;
+  this->idle_look_.weather = (uint8_t) std::max(0, std::min((int) IDLE_WX_BESIDE, weather));
+  this->idle_look_.calendar = calendar ? 1 : 0;
+  this->idle_look_pref_.save(&this->idle_look_);
+  this->clock_.hide();  // (shown again the new way when idle)
+}
+
+std::string RoomTiles::idle_weather() const {
+  return this->idle_look_.weather == IDLE_WX_CLOCK ? this->model_.idle.weather : "";
+}
+
+void RoomTiles::show_idle_now() { this->screen_.show_now(); }
+
+// MIRRORED: frontend/src/idle-page.ts idlePageData (what it reads) - a change here must be made there too.
+// What the idle page reads, watched ahead (ready when it comes up): the
+// weather entity (on the clock) or Room Tiles' forecast sensor for it
+// (beside), the home's calendars' events sensors (beside)
+void RoomTiles::watch_idle_page_() {
+  const auto &home = this->model_.idle;
+  std::string want;
+  if (!home.weather.empty() && this->idle_look_.weather != IDLE_WX_OFF)
+    want += home.weather + (this->idle_look_.weather == IDLE_WX_CLOCK ? "@clock;" : "@beside;");
+  if (this->idle_look_.calendar)
+    for (const auto &c : home.calendars)
+      want += c.first + ";";
+  if (want == this->page_watched_)
+    return;
+  this->page_watched_ = want;
+  if (!home.weather.empty() && this->idle_look_.weather == IDLE_WX_CLOCK) {
+    this->states_.watch(home.weather);
+    this->states_.watch(home.weather, "temperature");
+    this->states_.watch("sun.sun");  // (night icons)
+  } else if (!home.weather.empty() && this->idle_look_.weather == IDLE_WX_BESIDE) {
+    const std::string helper = Board::weather_helper(home.weather);
+    this->states_.watch(helper);
+    for (const char *a : {"now", "hours", "days"})
+      this->states_.watch(helper, a);
+  }
+  if (this->idle_look_.calendar) {
+    std::vector<std::string> cals;
+    for (const auto &c : home.calendars)
+      cals.push_back(c.first);
+    this->board_.watch_calendars(cals);
+  }
+}
+
 Lights RoomTiles::room_lights_() {
   // the room the panel is in (its HA device's area), whatever area it shows
   const std::vector<std::string> &lights = this->model_.room_lights;
@@ -534,6 +590,8 @@ void RoomTiles::idle_loop_() {
   f.away = this->offline_;
   f.away_ms = this->offline_since_ != 0 ? f.now - this->offline_since_ : 0;
   f.room = this->main_shown_ ? this->room_lights_() : Lights::UNKNOWN;
+  if (this->main_shown_)
+    this->watch_idle_page_();
   f.clock = this->idle_.mode != IDLE_OFF && this->idle_.mode != IDLE_TILES;
   f.tiles = this->idle_.mode == IDLE_TILES;
   // (the tiles' animations count only while the board is in view - not
@@ -1790,6 +1848,17 @@ void RoomTiles::finish_payload_() {
       JsonArray calendars = root["calendars"].as<JsonArray>();  // (a local: GCC 14 dangling-reference warning)
       for (JsonArray c : calendars)
         m.calendars.emplace_back(c[0] | "", c[1] | "");
+      // the idle page's choices for the whole home (panels.py idle_page)
+      JsonObject idle = root["idle"];
+      JsonArray idle_weather = idle["weather"].as<JsonArray>();  // (a local: as above)
+      if (idle_weather.size() == 2) {
+        m.idle.weather = idle_weather[0] | "";
+        m.idle.weather_name = idle_weather[1] | "";
+      }
+      JsonArray idle_calendars = idle["calendars"].as<JsonArray>();
+      for (JsonArray c : idle_calendars)
+        m.idle.calendars.emplace_back(c[0] | "", c[1] | "");
+      m.idle.times_only = idle["times_only"] | false;
       JsonArray catalog = root["catalog"].as<JsonArray>();
       for (JsonObject c : catalog)
         m.catalog.push_back(CatalogItem{c["entity"] | "", c["kind"] | "", c["short"] | "", c["area"] | ""});

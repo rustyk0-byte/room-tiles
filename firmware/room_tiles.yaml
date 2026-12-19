@@ -43,6 +43,7 @@ esphome:
             f.tiny = lv_obj_get_style_text_font(id(ref_rt_icon_tiny), LV_PART_MAIN);
             f.menu = lv_obj_get_style_text_font(id(ref_rt_icon_menu), LV_PART_MAIN);
             f.clock = lv_obj_get_style_text_font(id(ref_rt_font_clock), LV_PART_MAIN);
+            f.clock_s = lv_obj_get_style_text_font(id(ref_rt_font_clock_s), LV_PART_MAIN);
             f.date = lv_obj_get_style_text_font(id(ref_rt_font_date), LV_PART_MAIN);
             f.brand = id(rt_brand_icon_bar)->get_lv_image_dsc();
             id(rt).attach_board(id(main_root), f);
@@ -254,6 +255,12 @@ font:
   - file: "gfonts://Roboto@300"
     id: rt_font_clock
     size: 120
+    bpp: 4
+    glyphs: "0123456789:-"
+  # the idle page's small clock: one line on top (idle_clock.cpp LINE)
+  - file: "gfonts://Roboto@300"
+    id: rt_font_clock_s
+    size: 48
     bpp: 4
     glyphs: "0123456789:-"
   - file: "gfonts://Roboto@700"
@@ -555,6 +562,11 @@ lvgl:
             hidden: true
             text: " "
             text_font: rt_font_clock
+        - label:
+            id: ref_rt_font_clock_s
+            hidden: true
+            text: " "
+            text_font: rt_font_clock_s
         - label:
             id: ref_rt_font_date
             hidden: true
