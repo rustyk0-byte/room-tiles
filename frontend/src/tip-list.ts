@@ -264,7 +264,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
     case "idle":
       return [
         { id: "idle.sleep", anchor: at(".idle-settings [data-tip=idle-sleep]") },
-        { id: "idle.now", anchor: at(".idle-settings [data-tip=idle-now] .show-now") },
+        { id: "idle.now", anchor: at(".idle-settings .actions .show-now") },
         // (once Go idle after isn't Never)
         { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) .idle-show") },
         // (the clock showing, in a home with weather)

@@ -3363,10 +3363,6 @@ export class RoomTilesPanel extends LitElement {
           <span class="label">${t("panel.sleep")}: ${never ? t("panel.sleep_never") : t("panel.seconds", { n: s.sleepS })}</span>
           ${slider(s.sleepS / SLEEP_STEP_S, 0, SLEEP_MAX_S / SLEEP_STEP_S, (v) => this._setIdle({ sleepS: v * SLEEP_STEP_S }), t("panel.sleep"))}
         </div>
-        <div class="setting" data-tip="idle-now">
-          <span class="label"></span>
-          <button class="show-now" @click=${() => this.shadowRoot?.querySelector<RtIdle>("rt-idle")?.showNow()}>${t("idle.show_now")}</button>
-        </div>
         <!-- (Never: the rest stays in view, dimmed - they apply once it goes idle) -->
         <div class="idle-rest ${never ? "off" : ""}" ?inert=${never} aria-disabled=${never ? "true" : "false"}>
           <div class="idle-group">${t("idle.show")}</div>
@@ -3393,7 +3389,11 @@ export class RoomTilesPanel extends LitElement {
             </select>
           </div>
         </div>
-        <div class="actions"><button class="primary" @click=${close}>${t("common.done")}</button></div>
+        <!-- Show now beside Done: always in view, whatever the dialog's scroll -->
+        <div class="actions">
+          <button class="show-now" data-tip="idle-now" @click=${() => this.shadowRoot?.querySelector<RtIdle>("rt-idle")?.showNow()}>${t("idle.show_now")}</button>
+          <button class="primary" @click=${close}>${t("common.done")}</button>
+        </div>
       </div>
     `;
   }

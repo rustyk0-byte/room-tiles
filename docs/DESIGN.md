@@ -933,7 +933,8 @@ show and use what the integration holds; nothing about a house is compiled in.
 - **When idle on the dashboard** (idle.ts, idle-page.ts, idle-clock.ts,
   idle-settings.ts; core/screen-policy.ts is screen_policy.cpp's MIRRORED
   twin, with the same scenarios as tests): the panel's When idle page as a
-  dialog (the same groups; Show now calls the idle element's showNow),
+  dialog (the same groups; Show now - beside Done, always in view - calls
+  the idle element's showNow),
   each browser's own (localStorage); the idle page's weather, calendars
   and Times only (shared, in HA) are in the menu's **Idle settings**, with
   the home's other settings. Both dialogs have an X and Done (both just
