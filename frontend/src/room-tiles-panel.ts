@@ -509,7 +509,7 @@ export class RoomTilesPanel extends LitElement {
   /** this device's idle settings (idle-settings.ts) and their dialog */
   private _idle: IdleSettings = loadIdle();
   private _idleOpen = false;
-  private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup"; // Room Tiles settings dialogs
+  private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup" | "home-idle"; // Room Tiles settings dialogs
   private _weather?: { entity: string; name: string }; // a weather tile's forecast, open
   private _calendar?: { calendars: string[]; showNames: boolean; name: string }; // a calendar tile's week, open
   private _areaLightsFor?: string; // area whose lights settings are open
@@ -743,6 +743,7 @@ export class RoomTilesPanel extends LitElement {
     if (this._dialog === "short-names") return "short-names";
     if (this._dialog === "appliances") return "appliances";
     if (this._dialog === "feedback") return "feedback";
+    if (this._dialog === "home-idle") return "home-idle";
     if (this._dialog || this._help || this._mapHelp || this._areaLightsFor) return undefined;
     if (this._picker) return "picker";
     if (this._photoArea) return this._photoMode === "view" ? "photo" : "photo-edit";
@@ -3099,6 +3100,7 @@ export class RoomTilesPanel extends LitElement {
             }}
           ></rt-appliances>`
         : nothing}
+      ${this._dialog === "home-idle" ? this._renderHomeIdle() : nothing}
       ${this._dialog === "backup" ? html`<rt-backup .doc=${this._doc} @close=${() => (this._dialog = undefined)}></rt-backup>` : nothing}
       ${this._weather
         ? html`<rt-weather
@@ -3215,6 +3217,7 @@ export class RoomTilesPanel extends LitElement {
         .lights=${this._idleLights}
         .animating=${this._idleAnimating}
         .page=${this._idlePage}
+        .hold=${this._idleOpen}
       ></rt-idle>
       ${this._themeLinkHelp()}
     `;
@@ -3339,10 +3342,6 @@ export class RoomTilesPanel extends LitElement {
     const page = this._idlePage();
     const layout = page.layout;
     const weathers = weatherList(this.hass);
-    const calendars = calendarList(this.hass);
-    const home = this._doc?.settings;
-    const homeWeather = idleWeather(this.hass, home);
-    const picked = home?.idle_calendars ?? [];
     const beside = (s.weather === "beside" && weathers.length > 0) || s.calendar;
     const clockOff = dim(show !== "clock");
     const secondsOff = dim(layout.face === "digital");
@@ -3357,7 +3356,8 @@ export class RoomTilesPanel extends LitElement {
     return html`
       <div class="scrim" style="z-index:40"></div>
       <div class="notice idle-settings" style="z-index:41" role="dialog" aria-labelledby="idle-title">
-        <div class="menu-title" id="idle-title">${t("panel.idle")}</div>
+        <!-- (the X and Done both just close: every choice is saved as it's made) -->
+        <div class="head"><div class="menu-title" id="idle-title">${t("panel.idle")}</div><button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button></div>
         <div class="idle-group">${t("idle.when")}</div>
         <div class="setting" data-tip="idle-sleep">
           <span class="label">${t("panel.sleep")}: ${never ? t("panel.sleep_never") : t("panel.seconds", { n: s.sleepS })}</span>
@@ -3393,6 +3393,26 @@ export class RoomTilesPanel extends LitElement {
             </select>
           </div>
         </div>
+        <div class="actions"><button class="primary" @click=${close}>${t("common.done")}</button></div>
+      </div>
+    `;
+  }
+
+  /** The whole home's idle settings (menu: Idle settings): the weather and
+   *  calendars every panel and dashboard shows on its idle page. */
+  private _renderHomeIdle(): TemplateResult {
+    const close = () => (this._dialog = undefined);
+    const weathers = weatherList(this.hass);
+    const calendars = calendarList(this.hass);
+    const home = this._doc?.settings;
+    const homeWeather = idleWeather(this.hass, home);
+    const picked = home?.idle_calendars ?? [];
+    const dim = (off: boolean) => ({ cls: off ? "off" : "", inert: off, aria: off ? "true" : "false" });
+    const weatherOff = dim(!weathers.length);
+    return html`
+      <div class="scrim" style="z-index:40"></div>
+      <div class="notice idle-settings home-idle" style="z-index:41" role="dialog" aria-labelledby="home-idle-title">
+        <div class="head"><div class="menu-title" id="home-idle-title">${t("menu.home_idle")}</div><button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button></div>
         <!-- the whole home's: every panel and dashboard shows these -->
         <div class="idle-group">${t("idle.whole_home")}</div>
         <div class="setting ${weatherOff.cls}" ?inert=${weatherOff.inert} aria-disabled=${weatherOff.aria}>
@@ -3426,7 +3446,10 @@ export class RoomTilesPanel extends LitElement {
               : html`<span class="cal-none">${t("idle.no_calendars")}</span>`}
           </div>
         </div>
-        ${row(on, t("idle.times_only"), toggle(!!home?.idle_times_only, (v) => this._setHomeIdle({ idle_times_only: v }), t("idle.times_only"), this.theme))}
+        <div class="setting">
+          <span class="label">${t("idle.times_only")}</span>
+          ${toggle(!!home?.idle_times_only, (v) => this._setHomeIdle({ idle_times_only: v }), t("idle.times_only"), this.theme)}
+        </div>
         <div class="actions"><button class="primary" @click=${close}>${t("common.done")}</button></div>
       </div>
     `;
@@ -3473,6 +3496,7 @@ export class RoomTilesPanel extends LitElement {
           open(() => (this._dialog = "short-names")),
           this._shortNamesBadge(),
         )}
+        ${navRow("mdi:calendar-clock", t("menu.home_idle"), open(() => (this._dialog = "home-idle")))}
         ${this._doc?.dev_build
           ? // (a developer build only - DEV_BUILD)
             navRow("mdi:bug-check-outline", t("report.test"), open(() => (this._dialog = "report-test")))
@@ -4328,6 +4352,21 @@ export class RoomTilesPanel extends LitElement {
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    .idle-settings .head {
+      display: flex;
+      align-items: center;
+    }
+    .idle-settings .head .menu-title {
+      flex: 1;
+    }
+    /* MIRRORED: ui.ts dialogStyles .x - the other dialogs' X */
+    .idle-settings .x {
+      border: none;
+      background: none;
+      color: inherit;
+      padding: 4px;
+      --mdc-icon-size: 26px;
+    }
     .idle-settings > .actions {
       position: sticky;
       bottom: -16px; /* (over the dialog's bottom padding) */
@@ -4395,6 +4434,10 @@ export class RoomTilesPanel extends LitElement {
       align-items: flex-start;
       gap: 6px;
       max-width: 60%;
+      /* many calendars: the list scrolls by itself (about 6 in view) */
+      max-height: 260px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .cal-pick {
       display: flex;

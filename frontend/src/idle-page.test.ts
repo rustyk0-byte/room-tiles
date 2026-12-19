@@ -110,16 +110,23 @@ describe("the When idle dialog", () => {
       render(panel._renderIdle(), el);
       return el;
     };
-    return { panel, draw };
+    // (the menu's Idle settings: the whole home's)
+    const drawHome = () => {
+      const el = document.createElement("div");
+      render(panel._renderHomeIdle(), el);
+      return el;
+    };
+    return { panel, draw, drawHome };
   };
   const rowOf = (el: HTMLElement, label: string) => [...el.querySelectorAll(".setting")].find((r) => r.querySelector(".label")?.textContent === label)!;
   const on = (row: Element) => [...row.querySelectorAll(".segmented button.on")].map((b) => b.textContent);
 
   it("a home without weather: the weather rows dimmed, saying so", () => {
-    const el = setup({}).draw();
-    expect(rowOf(el, "Weather").classList.contains("off")).toBe(true);
-    expect(rowOf(el, "Weather from").classList.contains("off")).toBe(true);
-    expect(rowOf(el, "Weather from").querySelector("option")!.textContent).toBe("No weather in this home");
+    const { draw, drawHome } = setup({});
+    expect(rowOf(draw(), "Weather").classList.contains("off")).toBe(true);
+    const home = drawHome();
+    expect(rowOf(home, "Weather from").classList.contains("off")).toBe(true);
+    expect(rowOf(home, "Weather from").querySelector("option")!.textContent).toBe("No weather in this home");
   });
 
   it("the Clock group dimmed unless Show is Clock", () => {
@@ -144,8 +151,15 @@ describe("the When idle dialog", () => {
     expect(on(rowOf(draw(), "Face"))).toEqual(["Analog"]);
   });
 
+  it("the home's weather and calendars are in Idle settings, not in When idle", () => {
+    const { draw, drawHome } = setup({ "calendar.family": { state: "off", attributes: { friendly_name: "Family" } } });
+    expect(rowOf(draw(), "Weather from")).toBeUndefined();
+    expect(draw().querySelector(".cal-pick")).toBeNull();
+    expect(drawHome().querySelector(".menu-title")!.textContent).toBe("Idle settings");
+  });
+
   it("the home's weather by name; the calendars to pick", () => {
-    const { draw } = setup({
+    const { drawHome: draw } = setup({
       "weather.zulu": weather("Airport", "rainy", 41),
       "weather.home": weather("Forecast Home", "sunny", 38),
       "calendar.family": { state: "off", attributes: { friendly_name: "Family" } },

@@ -79,6 +79,9 @@ Everything is in the settings menu (the gear):
   tablet's camera), then place markers on what's
   in them and links to other photos. A **Photo tile** puts a photo on a
   room's board.
+- **Idle settings** - the weather and the calendars the idle page shows on
+  every panel and dashboard in the home; **Times only** shows "Busy" for
+  each event instead of its name.
 - **Panels** - your ESP32 panels and their updates (see below).
 - **Send feedback** - report a bug, suggest an idea or ask a question (see
   below).
@@ -88,10 +91,7 @@ Everything is in the settings menu (the gear):
   `/config/room_tiles_themes/` ([how themes work](THEMES.md)).
 - **When idle** - for a tablet that's always on, the same choices as on a
   panel (see Panel settings), plus **Show now** to see it at once. Off
-  unless you turn it on; each browser's own. **For the whole home** (at
-  the bottom) picks the weather and the calendars the idle page shows on
-  every panel and dashboard, and **Times only** shows "Busy" for each
-  event instead of its name.
+  unless you turn it on; each browser's own.
 
 Editing is best on a tablet or computer; each editor's **Help** (?) shows how.
 
@@ -231,7 +231,7 @@ room queue (with its **Cleaning** choice). Some things live in only one place
 **On both:** the Tile editor (on a panel: the room it shows), Theme,
 Language and **When idle** (the weather and calendar beside the clock: not
 on the round panel) - each device keeps its own choice. The idle page's
-weather and calendars (**For the whole home**) are picked on the dashboard
+weather and calendars (**Idle settings**) are picked on the dashboard
 and shared by every device.
 
 **In Home Assistant**, on a panel's device page: its update (Settings ›
@@ -370,7 +370,7 @@ Tap the gear on the panel:
     dashboard (see Room lights). The clock comes back when they're turned
     on. Under the switch, the panel names that room.
   - The weather and calendars it shows are the whole home's, picked on the
-    dashboard (When idle › **For the whole home**); the page names them.
+    dashboard (menu › **Idle settings**); the page names them.
   - The round panel has Show and the clock's face and second hand - no
     weather or calendar beside its clock.
 - **24-hour clock** - for the clock in the top bar and the digital idle

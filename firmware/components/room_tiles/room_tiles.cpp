@@ -584,7 +584,8 @@ Lights RoomTiles::room_lights_() {
 void RoomTiles::idle_loop_() {
   ScreenFacts f;
   f.now = millis();
-  f.idle_ms = lv_display_get_inactive_time(nullptr);
+  // (the idle settings open: never idle under them - Show now closes them first)
+  f.idle_ms = this->board_.holds_idle() ? 0 : lv_display_get_inactive_time(nullptr);
   f.sleep_ms = this->display_.sleep_s * 1000u;
   f.board = this->main_shown_;
   f.away = this->offline_;

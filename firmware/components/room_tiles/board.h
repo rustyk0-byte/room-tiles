@@ -176,6 +176,10 @@ class Board {
                          bool times_only);
   /// What the parts show now, as one text (a change: drawn again).
   std::string idle_parts_key(const std::string &weather, const std::vector<std::pair<std::string, std::string>> &calendars) const;
+  // the idle settings are open (the When idle page; the round panel's Settings page): the
+  // screen doesn't go idle under them - only Show now shows it
+  // MIRRORED: frontend/src/idle.ts hold - a change here must be made there too.
+  bool holds_idle() const { return this->idle_settings_open_; }
 
  protected:
   // A vacuum tile's map picture (board_kinds.cpp): RGB565 in PSRAM, drawn
@@ -345,6 +349,7 @@ class Board {
   void calendar_pick_fill_();
   std::string calendar_text_(const std::string &s, const lv_font_t *font) const;
   bool cal_open_{false};  // the week open
+  bool idle_settings_open_{false};  // (holds_idle)
   std::vector<std::string> cal_calendars_;
   bool cal_names_{true};
   std::string cal_title_;

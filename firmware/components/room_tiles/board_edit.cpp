@@ -213,6 +213,7 @@ void Board::close_dialog_() {
   this->pin_dots_ = this->pin_hint_ = this->pin_go_ = nullptr;
   this->wx_entity_.clear();
   this->cal_open_ = false;
+  this->idle_settings_open_ = false;
   this->cal_pick_list_ = this->cal_pick_names_sw_ = nullptr;
   this->cal_pick_slot_ = -1;
   if (this->scrim_ != nullptr)
@@ -898,6 +899,7 @@ std::string Board::idle_summary_() const {
 void Board::open_idle_page_() {
   RoomTiles *rt = this->rt_;
   lv_obj_t *d = this->dialog_(1004, 584, rt->t("panel.idle"));
+  this->idle_settings_open_ = true;
   const uint32_t text = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E);
   const uint32_t accent = this->color_("accent", 0x4B9EF3), on_accent = this->color_("onAccent", 0xFFFFFF);
   const uint32_t btn = this->color_("button", 0x3A3A3A);

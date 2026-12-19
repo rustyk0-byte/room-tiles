@@ -27,6 +27,7 @@ export class RtIdle extends LitElement {
     base: {},
     hour12: {},
     timeZone: {},
+    hold: {},
     _screen: { state: true },
   };
   settings?: IdleSettings;
@@ -45,6 +46,9 @@ export class RtIdle extends LitElement {
   lights: () => Lights = () => "unknown";
   /** a tile in view animates (Animations keep tiles visible) */
   animating: () => boolean = () => false;
+  /** the idle settings are open (When idle): never idle under them - only Show now shows it
+   *  MIRRORED: firmware board.h holds_idle - a change here must be made there too. */
+  hold = false;
   /** the idle page's data now (idle-page.ts: the layout, the weather, the events) */
   page: () => IdlePageData | null = () => null;
 
@@ -154,7 +158,7 @@ export class RtIdle extends LitElement {
       screen = this._policy.step(
         facts({
           now,
-          idleMs: this._holding ? 0 : now - this._usedAt,
+          idleMs: this._holding || this.hold ? 0 : now - this._usedAt,
           sleepMs: s.sleepS * 1000,
           board: this.connected,
           away: !this.connected,

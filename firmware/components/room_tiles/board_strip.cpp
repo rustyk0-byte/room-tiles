@@ -288,6 +288,7 @@ void Board::open_strip_settings_() {
     return;
   const PanelModel &m = *this->model_;
   lv_obj_t *list = this->strip_page_(this->rt_->t("common.settings"));
+  this->idle_settings_open_ = true;  // (its idle settings: holds_idle)
   const uint32_t text = this->color_("text", 0xFFFFFF), dim = this->color_("textSecondary", 0x9E9E9E);
   const uint32_t accent = this->color_("accent", 0x4B9EF3), on_accent = this->color_("onAccent", 0xFFFFFF);
   int y = 0;

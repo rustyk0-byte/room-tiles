@@ -846,7 +846,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   tiles up, Screen off while the room's lights are off + its room); right
   **Clock** (Face, Second hand, Clock size, Weather, Calendar) and the
   whole home's choices, read only ("Weather: Home", "Calendars: ...",
-  "Change these on the dashboard"). Every row always there; one that
+  "Change these in Idle settings on the dashboard"). Every row always there; one that
   doesn't apply is dimmed and takes no taps: Never - all but Go idle after
   and Show now; the Clock group unless Show is Clock; Second hand for a
   digital clock; Clock size until something is beside the clock; Face
@@ -858,6 +858,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   it has - no weather or calendar beside its clock.
   **Show now**: idle at once (the screen policy's preview: whatever the
   sleep time, Never too), until the next touch.
+  While the When idle settings are open (the round panel: its Settings
+  page) the screen never goes idle under them - the idle time counts as 0
+  (board.h holds_idle; idle.ts hold - MIRRORED); only Show now shows it.
 - **The idle page** (idle_clock.cpp + board_weather.cpp build_idle_weather
   + board_calendar.cpp build_idle_agenda; idle-page.ts - MIRRORED): the
   clock with the weather and calendar beside it. Layouts: nothing beside -
@@ -882,8 +885,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   clock.json says (theme; none said: centered, 70 above the middle) - read
   straight from HA's weather entity (its condition and `temperature`,
   rounded as weather.py does, night icons while sun.sun is below the
-  horizon). **The whole home's choices** (When idle › For the whole home,
-  on the dashboard; Room Tiles settings via set_settings: `idle_weather`,
+  horizon). **The whole home's choices** (the dashboard menu's **Idle
+  settings**, in the Room Tiles group; Room Tiles settings via set_settings: `idle_weather`,
   `idle_calendars`, `idle_times_only`): the weather (the one picked, else
   the home's first by name - panels.py idle_weather, idle-page.ts
   idleWeather), the calendars (their dots in the order picked), Times
@@ -931,8 +934,11 @@ show and use what the integration holds; nothing about a house is compiled in.
   idle-settings.ts; core/screen-policy.ts is screen_policy.cpp's MIRRORED
   twin, with the same scenarios as tests): the panel's When idle page as a
   dialog (the same groups; Show now calls the idle element's showNow),
-  each browser's own (localStorage), then **For the whole home** (the
-  idle page's weather, calendars and Times only - shared, in HA). A new browser: Go idle after **Never** - the
+  each browser's own (localStorage); the idle page's weather, calendars
+  and Times only (shared, in HA) are in the menu's **Idle settings**, with
+  the home's other settings. Both dialogs have an X and Done (both just
+  close: every choice is saved as it's made) and scroll in a short window
+  (the calendar list scrolls by itself too). A new browser: Go idle after **Never** - the
   settings are for tablets kept on as a dashboard. Every row stays in view;
   while Never the rest are dimmed and can't be changed. A browser can't set
   the screen's brightness: dimmed is a dark layer as dark as the idle
