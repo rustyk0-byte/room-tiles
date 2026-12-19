@@ -1139,6 +1139,7 @@
     "problem.which_cycle": "When did the problem happen?",
     "problem.which_unit": "Which one?",
     "queue.add_to": "Add this room to the queue",
+    "queue.all_done": "All done in {time}",
     "queue.auto_start": "Start queue automatically",
     "queue.being_cleaned": "Being cleaned",
     "queue.cleaning": "Cleaning",

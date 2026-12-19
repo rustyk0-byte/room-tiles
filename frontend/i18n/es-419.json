@@ -1134,6 +1134,7 @@
     "problem.which_cycle": "¿Cuándo pasó?",
     "problem.which_unit": "¿Cuál?",
     "queue.add_to": "Agregarla a la cola",
+    "queue.all_done": "Todo listo en {time}",
     "queue.auto_start": "Iniciar la cola au­to­má­ti­ca­men­te",
     "queue.being_cleaned": "Limpiándose",
     "queue.cleaning": "Limpieza",

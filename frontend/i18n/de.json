@@ -1133,6 +1133,7 @@
     "problem.which_cycle": "Wann ist es passiert?",
     "problem.which_unit": "Welches?",
     "queue.add_to": "Zur Warteschlange hinzufügen",
+    "queue.all_done": "Alles fertig in {time}",
     "queue.auto_start": "Automatisch starten",
     "queue.being_cleaned": "Wird gereinigt",
     "queue.cleaning": "Reinigung",

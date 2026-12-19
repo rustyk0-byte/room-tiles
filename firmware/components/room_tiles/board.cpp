@@ -1646,16 +1646,19 @@ void Board::loop() {
         this->paint_clock();
     }
   }
-  {  // (a new minute: the calendar tiles' "In 25 min", a new day)
+  {  // (a new minute: the calendar tiles' "In 25 min", a new day; a vacuum's time left)
     static uint32_t cal_checked = 0;
     if (now - cal_checked >= 1000) {
       cal_checked = now;
       const int minute = (int) ((::time(nullptr) / 60) % 1440);
       if (minute != this->cal_minute_) {
         this->cal_minute_ = minute;
-        for (auto &tv : this->tiles_)
+        for (auto &tv : this->tiles_) {
           if (tv.kind == "calendar")
             this->paint_calendar_(tv);
+          else if (tv.kind == "vacuum" && tv.status != nullptr && !field_(this->rt_->states().get(tv.entity, "tile"), 4).empty())
+            this->paint_vacuum_(tv);  // (only one with an estimate counting down)
+        }
       }
     }
   }

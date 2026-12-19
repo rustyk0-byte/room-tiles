@@ -4,7 +4,7 @@
 
 import type { HassEntity, HomeAssistant, TileKind } from "./types";
 import { t } from "./i18n";
-import { localTile } from "./words";
+import { formatMinutes, localTile } from "./words";
 
 export interface RollerSpec {
   options: string[];
@@ -237,13 +237,52 @@ export function detailsEntity(kind: TileKind, entity: string | null | undefined,
 /** A vacuum tile's status line and its colour class, from a sensor following
  *  the vacuum tile text ("class|status|current|queue") - Room Tiles' own or a
  *  hand-made one - else the vacuum's plain state. */
-export function vacuumStatus(stateObj?: HassEntity): { text: string; cls: string } {
+export function vacuumStatus(stateObj?: HassEntity, now = Date.now()): { text: string; cls: string } {
   const tile = localTile(stateObj?.attributes); // (in this device's language)
   if (tile.includes("|")) {
     const [cls, text] = tile.split("|");
-    return { text: text || cls, cls };
+    const left = vacuumLeft(stateObj, now);
+    return { text: left ? `${text || cls} ${formatMinutes(left)}` : text || cls, cls };
   }
   return { text: stateObj?.state ?? "", cls: stateObj?.state ?? "" };
+}
+
+// MIRRORED: firmware/components/room_tiles/map_queue.cpp vac_left / vac_queue_minutes - a change here must be made there too.
+/** The queue's own estimate (robot.py RoomTimes, the tile text's `until`):
+ *  minutes left for the room being cleaned - none without one, once it's
+ *  past, or while not cleaning. */
+export function vacuumLeft(stateObj?: HassEntity, now = Date.now()): number | null {
+  const f = String(stateObj?.attributes?.tile ?? "").split("|");
+  const until = Number(f[4]);
+  if (f[0] !== "cleaning" || !(until > 0)) return null;
+  const m = Math.ceil((until * 1000 - now) / 60000);
+  return m > 0 ? m : null;
+}
+
+/** Each waiting room's estimate in minutes (the tile text's last field, in
+ *  the queue's order; null: none yet). */
+export function vacuumQueueMinutes(stateObj?: HassEntity): (number | null)[] {
+  const f = String(stateObj?.attributes?.tile ?? "").split("|");
+  return f[5] ? f[5].split(",").map((x) => (x && Number(x) > 0 ? Number(x) : null)) : [];
+}
+
+/** When the whole queue should be done, in minutes: the room in progress
+ *  plus every waiting room - only when each of them has an estimate. */
+export function vacuumTotal(stateObj?: HassEntity, now = Date.now()): number | null {
+  const f = String(stateObj?.attributes?.tile ?? "").split("|");
+  const waiting = vacuumQueueMinutes(stateObj);
+  if (!waiting.length && !f[2]) return null;
+  let total = 0;
+  if (f[2]) {
+    const left = vacuumLeft(stateObj, now);
+    if (left === null) return null;
+    total += left;
+  }
+  for (const m of waiting) {
+    if (m === null) return null;
+    total += m;
+  }
+  return total > 0 ? total : null;
 }
 
 // MIRRORED: firmware/components/room_tiles/board_kinds.cpp (water switch) - a change here must be made there too.

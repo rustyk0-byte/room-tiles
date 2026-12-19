@@ -107,6 +107,30 @@ describe("water tiles (Room Tiles pool / spa sensors)", () => {
     expect(detailsEntity("vacuum", "vacuum.roomba", st({}, "docked"))).toBe("vacuum.roomba");
     expect(vacuumStatus(st({}, "docked"))).toEqual({ text: "docked", cls: "docked" });
   });
+
+  it("vacuum estimates: the room's time left counts down; the whole queue only when every room has one", async () => {
+    const { vacuumStatus, vacuumLeft, vacuumQueueMinutes, vacuumTotal } = await import("./rules");
+    const now = 1_700_000_000_000;
+    const until = now / 1000 + 12 * 60 - 30; // (11.5 min: shown as 12)
+    const rb = (tile: string) => st({ robot: "matic", tile }, tile.split("|")[0]);
+    const running = rb(`cleaning|Cleaning Kitchen|kitchen|hall,bar|${until}|8,5`);
+    expect(vacuumLeft(running, now)).toBe(12);
+    expect(vacuumStatus(running, now).text).toBe("Cleaning Kitchen ~12m");
+    expect(vacuumQueueMinutes(running)).toEqual([8, 5]);
+    expect(vacuumTotal(running, now)).toBe(25);
+    // past its time: nothing (never "0 min" or a time running backwards)
+    expect(vacuumLeft(running, now + 13 * 60_000)).toBe(null);
+    expect(vacuumStatus(running, now + 13 * 60_000).text).toBe("Cleaning Kitchen");
+    // a waiting room with no estimate yet: no total
+    expect(vacuumTotal(rb(`cleaning|Cleaning Kitchen|kitchen|hall,bar|${until}|8,`), now)).toBe(null);
+    // paused: no time left shown, no total
+    expect(vacuumLeft(rb(`paused|Paused|kitchen|hall||8`), now)).toBe(null);
+    expect(vacuumTotal(rb(`paused|Paused|kitchen|hall||8`), now)).toBe(null);
+    // nothing in progress yet: the waiting rooms alone
+    expect(vacuumTotal(rb(`docked|Docked||hall,bar||8,5`), now)).toBe(13);
+    // an older tile text (4 fields): no estimates
+    expect(vacuumTotal(rb(`docked|Docked||hall`), now)).toBe(null);
+  });
 });
 
 

@@ -46,7 +46,7 @@ from .const import KIND_CALENDAR, KIND_WEATHER
 from . import calendar_tile
 from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS, SECTION_SETTINGS
 from .panels import LINK_ENTITY, idle_weather
-from .robot import CLEAN_AREA, CLEAN_MODES, OURS_S, QueueStep, clean_modes, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
+from .robot import CLEAN_AREA, CLEAN_MODES, OURS_S, QueueStep, clean_modes, RoomQueue, RoomTimes, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
@@ -628,16 +628,20 @@ class RobotSensor(SensorEntity, RestoreEntity):
     It also runs the vacuum's ROOM QUEUE (robot.RoomQueue - the YAML Matic
     queue's rules) for a vacuum with HA's clean_area: `queue` (HA area ids
     waiting, in order) and `current` (the area being cleaned) are attributes,
-    kept across restarts."""
+    kept across restarts. The queue times its rooms (robot.RoomTimes): `until`
+    (when the room in progress should be done) and `queue_minutes` (each
+    waiting room's estimate)."""
 
     _attr_entity_registry_visible_default = False  # Room Tiles' own: hidden in HA
     _attr_should_poll = False
     _attr_icon = "mdi:robot-vacuum"
+    _unrecorded_attributes = frozenset({"room_times"})  # (kept for restarts, not for history)
 
     def __init__(self, rb) -> None:
         self._rb = rb
         self._unsub = None
         self.rq = RoomQueue(queue=[])
+        self.rt = RoomTimes()
         self._sending = asyncio.Lock()  # (one queue step out at a time: _do)
         self._alert = "none"  # the alert last seen (an episode starts on a change from none)
         self._unsub_calls = None
@@ -704,6 +708,7 @@ class RobotSensor(SensorEntity, RestoreEntity):
             cm = a.get("current_mode")
             self.rq.current_mode = cm if cm in CLEAN_MODES else None
             self.rq.waiting = a.get("queue_waiting") is True
+            self.rt = RoomTimes.from_dict(a.get("room_times"))
             self._sync_two_pass()
             self._questions = [str(q["code"]) for q in a.get("questions") or [] if isinstance(q, dict) and q.get("code")]
         self._alert = self._view()[0].alert
@@ -725,19 +730,28 @@ class RobotSensor(SensorEntity, RestoreEntity):
         """The vacuum / its error sensor changed: the queue moves on when a
         room finished cleanly; an alert pauses it (and is reported)."""
         v, vac = self._view()
+        now = dt_util.utcnow().timestamp()
+        if v.alert != "none":
+            self.rt.spoil()  # (a room with an alert isn't timed)
         if event.data.get("entity_id") == self._rb.vacuum:
             old = event.data.get("old_state")
+            before, after = (old.state if old else None), (vac.state if vac else None)
+            if after == "paused":
+                self.rt.pause(now)
+            elif before == "paused":
+                self.rt.resume(now)
             ours = event.context.id in self._ours or time.monotonic() - self._sent_at < OURS_S
             self._sync_two_pass()
-            step = self.rq.on_state(
-                old.state if old else None, vac.state if vac else None, v.alert, ours, idle_is_a_stop(self._maker())
-            )
+            step = self.rq.on_state(before, after, v.alert, ours, idle_is_a_stop(self._maker()))
+            if self.rq.finished:
+                self.rt.finish(self.rq.finished, now)
             if step is not None:
                 self.hass.async_create_task(self._next_room(step, self.rq.stamp()))
         if event.data.get("entity_id") == self._rb.error:
             new = event.data.get("new_state")
             self._ask(new.state if new else None)
         self._watch_alert(v)
+        self._sync_times()
         self.async_write_ha_state()
 
     # vacuum commands that take it over from the queue (pause doesn't: the
@@ -901,12 +915,14 @@ class RobotSensor(SensorEntity, RestoreEntity):
             )
             if self.rq.gen == stamp[0]:  # (stopped meanwhile: the queue stays empty)
                 self.rq.sent(step.area, step.mode)
+                self.rt.start(step.area, step.mode, dt_util.utcnow().timestamp())
         elif step.action in ("resume", "pause"):
             await self.hass.services.async_call(
                 "vacuum", "start" if step.action == "resume" else "pause", target, blocking=True, context=ctx
             )
         elif step.action == "dock":
             await self.hass.services.async_call("vacuum", "return_to_base", target, blocking=True, context=ctx)
+        self._sync_times()
         self.async_write_ha_state()
 
     def _clean_mode_select(self) -> str | None:
@@ -984,12 +1000,20 @@ class RobotSensor(SensorEntity, RestoreEntity):
         elif action == "pause":
             step = QueueStep("pause")
         elif action == "skip":
+            self.rt.spoil()  # (cut short: not timed)
             step = self.rq.skip()
         elif action == "stop":
             step = self.rq.stop_and_clear()
+        self._sync_times()
         self.async_write_ha_state()
         if step is not None:
             await self._do(step, self.rq.stamp())
+
+    def _sync_times(self) -> None:
+        """The room being timed is the queue's room in progress - none: no clock
+        (stopped, let go, given up, a room that wasn't sent)."""
+        if self.rt.run and self.rt.run.area != self.rq.current:
+            self.rt.drop()
 
     def _view(self):
         vac = self.hass.states.get(self._rb.vacuum) if self.hass else None
@@ -1004,6 +1028,8 @@ class RobotSensor(SensorEntity, RestoreEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         v, vac = self._view()
+        until = self.rt.until(dt_util.utcnow().timestamp()) if self.rt.run and self.rt.run.area == self.rq.current else None
+        minutes = self.rt.queue_minutes(self.rq)
         return {
             "own_name": self._attr_name,  # Room Tiles' name (not HA's friendly name)
             "robot": self._rb.id,
@@ -1032,7 +1058,12 @@ class RobotSensor(SensorEntity, RestoreEntity):
             "taken_over": self.rq.taken_over,
             # error codes to ask the user about (Room Tiles has no words for them)
             "questions": [{"code": q} for q in self._questions],
-            "tile": tile_text(v, self.rq.current or "", self.rq.queue),
+            # the queue's own estimates (robot.RoomTimes): when the room in
+            # progress should be done (unix seconds), each waiting room's minutes
+            "until": until,
+            "queue_minutes": minutes,
+            "room_times": self.rt.as_dict(),
+            "tile": tile_text(v, self.rq.current or "", self.rq.queue, until, minutes),
             # its words, for each display to put in its own language
             "tile_words": tile_words_of(v),
         }

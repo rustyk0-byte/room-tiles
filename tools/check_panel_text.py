@@ -270,6 +270,7 @@ slot("colour picker slider names", ["color.saturation", "color.brightness"], "li
 slot("queue: Start / Resume", ["queue.start", "queue.resume"], "line", ("name", 160 - 50 - 12))
 slot("queue: status", ["robot.idle", "robot.docked", "robot.returning", "robot.paused"], "line", ("name", 240))
 slot("queue: Clear", ["queue.clear"], "line", ("name", 140 - 24))
+slot("queue: all done in (status, 2nd line)", ["queue.all_done"], "line", ("name_s", 240))  # (map_queue.cpp paint_queue_bar_)
 slot("queue: Start automatically", ["queue.auto_start"], "fit", ("roll_s", 80, 3))  # (48 px tall)
 slot("queue: Cleaning (its row's word)", ["queue.cleaning"], "line", ("name", 170 - 20 - 10))
 slot("queue: cleaning choices", ["queue.mode_vacuum", "queue.mode_mop", "queue.mode_both", "queue.mode_then"], "fit",

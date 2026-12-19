@@ -82,10 +82,19 @@ export function robotView(vacuumState: string | null | undefined, errorCode?: st
   return { cls, alert, code: (errorCode ?? "").trim(), status, alertWord: text };
 }
 
-/** The panels' vacuum tile text: "class|status|current|queue" (MIRRORED:
- *  rules.ts vacuumStatus, firmware board_kinds.cpp + map_queue.cpp). */
-export function tileText(cls: string, status: string, current = "", queue: readonly string[] = []): string {
-  return `${cls}|${status}|${current}|${queue.join(",")}`;
+/** The panels' vacuum tile text: "class|status|current|queue|until|minutes"
+ *  - until: when the room in progress should be done (unix seconds), minutes:
+ *  each waiting room's estimate (MIRRORED: robot.py tile_text, rules.ts
+ *  vacuumStatus, firmware board_kinds.cpp + map_queue.cpp). */
+export function tileText(
+  cls: string,
+  status: string,
+  current = "",
+  queue: readonly string[] = [],
+  until: number | null = null,
+  minutes: readonly (number | null)[] = [],
+): string {
+  return `${cls}|${status}|${current}|${queue.join(",")}|${until ?? ""}|${minutes.map((m) => m ?? "").join(",")}`;
 }
 
 // ---- the room queue ---------------------------------------------------------
@@ -176,6 +185,8 @@ export class RoomQueue implements QueueState {
   vacuumed: string[];
   current_mode: CleanMode | null;
   waiting: boolean;
+  /** the room that just finished cleanly (set by onState - for RoomTimes) */
+  finished: string | null = null;
 
   constructor(s: Partial<QueueState> = {}) {
     this.queue = [...(s.queue ?? [])];
@@ -314,6 +325,7 @@ export class RoomQueue implements QueueState {
   onState(before: string | null | undefined, after: string | null | undefined, alert: Alert, ours = false, idleStops = false): QueueStep | null {
     const b = (before ?? "").toLowerCase();
     const a = (after ?? "").toLowerCase();
+    this.finished = null;
     if (a === "docked") this.taken_over = false;
     if (!this.current) return null;
     if (idleStops && a === "idle" && (b === "cleaning" || b === "paused") && alert === "none" && !ours) {
@@ -329,6 +341,7 @@ export class RoomQueue implements QueueState {
       }
       return null;
     }
+    this.finished = this.current;
     if (this.queue.length) {
       const next = this.cleanStep(this.queue[0]);
       if (this.current_mode && next.mode !== this.current_mode && !AT_REST.includes(a)) {
@@ -359,5 +372,126 @@ export class RoomQueue implements QueueState {
       return true;
     }
     return false;
+  }
+}
+
+// ---- room times: the queue's own estimates ------------------------------------
+// The rules are robot.py's (RoomTimes - its comment tells why).
+// MIRRORED: robot.py RoomTimes - a change here must be made there too.
+
+export const ROOM_TIMES_KEPT = 5;
+export const ROOM_TIME_MIN_S = 60;
+export const ROOM_TIME_MAX_S = 4 * 3600;
+
+export interface RoomRun {
+  area: string;
+  mode: string;
+  start: number;
+  paused_s: number;
+  paused_at: number | null;
+  spoiled: boolean;
+}
+
+/** The times as kept (the robot sensor's `room_times`; the house data in a Google home). */
+export interface RoomTimesState {
+  times: Record<string, number[]>;
+  run: RoomRun | null;
+}
+
+export const roomKey = (area: string, mode: string | null | undefined): string => `${area}|${mode || DEFAULT_CLEAN_MODE}`;
+
+export class RoomTimes {
+  times: Record<string, number[]> = {};
+  run: RoomRun | null = null;
+
+  constructor(s?: Partial<RoomTimesState> | null) {
+    for (const [k, v] of Object.entries(s?.times ?? {}))
+      if (Array.isArray(v)) this.times[k] = v.filter((x) => typeof x === "number").slice(-ROOM_TIMES_KEPT);
+    const r = s?.run;
+    if (r && typeof r.area === "string" && typeof r.start === "number")
+      this.run = {
+        area: r.area,
+        mode: String(r.mode || DEFAULT_CLEAN_MODE),
+        start: r.start,
+        paused_s: Number(r.paused_s) || 0,
+        paused_at: typeof r.paused_at === "number" ? r.paused_at : null,
+        spoiled: r.spoiled === true,
+      };
+  }
+
+  state(): RoomTimesState {
+    const times: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(this.times)) times[k] = [...v];
+    return { times, run: this.run ? { ...this.run } : null };
+  }
+
+  /** A room went out: its clock starts (the same room again after an alert stays spoiled). */
+  start(area: string, mode: string | null | undefined, now: number): void {
+    const spoiled = !!(this.run && this.run.area === area && this.run.spoiled);
+    this.run = { area, mode: mode || DEFAULT_CLEAN_MODE, start: now, paused_s: 0, paused_at: null, spoiled };
+  }
+
+  pause(now: number): void {
+    if (this.run && this.run.paused_at === null) this.run.paused_at = now;
+  }
+
+  resume(now: number): void {
+    if (this.run && this.run.paused_at !== null) {
+      this.run.paused_s += Math.max(0, now - this.run.paused_at);
+      this.run.paused_at = null;
+    }
+  }
+
+  spoil(): void {
+    if (this.run) this.run.spoiled = true;
+  }
+
+  drop(): void {
+    this.run = null;
+  }
+
+  /** `area` finished cleanly: its time is kept (true) unless spoiled or too short / long. */
+  finish(area: string, now: number): boolean {
+    const r = this.run;
+    if (!r || r.area !== area) return false;
+    this.resume(now);
+    this.run = null;
+    const took = now - r.start - r.paused_s;
+    if (r.spoiled || took < ROOM_TIME_MIN_S || took > ROOM_TIME_MAX_S) return false;
+    const key = roomKey(area, r.mode);
+    this.times[key] = [...(this.times[key] ?? []), Math.round(took)].slice(-ROOM_TIMES_KEPT);
+    return true;
+  }
+
+  /** The estimate for `area` cleaned `mode`: the median of its kept times. */
+  seconds(area: string, mode: string | null | undefined): number | null {
+    const kept = [...(this.times[roomKey(area, mode)] ?? [])].sort((a, b) => a - b);
+    const n = kept.length;
+    if (!n) return null;
+    return n % 2 ? kept[(n - 1) / 2] : (kept[n / 2 - 1] + kept[n / 2]) / 2;
+  }
+
+  /** When the room in progress should be done (unix seconds) - none without
+   *  an estimate, while paused, or once that time has passed. */
+  until(now: number): number | null {
+    const r = this.run;
+    if (!r || r.paused_at !== null) return null;
+    const est = this.seconds(r.area, r.mode);
+    if (est === null) return null;
+    const end = r.start + r.paused_s + est;
+    return end > now ? Math.round(end) : null;
+  }
+
+  /** Each waiting room's estimate in minutes (two passes: a room not vacuumed yet adds its mop pass). */
+  queueMinutes(q: RoomQueue): (number | null)[] {
+    return q.queue.map((area) => {
+      const mode = q.stepMode(area);
+      let secs = this.seconds(area, mode);
+      if (secs !== null && q.mode === "then" && q.two_pass && mode === "vacuum") {
+        const mop = this.seconds(area, "mop");
+        secs = mop === null ? null : secs + mop;
+      }
+      return secs === null ? null : Math.max(1, Math.ceil(secs / 60));
+    });
   }
 }

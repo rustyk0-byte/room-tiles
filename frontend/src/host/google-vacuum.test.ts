@@ -303,6 +303,31 @@ describe("the room queue (one room at a time, any device moves it on)", () => {
     expect(h.sent.filter((c) => c.trait === "vacuum" && c.action === "areas")).toEqual([]);
   });
 
+  it("times each room, pauses left out; a room that ended unseen isn't timed (MIRRORED: test_robot_ha.py the queue times its rooms)", async () => {
+    const h = home();
+    await h.a.action({ robot: "matic", action: "add", area: "kitchen", start: true });
+    await h.a.action({ robot: "matic", action: "add", area: "hall" });
+    await h.vacuum(1);
+    h.tick(300_000);
+    await h.vacuum(2); // paused 5 min
+    h.tick(300_000);
+    await h.b.action({ robot: "matic", action: "start" }); // (resume)
+    await h.vacuum(1);
+    h.tick(300_000);
+    await h.vacuum(64); // the kitchen done: 10 min of cleaning
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.queue().current).toBe("hall");
+    expect(h.queue().times.times).toEqual({ "kitchen|both": [600] });
+    expect(h.queue().times.run).toMatchObject({ area: "hall", spoiled: false });
+    // the hall ends while no device watches: not timed
+    await h.vacuum(1);
+    h.tick(SETTLE_MS + 1000);
+    h.quietly(66); // docked
+    await h.open();
+    expect(h.queue().current).toBe(null);
+    expect(h.queue().times.times).toEqual({ "kitchen|both": [600] });
+  });
+
   it("a vacuum area sends the vacuum's rooms matched to it", async () => {
     const h = home();
     await h.a.action({ robot: "matic", action: "add", area: BAR_AREA, start: true });
@@ -548,7 +573,7 @@ describe("the robot sensor", () => {
     const out = robotStates([rb], states, { matic: { queue: ["bedroom"], current: "kitchen" } }, areas, doc, "en")["sensor.room_tiles_matic"];
     expect(out.state).toBe("cleaning");
     expect(out.attributes).toMatchObject({ robot: "matic", vacuum: "vacuum.matic", clean_area: true, queue: ["bedroom"], current: "kitchen", status: "Cleaning Kitchen" });
-    expect(out.attributes.tile).toBe("cleaning|Cleaning Kitchen|kitchen|bedroom");
+    expect(out.attributes.tile).toBe("cleaning|Cleaning Kitchen|kitchen|bedroom||");
   });
 
   it("asks about an error code Room Tiles has no words for", () => {

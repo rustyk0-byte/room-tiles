@@ -1511,6 +1511,21 @@ show and use what the integration holds; nothing about a house is compiled in.
   have vacuum zones); no vacuum = no vacuum button, nothing vacuum-related
   shown. Brand-specific things (Matic's queue add-on, its icon) are keyed on
   the device's manufacturer, never on an entity id.
+- **The queue's time estimates** (robot.py RoomTimes, MIRRORED core/robot.ts):
+  most vacuums (the Matic among them) don't say which room they're in or how
+  long is left, so the queue times each room it sends, per clean mode - from
+  the room going out to it finishing cleanly, pauses left out; a run with an
+  alert, a skip, a stop or a takeover (or, in a Google home, one that ended
+  while no device watched) isn't kept. The last 5 per room + mode; the
+  estimate is their median (kept in the robot sensor's `room_times` - not
+  recorded - or the house data's queue). Published as the room in progress's
+  finish time (`until`, unix seconds: every display counts down by itself)
+  and each waiting room's minutes (`queue_minutes`; two passes: a room not
+  vacuumed yet adds its mop pass), also as the tile text's 5th and 6th
+  fields for the panels. Shown: the tile and the queue's status ("Cleaning
+  Kitchen ~12m"), each queued room's chip, "All done in ~25m" (only when
+  every room has a time). A panel's queue has no room chips: the whole
+  queue's time is the status's second line.
 - **The room queue is a generic VACUUM queue**, not tied to a brand. Rooms go out with HA's own
   `vacuum.clean_area` (HA 2026.3+: Matter, Ecovacs, Roborock so far), one area
   at a time. Requirement = the vacuum supports `clean_area` + has a segment

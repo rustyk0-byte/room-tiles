@@ -201,6 +201,8 @@ class MapView {
   RobotSpec q_;
   std::vector<std::string> q_queue_;
   std::string q_current_, q_cls_, q_text_;
+  int q_total_{0};          // minutes until the whole queue is done (0: not known)
+  int q_minute_{-1};        // (the minute the bar was painted: its times count down)
   std::shared_ptr<const MapStyle> style_;
   uint32_t base_gen_{0};   // the map's own gen (gen_ = it, or it mixed with the style)
   lv_obj_t *qbar_{nullptr};

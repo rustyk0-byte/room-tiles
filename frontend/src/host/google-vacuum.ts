@@ -15,7 +15,7 @@
 // Nothing here is Home Assistant's: HA runs all of it in the integration.
 
 import type { HassEntity, HomeAssistant, RobotProfile, RoomTilesDoc, VacuumAreas } from "../types";
-import { CLEAN_AREA, CLEAN_MODES, DEFAULT_CLEAN_MODE, OURS_S, RoomQueue, cleanModes, idleIsAStop, modeOption, robotView, tileText, unknownCode, type Alert, type CleanMode, type QueueState, type QueueStep } from "../core/robot";
+import { CLEAN_AREA, CLEAN_MODES, DEFAULT_CLEAN_MODE, OURS_S, RoomQueue, RoomTimes, cleanModes, idleIsAStop, modeOption, robotView, tileText, unknownCode, type Alert, type CleanMode, type QueueState, type QueueStep, type RoomTimesState } from "../core/robot";
 import { robotEntity } from "../core/house";
 import { wordText } from "../words";
 import { tn } from "../i18n";
@@ -211,11 +211,13 @@ export function foundRobots(house: Pick<RoomTilesDoc, "robots" | "ignored">, has
  *  state, and when Room Tiles last sent it anything (`sent_at`, ms - any
  *  device's command: the vacuum's moves just after are its answer), when the
  *  room in progress went out (`claimed_at`) and the vacuum's own areas sent
- *  for it (`sent_areas`). */
+ *  for it (`sent_areas`), and the queue's room times (`times`: RoomTimes -
+ *  robot.py's, shared by every device). */
 export interface KeptQueue extends QueueState {
   sent_at: number;
   claimed_at: number;
   sent_areas: number[];
+  times: RoomTimesState;
 }
 
 /** For this long after a room went out, the vacuum's moves are the room
@@ -248,6 +250,7 @@ export function keptQueue(raw: unknown): KeptQueue {
     sent_at: n(r.sent_at),
     claimed_at: n(r.claimed_at),
     sent_areas: nums(r.sent_areas),
+    times: new RoomTimes(r.times as Partial<RoomTimesState> | undefined).state(),
   };
 }
 
@@ -280,6 +283,10 @@ export function robotStates(
     const v = robotView(vac?.state, code, roomName(doc, areas, q.current), q.taken_over, rb.overrides);
     const status = wordText(v.status, lang);
     const ent = robotEntity(rb.id);
+    // the queue's own estimates (MIRRORED: sensor.py RobotSensor extra_state_attributes)
+    const rt = new RoomTimes(q.times);
+    const until = rt.run && rt.run.area === q.current ? rt.until(Date.now() / 1000) : null;
+    const minutes = rt.queueMinutes(new RoomQueue(q));
     out[ent] = {
       entity_id: ent,
       state: v.cls,
@@ -305,7 +312,9 @@ export function robotStates(
         queue_error_since: q.error_since,
         taken_over: q.taken_over,
         questions: unknownCode(code) && !rb.overrides?.[(code ?? "").trim().toLowerCase()] ? [{ code: (code ?? "").trim().toLowerCase() }] : [],
-        tile: tileText(v.cls, status, q.current ?? "", q.queue),
+        until,
+        queue_minutes: minutes,
+        tile: tileText(v.cls, status, q.current ?? "", q.queue, until, minutes),
         tile_words: JSON.stringify(v.status === "" ? {} : { "0.1": v.status }),
       },
     };
@@ -360,16 +369,19 @@ export class VacuumRunner {
   /** Changes one robot's kept queue on the newest copy: `fn` works on its
    *  RoomQueue (and the kept extras) and returns what to send - or false: no
    *  change. Resolves to the step to send when this device's change was saved. */
-  private change(rid: string, fn: (q: RoomQueue, k: KeptQueue) => QueueStep | null | false): Promise<QueueStep | null | undefined> {
+  private change(rid: string, fn: (q: RoomQueue, k: KeptQueue, rt: RoomTimes) => QueueStep | null | false): Promise<QueueStep | null | undefined> {
     let out: QueueStep | null | undefined;
     return this.h
       .update((queues) => {
         out = undefined;
         const k = keptQueue(queues[rid]);
         const q = new RoomQueue(k);
-        const res = fn(q, k);
+        const rt = new RoomTimes(k.times);
+        const res = fn(q, k, rt);
         if (res === false) return false;
-        const next: KeptQueue = { ...k, ...q.state() };
+        // (the room being timed is the room in progress. MIRRORED: sensor.py _sync_times)
+        if (rt.run && rt.run.area !== q.current) rt.drop();
+        const next: KeptQueue = { ...k, ...q.state(), times: rt.state() };
         if (JSON.stringify(next) === JSON.stringify(k) && !res) return false;
         queues[rid] = next;
         out = res;
@@ -386,10 +398,11 @@ export class VacuumRunner {
     if (two !== q.two_pass) q.setMode(q.mode, two);
   }
 
-  private claim(q: RoomQueue, k: KeptQueue, step: QueueStep, areas: number[]): void {
+  private claim(q: RoomQueue, k: KeptQueue, step: QueueStep, areas: number[], rt?: RoomTimes): void {
     q.sent(step.area!, step.mode);
     k.sent_at = k.claimed_at = this.now();
     k.sent_areas = areas;
+    rt?.start(step.area!, step.mode, k.claimed_at / 1000);
   }
 
   private areasFor(rb: RobotProfile, room: string): number[] {
@@ -407,7 +420,7 @@ export class VacuumRunner {
     const vs = this.h.state(rb.vacuum)?.state;
     const alert = this.alertOf(rb);
     const v = this.h.device(rb.vacuum)?.traits.vacuum;
-    const step = await this.change(rb.id, (q, k) => {
+    const step = await this.change(rb.id, (q, k, rt) => {
       q.taken_over = false; // (the queue is in use again: the note goes)
       this.syncTwoPass(q, v);
       let s: QueueStep | null = null;
@@ -424,10 +437,13 @@ export class VacuumRunner {
       else if (action === "clear") q.clear();
       else if (action === "start") s = q.start(vs, alert, true);
       else if (action === "pause") s = { action: "pause", mode: q.mode };
-      else if (action === "skip") s = q.skip();
+      else if (action === "skip") {
+        rt.spoil(); // (cut short: not timed)
+        s = q.skip();
+      }
       else if (action === "stop") s = q.stopAndClear();
       else return false;
-      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
+      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!), rt);
       else if (s) k.sent_at = this.now();
       return s;
     });
@@ -463,8 +479,12 @@ export class VacuumRunner {
     const alert = this.alertOf(rb);
     const idleStops = idleIsAStop(this.h.device(rb.vacuum)?.manufacturer);
     const t = this.now();
-    const step = await this.change(rb.id, (q, k) => {
+    const step = await this.change(rb.id, (q, k, rt) => {
       const ours = t - k.sent_at < OURS_S * 1000;
+      // the room's clock (MIRRORED: sensor.py RobotSensor._changed): pauses left out, an alert spoils it
+      if (alert !== "none") rt.spoil();
+      if (now === "paused") rt.pause(t / 1000);
+      else if (was.state === "paused") rt.resume(t / 1000);
       // something else picked the vacuum's rooms (its own app, Google Home) while a room of ours runs: let go
       if (q.current && !ours && was.selected !== selected && k.sent_areas.length && selected !== JSON.stringify([...k.sent_areas].sort((a, b) => a - b))) {
         q.letGo();
@@ -475,7 +495,8 @@ export class VacuumRunner {
       if (was.state === now || t - k.claimed_at < SETTLE_MS) return null;
       this.syncTwoPass(q, this.h.device(rb.vacuum)?.traits.vacuum);
       const s = q.onState(was.state, now, alert, ours, idleStops);
-      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
+      if (q.finished) rt.finish(q.finished, t / 1000);
+      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!), rt);
       return s;
     });
     if (step) await this.send(rb, step, true);
@@ -491,8 +512,9 @@ export class VacuumRunner {
     const alert = this.alertOf(rb);
     const idleStops = idleIsAStop(this.h.device(rb.vacuum)?.manufacturer);
     const t = this.now();
-    void this.change(rb.id, (q, k) => {
+    void this.change(rb.id, (q, k, rt) => {
       if (!q.current || t - k.claimed_at < SETTLE_MS) return false;
+      rt.spoil(); // (it ended unseen: when isn't known - not timed)
       if (t - k.claimed_at > CATCH_UP_MS) {
         // (still at it - cleaning, paused, an alert: left as it is)
         if (!["docked", "idle", "returning"].includes(st.state)) return false;
@@ -504,7 +526,7 @@ export class VacuumRunner {
       }
       this.syncTwoPass(q, this.h.device(rb.vacuum)?.traits.vacuum);
       const s = q.onState("cleaning", st.state, alert, false, idleStops);
-      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!));
+      if (s?.action === "clean") this.claim(q, k, s, this.areasFor(rb, s.area!), rt);
       return s;
     })
       .then((step) => (step ? this.send(rb, step, true) : undefined))
@@ -515,9 +537,10 @@ export class VacuumRunner {
    *  room in progress: nothing changed it meanwhile). */
   private async sendAgain(rb: RobotProfile, step: QueueStep): Promise<void> {
     const t = this.now();
-    const s = await this.change(rb.id, (q, k) => {
+    const s = await this.change(rb.id, (q, k, rt) => {
       if (q.current !== step.area) return false;
       k.sent_at = k.claimed_at = t;
+      rt.start(step.area, step.mode, t / 1000); // (its clock from when it really went out)
       return step;
     });
     if (s) await this.send(rb, s, true);
@@ -559,13 +582,13 @@ export class VacuumRunner {
       }
       console.warn(`Room Tiles: ${rb.name}: room ${step.area} wasn't sent - left out of the queue:`, (e as Error)?.message ?? e);
       // (it never blocks the rooms behind it: off the queue, the next one tried)
-      const again = await this.change(rb.id, (q, k) => {
+      const again = await this.change(rb.id, (q, k, rt) => {
         if (q.current !== step.area) return false;
         q.current = null;
         k.sent_areas = [];
         if (!next || !q.queue.length) return null;
         const s: QueueStep = { action: "clean", area: q.queue[0], mode: step.mode };
-        this.claim(q, k, s, this.areasFor(rb, s.area!));
+        this.claim(q, k, s, this.areasFor(rb, s.area!), rt);
         return s;
       });
       if (again) await this.send(rb, again, true);

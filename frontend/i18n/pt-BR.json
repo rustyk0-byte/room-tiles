@@ -1133,6 +1133,7 @@
     "problem.which_cycle": "Quando o problema aconteceu?",
     "problem.which_unit": "Qual?",
     "queue.add_to": "Adicionar este cômodo à fila",
+    "queue.all_done": "Tudo pronto em {time}",
     "queue.auto_start": "Iniciar a fila au­to­ma­ti­ca­men­te",
     "queue.being_cleaned": "Sendo limpo",
     "queue.cleaning": "Limpeza",

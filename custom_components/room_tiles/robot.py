@@ -15,7 +15,9 @@ current room + queue stay empty until the room queue add-on (clean_area).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from .wording import Word, has, render, tile_words, w
 
@@ -113,9 +115,14 @@ def view(
 
 # MIRRORED: read by frontend/src/rules.ts vacuumStatus and firmware/components/room_tiles/
 # board_kinds.cpp + map_queue.cpp - change the format in all three
-def tile_text(v: RobotView, current: str = "", queue: list[str] | None = None) -> str:
-    """The panels' vacuum tile text: "class|status|current|queue"."""
-    return f"{v.cls}|{v.status}|{current}|{','.join(queue or [])}"
+def tile_text(
+    v: RobotView, current: str = "", queue: list[str] | None = None, until: int | None = None, minutes: list[int | None] | None = None
+) -> str:
+    """The panels' vacuum tile text: "class|status|current|queue|until|minutes"
+    - `until`: when the room in progress should be done (unix seconds; empty:
+    no estimate), `minutes`: each waiting room's estimate (empty: none)."""
+    mins = ",".join("" if m is None else str(m) for m in (minutes or []))
+    return f"{v.cls}|{v.status}|{current}|{','.join(queue or [])}|{until or ''}|{mins}"
 
 
 def tile_words_of(v: RobotView) -> str:
@@ -252,6 +259,8 @@ class RoomQueue:
     vacuumed: list[str] = field(default_factory=list)
     current_mode: str | None = None
     waiting: bool = False
+    # the room that just finished cleanly (set by on_state - for RoomTimes)
+    finished: str | None = None
 
     def step_mode(self, area: str) -> str:
         """How `area` is cleaned when it goes out next."""
@@ -365,6 +374,7 @@ class RoomQueue:
         Room Tiles' own."""
         b = (before or "").lower()
         a = (after or "").lower()
+        self.finished = None
         if a == "docked":
             self.taken_over = False  # (home again: the note has done its job)
         if not self.current:
@@ -379,6 +389,7 @@ class RoomQueue:
                 self.waiting = False  # at rest now: the room in its other mode goes out
                 return self.clean_step(self.queue[0])
             return None
+        self.finished = self.current
         if self.queue:
             step = self.clean_step(self.queue[0])  # (current stays until it's sent)
             if self.current_mode and step.mode != self.current_mode and a not in AT_REST:
@@ -406,3 +417,140 @@ class RoomQueue:
             self.error_since = None
             return True
         return False
+
+
+# ---- room times: the queue's own estimates ------------------------------------
+#
+# Most vacuums (the Matic among them) don't say which room they're in or how
+# long is left, so the queue times each room it sends, per clean mode: from
+# the room going out to the vacuum finishing it cleanly, pauses left out. A
+# run with an alert, a skip, a stop or a takeover isn't used. The last few
+# per room + mode; the estimate is their median.
+# MIRRORED: frontend/src/core/robot.ts RoomTimes - a change here must be made there too.
+
+ROOM_TIMES_KEPT = 5
+ROOM_TIME_MIN_S = 60  # shorter: not a real clean (a refused room, a blip)
+ROOM_TIME_MAX_S = 4 * 3600  # longer: something went wrong unseen
+
+
+@dataclass
+class RoomRun:
+    """The room in progress, being timed."""
+
+    area: str
+    mode: str
+    start: float
+    paused_s: float = 0.0
+    paused_at: float | None = None
+    spoiled: bool = False
+
+
+def room_key(area: str, mode: str | None) -> str:
+    return f"{area}|{mode or DEFAULT_CLEAN_MODE}"
+
+
+@dataclass
+class RoomTimes:
+    times: dict[str, list[int]] = field(default_factory=dict)  # room_key -> seconds, oldest first
+    run: RoomRun | None = None
+
+    def start(self, area: str, mode: str | None, now: float) -> None:
+        """A room went out: its clock starts. The same room sent again after
+        an alert stays spoiled (part of it was cleaned already)."""
+        spoiled = bool(self.run and self.run.area == area and self.run.spoiled)
+        self.run = RoomRun(area, mode or DEFAULT_CLEAN_MODE, now, spoiled=spoiled)
+
+    def pause(self, now: float) -> None:
+        if self.run and self.run.paused_at is None:
+            self.run.paused_at = now
+
+    def resume(self, now: float) -> None:
+        if self.run and self.run.paused_at is not None:
+            self.run.paused_s += max(0.0, now - self.run.paused_at)
+            self.run.paused_at = None
+
+    def spoil(self) -> None:
+        if self.run:
+            self.run.spoiled = True
+
+    def drop(self) -> None:
+        self.run = None
+
+    def finish(self, area: str, now: float) -> bool:
+        """`area` finished cleanly: its time is kept (True) unless the run was
+        spoiled or too short / long."""
+        r = self.run
+        if r is None or r.area != area:
+            return False
+        self.resume(now)
+        self.run = None
+        took = now - r.start - r.paused_s
+        if r.spoiled or not ROOM_TIME_MIN_S <= took <= ROOM_TIME_MAX_S:
+            return False
+        kept = self.times.setdefault(room_key(area, r.mode), [])
+        kept.append(math.floor(took + 0.5))  # (halves up, as JS Math.round)
+        del kept[:-ROOM_TIMES_KEPT]
+        return True
+
+    def seconds(self, area: str, mode: str | None) -> float | None:
+        """The estimate for `area` cleaned `mode`: the median of its kept times."""
+        kept = sorted(self.times.get(room_key(area, mode)) or [])
+        if not kept:
+            return None
+        n = len(kept)
+        return float(kept[n // 2]) if n % 2 else (kept[n // 2 - 1] + kept[n // 2]) / 2
+
+    def until(self, now: float) -> int | None:
+        """When the room in progress should be done (unix seconds) - none
+        without an estimate, while paused, or once that time has passed."""
+        r = self.run
+        if r is None or r.paused_at is not None:
+            return None
+        est = self.seconds(r.area, r.mode)
+        if est is None:
+            return None
+        end = r.start + r.paused_s + est
+        return math.floor(end + 0.5) if end > now else None
+
+    def queue_minutes(self, rq: RoomQueue) -> list[int | None]:
+        """Each waiting room's estimate in minutes (in the mode it goes out
+        in; two passes: a room not vacuumed yet adds its mop pass)."""
+        out: list[int | None] = []
+        for area in rq.queue:
+            mode = rq.step_mode(area)
+            secs = self.seconds(area, mode)
+            if secs is not None and rq.mode == "then" and rq.two_pass and mode == "vacuum":
+                mop = self.seconds(area, "mop")
+                secs = None if mop is None else secs + mop
+            out.append(None if secs is None else max(1, math.ceil(secs / 60)))
+        return out
+
+    def as_dict(self) -> dict[str, Any]:
+        r = self.run
+        return {
+            "times": {k: list(v) for k, v in self.times.items()},
+            "run": None
+            if r is None
+            else {"area": r.area, "mode": r.mode, "start": r.start, "paused_s": r.paused_s, "paused_at": r.paused_at, "spoiled": r.spoiled},
+        }
+
+    @classmethod
+    def from_dict(cls, d: Any) -> RoomTimes:
+        out = cls()
+        if not isinstance(d, dict):
+            return out
+        for k, v in (d.get("times") or {}).items():
+            if isinstance(k, str) and isinstance(v, list):
+                out.times[k] = [int(x) for x in v if isinstance(x, (int, float))][-ROOM_TIMES_KEPT:]
+        r = d.get("run")
+        if isinstance(r, dict) and isinstance(r.get("area"), str) and isinstance(r.get("start"), (int, float)):
+            pa = r.get("paused_at")
+            out.run = RoomRun(
+                r["area"],
+                str(r.get("mode") or DEFAULT_CLEAN_MODE),
+                float(r["start"]),
+                float(r.get("paused_s") or 0.0),
+                float(pa) if isinstance(pa, (int, float)) else None,
+                r.get("spoiled") is True,
+            )
+        return out

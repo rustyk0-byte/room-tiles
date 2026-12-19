@@ -2762,7 +2762,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -2791,7 +2792,8 @@
      "action": "clean",
      "area": "kitchen",
      "mode": "both"
-    }
+    },
+    "finished": "hall"
    },
    {
     "op": [
@@ -2836,7 +2838,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -2877,7 +2880,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": "kitchen"
    },
    {
     "op": [
@@ -2899,7 +2903,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    }
   ],
   [
@@ -3171,7 +3176,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -3193,7 +3199,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -3331,7 +3338,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -3353,7 +3361,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": "a"
    },
    {
     "op": [
@@ -3455,7 +3464,8 @@
      "current_mode": null,
      "waiting": false
     },
-    "step": null
+    "step": null,
+    "finished": null
    },
    {
     "op": [
@@ -3625,7 +3635,8 @@
      "action": "clean",
      "area": "hall",
      "mode": "vacuum"
-    }
+    },
+    "finished": "kitchen"
    },
    {
     "op": [
@@ -3679,7 +3690,8 @@
      "current_mode": "vacuum",
      "waiting": true
     },
-    "step": null
+    "step": null,
+    "finished": "hall"
    },
    {
     "op": [
@@ -3711,7 +3723,8 @@
      "action": "clean",
      "area": "kitchen",
      "mode": "mop"
-    }
+    },
+    "finished": null
    },
    {
     "op": [
@@ -3790,7 +3803,8 @@
      "action": "clean",
      "area": "hall",
      "mode": "mop"
-    }
+    },
+    "finished": "kitchen"
    },
    {
     "op": [
@@ -3908,7 +3922,8 @@
      "current_mode": "mop",
      "waiting": true
     },
-    "step": null
+    "step": null,
+    "finished": "hall"
    },
    {
     "op": [
@@ -4120,6 +4135,974 @@
      "action": "dock",
      "area": null,
      "mode": "both"
+    }
+   }
+  ]
+ ],
+ "times": [
+  [
+   {
+    "op": [
+     "start",
+     "kitchen",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "kitchen",
+     600
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "seconds",
+     "kitchen",
+     "vacuum"
+    ],
+    "result": 600.0,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "kitchen",
+     "vacuum",
+     1000
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 1000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "pause",
+     1100
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 1000,
+      "paused_s": 0.0,
+      "paused_at": 1100,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "until",
+     1150
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 1000,
+      "paused_s": 0.0,
+      "paused_at": 1100,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "resume",
+     1400
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 1000,
+      "paused_s": 300.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "until",
+     1500
+    ],
+    "result": 1900,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600
+      ]
+     },
+     "run": {
+      "area": "kitchen",
+      "mode": "vacuum",
+      "start": 1000,
+      "paused_s": 300.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "kitchen",
+     2100
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "seconds",
+     "kitchen",
+     "vacuum"
+    ],
+    "result": 700.0,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "seconds",
+     "kitchen",
+     "mop"
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "hall",
+     "both",
+     3000
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": {
+      "area": "hall",
+      "mode": "both",
+      "start": 3000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "until",
+     3100
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": {
+      "area": "hall",
+      "mode": "both",
+      "start": 3000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "office",
+     3200
+    ],
+    "result": false,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": {
+      "area": "hall",
+      "mode": "both",
+      "start": 3000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "hall",
+     3030
+    ],
+    "result": false,
+    "after": {
+     "times": {
+      "kitchen|vacuum": [
+       600,
+       800
+      ]
+     },
+     "run": null
+    }
+   }
+  ],
+  [
+   {
+    "op": [
+     "start",
+     "bar",
+     "mop",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "bar",
+      "mode": "mop",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "spoil"
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "bar",
+      "mode": "mop",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": true
+     }
+    }
+   },
+   {
+    "op": [
+     "start",
+     "bar",
+     "mop",
+     100
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "bar",
+      "mode": "mop",
+      "start": 100,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": true
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "bar",
+     900
+    ],
+    "result": false,
+    "after": {
+     "times": {},
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "bar",
+     "mop",
+     1000
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "bar",
+      "mode": "mop",
+      "start": 1000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "bar",
+     19000
+    ],
+    "result": false,
+    "after": {
+     "times": {},
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "bar",
+     null,
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "bar",
+      "mode": "both",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "drop"
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "bar",
+     500
+    ],
+    "result": false,
+    "after": {
+     "times": {},
+     "run": null
+    }
+   }
+  ],
+  [
+   {
+    "op": [
+     "start",
+     "a",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {},
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "a",
+     300
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "a",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "a",
+     400
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "a",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "a",
+     900
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "a",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "a",
+     1000
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "a",
+     "mop",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "mop",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "a",
+     200
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "b",
+     "vacuum",
+     0
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ]
+     },
+     "run": {
+      "area": "b",
+      "mode": "vacuum",
+      "start": 0,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "finish",
+     "b",
+     125
+    ],
+    "result": true,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "seconds",
+     "a",
+     "vacuum"
+    ],
+    "result": 650.0,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": null
+    }
+   },
+   {
+    "op": [
+     "start",
+     "a",
+     "vacuum",
+     5000
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "until",
+     5000
+    ],
+    "result": 5650,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "until",
+     5700
+    ],
+    "result": null,
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "queue_minutes",
+     [
+      "a",
+      "b",
+      "c"
+     ],
+     "vacuum",
+     false,
+     []
+    ],
+    "result": [
+     11,
+     3,
+     null
+    ],
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "queue_minutes",
+     [
+      "a",
+      "b"
+     ],
+     "then",
+     true,
+     [
+      "b"
+     ]
+    ],
+    "result": [
+     15,
+     null
+    ],
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
+    }
+   },
+   {
+    "op": [
+     "queue_minutes",
+     [
+      "b",
+      "a"
+     ],
+     "mop",
+     false,
+     []
+    ],
+    "result": [
+     null,
+     4
+    ],
+    "after": {
+     "times": {
+      "a|vacuum": [
+       300,
+       400,
+       900,
+       1000
+      ],
+      "a|mop": [
+       200
+      ],
+      "b|vacuum": [
+       125
+      ]
+     },
+     "run": {
+      "area": "a",
+      "mode": "vacuum",
+      "start": 5000,
+      "paused_s": 0.0,
+      "paused_at": null,
+      "spoiled": false
+     }
     }
    }
   ]

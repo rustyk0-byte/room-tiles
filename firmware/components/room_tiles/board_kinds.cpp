@@ -583,7 +583,7 @@ void Board::paint_vacuum_(TileView &tv) {
   std::string cls = st.get(tv.entity), text = cls;
   if (tile.find('|') != std::string::npos) {
     cls = field_(tile, 0);
-    text = field_(tile, 1).empty() ? cls : field_(tile, 1);
+    text = vac_status(this->rt_, tile, field_(tile, 1).empty() ? cls : field_(tile, 1), ::time(nullptr));  // (+ its time left)
   }
   const uint32_t c = cls == "cleaning"    ? this->color_("vacCleaning", 0x4CAF50)
                      : cls == "paused"    ? this->color_("vacPaused", 0xFFB300)

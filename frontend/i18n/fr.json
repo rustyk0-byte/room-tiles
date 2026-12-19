@@ -1136,6 +1136,7 @@
     "problem.which_cycle": "Quand est-ce arrivé ?",
     "problem.which_unit": "Lequel ?",
     "queue.add_to": "L'ajouter à la file",
+    "queue.all_done": "Tout fini dans {time}",
     "queue.auto_start": "Démarrage automatique",
     "queue.being_cleaned": "En cours de nettoyage",
     "queue.cleaning": "Nettoyage",

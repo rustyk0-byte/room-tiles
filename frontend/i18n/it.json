@@ -1134,6 +1134,7 @@
     "problem.which_cycle": "Quando è successo?",
     "problem.which_unit": "Quale?",
     "queue.add_to": "Aggiungi questa stanza alla coda",
+    "queue.all_done": "Tutto finito tra {time}",
     "queue.auto_start": "Avvia la coda au­to­ma­ti­ca­men­te",
     "queue.being_cleaned": "In pulizia",
     "queue.cleaning": "Pulizia",

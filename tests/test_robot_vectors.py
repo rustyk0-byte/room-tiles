@@ -17,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-from custom_components.room_tiles.robot import RoomQueue, alert_word_of, clean_modes, mode_option, unknown_code, view
+from custom_components.room_tiles.robot import RoomQueue, RoomTimes, alert_word_of, clean_modes, mode_option, unknown_code, view
 
 FILE = Path(__file__).parent / "vectors" / "robot.json"
 
@@ -72,6 +72,50 @@ RUNS = [
 ]
 
 
+# room times (RoomTimes): ops on the times + a queue for queue_minutes; each
+# op's result and the times after it
+TIME_RUNS = [
+    [
+        ["start", "kitchen", "vacuum", 0], ["finish", "kitchen", 600], ["seconds", "kitchen", "vacuum"],
+        ["start", "kitchen", "vacuum", 1000], ["pause", 1100], ["until", 1150], ["resume", 1400],
+        ["until", 1500], ["finish", "kitchen", 2100], ["seconds", "kitchen", "vacuum"], ["seconds", "kitchen", "mop"],
+        ["start", "hall", "both", 3000], ["until", 3100], ["finish", "office", 3200], ["finish", "hall", 3030],
+    ],
+    [
+        ["start", "bar", "mop", 0], ["spoil"], ["start", "bar", "mop", 100], ["finish", "bar", 900],
+        ["start", "bar", "mop", 1000], ["finish", "bar", 1000 + 5 * 3600], ["start", "bar", None, 0], ["drop"], ["finish", "bar", 500],
+    ],
+    [
+        ["start", "a", "vacuum", 0], ["finish", "a", 300], ["start", "a", "vacuum", 0], ["finish", "a", 400],
+        ["start", "a", "vacuum", 0], ["finish", "a", 900], ["start", "a", "vacuum", 0], ["finish", "a", 1000],
+        ["start", "a", "mop", 0], ["finish", "a", 200], ["start", "b", "vacuum", 0], ["finish", "b", 125],
+        ["seconds", "a", "vacuum"], ["start", "a", "vacuum", 5000], ["until", 5000], ["until", 5700],
+        ["queue_minutes", ["a", "b", "c"], "vacuum", False, []],
+        ["queue_minutes", ["a", "b"], "then", True, ["b"]],
+        ["queue_minutes", ["b", "a"], "mop", False, []],
+    ],
+]
+
+
+def _times(rt: RoomTimes) -> dict:
+    return json.loads(json.dumps(rt.as_dict()))
+
+
+def _time_run(ops: list) -> list[dict]:
+    rt = RoomTimes()
+    out = []
+    for op in ops:
+        name, *args = op
+        if name == "queue_minutes":
+            queue, mode, two, vacuumed = args
+            q = RoomQueue(queue=list(queue), mode=mode, two_pass=two, vacuumed=list(vacuumed))
+            res = rt.queue_minutes(q)
+        else:
+            res = getattr(rt, name)(*args)
+        out.append({"op": op, "result": res, "after": _times(rt)})
+    return out
+
+
 def _state(q: RoomQueue) -> dict:
     return {
         "queue": list(q.queue), "current": q.current, "error_since": q.error_since, "taken_over": q.taken_over, "gen": q.gen, "sends": q.sends,
@@ -96,6 +140,8 @@ def _run(ops: list) -> list[dict]:
         row: dict = {"op": op, "after": _state(q)}
         if name in ("start", "skip", "stop_and_clear", "on_state"):
             row["step"] = _step(res)
+        if name == "on_state":
+            row["finished"] = q.finished
         if name == "on_alert":
             row["gave_up"] = res
         out.append(row)
@@ -124,6 +170,7 @@ def _cases() -> dict:
         "modes": modes,
         "offered": offered,
         "runs": [_run(r) for r in RUNS],
+        "times": [_time_run(r) for r in TIME_RUNS],
     }
 
 

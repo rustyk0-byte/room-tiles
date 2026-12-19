@@ -277,22 +277,13 @@ settings). Nothing left.
   settings: heat or chill, the "pump with heater" setting, spa mode on a
   shared system; a press elsewhere on the tile keeps opening the HA Card
   (the heater's thermostat dialog) like now.
-- **Vacuum queue: our own time estimates:** Room Tiles times each room the
-  queue sends, per clean mode asked for (from the room going out to the
-  vacuum finishing it - most vacuums, the Matic among them, don't say which
-  room they're in or how long is left). After a cleaning or two of a room:
-  "about 12 min left" on the tile and the queue (each waiting room's time
-  added up). Rooms cleaned outside the queue aren't timed; pauses and
-  refills are left out of the time. A run with an alert or error (stuck, a
-  full bin...) or one that didn't finish (stopped, skipped, taken over)
-  isn't used for estimates at all. Kept with the queue (HA's store; the
-  house data in Google homes). A vacuum's own estimate comes first where it
-  reports one (Matter Service Area's progress: each area's estimated end
-  time; the app reads it from Google - in HA only if HA's Matter integration
-  shows it, check then); ours only where it doesn't. A reported estimate
-  that's missing, 0, already past, or far off (more than a few times ours)
-  while the room still runs counts as none: ours instead, until the vacuum's
-  makes sense again.
+- **Vacuum queue: the vacuum's own estimate first** (our own room times are
+  built - DESIGN.md "The queue's time estimates"): where a vacuum reports one
+  (Matter Service Area's progress: each area's estimated end time; the app
+  reads it from Google - in HA only if HA's Matter integration shows it),
+  prefer it; a reported estimate that's missing, 0, already past, or far off
+  (more than a few times ours) while the room still runs counts as none.
+  Check what the Matic actually sends first.
 - **Music tile (Music Assistant):** a media player's tile showing what's
   playing (title, artist; the cover art if it fits the panels) with
   play / pause and skip (next track); off / idle: the player's name. Music

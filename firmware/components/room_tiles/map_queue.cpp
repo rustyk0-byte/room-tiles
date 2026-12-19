@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "esphome/core/hal.h"
@@ -17,6 +18,7 @@
 #include "map_view.h"
 #include "psram_scope.h"
 #include "text_fit.h"
+#include "words.h"
 #include "room_tiles.h"
 #include "vacuum_map.h"
 
@@ -90,7 +92,55 @@ QueueState read_queue(RoomTiles *rt, const RobotSpec &robot) {
   q.text = tile.find('|') != std::string::npos ? field_(tile, 1) : q.cls;
   if (q.text.empty())
     q.text = q.cls;
+  const time_t now = ::time(nullptr);
+  q.text = vac_status(rt, tile, q.text, now);
+  q.total = vac_total(tile, now);
   return q;
+}
+
+int vac_left(const std::string &tile, time_t now) {
+  if (field_(tile, 0) != "cleaning" || now < 1600000000)
+    return 0;
+  const long long until = atoll(field_(tile, 4).c_str());
+  if (until <= 0)
+    return 0;
+  const long long secs = until - (long long) now;
+  return secs > 0 ? (int) ((secs + 59) / 60) : 0;
+}
+
+int vac_total(const std::string &tile, time_t now) {
+  const std::string current = field_(tile, 2), mins = field_(tile, 5);
+  if (mins.empty() && current.empty())
+    return 0;
+  int total = 0;
+  if (!current.empty()) {
+    const int left = vac_left(tile, now);
+    if (left <= 0)
+      return 0;
+    total += left;
+  }
+  if (!mins.empty()) {
+    size_t start = 0;
+    while (true) {
+      const size_t comma = mins.find(',', start);
+      const std::string one = mins.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+      const int m = atoi(one.c_str());
+      if (m <= 0)
+        return 0;  // (a room with no estimate yet: no total)
+      total += m;
+      if (comma == std::string::npos)
+        break;
+      start = comma + 1;
+    }
+  }
+  return total;
+}
+
+std::string vac_status(RoomTiles *rt, const std::string &tile, const std::string &words, time_t now) {
+  const int left = vac_left(tile, now);
+  if (left <= 0)
+    return words;
+  return words + " " + format_minutes(left, [rt](const char *k) { return rt->t(k); });
 }
 
 static bool cleans_on(const MapSpec &m, const RobotSpec &robot) {
@@ -238,6 +288,7 @@ void MapView::queue_read_() {
   this->q_current_ = std::move(q.current);
   this->q_cls_ = std::move(q.cls);
   this->q_text_ = std::move(q.text);
+  this->q_total_ = q.total;
   auto &st = this->rt_->states();
   this->q_mode_ = st.get(this->q_.sensor, "mode");
   this->q_mode_list_ = parse_list(st.get(this->q_.sensor, "modes"));
@@ -353,6 +404,14 @@ static const uint32_t QUEUE_WAIT_MAX_MS = 15000;
 void MapView::queue_wait_loop_() {
   if (this->q_busy_ == nullptr)
     return;
+  {  // (a new minute: the times left count down)
+    const int minute = (int) (::time(nullptr) / 60);
+    if (minute != this->q_minute_ && this->open_ && this->qbar_ != nullptr) {
+      this->q_minute_ = minute;
+      this->queue_read_();
+      this->paint_queue_bar_();
+    }
+  }
   bool on = false;
   if (this->q_wait_since_ != 0) {
     const uint32_t age = millis() - this->q_wait_since_;
@@ -583,10 +642,20 @@ void MapView::paint_queue_bar_() {
                                              : this->rt_->color("textSecondary", 0x9E9E9E);
   // one line - or, when it's longer (the queue cleared because something
   // else took the vacuum over...), two in the smaller font
-  const std::string one = fit_lines(this->q_text_, this->fonts_->name, Q_STATUS_W);
+  // MIRRORED: frontend/src/room-tiles-panel.ts _renderQueueBar (.qtotal) - a change here must be made there too.
+  // (the whole queue's time: a second line - the panel has no room chips for each room's)
+  std::string text = this->q_text_;
+  if (this->q_total_ > 0) {
+    std::string done = this->rt_->t("queue.all_done");
+    const size_t at = done.find("{time}");
+    if (at != std::string::npos)
+      done.replace(at, 6, format_minutes(this->q_total_, [this](const char *k) { return this->rt_->t(k); }));
+    text += "\n" + done;
+  }
+  const std::string one = fit_lines(text, this->fonts_->name, Q_STATUS_W);
   const bool two = one.find('\n') != std::string::npos;
   lv_obj_set_style_text_font(this->q_status_, two ? this->fonts_->name_s : this->fonts_->name, 0);
-  lv_label_set_text(this->q_status_, two ? fit_lines(this->q_text_, this->fonts_->name_s, Q_STATUS_W).c_str() : one.c_str());
+  lv_label_set_text(this->q_status_, two ? fit_lines(text, this->fonts_->name_s, Q_STATUS_W).c_str() : one.c_str());
   lv_obj_align(this->q_status_, LV_ALIGN_LEFT_MID, this->q_wait_shown_ ? 54 : 20, 0);
   lv_obj_set_style_text_color(this->q_status_, lv_color_hex(colour), 0);
   lv_label_set_text(this->q_start_text_, this->rt_->t(paused ? "queue.resume" : "queue.start").c_str());

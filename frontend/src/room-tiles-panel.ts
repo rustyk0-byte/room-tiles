@@ -34,7 +34,7 @@ import {
   type ThemeName,
 } from "./theme";
 import { LANG_NAMES, languageReady, loadAllLanguages, num, onLanguage, pct, setLanguage, t, th, tn } from "./i18n";
-import { localText, localTile } from "./words";
+import { formatMinutes, localText, localTile } from "./words";
 import { applianceStyles, parseUnits, renderAppliance } from "./appliance";
 import { assetUrl } from "./theme";
 import "./controls";
@@ -84,6 +84,9 @@ import {
   isPoolSensor,
   detailsEntity,
   vacuumStatus,
+  vacuumLeft,
+  vacuumQueueMinutes,
+  vacuumTotal,
   switchOn,
   switchTrack,
   tileIcon,
@@ -1444,6 +1447,10 @@ export class RoomTilesPanel extends LitElement {
     const paused = vac === "paused";
     const n = q.queue.length;
     const waiting = this._queueWaiting(q);
+    // the queue's own estimates (robot.py RoomTimes): each room's, the whole queue's
+    const mins = vacuumQueueMinutes(st);
+    const total = vacuumTotal(st);
+    const qtime = (m: number | null) => (m ? html`<span class="qtime">${formatMinutes(m)}</span>` : nothing);
     return html`<div class="editbar queuebar">
         <span class="qstatus vac-${status.cls}">${waiting ? html`<span class="qwait">${stopwatch(t("common.waiting"))}</span>` : nothing}${status.text}</span>
         <button class="pill primary" ?disabled=${!n && !paused && !(st?.attributes.alert !== "none" && q.current)} @click=${() => this._queue(q, "start")}>
@@ -1504,19 +1511,20 @@ export class RoomTilesPanel extends LitElement {
       <div class="context queue-line">
         <span class="tool-name"><ha-icon icon="mdi:format-list-numbered"></ha-icon>${t("queue.queue")}</span>
         ${q.current
-          ? html`<span class="qchip current ${roomState(q, q.current) ?? ""}" title=${t("queue.being_cleaned")}><ha-icon icon="mdi:play"></ha-icon>${this._areaLabel(q.current)}</span>`
+          ? html`<span class="qchip current ${roomState(q, q.current) ?? ""}" title=${t("queue.being_cleaned")}><ha-icon icon="mdi:play"></ha-icon>${this._areaLabel(q.current)}${qtime(vacuumLeft(st))}</span>`
           : nothing}
         ${n
           ? html`<span class="qchips">
               ${q.queue.map(
                 (a, k) => html`<span class="qchip" title=${q.vacuumed.includes(a) ? t("queue.mop_pass") : nothing}>
-                  <b>${k + 1}</b>${q.vacuumed.includes(a) ? html`<ha-icon class="qmop" icon="mdi:water"></ha-icon>` : nothing} ${this._areaLabel(a)}
+                  <b>${k + 1}</b>${q.vacuumed.includes(a) ? html`<ha-icon class="qmop" icon="mdi:water"></ha-icon>` : nothing} ${this._areaLabel(a)}${qtime(mins[k] ?? null)}
                   ${k > 0 ? html`<button class="qmini" title=${t("common.earlier")} @click=${() => this._queue(q, "move", a, k - 1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
                   ${k < n - 1 ? html`<button class="qmini" title=${t("common.later")} @click=${() => this._queue(q, "move", a, k + 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : nothing}
                   <button class="qmini" title=${t("common.remove")} @click=${() => this._queue(q, "remove", a)}><ha-icon icon="mdi:close"></ha-icon></button>
                 </span>`,
               )}${q.dock ? html`<span class="hint">${t("queue.mop_at_dock")}</span>` : nothing}
             </span>
+            ${total ? html`<span class="qtotal">${t("queue.all_done", { time: formatMinutes(total) })}</span>` : nothing}
             <button class="pill" title=${t("queue.clear_tip")} @click=${() => this._queue(q, "clear")}>${t("queue.clear")}</button>`
           : html`<span class="hint">${q.current ? t("queue.nothing_next") : t("queue.tap_rooms")}</span>`}
       </div>`;
@@ -5901,6 +5909,17 @@ export class RoomTilesPanel extends LitElement {
       white-space: nowrap;
       cursor: pointer;
       --mdc-icon-size: 16px;
+    }
+    /* the queue's estimates: a room's time on its chip, the whole queue's after them */
+    .qtime {
+      margin-left: 6px;
+      color: var(--rt-text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .qtotal {
+      color: var(--rt-text-secondary);
+      white-space: nowrap;
+      align-self: center;
     }
     /* the queue's colours (vacqueue.ts ROOM_STATES - the panels' key) */
     .queued {

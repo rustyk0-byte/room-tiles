@@ -81,6 +81,7 @@ home's support updates this page in the same commit.
 | Map, room photos | ✓ | ✓ | ✓ | ✗ |
 | Robot vacuum's room queue | ✓ | ✓ | ✓ | ✗ |
 | The queue's cleaning choice (vacuum, mop, both, vacuum then mop) | ✓ | ✓ | ✓ | ✗ |
+| The queue's time estimates (the room being cleaned, each room, the whole queue) | ✓ | ✓ | ✓ the room's and the whole queue's | ✓ the room's, on the tile |
 | Home Assistant's controls (a tap on a tile's body) | ✓ | ✗ | - | - |
 | Tile editor | ✓ | ✓ | ✓ the room it shows | ✗ (edit its tiles on the dashboard) |
 | Map, Layer and Photo editors; Rooms; Short names; Appliances | ✓ | ✓ | ✗ | ✗ |

@@ -1133,6 +1133,7 @@
     "problem.which_cycle": "Wanneer gebeurde het?",
     "problem.which_unit": "Welke?",
     "queue.add_to": "Aan de wachtrij toevoegen",
+    "queue.all_done": "Alles klaar over {time}",
     "queue.auto_start": "Wachtrij automatisch starten",
     "queue.being_cleaned": "Wordt schoongemaakt",
     "queue.cleaning": "Reiniging",

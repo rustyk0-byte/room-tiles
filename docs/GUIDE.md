@@ -127,6 +127,12 @@ choices are shown. A vacuum without a "vacuum, then mop" mode of its own
 goes over the rooms twice, and the mopping starts once it is back at its
 dock.
 
+Once the queue has cleaned a room, it knows about how long that room takes:
+the vacuum's tile and the queue show the time left for the room being
+cleaned (**~12m**), each waiting room's time, and when the whole queue
+should be done. Each room is timed for each **Cleaning** choice; a cleaning
+with a problem, skipped or stopped isn't counted.
+
 ### A vacuum from an NFC tag
 
 Send a robot vacuum to a room with an NFC tag - for a vacuum that cleans

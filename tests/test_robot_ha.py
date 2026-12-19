@@ -31,7 +31,7 @@ async def test_matic_tile_sensor(hass: HomeAssistant, entry) -> None:
     await _call(hass, "set_robot", robot={"id": "matic", "name": "Matic", "vacuum": "vacuum.matic", "error": "sensor.matic_operational_error", "preset": "matter"})
     await hass.async_block_till_done()
     st = hass.states.get("sensor.room_tiles_matic")
-    assert (st.state, st.attributes["status"], st.attributes["tile"], st.attributes["clean_area"]) == ("docked", "Docked", "docked|Docked||", True)
+    assert (st.state, st.attributes["status"], st.attributes["tile"], st.attributes["clean_area"]) == ("docked", "Docked", "docked|Docked||||", True)
     assert st.attributes["tile_words"] == '{"0.1":{"k":"robot.docked"}}'
     assert st.attributes["vacuum"] == "vacuum.matic"
     assert st.attributes["own_name"] == "Matic"
@@ -112,7 +112,7 @@ async def test_room_queue_runs_like_the_matic_queue(hass: HomeAssistant, entry) 
     await hass.async_block_till_done()
     assert sent == [("clean_area", ["kitchen"])]
     assert (q()["queue"], q()["current"]) == (["hall"], "kitchen")
-    assert q()["tile"].endswith("|kitchen|hall")
+    assert q()["tile"].endswith("|kitchen|hall||")  # (no estimates yet)
 
     hass.states.async_set("vacuum.matic", "cleaning", {"supported_features": 29212})
     await hass.async_block_till_done()
@@ -490,3 +490,71 @@ async def test_the_queue_clean_mode_and_two_passes(hass: HomeAssistant, entry) -
     await _call(hass, "vacuum_queue", robot="matic", action="mode", mode="mop")
     assert q()["mode"] == "vacuum" and q()["modes"] == ["vacuum"]
 
+
+
+async def test_the_queue_times_its_rooms(hass: HomeAssistant, entry, freezer) -> None:
+    """Each room is timed from going out to finishing cleanly (pauses left
+    out); a room with an alert isn't; the estimates show as the finish time
+    of the room in progress and each waiting room's minutes - kept across a
+    restart of the sensor (its attributes)."""
+    async def ok(call):
+        return None
+
+    for name in ("clean_area", "start", "pause", "return_to_base"):
+        hass.services.async_register("vacuum", name, ok)
+    for name in ("create", "dismiss"):
+        hass.services.async_register("persistent_notification", name, ok)
+    vac = lambda st: hass.states.async_set("vacuum.matic", st, {"supported_features": 29212})  # noqa: E731
+    vac("docked")
+    hass.states.async_set("sensor.matic_operational_error", "no_error")
+    await _call(hass, "set_robot", robot={"id": "matic", "name": "Matic", "vacuum": "vacuum.matic", "error": "sensor.matic_operational_error", "preset": "matter"})
+    await hass.async_block_till_done()
+    q = lambda: hass.states.get("sensor.room_tiles_matic").attributes  # noqa: E731
+
+    async def step(state: str, secs: int = 0) -> None:
+        freezer.tick(secs)
+        vac(state)
+        await hass.async_block_till_done()
+
+    # kitchen: 10 min cleaning + a 5 min pause (left out) -> 10 min
+    for a in ("kitchen", "hall", "kitchen2"):
+        await _call(hass, "vacuum_queue", robot="matic", action="add", area=a)
+    await _call(hass, "vacuum_queue", robot="matic", action="start")
+    await hass.async_block_till_done()
+    assert (q()["current"], q()["until"], q()["queue_minutes"]) == ("kitchen", None, [None, None])
+    await step("cleaning", 5)
+    await step("paused", 295)
+    await step("cleaning", 300)
+    await step("returning", 300)  # kitchen done: hall goes out
+    assert q()["current"] == "hall"
+    # hall: an alert mid-room - not timed
+    await step("cleaning", 5)
+    hass.states.async_set("sensor.matic_operational_error", "stuck")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.matic_operational_error", "no_error")
+    await hass.async_block_till_done()
+    await step("returning", 600)
+    assert q()["current"] == "kitchen2"
+    times = q()["room_times"]["times"]
+    assert set(times) == {"kitchen|both"} and times["kitchen|both"] == [600]
+    await step("returning", 100)  # (kitchen2: 100 s; leaves nothing queued)
+    await step("docked", 60)
+
+    # kitchen again: its estimate shows as a finish time, and in the queue
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="hall")
+    await _call(hass, "vacuum_queue", robot="matic", action="add", area="kitchen")
+    assert q()["queue_minutes"] == [None, 10]
+    await _call(hass, "vacuum_queue", robot="matic", action="move", area="kitchen", index=0)
+    await _call(hass, "vacuum_queue", robot="matic", action="start")
+    await hass.async_block_till_done()
+    from homeassistant.util import dt as dt_util
+
+    now = dt_util.utcnow().timestamp()
+    assert q()["current"] == "kitchen"
+    assert abs(q()["until"] - (now + 600)) <= 1
+    assert q()["tile"].split("|")[4] == str(q()["until"])
+    # a skip: cut short - not timed
+    await step("cleaning", 30)
+    await _call(hass, "vacuum_queue", robot="matic", action="skip")
+    await step("returning", 30)
+    assert q()["room_times"]["times"]["kitchen|both"] == [600]

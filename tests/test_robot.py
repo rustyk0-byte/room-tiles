@@ -32,8 +32,12 @@ def test_tile_classes_and_status():
 
 
 def test_tile_text():
-    assert tile_text(view("cleaning")) == "cleaning|Cleaning||"
-    assert tile_text(view("cleaning", room="Kitchen"), "kitchen", ["hall", "office"]) == "cleaning|Cleaning Kitchen|kitchen|hall,office"
+    assert tile_text(view("cleaning")) == "cleaning|Cleaning||||"
+    assert tile_text(view("cleaning", room="Kitchen"), "kitchen", ["hall", "office"]) == "cleaning|Cleaning Kitchen|kitchen|hall,office||"
+    # the queue's estimates: when the room in progress is done, each waiting room's minutes
+    assert tile_text(view("cleaning", room="Kitchen"), "kitchen", ["hall", "office"], 1700000000, [12, None]) == (
+        "cleaning|Cleaning Kitchen|kitchen|hall,office|1700000000|12,"
+    )
 
 
 def test_room_queue_like_the_matic_queue():
