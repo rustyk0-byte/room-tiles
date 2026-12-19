@@ -6,6 +6,7 @@
     "second": { "pivot": [24, 150], "length": 1.0 }
   },
   "date": { "at": [210, 286], "align": "center", "font": "small", "color": "#E9C87A" },
+  "weather": { "at": [210, 140], "align": "center", "font": "small", "color": "#E9C87A", "icon": 40 },
   "cap": { "at": [210, 210] },
-  "order": ["face", "date", "hour", "minute", "second", "cap"]
+  "order": ["face", "date", "weather", "hour", "minute", "second", "cap"]
 }

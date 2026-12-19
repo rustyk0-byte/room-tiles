@@ -52,7 +52,7 @@ import "./short-names";
 import "./report";
 import "./feedback";
 import "./backup";
-import { conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
+import { clockWeather, conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt, type ClockWeather } from "./weather";
 import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
 import "./appliances";
@@ -3212,6 +3212,7 @@ export class RoomTilesPanel extends LitElement {
         .timeZone=${this.hass?.locale?.time_zone === "server" ? this.hass?.config?.time_zone : undefined}
         .lights=${this._idleLights}
         .animating=${this._idleAnimating}
+        .weather=${this._idleWeather}
       ></rt-idle>
       ${this._themeLinkHelp()}
     `;
@@ -3288,6 +3289,28 @@ export class RoomTilesPanel extends LitElement {
     return states.includes("on") ? "on" : "off";
   };
 
+  /** The home's weather entities, by name: [[entity, name], ...] (hidden
+   *  ones left out) - the idle clock's weather to pick from. */
+  // MIRRORED: custom_components/room_tiles/panels.py weather_entities - a change here must be made there too.
+  private _weathers(): [string, string][] {
+    return Object.keys(this.hass?.states ?? {})
+      .filter((e) => e.startsWith("weather.") && !this.hass?.entities?.[e]?.hidden)
+      .map((e): [string, string] => [e, fullName(this.hass, e)])
+      .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: "base" }) || a[0].localeCompare(b[0]));
+  }
+
+  /** The weather the idle clock shows: the one picked, else (none picked, or
+   *  it's gone) the home's first; "" with none. */
+  // MIRRORED: firmware room_tiles.cpp idle_weather - a change here must be made there too.
+  private _weatherFrom(): string {
+    const list = this._weathers();
+    return list.find(([e]) => e === this._idle.weatherFrom)?.[0] ?? list[0]?.[0] ?? "";
+  }
+
+  /** The idle clock's weather now (null: Weather on the clock is off, or nothing to show). */
+  private _idleWeather = (): ClockWeather | null =>
+    this._idle.weather ? clockWeather(this.hass, this._weatherFrom()) : null;
+
   /** A tile in view animates (a running appliance). */
   private _idleAnimating = (): boolean => !!this.shadowRoot?.querySelector(".appl-anim");
 
@@ -3321,6 +3344,9 @@ export class RoomTilesPanel extends LitElement {
       ["tiles", t("panel.idle_tiles")],
     ];
     const never = s.sleepS === 0;
+    const weathers = this._weathers();
+    const from = this._weatherFrom();
+    const weatherOn = s.weather && weathers.length > 0;
     return html`
       <div class="scrim" style="z-index:40"></div>
       <div class="notice idle-settings" style="z-index:41" role="dialog" aria-labelledby="idle-title">
@@ -3365,6 +3391,21 @@ export class RoomTilesPanel extends LitElement {
           <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
           <select aria-label=${t("panel.idle_room_of")} @change=${(e: Event) => this._setIdle({ room: (e.target as HTMLSelectElement).value })}>
             ${this._areas.map((a) => html`<option value=${a.id} ?selected=${(s.room || this._area) === a.id}>${a.name}</option>`)}
+          </select>
+        </div>
+        <!-- (a home without weather: dimmed, the line under it says so) -->
+        <div class="setting idle-weather ${weathers.length ? "" : "off"}" ?inert=${!weathers.length} aria-disabled=${weathers.length ? "false" : "true"}>
+          <span class="label">${t("panel.idle_weather")}</span>
+          ${toggle(weatherOn, (on) => this._setIdle({ weather: on }), t("panel.idle_weather"), this.theme)}
+        </div>
+        <!-- (the weather it shows, under it - like the room above; dimmed while the switch is off) -->
+        <div class="setting idle-sub ${weatherOn ? "" : "off"}" ?inert=${!weatherOn} aria-disabled=${weatherOn ? "false" : "true"}>
+          <span class="label"></span>
+          <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
+          <select aria-label=${t("panel.idle_weather_from")} @change=${(e: Event) => this._setIdle({ weatherFrom: (e.target as HTMLSelectElement).value })}>
+            ${weathers.length
+              ? weathers.map(([id, name]) => html`<option value=${id} ?selected=${from === id}>${name}</option>`)
+              : html`<option value="">${t("panel.idle_weather_none")}</option>`}
           </select>
         </div>
         </div>
@@ -4265,7 +4306,8 @@ export class RoomTilesPanel extends LitElement {
       accent-color: var(--rt-accent);
     }
     .idle-rest.off,
-    .idle-sub.off {
+    .idle-sub.off,
+    .idle-weather.off {
       opacity: 0.45;
     }
     /* the room under Screen off when the following room lights are off: an arrow from that line into it */
@@ -4277,7 +4319,8 @@ export class RoomTilesPanel extends LitElement {
       color: var(--rt-text-secondary);
       transform: translateY(-7px);
     }
-    .idle-rest.off .idle-sub.off {
+    .idle-rest.off .idle-sub.off,
+    .idle-rest.off .idle-weather.off {
       opacity: 1;
     }
     .actions {

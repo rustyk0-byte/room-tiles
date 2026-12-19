@@ -2,6 +2,7 @@
 checker the integration will use on installed themes catches mistakes."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -107,3 +108,40 @@ def test_top_bar_pictures_fit_one_box():
     solid = fitted.getchannel("A").point(lambda a: 255 if a > 128 else 0)  # (not the resize's soft edge)
     fx0, fy0, fx1, fy1 = solid.getbbox()
     assert abs((fy1 - fy0) - (y1 - y0) / 2) <= 1  # (half the size, as drawn)
+
+
+def _clock_theme(tmp: Path, clock: dict) -> Path:
+    folder = _theme(tmp)
+    _png(folder / "ui" / "clock_face.png", (420, 420))
+    _png(folder / "ui" / "clock_hour.png", (20, 100))
+    _png(folder / "ui" / "clock_minute.png", (20, 140))
+    base = {"center": [210, 210], "hands": {"hour": {"pivot": [10, 90]}, "minute": {"pivot": [10, 130]}}}
+    (folder / "clock.json").write_text(json.dumps({**base, **clock}))
+    return folder
+
+
+def test_a_clock_says_where_the_weather_goes(tmp_path):
+    from custom_components.room_tiles.themes import fmt
+
+    weather = {"at": [100, 210], "align": "left", "font": "large", "color": "#221E1E", "icon": 44}
+    folder = _clock_theme(tmp_path, {"weather": weather, "order": ["face", "weather", "hour", "minute"]})
+    assert fmt.clock(folder, {"text": "#FFFFFF"})["weather"] == weather
+
+
+@pytest.mark.parametrize(
+    "weather, says",
+    [
+        ({"at": [500, 10]}, "weather at [500, 10] is outside"),
+        ({"at": [10, 10], "align": "middle"}, "weather align"),
+        ({"at": [10, 10], "font": "huge"}, "weather font"),
+        ({"at": [10, 10], "color": "pink"}, "weather color"),
+        ({"at": [10, 10], "icon": 200}, "weather icon must be a size from 24 to 96"),
+        ({"at": [10, 10], "icon": True}, "weather icon"),
+    ],
+)
+def test_a_clock_weather_mistake_is_named(tmp_path, weather, says):
+    from custom_components.room_tiles.themes import fmt
+
+    folder = _clock_theme(tmp_path, {"weather": weather})
+    with pytest.raises(fmt.ThemeError, match=re.escape(says)):
+        fmt.clock(folder, {"text": "#FFFFFF"})

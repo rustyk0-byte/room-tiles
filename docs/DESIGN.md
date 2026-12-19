@@ -839,6 +839,22 @@ show and use what the integration holds; nothing about a house is compiled in.
   The list (a panel's settings menu) stays open for more than one change:
   the four faces two by two, a pick shown in place; its own X, or a tap
   beside it, closes it.
+- **Weather on the clock** (idle_clock.cpp, idle-clock.ts - MIRRORED): the
+  weather's icon (the theme's weather picture) and the temperature on the
+  idle clock - under the date (digital), above the middle with the icon
+  left of it and the temperature right of it (analog), where the theme's
+  clock.json says (theme; none said: centered, 70 above the middle). Read
+  straight from HA's weather entity - its condition and `temperature`,
+  rounded as weather.py does, night icons while sun.sun is below the
+  horizon - not the weather tile's sensor (that one exists only while a
+  weather tile is placed). Which weather: the panel's payload lists the
+  home's weather entities by name (`weathers`; none for the round panel,
+  whose clock has no weather); the panel keeps on / off and the one picked
+  as a short code of its entity id ("RTIW"; gone or none picked: the
+  first). Its row in the list: a tap goes off -> the first -> the next ...
+  -> off; under the word, the weather it shows; a home without weather:
+  dimmed, "No weather in this home". On the dashboard: a switch and, under
+  it, a list of the weathers (each browser's own).
 - **Screen states** (screen_policy.cpp - plain C++, its rules tested on a
   PC: firmware/tests/screen_policy_test.cpp, GitHub's "Firmware tests"):
   one place decides what the screen shows - **lit**, **dimmed** (a board

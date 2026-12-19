@@ -20,6 +20,10 @@ export interface IdleSettings {
   /** the room whose lights that follows (this device's room; "" = the room
    *  shown when idle starts) */
   room: string;
+  /** "Weather on the clock": the weather's icon and temperature on the clock */
+  weather: boolean;
+  /** the weather entity it shows ("" or one that's gone: the home's first) */
+  weatherFrom: string;
   /** Screen brightness, 10-100 % (only where the page can set it: the app) */
   brightness: number;
 }
@@ -40,6 +44,8 @@ export function defaults(): IdleSettings {
     seconds: false,
     lightsOff: false,
     room: "",
+    weather: false,
+    weatherFrom: "",
     brightness: 100,
   };
 }
@@ -66,6 +72,8 @@ export function loadIdle(): IdleSettings {
     seconds: typeof v.seconds === "boolean" ? v.seconds : d.seconds,
     lightsOff: typeof v.lightsOff === "boolean" ? v.lightsOff : d.lightsOff,
     room: typeof v.room === "string" ? v.room : d.room,
+    weather: typeof v.weather === "boolean" ? v.weather : d.weather,
+    weatherFrom: typeof v.weatherFrom === "string" ? v.weatherFrom : d.weatherFrom,
     brightness: pct(v.brightness, d.brightness),
   };
 }

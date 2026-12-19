@@ -7,11 +7,14 @@
 //   theme    the theme's own face and hands (its clock.json: where the hands
 //            turn, their pivots and lengths, where the date goes - the
 //            pictures at their own sizes, turned and scaled here)
-// An optional second hand (analog / theme). It takes no taps itself: the
+// An optional second hand (analog / theme). With Weather on the clock: the
+// weather's icon and temperature - under the date (digital), above the
+// middle (analog), where the theme's clock.json puts it (theme). It takes no taps itself: the
 // idle layer (idle.ts) wakes the page on the first touch.
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { t } from "./i18n";
 import { assetUrl, type ThemeName } from "./theme";
+import { degrees, weatherArt, type ClockWeather } from "./weather";
 
 export type ClockFace = "digital" | "analog" | "theme";
 
@@ -46,16 +49,40 @@ export function longDate(p: { wday: number; mon: number; day: number }): string 
     .replace("{day}", String(p.day));
 }
 
+interface ClockText {
+  at?: [number, number];
+  align?: "left" | "center" | "right";
+  font?: "small" | "medium" | "large";
+  color?: string;
+}
+
+// MIRRORED: custom_components/room_tiles/themes/fmt.py CLOCK_WEATHER_DEFAULT / CLOCK_WEATHER_ABOVE
+// and firmware idle_clock.cpp - a change here must be made there too.
+/** the weather's icon on a theme clock without its own size (420-px units) */
+const WEATHER_ICON = 48;
+/** a theme clock without a weather spot: this far above the middle */
+const WEATHER_ABOVE = 70;
+
 /** A theme's clock.json (docs/THEMES.md "Idle clock"), as the web build writes it. */
 interface ThemeClock {
   center?: [number, number];
   hands?: Record<string, { pivot?: [number, number]; length?: number; at?: [number, number] }>;
-  date?: { at?: [number, number]; align?: "left" | "center" | "right"; font?: "small" | "medium" | "large"; color?: string };
+  date?: ClockText;
+  weather?: ClockText & { icon?: number };
   cap?: { at?: [number, number] };
   order?: string[];
 }
 
-const PIECES = ["face", "date", "hour", "minute", "second", "cap"];
+const PIECES = ["face", "date", "weather", "hour", "minute", "second", "cap"];
+
+// MIRRORED: firmware idle_clock.cpp build_theme_ (the order) - a change here must be made there too.
+/** A clock.json order with the weather in it: where it says, else right
+ *  after the date (no date: after the face). */
+export function withWeather(order: string[]): string[] {
+  if (order.includes("weather")) return order;
+  const at = order.indexOf("date") >= 0 ? order.indexOf("date") : order.indexOf("face");
+  return [...order.slice(0, at + 1), "weather", ...order.slice(at + 1)];
+}
 
 export class RtIdleClock extends LitElement {
   static properties = {
@@ -65,7 +92,9 @@ export class RtIdleClock extends LitElement {
     base: {},
     hour12: {},
     timeZone: {},
+    weather: { attribute: false },
     _tick: { state: true },
+    _weather: { state: true },
     _clock: { state: true },
     _sizes: { state: true },
     _box: { state: true },
@@ -78,7 +107,10 @@ export class RtIdleClock extends LitElement {
   /** 12-hour with AM / PM; undefined: the language's way */
   hour12?: boolean;
   timeZone?: string;
+  /** the weather now (Weather on the clock; null: off, or nothing to show) */
+  weather: () => ClockWeather | null = () => null;
   private _tick = 0;
+  private _weather: ClockWeather | null = null;
   /** the theme's clock (null: it has none / unreadable - the analog one) */
   private _clock?: ThemeClock | null;
   /** each theme picture's size in the 420 set's pixels */
@@ -97,6 +129,8 @@ export class RtIdleClock extends LitElement {
       const p = timeParts(this.timeZone);
       const at = this.seconds && this.face !== "digital" ? (p.h * 60 + p.m) * 60 + p.s : p.h * 60 + p.m;
       if (at !== this._tick) this._tick = at;
+      const w = this.weather();
+      if (w?.icon !== this._weather?.icon || w?.temp !== this._weather?.temp) this._weather = w;
     }, 250);
   }
 
@@ -161,7 +195,14 @@ export class RtIdleClock extends LitElement {
     return html`<div class="digital">
       <div class="time">${time}${h12 ? html`<span class="ampm">${p.h < 12 ? t("clock.am") : t("clock.pm")}</span>` : nothing}</div>
       <div class="date">${longDate(p)}</div>
+      ${this._weather ? html`<div class="weather below">${this._weatherParts(this._weather)}</div>` : nothing}
     </div>`;
+  }
+
+  /** The weather's icon (the theme's) and temperature. */
+  private _weatherParts(w: ClockWeather, icon?: number): TemplateResult {
+    const style = icon ? `width:${icon}px;height:${icon}px` : "";
+    return html`${w.icon ? html`<img src=${this._url(`ui/${weatherArt(w.icon)}.png`)} style=${style} alt="" />` : nothing}<span>${degrees(w.temp)}</span>`;
   }
 
   // the dial: a ring in the tile colors, 12 ticks (the quarters longer), the
@@ -183,10 +224,19 @@ export class RtIdleClock extends LitElement {
         return svg`<line class=${i % 3 === 0 ? "tick" : "tick dim"} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke-width=${(i % 3 === 0 ? 6 : 3) * k} stroke-linecap="round" />`;
       })}
       <text class="dial-date" x="50" y=${50 + r * 0.36} text-anchor="middle" dominant-baseline="middle">${shortDate(p)}</text>
+      ${this._weather ? this._dialWeather(this._weather, 50 - r * 0.36, k) : nothing}
       ${hand((p.h % 12) * 30 + p.m * 0.5, 0.5, 12 * k, "hand")} ${hand(p.m * 6, 0.76, 7 * k, "hand")}
       ${this.seconds ? hand(p.s * 6, 0.84, 3 * k, "hand second") : nothing}
       <circle class="dot" cx="50" cy="50" r=${9 * k} />
     </svg>`;
+  }
+
+  // the weather above the middle (as the date under it, before the hands):
+  // the icon left of the middle, the temperature right of it
+  private _dialWeather(w: ClockWeather, y: number, k: number) {
+    const icon = 56 * k; // (the panel's 56 px icon)
+    return svg`${w.icon ? svg`<image href=${this._url(`ui/${weatherArt(w.icon)}.png`)} x=${50 - 4 * k - icon} y=${y - icon / 2} width=${icon} height=${icon} />` : nothing}
+      <text class="dial-date dial-weather" x=${50 + 4 * k} y=${y} text-anchor="start" dominant-baseline="middle">${degrees(w.temp)}</text>`;
   }
 
   // the theme's own: its face centered, each hand's picture placed so its
@@ -209,6 +259,16 @@ export class RtIdleClock extends LitElement {
         const shift = d.align === "left" ? "0" : d.align === "right" ? "-100%" : "-50%";
         const color = d.color?.startsWith("#") ? d.color : `var(--rt-${(d.color ?? "text").replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)})`;
         return html`<div class="theme-date ${d.font ?? "small"}" style="left:${x}px;top:${y}px;transform:translate(${shift},-50%);color:${color}">${shortDate(p)}</div>`;
+      }
+      if (name === "weather") {
+        if (!this._weather) return nothing;
+        const d = c.weather ?? {};
+        const [x, y] = d.at ? [d.at[0] * k, d.at[1] * k] : [cx, cy - WEATHER_ABOVE * k];
+        const shift = d.align === "left" ? "0" : d.align === "right" ? "-100%" : "-50%";
+        const color = d.color?.startsWith("#") ? d.color : `var(--rt-${(d.color ?? "text").replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)})`;
+        return html`<div class="weather theme-date ${d.font ?? "small"}" style="left:${x}px;top:${y}px;transform:translate(${shift},-50%);color:${color}">
+          ${this._weatherParts(this._weather, (d.icon ?? WEATHER_ICON) * k)}
+        </div>`;
       }
       if (name === "cap") {
         if (!c.cap || !this._sizes.clock_cap) return nothing;
@@ -233,7 +293,7 @@ export class RtIdleClock extends LitElement {
         alt=""
       />`;
     };
-    const order = c.order?.length ? c.order : PIECES;
+    const order = withWeather(c.order?.length ? c.order : PIECES);
     return html`<div class="theme-face" style="width:${fw * scale}px;height:${fh * scale}px">${order.map(piece)}</div>`;
   }
 
@@ -269,6 +329,29 @@ export class RtIdleClock extends LitElement {
     .date {
       font-size: min(5vmin, 4vw);
       color: var(--rt-text-secondary);
+    }
+    .digital {
+      position: relative;
+    }
+    /* (under the date, the time staying where it is) */
+    .weather.below {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: 3vmin;
+      font-size: min(5vmin, 4vw);
+      color: var(--rt-text-secondary);
+    }
+    .weather {
+      display: flex;
+      align-items: center;
+      gap: 0.3em;
+      white-space: nowrap;
+    }
+    .weather.below img {
+      width: 1.9em;
+      height: 1.9em;
     }
     .ring {
       fill: var(--rt-tile);

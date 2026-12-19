@@ -1329,3 +1329,27 @@ def test_a_sealed_code_opens_only_for_its_call() -> None:
     assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], "zz") is None
     assert open_code(key, SEAL_CASE["service"], SEAL_CASE["entity"], 1234) is None
     print("sealed:", s)
+
+
+def test_a_panel_gets_the_weathers_to_pick_from_but_not_the_round_one():
+    """When idle > Weather on the clock: the home's weather entities (by name)
+    in the panel's payload - none for the round panel (its clock shows none)."""
+    weathers = [["weather.forecast_home", "Forecast Home"], ["weather.kxyz", "KXYZ"]]
+    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, weathers=weathers)
+    assert out["weathers"] == weathers
+    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, round_panel=True, weathers=weathers)
+    assert out["weathers"] == []
+
+
+async def test_the_weathers_listed_are_the_shown_ones_by_name(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.room_tiles.panels import weather_entities
+
+    reg = er.async_get(hass)
+    e = reg.async_get_or_create("weather", "test", "hidden", suggested_object_id="hidden")
+    reg.async_update_entity(e.entity_id, hidden_by=er.RegistryEntryHider.USER)
+    hass.states.async_set("weather.zulu", "sunny", {"friendly_name": "Airport"})
+    hass.states.async_set("weather.home", "rainy", {"friendly_name": "Forecast Home"})
+    hass.states.async_set(e.entity_id, "rainy", {"friendly_name": "Hidden"})
+    assert weather_entities(hass) == [["weather.zulu", "Airport"], ["weather.home", "Forecast Home"]]

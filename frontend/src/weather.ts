@@ -67,6 +67,60 @@ export function parseDays(s: unknown): WeatherDay[] {
     .map(([w, icon, high, low]) => ({ wday: Number(w), icon, high, low }));
 }
 
+// MIRRORED: custom_components/room_tiles/weather.py ICONS / NIGHT / icon() and
+// firmware/components/room_tiles/board_weather.cpp weather_icon_for - a change here must be made there too.
+// HA's 15 conditions on Room Tiles' 12 icons (close ones share one)
+const ICONS: Record<string, string> = {
+  sunny: "sunny",
+  "clear-night": "clear_night",
+  partlycloudy: "partly_cloudy",
+  cloudy: "cloudy",
+  fog: "fog",
+  rainy: "rainy",
+  pouring: "rainy",
+  snowy: "snowy",
+  "snowy-rainy": "sleet",
+  hail: "sleet",
+  lightning: "lightning",
+  "lightning-rainy": "lightning",
+  windy: "windy",
+  "windy-variant": "windy",
+  exceptional: "exceptional",
+};
+const NIGHT: Record<string, string> = { sunny: "clear_night", partly_cloudy: "partly_cloudy_night" };
+
+/** Room Tiles' icon for an HA condition ("" for none it knows); `night`: the sun is down. */
+export function conditionIcon(condition: string | undefined, night = false): string {
+  const name = ICONS[condition ?? ""] ?? "";
+  return night ? (NIGHT[name] ?? name) : name;
+}
+
+// MIRRORED: weather.py _num (Python's round: a half to the even number) and board_weather.cpp whole_degrees
+/** A temperature as a whole number ("" if it isn't one). */
+export function wholeDegrees(v: unknown): string {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return "";
+  const r = Math.abs(n % 1) === 0.5 ? 2 * Math.round(n / 2) : Math.round(n);
+  return String(r === 0 ? 0 : r); // (never "-0")
+}
+
+/** The idle clock's weather: its icon and temperature now. */
+export interface ClockWeather {
+  icon: string;
+  temp: string;
+}
+
+// MIRRORED: firmware/components/room_tiles/idle_clock.cpp paint_weather_ - a change here must be made there too.
+/** A weather entity's weather now, for the idle clock - read straight from
+ *  the entity (its condition and temperature; night icons while sun.sun is
+ *  below the horizon). null: no such entity, or it's unavailable. */
+export function clockWeather(hass: HomeAssistant | undefined, entity: string): ClockWeather | null {
+  const st = entity ? hass?.states[entity] : undefined;
+  if (!st || st.state === "unavailable" || st.state === "unknown") return null;
+  const night = hass?.states["sun.sun"]?.state === "below_horizon";
+  return { icon: conditionIcon(st.state, night), temp: wholeDegrees(st.attributes?.temperature) };
+}
+
 /** "72°" - a temperature as shown ("--" when there's none). */
 export function degrees(v: string): string {
   return v === "" ? "--" : `${v}°`;

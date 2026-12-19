@@ -203,8 +203,9 @@ screens.
     "second": { "pivot": [24, 160] }
   },
   "date": { "at": [210, 300], "align": "center", "font": "small", "color": "text" },
+  "weather": { "at": [210, 130], "align": "center", "font": "small", "color": "text", "icon": 48 },
   "cap": { "at": [210, 210] },
-  "order": ["face", "date", "hour", "minute", "second", "cap"]
+  "order": ["face", "date", "weather", "hour", "minute", "second", "cap"]
 }
 ```
 
@@ -214,8 +215,14 @@ screens.
   its own spot on the face. `hour` and `minute` are required.
 - `date` (optional): where the date sits; `font` small, medium or large;
   `color` a `#rrggbb` or a color name from above.
+- `weather` (optional): where the weather sits when **Weather on the
+  clock** is on - its icon (your theme's weather picture) and the
+  temperature, side by side; `at`, `align`, `font` and `color` as the
+  date's, `icon` the icon's size (24 - 96, default 48). Without it: centered,
+  70 above the middle.
 - `cap` (optional): a picture over the hands' middle.
-- `order` (optional): the pieces from back to front.
+- `order` (optional): the pieces from back to front (`weather` left out:
+  right after the date).
 
 ## Installed themes
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionWord, dayLabel, degrees, helperEntity, highLow, hourLabel, parseDays, parseHours, parseNow, weatherArt } from "./weather";
+import { clockWeather, conditionIcon, conditionWord, dayLabel, degrees, helperEntity, highLow, hourLabel, parseDays, parseHours, parseNow, weatherArt, wholeDegrees } from "./weather";
 
 describe("weather tile", () => {
   it("reads Room Tiles' sensor for the weather entity", () => {
@@ -55,5 +55,42 @@ describe("weather tile", () => {
     }
     expect(conditionWord("")).toBe("");
     expect(weatherArt("")).toBe("");
+  });
+});
+
+describe("the idle clock's weather", () => {
+  it("names HA's conditions as Room Tiles' icons - night ones while the sun is down", () => {
+    expect(conditionIcon("partlycloudy")).toBe("partly_cloudy");
+    expect(conditionIcon("partlycloudy", true)).toBe("partly_cloudy_night");
+    expect(conditionIcon("sunny", true)).toBe("clear_night");
+    expect(conditionIcon("pouring", true)).toBe("rainy");
+    expect(conditionIcon("hail")).toBe("sleet");
+    expect(conditionIcon("something-new")).toBe("");
+    expect(conditionIcon(undefined)).toBe("");
+  });
+
+  it("rounds as Python does: a half to the even number", () => {
+    expect(wholeDegrees(38.4)).toBe("38");
+    expect(wholeDegrees(38.5)).toBe("38");
+    expect(wholeDegrees(39.5)).toBe("40");
+    expect(wholeDegrees(-2.5)).toBe("-2");
+    expect(wholeDegrees(-0.4)).toBe("0");
+    expect(wholeDegrees("21.6")).toBe("22");
+    expect(wholeDegrees(undefined)).toBe("");
+    expect(wholeDegrees("")).toBe("");
+    expect(wholeDegrees(true)).toBe("");
+  });
+
+  it("reads the weather entity itself - nothing while it's unavailable", () => {
+    const hass = (states: Record<string, unknown>) => ({ states }) as unknown as Parameters<typeof clockWeather>[0];
+    const w = { state: "partlycloudy", attributes: { temperature: 38.6 } };
+    expect(clockWeather(hass({ "weather.home": w }), "weather.home")).toEqual({ icon: "partly_cloudy", temp: "39" });
+    expect(clockWeather(hass({ "weather.home": w, "sun.sun": { state: "below_horizon", attributes: {} } }), "weather.home")).toEqual({
+      icon: "partly_cloudy_night",
+      temp: "39",
+    });
+    expect(clockWeather(hass({ "weather.home": { state: "unavailable", attributes: {} } }), "weather.home")).toBeNull();
+    expect(clockWeather(hass({}), "weather.home")).toBeNull();
+    expect(clockWeather(hass({ "weather.home": w }), "")).toBeNull();
   });
 });

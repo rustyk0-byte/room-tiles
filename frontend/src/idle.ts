@@ -15,6 +15,7 @@ import type { IdleSettings } from "./idle-settings";
 import "./idle-clock";
 import type { ThemeName } from "./theme";
 import type { HomeAssistant } from "./types";
+import type { ClockWeather } from "./weather";
 
 type Connection = HomeAssistant["connection"];
 
@@ -44,6 +45,8 @@ export class RtIdle extends LitElement {
   lights: () => Lights = () => "unknown";
   /** a tile in view animates (Animations keep tiles visible) */
   animating: () => boolean = () => false;
+  /** the clock's weather now (Weather on the clock; null: off / nothing to show) */
+  weather: () => ClockWeather | null = () => null;
 
   private _screen: Screen = "lit";
   private _policy = new ScreenPolicy();
@@ -192,6 +195,7 @@ export class RtIdle extends LitElement {
         .base=${this.base}
         .hour12=${this.hour12}
         .timeZone=${this.timeZone}
+        .weather=${this.weather}
       ></rt-idle-clock>
       ${dimCover}
     </div>`;

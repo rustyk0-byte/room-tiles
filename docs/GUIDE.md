@@ -89,7 +89,9 @@ Everything is in the settings menu (the gear):
 - **When idle** - for a tablet that's always on: after **Go idle after**
   with no touch, show a clock (digital, analog or the theme's), keep the
   tiles up dimmed, or turn the screen off - as on a panel (see Panel
-  settings). Off unless you turn it on; each browser's own.
+  settings). **Weather on the clock** adds the weather and the temperature
+  to the clock; with more than one weather in your home, pick the one it
+  shows under the switch. Off unless you turn it on; each browser's own.
 
 Editing is best on a tablet or computer; each editor's **Help** (?) shows how.
 
@@ -227,7 +229,8 @@ room queue (with its **Cleaning** choice). Some things live in only one place
 - Change Wi-Fi and Restart panel
 
 **On both:** the Tile editor (on a panel: the room it shows), Theme,
-Language and **When idle** - each device keeps its own choice.
+Language and **When idle** (with **Weather on the clock** - not on the round
+panel) - each device keeps its own choice.
 
 **In Home Assistant**, on a panel's device page: its update (Settings ›
 Updates), its Wi-Fi chip's version, and **Factory Reset**.
@@ -353,7 +356,11 @@ Tap the gear on the panel:
   the area of the panel's device in Home Assistant (set on its device
   page), whichever room it's showing - by that room's lights as set on the
   dashboard (see Room lights). The clock comes back when they're turned
-  on. Under the switch, the panel names that room.
+  on. Under the switch, the panel names that room. **Weather on the
+  clock** adds the weather and the temperature to the clock; under it, the
+  panel names the weather it shows. With more than one weather in Home
+  Assistant, each tap moves on to the next one, then off again. Not on the
+  round panel.
 - **24-hour clock** - for the clock in the top bar and the digital idle
   clock.
 - **Theme**, **Language**, **Tile editor** (this room's tiles, right on the

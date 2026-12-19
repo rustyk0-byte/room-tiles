@@ -263,6 +263,8 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "idle.sleep", anchor: at(".idle-settings [data-tip=idle-sleep]") },
         // (once Go idle after isn't Never)
         { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) [data-tip=idle-mode]") },
+        // (a home with weather)
+        { id: "idle.weather", anchor: at(".idle-settings .idle-rest:not(.off) .idle-weather:not(.off)") },
       ];
     case "feedback":
       return [{ id: "feedback.devices", anchor: at("rt-feedback", ".devices:not(.off) [data-tip=feedback-devices]") }];

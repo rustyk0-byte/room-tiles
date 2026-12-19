@@ -256,14 +256,24 @@ def at_size(img, size: tuple[int, int]):
 #           at [x, y] (optional: its own spot on the face instead of center)
 #   date    (optional) at [x, y] on the face, align left | center | right,
 #           font small | medium | large, color (#rrggbb or a theme colour's name)
+#   weather (optional) where the weather sits when it's on (the weather's
+#           icon and the temperature, side by side): at [x, y] on the face,
+#           align, font and color as the date's, icon (the icon's size,
+#           CLOCK_WEATHER_ICON px; default CLOCK_WEATHER_DEFAULT). Without it:
+#           centered CLOCK_WEATHER_ABOVE above the center
 #   cap     (optional, ui/clock_cap.png) at [x, y]: its middle there (default:
 #           center) - e.g. a cap over the hands' pivot
-#   order   (optional) the pieces back to front: face, date, hour, minute,
-#           second, cap (default that order) - e.g. hands behind a small dial
+#   order   (optional) the pieces back to front: face, date, weather, hour,
+#           minute, second, cap (default that order; weather left out: right
+#           after the date) - e.g. hands behind a small dial
 CLOCK_FACE = 420
 CLOCK_FACE_L = 560  # (optional: the same pieces at 4/3, for the wall panels)
 CLOCK_HANDS = ("hour", "minute", "second")
-CLOCK_PIECES = ("face", "date", "hour", "minute", "second", "cap")
+CLOCK_PIECES = ("face", "date", "weather", "hour", "minute", "second", "cap")
+# MIRRORED: firmware idle_clock.cpp and frontend/src/idle-clock.ts (the weather's defaults) - a change here must be made there too.
+CLOCK_WEATHER_ICON = (24, 96)
+CLOCK_WEATHER_DEFAULT = 48
+CLOCK_WEATHER_ABOVE = 70
 
 
 def clock(theme_dir: Path, theme_colours: dict[str, str]) -> dict | None:
@@ -353,16 +363,24 @@ def clock(theme_dir: Path, theme_colours: dict[str, str]) -> dict | None:
         for need in ("face", "hour", "minute"):
             if need not in order:
                 raise bad(f"order leaves out {need}")
-    date = c.get("date")
-    if date is not None:
-        if not isinstance(date, dict):
-            raise bad("date must be an object")
-        point(date.get("at"), CLOCK_FACE, CLOCK_FACE, "date at")
-        if date.get("align", "center") not in ("left", "center", "right"):
-            raise bad("date align must be left, center or right")
-        if date.get("font", "small") not in ("small", "medium", "large"):
-            raise bad("date font must be small, medium or large")
-        colour = date.get("color", "text")
+    for name in ("date", "weather"):
+        text = c.get(name)
+        if text is None:
+            continue
+        if not isinstance(text, dict):
+            raise bad(f"{name} must be an object")
+        point(text.get("at"), CLOCK_FACE, CLOCK_FACE, f"{name} at")
+        if text.get("align", "center") not in ("left", "center", "right"):
+            raise bad(f"{name} align must be left, center or right")
+        if text.get("font", "small") not in ("small", "medium", "large"):
+            raise bad(f"{name} font must be small, medium or large")
+        colour = text.get("color", "text")
         if not (isinstance(colour, str) and (re.fullmatch(r"#[0-9A-Fa-f]{6}", colour) or colour in theme_colours)):
-            raise bad(f"date color {colour!r} isn't #rrggbb or a theme colour")
+            raise bad(f"{name} color {colour!r} isn't #rrggbb or a theme colour")
+    weather = c.get("weather")
+    if weather is not None and "icon" in weather:
+        icon = weather["icon"]
+        lo, hi = CLOCK_WEATHER_ICON
+        if isinstance(icon, bool) or not isinstance(icon, (int, float)) or not lo <= icon <= hi:
+            raise bad(f"weather icon must be a size from {lo} to {hi}")
     return c

@@ -905,6 +905,7 @@ def payload(
     needs_input: list[str] | None = None,
     photos: bool = False,
     calendars: list[list[str]] | None = None,
+    weathers: list[list[str]] | None = None,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
     with their boards, and the names / kinds of the entities on them).
@@ -999,14 +1000,29 @@ def payload(
         # HA's calendars [[entity, name], ...]: a calendar tile's to pick from
         # (the tile editor) and their names (its week)
         "calendars": calendars or [],
+        # HA's weather entities [[entity, name], ...]: the idle clock's weather
+        # (When idle > Weather on the clock; the round panel shows none)
+        "weathers": [] if round_panel else (weathers or []),
     }
 
 
 def calendar_entities(hass: HomeAssistant) -> list[list[str]]:
     """HA's calendars, by name: [[entity, name], ...] (hidden ones left out)."""
+    return _named(hass, "calendar")
+
+
+def weather_entities(hass: HomeAssistant) -> list[list[str]]:
+    """HA's weather entities, by name: [[entity, name], ...] (hidden ones left
+    out) - the idle clock's weather to pick from."""
+    return _named(hass, "weather")
+
+
+def _named(hass: HomeAssistant, domain: str) -> list[list[str]]:
+    """A domain's entities by name: [[entity, name], ...] (hidden or disabled
+    ones left out)."""
     reg = er.async_get(hass)
     out = []
-    for st in hass.states.async_all("calendar"):
+    for st in hass.states.async_all(domain):
         e = reg.async_get(st.entity_id)
         if e is not None and (e.hidden_by or e.disabled_by):
             continue
@@ -1159,6 +1175,7 @@ def build_payload(
         store.needs_input,
         photos and not is_round(store, dev.device_id),
         calendar_entities(hass),
+        weather_entities(hass),
     )
 
 

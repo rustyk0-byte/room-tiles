@@ -41,9 +41,20 @@
     "font": "large",
     "color": "#221E1E"
   },
+  "weather": {
+    "at": [
+      100,
+      210
+    ],
+    "align": "center",
+    "font": "large",
+    "color": "#221E1E",
+    "icon": 48
+  },
   "order": [
     "face",
     "date",
+    "weather",
     "hour",
     "minute",
     "second",

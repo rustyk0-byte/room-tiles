@@ -243,6 +243,7 @@ slot("When idle: switches (round)", ["panel.idle_seconds", "panel.idle_anim"], "
 ROOM_KEYS = ["panel.idle_room_where", "panel.idle_room_none", "panel.idle_room_no_lights"]
 slot("When idle: room switch", ["panel.idle_room_dark"] + ROOM_KEYS, "line", ("prefix", 540 - 12 - 18 - 80))
 slot("When idle: room switch (round)", ["panel.idle_room_dark"], "fit", ("prefix", 210, 3))  # (its row grows)
+slot("When idle: weather switch", ["panel.idle_weather", "panel.idle_weather_none"], "line", ("prefix", 540 - 12 - 18 - 80))
 slot("When idle: room line (round)", ROOM_KEYS, "fit", ("prefix", 210, 2))
 slot("restart confirm: buttons", ["common.cancel", "screen.restart"], "line", ("name", 180 - 20))
 slot("area picker: Map button", ["help.title.view"], "line", ("name", 216 - 18 - 28 - 10 - 12))
