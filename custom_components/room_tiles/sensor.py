@@ -24,7 +24,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_state_added_domain,
+    async_track_state_change_event,
+    async_track_state_removed_domain,
+    async_track_time_change,
+    async_track_time_interval,
+)
 from homeassistant.helpers.sun import get_astral_event_date, is_up
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
@@ -38,8 +44,8 @@ from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
 from .const import KIND_CALENDAR, KIND_WEATHER
 from . import calendar_tile
-from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS
-from .panels import LINK_ENTITY
+from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS, SECTION_SETTINGS
+from .panels import LINK_ENTITY, idle_weather
 from .robot import CLEAN_AREA, CLEAN_MODES, OURS_S, QueueStep, clean_modes, RoomQueue, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
 from .wording import t as words
@@ -174,16 +180,18 @@ async def async_setup_entry(
     store.robot_entities = robots  # the room queue's service reaches them here
     entry.async_on_unload(store.async_add_listener(sync_robots))
 
-    # weather tiles: a sensor for each weather entity on a tile - its
-    # forecast as the panels' and the dashboard's texts (weather.py)
+    # weather tiles and the idle page: a sensor for each weather entity on a
+    # tile, and for the idle page's (the whole home's - the one picked, else
+    # the home's first) - its forecast as the panels' and the dashboard's
+    # texts (weather.py)
     forecasts: dict[str, WeatherSensor] = {}
     first_sync = True
 
     @callback
     def sync_weather(sections: tuple[str, ...] | None = None) -> None:
-        # (a sensor only for the weather entities on a tile - none asks for a
-        # forecast nobody sees; placed again, it's made again)
-        if sections is not None and SECTION_AREAS not in sections:
+        # (a sensor only for the weather entities on a tile and the idle
+        # page's - none asks for a forecast nobody sees; placed again, it's made again)
+        if sections is not None and SECTION_AREAS not in sections and SECTION_SETTINGS not in sections:
             return
         want = {
             t.entity
@@ -192,6 +200,8 @@ async def async_setup_entry(
             for t in grid
             if t.kind == KIND_WEATHER and t.entity
         }
+        if idle := idle_weather(hass, store.data):
+            want.add(idle)
         nonlocal first_sync
         reg = er.async_get(hass)
         if first_sync:
@@ -215,10 +225,19 @@ async def async_setup_entry(
 
     sync_weather()
     entry.async_on_unload(store.async_add_listener(sync_weather))
+    # (a weather entity coming or going - e.g. its integration starting after
+    # Room Tiles: the idle page's may be another now)
+    @callback
+    def weather_came_or_went(_event: Event) -> None:
+        sync_weather()
+
+    entry.async_on_unload(async_track_state_added_domain(hass, "weather", weather_came_or_went))
+    entry.async_on_unload(async_track_state_removed_domain(hass, "weather", weather_came_or_went))
 
     # calendar tiles: one sensor for the days (date, moon, sun, holidays,
     # tides - calendar_tile.py) and one for each calendar on a tile (its
-    # events) - only while a calendar tile is placed
+    # events) - only while a calendar tile is placed; the idle page's
+    # calendars (the whole home's): their events too
     rules = await hass.async_add_executor_job(calendar_tile.read_rules)
     calendar_days: list[CalendarDaysSensor] = []
     calendar_events: dict[str, CalendarEventsSensor] = {}
@@ -226,10 +245,10 @@ async def async_setup_entry(
 
     @callback
     def sync_calendar(sections: tuple[str, ...] | None = None) -> None:
-        if sections is not None and SECTION_AREAS not in sections:
+        if sections is not None and SECTION_AREAS not in sections and SECTION_SETTINGS not in sections:
             return
         tiles = [t for a in store.data.areas for grid in a.tiles.values() for t in grid if t.kind == KIND_CALENDAR]
-        want = {c for t in tiles for c in t.calendars}
+        want = {c for t in tiles for c in t.calendars} | set(store.data.settings.idle_calendars)
         nonlocal calendar_first
         reg = er.async_get(hass)
         if calendar_first:

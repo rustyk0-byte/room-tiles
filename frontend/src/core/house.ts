@@ -262,6 +262,11 @@ const vBool: Check = (v) => {
 const vList = (check: Check): Check => (v) => (v == null ? [] : Array.isArray(v) ? v : [v]).map(check);
 /** [check]: a list, each item checked */
 const vListOf = (check: Check): Check => (v) => (Array.isArray(v) ? v.map(check) : invalid("expected a list"));
+/** cv.entity_domain(domain): an entity id of that domain */
+const vDomain = (domain: string): Check => (v) => {
+  const s = vEntity(v) as string;
+  return s.split(".")[0] === domain ? s : invalid(`Entity ID '${s}' does not belong to domain '${domain}'`);
+};
 /** vol.Any(None, "", cv.entity_id) */
 const vEntityOrNone: Check = (v) => (v === null || v === "" ? v : vEntity(v));
 
@@ -1038,10 +1043,24 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     const [sections, left] = acceptShortNames(house, d.entities);
     return { sections, answer: { left } };
   },
+  // (the idle page's: the whole home's - "" weather = the home's first; calendars in order, each once)
   set_settings(house, data) {
-    const d = schema<{ auto_add_areas?: boolean; auto_update_panels?: boolean }>(data, {}, { auto_add_areas: vBool, auto_update_panels: vBool });
+    const d = schema<{ auto_add_areas?: boolean; auto_update_panels?: boolean; idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean }>(
+      data,
+      {},
+      {
+        auto_add_areas: vBool,
+        auto_update_panels: vBool,
+        idle_weather: (v) => (v === "" ? v : vDomain("weather")(v)),
+        idle_calendars: vList(vDomain("calendar")),
+        idle_times_only: vBool,
+      },
+    );
     if (d.auto_add_areas !== undefined) house.settings.auto_add_areas = d.auto_add_areas;
     if (d.auto_update_panels !== undefined) house.settings.auto_update_panels = d.auto_update_panels;
+    if (d.idle_weather !== undefined) house.settings.idle_weather = d.idle_weather;
+    if (d.idle_calendars !== undefined) house.settings.idle_calendars = [...new Set(d.idle_calendars)];
+    if (d.idle_times_only !== undefined) house.settings.idle_times_only = d.idle_times_only;
     return { sections: ["settings"] };
   },
 

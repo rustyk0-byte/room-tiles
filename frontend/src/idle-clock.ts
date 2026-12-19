@@ -16,7 +16,8 @@ import { t } from "./i18n";
 import { assetUrl, type ThemeName } from "./theme";
 import { degrees, weatherArt, type ClockWeather } from "./weather";
 
-export type ClockFace = "digital" | "analog" | "theme";
+/** `line`: the idle page's small clock - the time and the date on one line */
+export type ClockFace = "digital" | "analog" | "theme" | "line";
 
 /** The parts of now, in a time zone (undefined: the device's). */
 export function timeParts(timeZone?: string, date = new Date()): { h: number; m: number; s: number; wday: number; mon: number; day: number } {
@@ -184,6 +185,7 @@ export class RtIdleClock extends LitElement {
     if (this.face === "theme" && this._clock) return this._themeFace(this._clock, p);
     if (this.face === "theme" && this._clock === undefined) return nothing; // (loading)
     if (this.face === "digital") return this._digital(p);
+    if (this.face === "line") return this._line(p);
     return this._analog(p);
   }
 
@@ -196,6 +198,17 @@ export class RtIdleClock extends LitElement {
       <div class="time">${time}${h12 ? html`<span class="ampm">${p.h < 12 ? t("clock.am") : t("clock.pm")}</span>` : nothing}</div>
       <div class="date">${longDate(p)}</div>
       ${this._weather ? html`<div class="weather below">${this._weatherParts(this._weather)}</div>` : nothing}
+    </div>`;
+  }
+
+  // MIRRORED: idle_page.cpp (the small clock's line)
+  // the small clock: the time (AM / PM) and the date on one line
+  private _line(p: ReturnType<typeof timeParts>): TemplateResult {
+    const h12 = this.hour12 ?? t("clock.hours12") === "1";
+    const time = h12 ? `${p.h % 12 === 0 ? 12 : p.h % 12}:${String(p.m).padStart(2, "0")}` : `${String(p.h).padStart(2, "0")}:${String(p.m).padStart(2, "0")}`;
+    return html`<div class="line">
+      <span class="line-time">${time}${h12 ? html`<span class="ampm">${p.h < 12 ? t("clock.am") : t("clock.pm")}</span>` : nothing}</span>
+      <span class="line-date">${longDate(p)}</span>
     </div>`;
   }
 
@@ -304,6 +317,7 @@ export class RtIdleClock extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
+      container-type: size;
       background: var(--rt-page);
       color: var(--rt-text);
       user-select: none;
@@ -313,10 +327,10 @@ export class RtIdleClock extends LitElement {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2vmin;
+      gap: 2cqmin;
     }
     .time {
-      font-size: min(28vmin, 22vw);
+      font-size: min(28cqmin, 22cqw);
       font-weight: 300;
       line-height: 1;
       font-variant-numeric: tabular-nums;
@@ -327,7 +341,27 @@ export class RtIdleClock extends LitElement {
       color: var(--rt-text-secondary);
     }
     .date {
-      font-size: min(5vmin, 4vw);
+      font-size: min(5cqmin, 4cqw);
+      color: var(--rt-text-secondary);
+    }
+    .line {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.6em;
+      padding: 0.25em 0;
+      font-size: 40px;
+      white-space: nowrap;
+    }
+    .line-time {
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .line-time .ampm {
+      font-size: 0.5em;
+    }
+    .line-date {
+      font-size: 0.6em;
       color: var(--rt-text-secondary);
     }
     .digital {
@@ -339,8 +373,8 @@ export class RtIdleClock extends LitElement {
       top: 100%;
       left: 50%;
       transform: translateX(-50%);
-      margin-top: 3vmin;
-      font-size: min(5vmin, 4vw);
+      margin-top: 3cqmin;
+      font-size: min(5cqmin, 4cqw);
       color: var(--rt-text-secondary);
     }
     .weather {
@@ -381,13 +415,13 @@ export class RtIdleClock extends LitElement {
       position: absolute;
     }
     .theme-date.small {
-      font-size: min(2.6vmin, 18px);
+      font-size: min(2.6cqmin, 18px);
     }
     .theme-date.medium {
-      font-size: min(3.4vmin, 24px);
+      font-size: min(3.4cqmin, 24px);
     }
     .theme-date.large {
-      font-size: min(4.6vmin, 32px);
+      font-size: min(4.6cqmin, 32px);
     }
     .thin-second {
       width: 3px;

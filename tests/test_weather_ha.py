@@ -77,7 +77,9 @@ async def test_its_sensor_has_the_texts(hass: HomeAssistant, midday, entry) -> N
 
 async def test_only_a_placed_one_has_a_sensor(hass: HomeAssistant, entry) -> None:
     """No tile: no sensor (no forecast asked for); placed: made; the last tile
-    gone: removed; placed again: made again."""
+    gone: removed; placed again: made again. (Another weather is the idle
+    page's: the home's first by name.)"""
+    await _weather(hass, "airport", friendly_name="Airport")
     helper = "sensor.room_tiles_weather_forecast_home"
     eid = await _weather(hass, "forecast_home")
     assert hass.states.get(helper) is None
@@ -91,6 +93,22 @@ async def test_only_a_placed_one_has_a_sensor(hass: HomeAssistant, entry) -> Non
     assert er.async_get(hass).async_get(helper) is None
     await _place(hass, eid)
     assert hass.states.get(helper) is not None
+
+
+async def test_the_idle_page_weather_has_a_sensor_without_a_tile(hass: HomeAssistant, entry) -> None:
+    """The whole home's idle page weather (the one picked, else the first by
+    name) has a sensor, tile or not; another picked: that one's instead."""
+    airport = await _weather(hass, "airport", friendly_name="Airport")
+    home = await _weather(hass, "forecast_home", friendly_name="Forecast Home")
+    assert hass.states.get("sensor.room_tiles_weather_airport") is not None
+    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is None
+    await _call(hass, "set_settings", idle_weather=home)
+    assert hass.states.get("sensor.room_tiles_weather_airport") is None
+    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is not None
+    hass.states.async_remove(home)  # (gone: the first again)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.room_tiles_weather_airport") is not None
+    assert airport
 
 
 async def test_one_already_in_ha_joins_at_the_start(hass: HomeAssistant) -> None:
@@ -120,6 +138,7 @@ async def test_the_forecast_is_asked_for(hass: HomeAssistant, midday, entry) -> 
         return {e: {"forecast": fc} for e in ([ids] if isinstance(ids, str) else ids)}
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    await _weather(hass, "airport", friendly_name="Airport")  # (the idle page's: no forecast service here)
     eid = await _weather(hass, "forecast_home", supported_features=3)
     assert asked == []  # (not on a tile yet)
     await _place(hass, eid)

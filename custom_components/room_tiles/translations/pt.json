@@ -387,6 +387,18 @@
         "auto_update_panels": {
           "name": "Atualizar painéis automaticamente",
           "description": "Os painéis ESP32 instalam sozinhos um firmware do Room Tiles mais recente quando ninguém os está a usar."
+        },
+        "idle_weather": {
+          "name": "Tempo da página em repouso",
+          "description": "O tempo que a página em repouso mostra em cada painel e dashboard (vazio: o primeiro da casa)."
+        },
+        "idle_calendars": {
+          "name": "Calendários da página em repouso",
+          "description": "Os calendários que a página em repouso mostra em cada painel e dashboard."
+        },
+        "idle_times_only": {
+          "name": "Só horas",
+          "description": "A página em repouso mostra os eventos como Ocupado, sem os nomes."
         }
       }
     },

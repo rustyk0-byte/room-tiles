@@ -905,7 +905,7 @@ def payload(
     needs_input: list[str] | None = None,
     photos: bool = False,
     calendars: list[list[str]] | None = None,
-    weathers: list[list[str]] | None = None,
+    idle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
     with their boards, and the names / kinds of the entities on them).
@@ -1000,9 +1000,10 @@ def payload(
         # HA's calendars [[entity, name], ...]: a calendar tile's to pick from
         # (the tile editor) and their names (its week)
         "calendars": calendars or [],
-        # HA's weather entities [[entity, name], ...]: the idle clock's weather
-        # (When idle > Weather on the clock; the round panel shows none)
-        "weathers": [] if round_panel else (weathers or []),
+        # the idle page's (the whole home's - When idle > For the whole home):
+        # weather [entity, name] ([] none), calendars [[entity, name], ...],
+        # times_only; the round panel's clock shows none of it
+        "idle": IDLE_NONE if round_panel or not idle else idle,
     }
 
 
@@ -1015,6 +1016,36 @@ def weather_entities(hass: HomeAssistant) -> list[list[str]]:
     """HA's weather entities, by name: [[entity, name], ...] (hidden ones left
     out) - the idle clock's weather to pick from."""
     return _named(hass, "weather")
+
+
+IDLE_NONE: dict[str, Any] = {"weather": [], "calendars": [], "times_only": False}
+
+
+def idle_page(hass: HomeAssistant, data: RoomTilesData) -> dict[str, Any]:
+    """The idle page's choices for a panel's payload, with their names."""
+    weather = idle_weather(hass, data)
+    st = hass.states.get(weather) if weather else None
+
+    def name(eid: str) -> str:
+        s = hass.states.get(eid)
+        return s.name if s and s.name else eid
+
+    return {
+        "weather": [weather, st.name if st and st.name else weather] if weather else [],
+        "calendars": [[c, name(c)] for c in data.settings.idle_calendars],
+        "times_only": data.settings.idle_times_only,
+    }
+
+
+# MIRRORED: frontend/src/idle-page.ts idleWeather - a change here must be made there too.
+def idle_weather(hass: HomeAssistant, data: RoomTilesData) -> str:
+    """The idle page's weather (the whole home's): the one picked while
+    it's there, else the home's first by name; "" with none."""
+    named = weather_entities(hass)
+    picked = data.settings.idle_weather
+    if picked and any(w[0] == picked for w in named):
+        return picked
+    return named[0][0] if named else ""
 
 
 def _named(hass: HomeAssistant, domain: str) -> list[list[str]]:
@@ -1175,7 +1206,7 @@ def build_payload(
         store.needs_input,
         photos and not is_round(store, dev.device_id),
         calendar_entities(hass),
-        weather_entities(hass),
+        idle_page(hass, store.data),
     )
 
 

@@ -69,6 +69,7 @@ export class ScreenPolicy {
   private boardBackAt = 0;
   private updatingNow = false;
   private idleAnyway = false; // (startDark: idle until used)
+  private previewing = false; // (Show now: idle at once, whatever the sleep time, until used)
   private lastIdleMs = 0;
 
   /** Where the screen would be now, by the facts alone - and, for dark, why.
@@ -99,7 +100,7 @@ export class ScreenPolicy {
   /** Each step: the screen now. */
   step(f: ScreenFacts): Screen {
     // used since the last step (its idle time went back): no longer idle anyway
-    if (f.idleMs < this.lastIdleMs) this.idleAnyway = false;
+    if (f.idleMs < this.lastIdleMs) this.idleAnyway = this.previewing = false;
     this.lastIdleMs = f.idleMs;
     // the room's lights came on: off before, on now (unknown in between
     // doesn't count as either)
@@ -120,7 +121,7 @@ export class ScreenPolicy {
       return this.cur;
     }
 
-    const idle = f.sleepMs > 0 && (this.idleAnyway || f.idleMs > f.sleepMs);
+    const idle = this.previewing || (f.sleepMs > 0 && (this.idleAnyway || f.idleMs > f.sleepMs));
     const [want, why] = this.target(f, idle);
 
     if (this.cur === "dark") {
@@ -135,7 +136,7 @@ export class ScreenPolicy {
 
   /** A touch. Dark: it only wakes (true - the touch goes no further). */
   touched(): boolean {
-    this.idleAnyway = false;
+    this.idleAnyway = this.previewing = false;
     if (this.cur !== "dark") return false;
     this.cur = "lit";
     this.whyDark = "none";
@@ -163,6 +164,13 @@ export class ScreenPolicy {
       this.cur = "lit";
       this.whyDark = "none";
     }
+  }
+
+  /** Show now (When idle): idle at once - whatever the sleep time, Never too -
+   *  until the next use. (Its own tap is over: the idle time counts from here.) */
+  showNow(): void {
+    this.previewing = true;
+    this.lastIdleMs = 0;
   }
 
   /** Dark from the start, for `why`, and idle until used. */

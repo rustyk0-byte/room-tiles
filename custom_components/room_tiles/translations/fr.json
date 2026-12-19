@@ -387,6 +387,18 @@
         "auto_update_panels": {
           "name": "Mettre à jour les panneaux automatiquement",
           "description": "Les panneaux ESP32 installent d'eux-mêmes un firmware Room Tiles plus récent quand personne ne les utilise."
+        },
+        "idle_weather": {
+          "name": "Météo de la page en veille",
+          "description": "La météo que la page en veille montre sur chaque panneau et tableau de bord (vide : la première de la maison)."
+        },
+        "idle_calendars": {
+          "name": "Calendriers de la page en veille",
+          "description": "Les calendriers que la page en veille montre sur chaque panneau et tableau de bord."
+        },
+        "idle_times_only": {
+          "name": "Heures seulement",
+          "description": "La page en veille montre les événements comme Occupé, sans leur nom."
         }
       }
     },

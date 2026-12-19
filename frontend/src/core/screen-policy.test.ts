@@ -105,6 +105,26 @@ describe("screen policy", () => {
     t.f.sleepMs = 0;
     check("hours later", t.wait(120 * MIN), "lit");
   });
+  it("show now: idle at once - with the sleep time at never too - until used", () => {
+    const t = new Panel();
+    t.f.sleepMs = 0;
+    t.wait(5000);
+    t.touch(); // (the Show now tap)
+    t.p.showNow();
+    check("at once", t.wait(1000), "clock");
+    check("stays", t.wait(10 * MIN), "clock");
+    t.touch();
+    check("used: lit", t.step(), "lit");
+    check("never idle again by itself", t.wait(120 * MIN), "lit");
+  });
+  it("show now with the screen off set: dark, a touch only wakes", () => {
+    const t = new Panel();
+    t.f.clock = false;
+    t.p.showNow();
+    check("dark at once", t.wait(1000), "dark");
+    checkTrue("a touch only wakes", t.touch());
+    check("lit", t.step(), "lit");
+  });
   it("sleep time never: dark by choice still stays dark until touched", () => {
     const t = new Panel();
     t.f.sleepMs = 0;

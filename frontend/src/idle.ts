@@ -12,10 +12,10 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { ScreenPolicy, facts, type Lights, type Screen } from "./core/screen-policy";
 import { host } from "./host/host";
 import type { IdleSettings } from "./idle-settings";
-import "./idle-clock";
+import "./idle-page";
+import type { IdlePageData } from "./idle-page";
 import type { ThemeName } from "./theme";
 import type { HomeAssistant } from "./types";
-import type { ClockWeather } from "./weather";
 
 type Connection = HomeAssistant["connection"];
 
@@ -45,8 +45,8 @@ export class RtIdle extends LitElement {
   lights: () => Lights = () => "unknown";
   /** a tile in view animates (Animations keep tiles visible) */
   animating: () => boolean = () => false;
-  /** the clock's weather now (Weather on the clock; null: off / nothing to show) */
-  weather: () => ClockWeather | null = () => null;
+  /** the idle page's data now (idle-page.ts: the layout, the weather, the events) */
+  page: () => IdlePageData | null = () => null;
 
   private _screen: Screen = "lit";
   private _policy = new ScreenPolicy();
@@ -58,7 +58,16 @@ export class RtIdle extends LitElement {
   private _timer?: number;
   private _brightness?: number | null;
 
+  /** Show now (When idle): idle at once, until the next use. */
+  showNow(): void {
+    this._previewing = true;
+    this._policy.showNow();
+    this._step();
+  }
+  private _previewing = false;
+
   private _use = (): void => {
+    this._previewing = false;
     this._usedAt = performance.now();
     this._policy.touched();
     this._step();
@@ -125,7 +134,7 @@ export class RtIdle extends LitElement {
 
   private _active(): boolean {
     const s = this.settings;
-    return !!s && s.sleepS > 0 && (host().screen?.idleOk() ?? true);
+    return !!s && (this._previewing || (s.sleepS > 0 && (host().screen?.idleOk() ?? true)));
   }
 
   private _covered(): boolean {
@@ -186,17 +195,15 @@ export class RtIdle extends LitElement {
     if (this._screen === "dark") return html`<div class="cover dark"></div>`;
     const dimCover = shade > 0 ? html`<div class="shade" style="opacity:${shade}"></div>` : nothing;
     if (this._screen === "dimmed") return dimCover;
-    const face = s.mode === "analog" || s.mode === "theme" ? s.mode : "digital";
     return html`<div class="cover">
-      <rt-idle-clock
-        .face=${face}
+      <rt-idle-page
+        .data=${this.page}
         .seconds=${s.seconds}
         .theme=${this.theme}
         .base=${this.base}
         .hour12=${this.hour12}
         .timeZone=${this.timeZone}
-        .weather=${this.weather}
-      ></rt-idle-clock>
+      ></rt-idle-page>
       ${dimCover}
     </div>`;
   }

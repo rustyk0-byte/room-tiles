@@ -1139,21 +1139,37 @@ class Panel:
 class Settings:
     """`auto_add_areas`: new HA areas appear in Room Tiles at once (otherwise
     they arrive hidden). `auto_update_panels`: panels install a newer
-    firmware on their own (update.py; on by default)."""
+    firmware on their own (update.py; on by default). The idle page's - the
+    whole home's, every panel and dashboard alike (When idle > For the whole
+    home): `idle_weather` its weather ("" = the home's first), `idle_calendars`
+    its calendars (none until picked), `idle_times_only` events as "Busy"."""
 
     auto_add_areas: bool = False
     auto_update_panels: bool = True
+    idle_weather: str = ""
+    idle_calendars: list[str] = field(default_factory=list)
+    idle_times_only: bool = False
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> Settings:
         d = d or {}
+        cals = d.get("idle_calendars")
         return cls(
             auto_add_areas=bool(d.get("auto_add_areas", False)),
             auto_update_panels=bool(d.get("auto_update_panels", True)),
+            idle_weather=str(d.get("idle_weather") or ""),
+            idle_calendars=list(dict.fromkeys(str(c) for c in cals if c)) if isinstance(cals, list) else [],
+            idle_times_only=bool(d.get("idle_times_only", False)),
         )
 
     def as_dict(self) -> dict[str, Any]:
-        return {"auto_add_areas": self.auto_add_areas, "auto_update_panels": self.auto_update_panels}
+        return {
+            "auto_add_areas": self.auto_add_areas,
+            "auto_update_panels": self.auto_update_panels,
+            "idle_weather": self.idle_weather,
+            "idle_calendars": list(self.idle_calendars),
+            "idle_times_only": self.idle_times_only,
+        }
 
 
 @dataclass

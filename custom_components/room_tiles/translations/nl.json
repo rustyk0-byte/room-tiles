@@ -387,6 +387,18 @@
         "auto_update_panels": {
           "name": "Panelen automatisch bijwerken",
           "description": "ESP32-panelen installeren zelf nieuwere Room Tiles-firmware wanneer niemand ze gebruikt."
+        },
+        "idle_weather": {
+          "name": "Weer van de stand-bypagina",
+          "description": "Het weer dat de stand-bypagina op elk paneel en dashboard toont (leeg: het eerste van het huis)."
+        },
+        "idle_calendars": {
+          "name": "Agenda's van de stand-bypagina",
+          "description": "De agenda's die de stand-bypagina op elk paneel en dashboard toont."
+        },
+        "idle_times_only": {
+          "name": "Alleen tijden",
+          "description": "De stand-bypagina toont afspraken als Bezet, zonder hun naam."
         }
       }
     },

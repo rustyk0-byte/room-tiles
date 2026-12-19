@@ -261,10 +261,13 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
     case "idle":
       return [
         { id: "idle.sleep", anchor: at(".idle-settings [data-tip=idle-sleep]") },
+        { id: "idle.now", anchor: at(".idle-settings [data-tip=idle-now] .show-now") },
         // (once Go idle after isn't Never)
-        { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) [data-tip=idle-mode]") },
-        // (a home with weather)
-        { id: "idle.weather", anchor: at(".idle-settings .idle-rest:not(.off) .idle-weather:not(.off)") },
+        { id: "idle.mode", anchor: at(".idle-settings .idle-rest:not(.off) .idle-show") },
+        // (the clock showing, in a home with weather)
+        { id: "idle.weather", anchor: at(".idle-settings .idle-rest:not(.off) .idle-clock-group:not(.off) .idle-weather:not(.off)") },
+        // (the whole home's calendars, when it has some)
+        { id: "idle.calendars", anchor: at(".idle-settings [data-tip=idle-calendars] .cal-pick") },
       ];
     case "feedback":
       return [{ id: "feedback.devices", anchor: at("rt-feedback", ".devices:not(.off) [data-tip=feedback-devices]") }];

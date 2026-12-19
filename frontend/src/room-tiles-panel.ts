@@ -52,7 +52,9 @@ import "./short-names";
 import "./report";
 import "./feedback";
 import "./backup";
-import { clockWeather, conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt, type ClockWeather } from "./weather";
+import { clockWeather, conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
+import { calendarList, idlePageData, idleWeather, weatherList, type IdlePageData } from "./idle-page";
+import type { RtIdle } from "./idle";
 import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
 import "./appliances";
@@ -62,7 +64,7 @@ import "./map-help";
 import "./unsaved";
 import "./plan-editor";
 import { offerTips, dropTips, tips } from "./tips";
-import { loadIdle, saveIdle, SLEEP_MAX_S, SLEEP_STEP_S, type IdleMode, type IdleSettings } from "./idle-settings";
+import { loadIdle, saveIdle, SLEEP_MAX_S, SLEEP_STEP_S, type ClockFaceName, type IdleSettings, type IdleWeather } from "./idle-settings";
 import "./idle";
 import type { Lights } from "./core/screen-policy";
 import "./field-help";
@@ -3212,7 +3214,7 @@ export class RoomTilesPanel extends LitElement {
         .timeZone=${this.hass?.locale?.time_zone === "server" ? this.hass?.config?.time_zone : undefined}
         .lights=${this._idleLights}
         .animating=${this._idleAnimating}
-        .weather=${this._idleWeather}
+        .page=${this._idlePage}
       ></rt-idle>
       ${this._themeLinkHelp()}
     `;
@@ -3289,27 +3291,9 @@ export class RoomTilesPanel extends LitElement {
     return states.includes("on") ? "on" : "off";
   };
 
-  /** The home's weather entities, by name: [[entity, name], ...] (hidden
-   *  ones left out) - the idle clock's weather to pick from. */
-  // MIRRORED: custom_components/room_tiles/panels.py weather_entities - a change here must be made there too.
-  private _weathers(): [string, string][] {
-    return Object.keys(this.hass?.states ?? {})
-      .filter((e) => e.startsWith("weather.") && !this.hass?.entities?.[e]?.hidden)
-      .map((e): [string, string] => [e, fullName(this.hass, e)])
-      .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: "base" }) || a[0].localeCompare(b[0]));
-  }
-
-  /** The weather the idle clock shows: the one picked, else (none picked, or
-   *  it's gone) the home's first; "" with none. */
-  // MIRRORED: firmware room_tiles.cpp idle_weather - a change here must be made there too.
-  private _weatherFrom(): string {
-    const list = this._weathers();
-    return list.find(([e]) => e === this._idle.weatherFrom)?.[0] ?? list[0]?.[0] ?? "";
-  }
-
-  /** The idle clock's weather now (null: Weather on the clock is off, or nothing to show). */
-  private _idleWeather = (): ClockWeather | null =>
-    this._idle.weather ? clockWeather(this.hass, this._weatherFrom()) : null;
+  /** The idle page's data now (idle-page.ts): this device's layout, the
+   *  whole home's weather and calendars. */
+  private _idlePage = (): IdlePageData => idlePageData(this.hass, this._doc?.settings, this._idle, (w) => clockWeather(this.hass, w));
 
   /** A tile in view animates (a running appliance). */
   private _idleAnimating = (): boolean => !!this.shadowRoot?.querySelector(".appl-anim");
@@ -3328,87 +3312,121 @@ export class RoomTilesPanel extends LitElement {
     </div>`;
   }
 
-  // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_settings_ (the panel's idle rows) - the same settings, words and ranges.
+  /** The whole home's idle page choices (When idle > For the whole home). */
+  private _setHomeIdle(change: { idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean }): void {
+    saveQuietly(shared().edit("set_settings", change));
+  }
+
+  // MIRRORED: firmware/components/room_tiles/idle_page.cpp open_idle_page_ (the panel's When idle page) - the same groups, settings, words and ranges.
   // Every row always there, whatever is picked (nothing appears or disappears
-  // while setting it); with Go idle after at Never the rest are dimmed and can't be changed.
+  // while setting it) - one that doesn't apply is dimmed: with Go idle after
+  // at Never everything but Show now; the Clock group unless Show is Clock;
+  // Second hand for a digital clock; Clock size until something is beside
+  // the clock (and while Small, the face shows Digital - the one picked is
+  // kept for Big); the weather rows in a home without weather.
   private _renderIdle(): TemplateResult {
     const s = this._idle;
     const close = () => (this._idleOpen = false);
     const slider = (value: number, min: number, max: number, set: (v: number) => void, label: string) =>
       html`<input type="range" min=${min} max=${max} .value=${String(value)} aria-label=${label} @input=${(e: Event) => set(+(e.target as HTMLInputElement).value)} />`;
-    const modes: [IdleMode, string][] = [
-      ["off", t("panel.idle_off")],
-      ["digital", t("panel.idle_digital")],
-      ["analog", t("panel.idle_analog")],
-      ["theme", t("panel.idle_theme")],
-      ["tiles", t("panel.idle_tiles")],
-    ];
+    const seg = <T extends string>(choices: [T, string][], value: T, set: (v: T) => void, label: string) =>
+      html`<div class="segmented" role="radiogroup" aria-label=${label}>
+        ${choices.map(([v, word]) => html`<button role="radio" aria-checked=${v === value ? "true" : "false"} class=${v === value ? "on" : ""} @click=${() => set(v)}>${word}</button>`)}
+      </div>`;
+    const dim = (off: boolean) => ({ cls: off ? "off" : "", inert: off, aria: off ? "true" : "false" });
     const never = s.sleepS === 0;
-    const weathers = this._weathers();
-    const from = this._weatherFrom();
-    const weatherOn = s.weather && weathers.length > 0;
+    const show: "off" | "tiles" | "clock" = s.mode === "off" || s.mode === "tiles" ? s.mode : "clock";
+    const page = this._idlePage();
+    const layout = page.layout;
+    const weathers = weatherList(this.hass);
+    const calendars = calendarList(this.hass);
+    const home = this._doc?.settings;
+    const homeWeather = idleWeather(this.hass, home);
+    const picked = home?.idle_calendars ?? [];
+    const beside = (s.weather === "beside" && weathers.length > 0) || s.calendar;
+    const clockOff = dim(show !== "clock");
+    const secondsOff = dim(layout.face === "digital");
+    const smallOff = dim(!beside);
+    const faceOff = dim(layout.small);
+    const weatherOff = dim(!weathers.length);
+    const animOff = dim(show === "tiles");
+    const roomOff = dim(!s.lightsOff);
+    const row = (d: ReturnType<typeof dim>, label: string, control: TemplateResult, extra = "") =>
+      html`<div class="setting ${extra} ${d.cls}" ?inert=${d.inert} aria-disabled=${d.aria}><span class="label">${label}</span>${control}</div>`;
+    const on = dim(false);
     return html`
       <div class="scrim" style="z-index:40"></div>
       <div class="notice idle-settings" style="z-index:41" role="dialog" aria-labelledby="idle-title">
         <div class="menu-title" id="idle-title">${t("panel.idle")}</div>
-        ${host().screen
-          ? html`<div class="setting">
-              <span class="label">${t("panel.brightness")}</span>
-              ${slider(s.brightness, 10, 100, (v) => this._setIdle({ brightness: v }), t("panel.brightness"))}
-            </div>`
-          : nothing}
+        <div class="idle-group">${t("idle.when")}</div>
         <div class="setting" data-tip="idle-sleep">
           <span class="label">${t("panel.sleep")}: ${never ? t("panel.sleep_never") : t("panel.seconds", { n: s.sleepS })}</span>
           ${slider(s.sleepS / SLEEP_STEP_S, 0, SLEEP_MAX_S / SLEEP_STEP_S, (v) => this._setIdle({ sleepS: v * SLEEP_STEP_S }), t("panel.sleep"))}
         </div>
+        <div class="setting" data-tip="idle-now">
+          <span class="label"></span>
+          <button class="show-now" @click=${() => this.shadowRoot?.querySelector<RtIdle>("rt-idle")?.showNow()}>${t("idle.show_now")}</button>
+        </div>
         <!-- (Never: the rest stays in view, dimmed - they apply once it goes idle) -->
         <div class="idle-rest ${never ? "off" : ""}" ?inert=${never} aria-disabled=${never ? "true" : "false"}>
-        <div class="setting" data-tip="idle-mode">
-          <span class="label">${t("panel.idle")}</span>
-          <select aria-label=${t("panel.idle")} @change=${(e: Event) => this._setIdle({ mode: (e.target as HTMLSelectElement).value as IdleMode })}>
-            ${modes.map(([m, label]) => html`<option value=${m} ?selected=${s.mode === m}>${label}</option>`)}
-          </select>
+          <div class="idle-group">${t("idle.show")}</div>
+          ${row(on, "", seg<"off" | "tiles" | "clock">([["off", t("panel.idle_off")], ["tiles", t("idle.tiles_dimmed")], ["clock", t("idle.clock")]], show, (v) => this._setIdle({ mode: v === "clock" ? s.face : v }), t("idle.show")), "idle-show")}
+          <div class="idle-clock-group ${clockOff.cls}" ?inert=${clockOff.inert} aria-disabled=${clockOff.aria}>
+            <div class="idle-group">${t("idle.clock")}</div>
+            ${row(faceOff, t("idle.face"), seg<ClockFaceName>([["digital", t("idle.digital")], ["analog", t("idle.analog")], ["theme", t("idle.theme")]], layout.small ? "digital" : s.face, (v) => this._setIdle({ face: v, mode: v }), t("idle.face")))}
+            ${row(secondsOff, t("panel.idle_seconds"), toggle(s.seconds, (v) => this._setIdle({ seconds: v }), t("panel.idle_seconds"), this.theme))}
+            ${row(smallOff, t("idle.clock_size"), seg<"big" | "small">([["big", t("idle.big")], ["small", t("idle.small")]], s.small && beside ? "small" : "big", (v) => this._setIdle({ small: v === "small" }), t("idle.clock_size")))}
+            ${row(weatherOff, t("idle.weather"), seg<IdleWeather>([["off", t("common.off")], ["clock", t("idle.on_clock")], ["beside", t("idle.beside")]], weathers.length ? s.weather : "off", (v) => this._setIdle({ weather: v }), t("idle.weather")), "idle-weather")}
+            ${row(on, t("idle.calendar"), seg<"off" | "beside">([["off", t("common.off")], ["beside", t("idle.beside")]], s.calendar ? "beside" : "off", (v) => this._setIdle({ calendar: v === "beside" }), t("idle.calendar")), "idle-calendar")}
+          </div>
+          <div class="idle-group">${t("idle.screen")}</div>
+          ${host().screen ? row(on, t("panel.brightness"), slider(s.brightness, 10, 100, (v) => this._setIdle({ brightness: v }), t("panel.brightness"))) : nothing}
+          ${row(on, t("idle.brightness"), slider(s.idleBrightness, 10, 100, (v) => this._setIdle({ idleBrightness: v }), t("idle.brightness")))}
+          ${row(animOff, t("idle.appliances_keep"), toggle(s.animKeep, (v) => this._setIdle({ animKeep: v }), t("idle.appliances_keep"), this.theme))}
+          ${row(on, t("idle.room_dark"), toggle(s.lightsOff, (v) => this._setIdle({ lightsOff: v }), t("idle.room_dark"), this.theme))}
+          <!-- (the switch's room, under it: an arrow from the switch's line, no words; dimmed while the switch is off) -->
+          <div class="setting idle-sub ${roomOff.cls}" ?inert=${roomOff.inert} aria-disabled=${roomOff.aria}>
+            <span class="label"></span>
+            <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
+            <select aria-label=${t("panel.idle_room_of")} @change=${(e: Event) => this._setIdle({ room: (e.target as HTMLSelectElement).value })}>
+              ${this._areas.map((a) => html`<option value=${a.id} ?selected=${(s.room || this._area) === a.id}>${a.name}</option>`)}
+            </select>
+          </div>
         </div>
-        <div class="setting">
-          <span class="label">${t("panel.idle_brightness")}</span>
-          ${slider(s.idleBrightness, 10, 100, (v) => this._setIdle({ idleBrightness: v }), t("panel.idle_brightness"))}
-        </div>
-        <div class="setting">
-          <span class="label">${t("panel.idle_seconds")}</span>
-          ${toggle(s.seconds, (on) => this._setIdle({ seconds: on }), t("panel.idle_seconds"), this.theme)}
-        </div>
-        <div class="setting">
-          <span class="label">${t("panel.idle_anim")}</span>
-          ${toggle(s.animKeep, (on) => this._setIdle({ animKeep: on }), t("panel.idle_anim"), this.theme)}
-        </div>
-        <div class="setting">
-          <span class="label">${t("panel.idle_room_dark")}</span>
-          ${toggle(s.lightsOff, (on) => this._setIdle({ lightsOff: on }), t("panel.idle_room_dark"), this.theme)}
-        </div>
-        <!-- (the switch's room, under it: an arrow from the switch's line, no words; dimmed while the switch is off) -->
-        <div class="setting idle-sub ${s.lightsOff ? "" : "off"}" ?inert=${!s.lightsOff} aria-disabled=${s.lightsOff ? "false" : "true"}>
-          <span class="label"></span>
-          <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
-          <select aria-label=${t("panel.idle_room_of")} @change=${(e: Event) => this._setIdle({ room: (e.target as HTMLSelectElement).value })}>
-            ${this._areas.map((a) => html`<option value=${a.id} ?selected=${(s.room || this._area) === a.id}>${a.name}</option>`)}
-          </select>
-        </div>
-        <!-- (a home without weather: dimmed, the line under it says so) -->
-        <div class="setting idle-weather ${weathers.length ? "" : "off"}" ?inert=${!weathers.length} aria-disabled=${weathers.length ? "false" : "true"}>
-          <span class="label">${t("panel.idle_weather")}</span>
-          ${toggle(weatherOn, (on) => this._setIdle({ weather: on }), t("panel.idle_weather"), this.theme)}
-        </div>
-        <!-- (the weather it shows, under it - like the room above; dimmed while the switch is off) -->
-        <div class="setting idle-sub ${weatherOn ? "" : "off"}" ?inert=${!weatherOn} aria-disabled=${weatherOn ? "false" : "true"}>
-          <span class="label"></span>
-          <ha-icon class="idle-arrow" icon="mdi:subdirectory-arrow-right" aria-hidden="true"></ha-icon>
-          <select aria-label=${t("panel.idle_weather_from")} @change=${(e: Event) => this._setIdle({ weatherFrom: (e.target as HTMLSelectElement).value })}>
+        <!-- the whole home's: every panel and dashboard shows these -->
+        <div class="idle-group">${t("idle.whole_home")}</div>
+        <div class="setting ${weatherOff.cls}" ?inert=${weatherOff.inert} aria-disabled=${weatherOff.aria}>
+          <span class="label">${t("idle.weather_from")}</span>
+          <select aria-label=${t("idle.weather_from")} @change=${(e: Event) => this._setHomeIdle({ idle_weather: (e.target as HTMLSelectElement).value })}>
             ${weathers.length
-              ? weathers.map(([id, name]) => html`<option value=${id} ?selected=${from === id}>${name}</option>`)
+              ? weathers.map(([id, name]) => html`<option value=${id} ?selected=${homeWeather === id}>${name}</option>`)
               : html`<option value="">${t("panel.idle_weather_none")}</option>`}
           </select>
         </div>
+        <div class="setting idle-cals" data-tip="idle-calendars">
+          <span class="label">${t("idle.calendars")}</span>
+          <div class="cal-picks">
+            ${calendars.length
+              ? calendars.map(
+                  ([id, name]) => html`<label class="cal-pick">
+                    <input
+                      type="checkbox"
+                      .checked=${picked.includes(id)}
+                      @change=${(e: Event) => {
+                        const on = (e.target as HTMLInputElement).checked;
+                        this._setHomeIdle({ idle_calendars: on ? [...picked, id] : picked.filter((c) => c !== id) });
+                      }}
+                    />
+                    ${picked.includes(id)
+                      ? html`<span class="cal-dot" style="background:${CALENDAR_COLORS[picked.indexOf(id) % CALENDAR_COLORS.length]}"></span>`
+                      : nothing}
+                    <span>${name}</span>
+                  </label>`,
+                )
+              : html`<span class="cal-none">${t("idle.no_calendars")}</span>`}
+          </div>
         </div>
+        ${row(on, t("idle.times_only"), toggle(!!home?.idle_times_only, (v) => this._setHomeIdle({ idle_times_only: v }), t("idle.times_only"), this.theme))}
         <div class="actions"><button class="primary" @click=${close}>${t("common.done")}</button></div>
       </div>
     `;
@@ -4306,9 +4324,81 @@ export class RoomTilesPanel extends LitElement {
       accent-color: var(--rt-accent);
     }
     .idle-rest.off,
-    .idle-sub.off,
-    .idle-weather.off {
+    .idle-clock-group.off,
+    .idle-settings .setting.off {
       opacity: 0.45;
+    }
+    /* (dimmed once: a dimmed row inside a dimmed group) */
+    .idle-rest.off .off,
+    .idle-clock-group.off .off {
+      opacity: 1;
+    }
+    /* the When idle dialog's groups: When, Show, Clock, Screen, For the whole home */
+    .idle-group {
+      margin: 14px 0 2px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--rt-text-secondary);
+    }
+    .idle-settings .segmented {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    /* (Show: the group's heading names it - its choices from the left) */
+    .idle-show .label {
+      display: none;
+    }
+    .idle-show .segmented {
+      justify-content: flex-start;
+    }
+    .idle-settings .segmented button {
+      min-height: 40px;
+      font: inherit;
+      color: var(--rt-text);
+    }
+    .idle-settings .segmented button.on {
+      color: var(--rt-on-accent);
+    }
+    .show-now {
+      min-height: 40px;
+      padding: 6px 16px;
+      font: inherit;
+      color: var(--rt-text);
+      background: var(--rt-button);
+      border: 1px solid var(--rt-tile-border);
+      border-radius: 8px;
+    }
+    .idle-cals {
+      align-items: flex-start;
+    }
+    .cal-picks {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      max-width: 60%;
+    }
+    .cal-pick {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+    }
+    .cal-pick input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--rt-accent);
+    }
+    .cal-none {
+      color: var(--rt-text-secondary);
+    }
+    .cal-pick .cal-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: none;
     }
     /* the room under Screen off when the following room lights are off: an arrow from that line into it */
     .idle-sub {
@@ -4319,8 +4409,7 @@ export class RoomTilesPanel extends LitElement {
       color: var(--rt-text-secondary);
       transform: translateY(-7px);
     }
-    .idle-rest.off .idle-sub.off,
-    .idle-rest.off .idle-weather.off {
+    .idle-rest.off .idle-sub.off {
       opacity: 1;
     }
     .actions {

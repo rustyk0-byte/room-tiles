@@ -1331,14 +1331,35 @@ def test_a_sealed_code_opens_only_for_its_call() -> None:
     print("sealed:", s)
 
 
-def test_a_panel_gets_the_weathers_to_pick_from_but_not_the_round_one():
-    """When idle > Weather on the clock: the home's weather entities (by name)
-    in the panel's payload - none for the round panel (its clock shows none)."""
-    weathers = [["weather.forecast_home", "Forecast Home"], ["weather.kxyz", "KXYZ"]]
-    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, weathers=weathers)
-    assert out["weathers"] == weathers
-    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, round_panel=True, weathers=weathers)
-    assert out["weathers"] == []
+def test_a_panel_gets_the_idle_page_but_not_the_round_one():
+    """When idle > For the whole home: the idle page's weather, calendars and
+    Times only in the panel's payload - none for the round panel (its clock
+    shows none of it)."""
+    idle = {"weather": ["weather.home", "Forecast Home"], "calendars": [["calendar.family", "Family"]], "times_only": True}
+    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, idle=idle)
+    assert out["idle"] == idle
+    out = payload(RoomTilesData(), Panel(id="d1"), _dev(), "7", "en", {}, round_panel=True, idle=idle)
+    assert out["idle"] == {"weather": [], "calendars": [], "times_only": False}
+
+
+async def test_the_idle_page_weather_is_the_one_picked_else_the_first(hass):
+    from custom_components.room_tiles.panels import idle_page, idle_weather
+
+    data = RoomTilesData()
+    assert idle_weather(hass, data) == ""
+    hass.states.async_set("weather.zulu", "sunny", {"friendly_name": "Airport"})
+    hass.states.async_set("weather.home", "rainy", {"friendly_name": "Forecast Home"})
+    hass.states.async_set("calendar.family", "off", {"friendly_name": "Family"})
+    assert idle_weather(hass, data) == "weather.zulu"  # (the first by name)
+    data.settings.idle_weather = "weather.home"
+    data.settings.idle_calendars = ["calendar.family", "calendar.gone"]
+    assert idle_page(hass, data) == {
+        "weather": ["weather.home", "Forecast Home"],
+        "calendars": [["calendar.family", "Family"], ["calendar.gone", "calendar.gone"]],
+        "times_only": False,
+    }
+    data.settings.idle_weather = "weather.gone"  # (gone: the first again)
+    assert idle_weather(hass, data) == "weather.zulu"
 
 
 async def test_the_weathers_listed_are_the_shown_ones_by_name(hass):

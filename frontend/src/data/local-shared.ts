@@ -151,7 +151,7 @@ export function emptyHouse(): SharedDoc {
     maps: [],
     markers: [],
     catalog: { entries: [], hidden: [] },
-    settings: { auto_add_areas: false, auto_update_panels: true },
+    settings: { auto_add_areas: false, auto_update_panels: true, idle_weather: "", idle_calendars: [], idle_times_only: false },
     photos: [],
     appliances: [],
     pools: [],

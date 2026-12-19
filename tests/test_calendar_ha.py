@@ -121,6 +121,22 @@ async def test_a_sensor_for_each_calendar(hass: HomeAssistant, midday, entry) ->
     assert asked == ["calendar.family"]
 
 
+async def test_the_idle_page_calendars_have_sensors_without_a_tile(hass: HomeAssistant, midday, entry) -> None:
+    """The whole home's idle page calendars: their events sensors, tile or
+    not (no days sensor - that one is the tile's); unpicked: gone."""
+    asked: list[str] = []
+    _events_service(hass, asked)
+    hass.states.async_set("calendar.family", "off", {"friendly_name": "Family"})
+    await _call(hass, "set_settings", idle_calendars=["calendar.family"])
+    fam = hass.states.get("sensor.room_tiles_calendar_family")
+    assert fam is not None and fam.state == "2"
+    assert hass.states.get(DAYS) is None
+    await _call(hass, "set_settings", idle_calendars=[])
+    assert hass.states.get("sensor.room_tiles_calendar_family") is None
+    with pytest.raises(Exception):
+        await _call(hass, "set_settings", idle_calendars=["light.lamp"])
+
+
 async def test_a_failing_calendar_keeps_nothing_broken(hass: HomeAssistant, midday, entry) -> None:
     async def get_events(call):
         raise ValueError("offline")

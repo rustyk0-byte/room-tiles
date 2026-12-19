@@ -645,12 +645,26 @@ async def _order_maps(call: ServiceCall) -> None:
 
 
 SET_SETTINGS_SCHEMA = vol.Schema(
-    {vol.Optional("auto_add_areas"): cv.boolean, vol.Optional("auto_update_panels"): cv.boolean}
+    {
+        vol.Optional("auto_add_areas"): cv.boolean,
+        vol.Optional("auto_update_panels"): cv.boolean,
+        # the idle page's (the whole home's): "" = the home's first weather
+        vol.Optional("idle_weather"): vol.Any("", cv.entity_domain("weather")),
+        vol.Optional("idle_calendars"): vol.All(cv.ensure_list, [cv.entity_domain("calendar")]),
+        vol.Optional("idle_times_only"): cv.boolean,
+    }
 )
 
 
 async def _set_settings(call: ServiceCall) -> None:
-    _edit(call, lambda w: ops.set_settings(w, call.data.get("auto_add_areas"), call.data.get("auto_update_panels")))
+    d = call.data
+    _edit(
+        call,
+        lambda w: ops.set_settings(
+            w, d.get("auto_add_areas"), d.get("auto_update_panels"),
+            d.get("idle_weather"), d.get("idle_calendars"), d.get("idle_times_only"),
+        ),
+    )
 
 
 ACCEPT_SHORT_NAMES_SCHEMA = vol.Schema({vol.Optional("entities"): vol.All(cv.ensure_list, [cv.entity_id])})

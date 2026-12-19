@@ -328,7 +328,10 @@ def _edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
         known = [e.entity for e in data.catalog.entries]
         d = {"entities": rng.choice([None, None, known[:2], known[:1] and known[0], ["bad id"], []])}
     elif edit == "set_settings":
-        d = {"auto_add_areas": rng.choice([None, True, False, "yes"]), "auto_update_panels": rng.choice([None, False])}
+        d = {"auto_add_areas": rng.choice([None, True, False, "yes"]), "auto_update_panels": rng.choice([None, False]),
+             "idle_weather": rng.choice([None, None, "", "weather.home", "Weather.Home", "sensor.temp", "bad id"]),
+             "idle_calendars": rng.choice([None, None, [], "calendar.family", ["calendar.work", "calendar.family", "calendar.work"], ["light.a"]]),
+             "idle_times_only": rng.choice([None, True, "off"])}
     elif edit == "set_area_lights":
         d = {"area": area, "entity": rng.choice([None, "", "light.group", "nodot", _entity(rng, data)]), "exclude": rng.choice([None, [], ["light.b", "light.a", "light.b"], "light.x", ["", "light.a"]])}
     elif edit == "set_area_light_entity":
@@ -403,7 +406,10 @@ def _apply_edit(work: RoomTilesData, edit: str, args: dict, home: dict, lang: st
         answer = {"left": left}
     elif edit == "set_settings":
         d = SET_SETTINGS_SCHEMA(args)
-        sections = ops.set_settings(work, d.get("auto_add_areas"), d.get("auto_update_panels"))
+        sections = ops.set_settings(
+            work, d.get("auto_add_areas"), d.get("auto_update_panels"),
+            d.get("idle_weather"), d.get("idle_calendars"), d.get("idle_times_only"),
+        )
     elif edit == "set_area_lights":
         d = SET_AREA_LIGHTS_SCHEMA(args)
         sections = ops.set_area_lights(work, d["area"], d.get("entity") or None, d.get("exclude"))

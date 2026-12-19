@@ -387,6 +387,18 @@
         "auto_update_panels": {
           "name": "Panels automatisch aktualisieren",
           "description": "ESP32-Panels installieren eine neuere Room-Tiles-Firmware selbst, wenn niemand sie benutzt."
+        },
+        "idle_weather": {
+          "name": "Wetter der Ruheseite",
+          "description": "Das Wetter, das die Ruheseite auf jedem Panel und Dashboard zeigt (leer: das erste des Zuhauses)."
+        },
+        "idle_calendars": {
+          "name": "Kalender der Ruheseite",
+          "description": "Die Kalender, die die Ruheseite auf jedem Panel und Dashboard zeigt."
+        },
+        "idle_times_only": {
+          "name": "Nur Zeiten",
+          "description": "Die Ruheseite zeigt Termine als Belegt, ohne ihre Namen."
         }
       }
     },

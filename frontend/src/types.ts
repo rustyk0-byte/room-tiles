@@ -80,7 +80,15 @@ export interface RoomTilesDoc {
   /** room photos (photos.py): each with its own markers, links, pins and tile places */
   photos?: PhotoData[];
   catalog: { entries: CatalogEntry[]; hidden: string[] };
-  settings: { auto_add_areas: boolean; auto_update_panels?: boolean };
+  settings: {
+    auto_add_areas: boolean;
+    auto_update_panels?: boolean;
+    /** the idle page's - the whole home's (When idle > For the whole home): its
+     *  weather ("" = the home's first), calendars (none until picked), events as "Busy" */
+    idle_weather?: string;
+    idle_calendars?: string[];
+    idle_times_only?: boolean;
+  };
   /** the wall panels and their firmware (Panels page; integration: update.py firmware_rows) */
   panel_firmware?: { panels: PanelFirmwareRow[]; images: { board: string; label: string }[] };
   /** worked out by the integration: area id -> the lights its button switches */

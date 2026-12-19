@@ -329,6 +329,18 @@ set_settings:
     auto_update_panels:
       selector:
         boolean:
+    idle_weather:
+      selector:
+        entity:
+          domain: weather
+    idle_calendars:
+      selector:
+        entity:
+          domain: calendar
+          multiple: true
+    idle_times_only:
+      selector:
+        boolean:
 
 set_markers:
   fields:

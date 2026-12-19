@@ -339,6 +339,18 @@
         "auto_update_panels": {
           "name": "Update panels automatically",
           "description": "ESP32 panels install a newer Room Tiles firmware on their own, when nobody is using them."
+        },
+        "idle_weather": {
+          "name": "Idle page weather",
+          "description": "The weather the idle page shows on every panel and dashboard (empty: the home's first)."
+        },
+        "idle_calendars": {
+          "name": "Idle page calendars",
+          "description": "The calendars the idle page shows on every panel and dashboard."
+        },
+        "idle_times_only": {
+          "name": "Times only",
+          "description": "The idle page shows events as Busy, without their names."
         }
       }
     },

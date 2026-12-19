@@ -646,13 +646,25 @@ def forget_entity(data: RoomTilesData, entity: str) -> tuple[tuple[str, ...], li
 # too (tests/vectors/house.json checks both). Who uses each side: Home Assistant -
 # this integration; the app's Google Home - house.ts.
 def set_settings(
-    data: RoomTilesData, auto_add_areas: bool | None = None, auto_update_panels: bool | None = None
+    data: RoomTilesData,
+    auto_add_areas: bool | None = None,
+    auto_update_panels: bool | None = None,
+    idle_weather: str | None = None,
+    idle_calendars: list[str] | None = None,
+    idle_times_only: bool | None = None,
 ) -> tuple[str, ...]:
-    """Room Tiles' own settings."""
+    """Room Tiles' own settings (the idle page's: the whole home's - "" weather
+    = the home's first; calendars in order, each once)."""
     if auto_add_areas is not None:
         data.settings.auto_add_areas = bool(auto_add_areas)
     if auto_update_panels is not None:
         data.settings.auto_update_panels = bool(auto_update_panels)
+    if idle_weather is not None:
+        data.settings.idle_weather = idle_weather
+    if idle_calendars is not None:
+        data.settings.idle_calendars = list(dict.fromkeys(idle_calendars))
+    if idle_times_only is not None:
+        data.settings.idle_times_only = bool(idle_times_only)
     return (SECTION_SETTINGS,)
 
 
