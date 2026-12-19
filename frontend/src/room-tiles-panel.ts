@@ -4320,6 +4320,22 @@ export class RoomTilesPanel extends LitElement {
       border-radius: 10px;
     }
     /* the When idle dialog: its settings while Go idle after is Never */
+    /* a short window: the When idle dialog stops 16 px above the bottom and
+       scrolls; Done stays in view at its foot */
+    .idle-settings {
+      box-sizing: border-box;
+      max-height: calc(100% - 96px); /* (80 above, 16 below) */
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .idle-settings > .actions {
+      position: sticky;
+      bottom: -16px; /* (over the dialog's bottom padding) */
+      margin: 0 -16px -16px;
+      padding: 12px 16px 16px;
+      background: var(--rt-dialog);
+      border-top: 1px solid var(--rt-tile-border);
+    }
     .idle-settings input[type="range"] {
       accent-color: var(--rt-accent);
     }
