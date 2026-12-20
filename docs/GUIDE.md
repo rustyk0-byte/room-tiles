@@ -58,7 +58,8 @@ settings menu (the gear) under **Appliances** - set each one up there.
 Everything is in the settings menu (the gear):
 
 - **Tile editor** - choose what each tile shows, and move tiles around. A
-  **Calendar tile** shows up to six of your calendars.
+  **Calendar tile** shows up to six of your calendars; a new one starts with
+  the calendars picked in Weather and calendars.
 - **Rooms** - show, hide and order rooms, and set what each lights button
   switches.
 - **Short names** - everything Room Tiles lists, with the names tiles and

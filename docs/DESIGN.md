@@ -1355,8 +1355,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   temperature. On the dashboard, Home weather with nothing to show says
   Add weather (an admin's tap: Weather and calendars).
 - **Calendar tile** (kind `calendar`, no entity; `calendars`: up to six HA
-  `calendar` entities, the order = the dots' colors; `show_names`: off -
-  "Busy" for each event): the date, the day's holidays, the moon, sunrise and
+  `calendar` entities, the order = the dots' colors - a new one starts with
+  the home's, Settings.idle_calendars, in the tile editors (editor.ts
+  _choose, board_edit.cpp); `show_names`: off - "Busy" for each event): the date, the day's holidays, the moon, sunrise and
   sunset, the next event ("In 25 min", "Today 3:00 PM"...) and the rest of
   today's - one more takes the tide's row, two or more sunrise / sunset's
   too (calendar.ts tileEvents, MIRRORED with board_calendar.cpp); the next

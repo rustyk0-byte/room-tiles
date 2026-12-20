@@ -1443,13 +1443,18 @@ void Board::open_picker_(int slot) {
           return;
         }
         if (self->pick_calendar_) {  // the Calendar tile: its calendars next
+          // MIRRORED: frontend/src/editor.ts _choose - a new one starts with the home's calendars
           std::vector<std::string> cals;
-          bool names = true;
+          bool names = true, had = false;
           for (auto &t : self->tiles_)
             if (t.slot == self->pick_slot_ && t.kind == "calendar") {
               cals = t.calendars;
               names = t.show_names;
+              had = true;
             }
+          if (!had && self->model_ != nullptr)
+            for (const auto &c : self->model_->idle.calendars)
+              cals.push_back(c.first);
           const int slot = self->pick_slot_;
           self->open_calendar_pick_(slot, cals, names);
           return;

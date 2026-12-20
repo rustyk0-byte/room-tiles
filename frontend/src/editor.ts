@@ -164,11 +164,15 @@ export class RtTileEditor extends LitElement {
   }
 
 
+  // MIRRORED: firmware/components/room_tiles/board_edit.cpp (the Calendar tile's picks) - a change here must be made there too.
+  /** A new Calendar tile starts with the home's calendars (Weather and
+   *  calendars - the idle page's); one already there keeps its own. */
   private _choose(kind: TileKind, entity?: string, photo?: string): void {
     const tile = this._tile;
+    const home = this.doc?.settings?.idle_calendars ?? [];
     this._draft =
       kind === "calendar"
-        ? { kind, calendars: tile?.kind === "calendar" ? (tile.calendars ?? []) : [], showNames: tile?.kind === "calendar" ? tile.show_names !== false : true }
+        ? { kind, calendars: tile?.kind === "calendar" ? (tile.calendars ?? []) : [...home], showNames: tile?.kind === "calendar" ? tile.show_names !== false : true }
         : { kind, entity, photo };
     this._error = "";
   }
