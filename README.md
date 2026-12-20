@@ -4,6 +4,10 @@
 with an interactive floorplan, tap-to-control room photos and ESP32 touch
 panels.
 
+**[Website and demo](https://rustyk0-byte.github.io/room-tiles/)** ·
+[Gallery](https://rustyk0-byte.github.io/room-tiles/gallery/) ·
+[Guide](https://github.com/rustyk0-byte/room-tiles/blob/main/docs/GUIDE.md)
+
 Room Tiles gives each room a board of big, easy-to-tap tiles. Switch a
 light, open the blinds or lock the door with one tap, and see at a glance
 what's on - on a phone, a tablet, a computer or a touch panel on the wall.
