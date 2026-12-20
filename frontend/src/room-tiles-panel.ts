@@ -3459,7 +3459,7 @@ export class RoomTilesPanel extends LitElement {
             : html`<span>${t("idle.no_weather_note")}</span>
                 ${canAdd ? html`<button class="add-weather" @click=${() => host().openHaPage?.(ADD_WEATHER_PATH)}>${t("idle.add_weather")}</button>` : nothing}`}
         </div>
-        <div class="idle-group">${t("panel.idle")}</div>
+        <div class="idle-group">${t("idle.home_calendars_group")}</div>
         <div class="setting idle-cals" data-tip="idle-calendars">
           <span class="label">${t("idle.calendars")}</span>
           <div class="cal-picks">
@@ -3483,6 +3483,7 @@ export class RoomTilesPanel extends LitElement {
               : html`<span class="cal-none">${t("idle.no_calendars")}</span>`}
           </div>
         </div>
+        <div class="idle-group">${t("panel.idle")}</div>
         <div class="setting">
           <span class="label">${t("idle.times_only")}</span>
           ${toggle(!!home?.idle_times_only, (v) => this._setHomeIdle({ idle_times_only: v }), t("idle.times_only"), this.theme)}

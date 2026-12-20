@@ -846,7 +846,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   tiles up, Screen off while the room's lights are off + its room); right
   **Clock** (Face, Second hand, Clock size, Weather, Calendar) and the
   whole home's choices, read only ("Home weather: Forecast Home",
-  "Calendars: ...", "Change these in Weather and calendars on the
+  "Home calendars: ...", "Change these in Weather and calendars on the
   dashboard"). Every row always there; one that
   doesn't apply is dimmed and takes no taps: Never - all but Go idle after
   and Show now; the Clock group unless Show is Clock; Second hand for a
@@ -944,8 +944,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   twin, with the same scenarios as tests): the panel's When idle page as a
   dialog (the same groups; Show now - beside Done, always in view - calls
   the idle element's showNow),
-  each browser's own (localStorage); Home weather, the idle page's calendars
-  and Times only (shared, in HA) are in the menu's **Weather and calendars**, with
+  each browser's own (localStorage); Home weather, Home calendars (the idle
+  page's; new Calendar tiles start with them) and Times only (shared, in HA) are in the menu's **Weather and calendars**, with
   the home's other settings. Both dialogs have an X and Done (both just
   close: every choice is saved as it's made) and scroll in a short window
   (the calendar list scrolls by itself too). A new browser: Go idle after **Never** - the

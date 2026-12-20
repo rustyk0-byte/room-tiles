@@ -59,7 +59,7 @@ Everything is in the settings menu (the gear):
 
 - **Tile editor** - choose what each tile shows, and move tiles around. A
   **Calendar tile** shows up to six of your calendars; a new one starts with
-  the calendars picked in Weather and calendars.
+  the Home calendars (Weather and calendars).
 - **Rooms** - show, hide and order rooms, and set what each lights button
   switches.
 - **Short names** - everything Room Tiles lists, with the names tiles and
@@ -84,7 +84,8 @@ Everything is in the settings menu (the gear):
 - **Weather and calendars** - **Home weather**: which forecast it uses and,
   for a truer temperature, a temperature sensor outside. Home weather is
   what the idle page shows on every panel and dashboard, and what the Home
-  weather tile shows. Also the calendars the idle page shows; **Times only**
+  weather tile shows. **Home calendars**: the calendars the idle page shows,
+  and the ones a new Calendar tile starts with. **Times only**
   shows "Busy" for each event instead of its name. With no weather in Home
   Assistant yet, it says so and an admin can add it from here.
 - **Panels** - your ESP32 panels and their updates (see below).

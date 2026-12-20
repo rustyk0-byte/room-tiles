@@ -89,7 +89,7 @@ home's support updates this page in the same commit.
 | Theme, Language, When idle | ✓ | ✓ | ✓ | ✓ |
 | The idle page: weather on or beside the clock | ✓ | ✓ in Home Assistant homes | ✓ | ✗ |
 | The idle page: calendar beside the clock | ✓ | ✓ | ✓ | ✗ |
-| Weather and calendars: Home weather's forecast and sensor outside, the idle page's calendars (for the whole home) | ✓ | ✓ | ✗ (shown) | ✗ |
+| Weather and calendars: Home weather's forecast and sensor outside, Home calendars: the idle page's, and new Calendar tiles start with them (for the whole home) | ✓ | ✓ | ✗ (shown) | ✗ |
 | Screen brightness, 24-hour clock, Change Wi-Fi, Restart | - | - | ✓ | ✓ |
 | Keep the screen on | - | ✓ | - | - |
 | The device's own calendars on calendar tiles | - | ✓ in Google homes | - | - |
