@@ -4499,11 +4499,11 @@ export class RoomTilesPanel extends LitElement {
       gap: 6px;
       max-width: 60%;
       /* many calendars: the list scrolls by itself (about 6 in view) - in
-         its own box, so it's clear a swipe on it scrolls the list, not the
-         dialog */
+         its own box, so it's clear a swipe on it scrolls the list. (No
+         overscroll containment: a list too short to scroll - or scrolled to
+         its end - passes the scroll on to the dialog) */
       max-height: 260px;
       overflow-y: auto;
-      overscroll-behavior: contain;
       box-sizing: border-box;
       padding: 4px 12px;
       background: var(--rt-button);
