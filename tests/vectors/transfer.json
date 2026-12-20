@@ -141,6 +141,7 @@
     "auto_add_areas": false,
     "auto_update_panels": true,
     "idle_weather": "",
+    "home_temperature": "",
     "idle_calendars": [],
     "idle_times_only": false
    },

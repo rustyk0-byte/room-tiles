@@ -411,8 +411,9 @@ void IdleClock::weather_(lv_obj_t *parent, int x, int y, int align, int icon, co
 
 // MIRRORED: frontend/src/weather.ts clockWeather - a change here must be made there too.
 // The weather now, read straight from the weather entity (its condition and
-// temperature; night icons while sun.sun is below the horizon) - redrawn
-// only when it changes. Unavailable: nothing.
+// temperature; night icons while sun.sun is below the horizon) - Home
+// weather (Room Tiles' own sensor): its own text, "icon|temperature|..." -
+// redrawn only when it changes. Unavailable: nothing.
 void IdleClock::paint_weather_() {
   if (this->weather_text_ == nullptr)
     return;
@@ -420,7 +421,17 @@ void IdleClock::paint_weather_() {
   const std::string &state = st.get(this->weather_entity_);
   std::string icon, key = "-";
   std::string temp;
-  if (!state.empty() && state != "unavailable" && state != "unknown") {
+  if (this->weather_entity_.rfind("sensor.", 0) == 0) {
+    const std::string &now = st.get(this->weather_entity_, "now");
+    const size_t a = now.find('|');
+    if (a != std::string::npos) {
+      const size_t b = now.find('|', a + 1);
+      icon = now.substr(0, a);
+      temp = now.substr(a + 1, b == std::string::npos ? std::string::npos : b - a - 1);
+    }
+    if (!icon.empty() || !temp.empty())
+      key = icon + "|" + temp;
+  } else if (!state.empty() && state != "unavailable" && state != "unknown") {
     icon = weather_icon_for(state, st.get("sun.sun") == "below_horizon");
     temp = whole_degrees(st.get(this->weather_entity_, "temperature"));
     key = icon + "|" + temp;

@@ -67,6 +67,7 @@ from .light import area_light_id, wanted
 from .model import LAYER_ROOMS, Area, Photo, PhotoTile, RoomTilesData, Tile
 from .pool import switch_body, switch_keys, switch_name, switch_uid, tile_name
 from .source_device import appliance_source, pool_source, robot_source
+from .weather import HOME_WEATHER
 
 # MIRRORED: frontend/src/core/boards.ts (ORDER, TILE_DOMAINS, SHARES, PLACES,
 # share, pick, board_order, board_items, default_board, start_layout, and
@@ -335,6 +336,16 @@ def home_item(hass: HomeAssistant, e: er.RegistryEntry) -> Item | None:
     if kind is None or e.disabled_by or e.hidden_by or e.entity_category:
         return None
     return (e.entity_id, kind, _full_name(hass, e), False)
+
+
+def catalog_home_weather(data: RoomTilesData) -> set[str]:
+    """Home weather (weather.py HOME_WEATHER: the home's forecast and a sensor
+    outside's temperature) into the catalog by itself, once - if the user
+    removes it, it stays out. The changed sections."""
+    if data.catalog.get(HOME_WEATHER) is not None or HOME_WEATHER in data.catalog.hidden:
+        return set()
+    name = wording.t("names.home_weather")
+    return set(ops.catalog_add(data, HOME_WEATHER, KIND_WEATHER, name, short_name=name, auto=True)[0])
 
 
 def needs_inputs(hass: HomeAssistant, entity: str) -> bool:

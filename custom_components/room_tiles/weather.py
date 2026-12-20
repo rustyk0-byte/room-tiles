@@ -3,7 +3,10 @@ feeds it): a weather entity's weather now, today's high, the overnight low and w
 coming, as the short texts the panels and the dashboard read.
 
 A weather tile's entity is the HA weather entity; these texts are on Room
-Tiles' own sensor for it, `helper_entity(weather)`:
+Tiles' own sensor for it, `helper_entity(weather)`. The Home weather tile's
+entity is Room Tiles' own HOME_WEATHER sensor itself (the home's forecast -
+Settings.idle_weather - with the temperature of a sensor outside when one is
+picked - Settings.home_temperature): the same texts.
 
 - `now`:   "icon|temperature|high|low|unit" (not `tile`: a sensor with a `tile`
   attribute is an appliance / pool tile - the published contract)
@@ -24,13 +27,17 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-# MIRRORED: frontend/src/weather.ts helperEntity and firmware board_weather.cpp
-# helper_entity_ - a change here must be made there too
+# MIRRORED: frontend/src/weather.ts helperEntity / HOME_WEATHER and firmware
+# board_weather.cpp weather_helper_ - a change here must be made there too
 HELPER_PREFIX = "sensor.room_tiles_weather_"
+HOME_WEATHER = "sensor.room_tiles_home_weather"
 
 
 def helper_entity(weather_entity: str) -> str:
-    """Room Tiles' own sensor for a weather entity: what its tile reads."""
+    """Room Tiles' own sensor for a weather entity: what its tile reads
+    (Home weather: its own sensor)."""
+    if weather_entity == HOME_WEATHER:
+        return HOME_WEATHER
     return HELPER_PREFIX + weather_entity.split(".", 1)[-1]
 
 

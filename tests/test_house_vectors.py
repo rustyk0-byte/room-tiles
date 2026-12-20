@@ -331,7 +331,8 @@ def _edit_args(rng: random.Random, data: RoomTilesData, edit: str) -> dict:
         d = {"auto_add_areas": rng.choice([None, True, False, "yes"]), "auto_update_panels": rng.choice([None, False]),
              "idle_weather": rng.choice([None, None, "", "weather.home", "Weather.Home", "sensor.temp", "bad id"]),
              "idle_calendars": rng.choice([None, None, [], "calendar.family", ["calendar.work", "calendar.family", "calendar.work"], ["light.a"]]),
-             "idle_times_only": rng.choice([None, True, "off"])}
+             "idle_times_only": rng.choice([None, True, "off"]),
+             "home_temperature": rng.choice([None, None, "", "sensor.air_temp", "weather.home", "bad id"])}
     elif edit == "set_area_lights":
         d = {"area": area, "entity": rng.choice([None, "", "light.group", "nodot", _entity(rng, data)]), "exclude": rng.choice([None, [], ["light.b", "light.a", "light.b"], "light.x", ["", "light.a"]])}
     elif edit == "set_area_light_entity":
@@ -409,6 +410,7 @@ def _apply_edit(work: RoomTilesData, edit: str, args: dict, home: dict, lang: st
         sections = ops.set_settings(
             work, d.get("auto_add_areas"), d.get("auto_update_panels"),
             d.get("idle_weather"), d.get("idle_calendars"), d.get("idle_times_only"),
+            d.get("home_temperature"),
         )
     elif edit == "set_area_lights":
         d = SET_AREA_LIGHTS_SCHEMA(args)

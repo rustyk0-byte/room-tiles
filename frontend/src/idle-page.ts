@@ -24,6 +24,7 @@ import {
   conditionWord,
   degrees,
   helperEntity,
+  HOME_WEATHER,
   highLow,
   hourLabel,
   dayLabel,
@@ -36,7 +37,7 @@ import {
   type WeatherHour,
   type WeatherNow,
 } from "./weather";
-import { fullName } from "./picker";
+import { areaName, areaOf, fullName } from "./picker";
 import "./idle-clock";
 import type { ClockFace } from "./idle-clock";
 import type { IdleSettings } from "./idle-settings";
@@ -80,6 +81,31 @@ export function idleLayout(s: IdleSettings, hasWeather: boolean): IdleLayout {
 export function weatherList(hass: HomeAssistant | undefined): [string, string][] {
   return namedList(hass, "weather");
 }
+/** Home Assistant's own page to add its weather service (Weather and
+ *  calendars' Add weather, a home without weather). */
+export const ADD_WEATHER_PATH = "/config/integrations/dashboard/add?domain=met";
+
+// (names that say "outside", in the languages Room Tiles speaks)
+const OUTSIDE = /outdoor|outside|exterior|external|air|patio|porch|yard|garden|deck|au(ss|ß)en|ext[ée]rieur|esterno|buiten|externo/i;
+
+/** The temperature sensors Home weather's temperature can come from:
+ *  [[entity, "Name · Area"], ...] - ones named like outside first, then by
+ *  name (hidden ones and Room Tiles' own left out). */
+export function outdoorSensors(hass: HomeAssistant | undefined, doc?: RoomTilesDoc): [string, string][] {
+  return Object.keys(hass?.states ?? {})
+    .filter((e) => {
+      if (!e.startsWith("sensor.") || e.startsWith("sensor.room_tiles_")) return false;
+      return hass?.states[e]?.attributes.device_class === "temperature" && !hass?.entities?.[e]?.hidden;
+    })
+    .map((e): [string, string, boolean] => {
+      const name = fullName(hass, e);
+      const area = areaOf(hass, e);
+      return [e, area ? `${name} · ${areaName(hass, doc, area)}` : name, OUTSIDE.test(name)];
+    })
+    .sort((a, b) => Number(b[2]) - Number(a[2]) || a[1].localeCompare(b[1], undefined, { sensitivity: "base" }) || (a[0] < b[0] ? -1 : 1))
+    .map(([e, label]): [string, string] => [e, label]);
+}
+
 /** The home's calendars, by name: [[entity, name], ...] (hidden ones left out). */
 export function calendarList(hass: HomeAssistant | undefined): [string, string][] {
   return namedList(hass, "calendar");
@@ -92,12 +118,22 @@ function namedList(hass: HomeAssistant | undefined, domain: string): [string, st
 }
 
 // MIRRORED: custom_components/room_tiles/panels.py idle_weather - a change here must be made there too.
-/** The idle page's weather (the whole home's): the one picked while it's
+/** Home weather's forecast (the whole home's): the one picked while it's
  *  there, else the home's first by name; "" with none. */
 export function idleWeather(hass: HomeAssistant | undefined, settings: RoomTilesDoc["settings"] | undefined): string {
   const list = weatherList(hass);
   const picked = settings?.idle_weather ?? "";
   return list.find(([e]) => e === picked)?.[0] ?? list[0]?.[0] ?? "";
+}
+
+// MIRRORED: custom_components/room_tiles/panels.py idle_page (its weather) - a change here must be made there too.
+/** The idle page's weather: Home weather (HOME_WEATHER) when the home has a
+ *  forecast or a sensor outside picked that's there; "" with neither (and in
+ *  a home without Home weather - Google homes). */
+export function homeWeather(hass: HomeAssistant | undefined, settings: RoomTilesDoc["settings"] | undefined): string {
+  if (!hass?.states[HOME_WEATHER]) return "";
+  const outside = settings?.home_temperature ?? "";
+  return idleWeather(hass, settings) || (outside && hass.states[outside]) ? HOME_WEATHER : "";
 }
 
 /** The calendar part's rows: the rest of today, then tomorrow - each day's
@@ -144,7 +180,7 @@ export function idlePageData(
   clockWeather: (entity: string) => ClockWeather | null,
   at = new Date(),
 ): IdlePageData {
-  const weather = idleWeather(hass, settings);
+  const weather = homeWeather(hass, settings);
   const layout = idleLayout(idle, !!weather);
   const a = weather ? hass?.states[helperEntity(weather)]?.attributes : undefined;
   const cals = settings?.idle_calendars ?? [];

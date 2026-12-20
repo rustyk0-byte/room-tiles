@@ -652,9 +652,10 @@ def set_settings(
     idle_weather: str | None = None,
     idle_calendars: list[str] | None = None,
     idle_times_only: bool | None = None,
+    home_temperature: str | None = None,
 ) -> tuple[str, ...]:
-    """Room Tiles' own settings (the idle page's: the whole home's - "" weather
-    = the home's first; calendars in order, each once)."""
+    """Room Tiles' own settings (the whole home's - "" weather = the home's
+    first; "" temperature = the forecast's; calendars in order, each once)."""
     if auto_add_areas is not None:
         data.settings.auto_add_areas = bool(auto_add_areas)
     if auto_update_panels is not None:
@@ -665,6 +666,8 @@ def set_settings(
         data.settings.idle_calendars = list(dict.fromkeys(idle_calendars))
     if idle_times_only is not None:
         data.settings.idle_times_only = bool(idle_times_only)
+    if home_temperature is not None:
+        data.settings.home_temperature = home_temperature
     return (SECTION_SETTINGS,)
 
 

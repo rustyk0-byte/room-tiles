@@ -62,6 +62,7 @@ from .ha_device import device_attr, parent_id
 from .model import Panel, RoomTilesData
 from .packs import Pack, header as pack_header, pack_file
 from . import wording
+from .weather import HOME_WEATHER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1022,16 +1023,20 @@ IDLE_NONE: dict[str, Any] = {"weather": [], "calendars": [], "times_only": False
 
 
 def idle_page(hass: HomeAssistant, data: RoomTilesData) -> dict[str, Any]:
-    """The idle page's choices for a panel's payload, with their names."""
+    """The idle page's choices for a panel's payload, with their names. Its
+    weather is Home weather (weather.py HOME_WEATHER) - named after its
+    forecast, else its sensor outside; [] with neither."""
     weather = idle_weather(hass, data)
-    st = hass.states.get(weather) if weather else None
+    outside = data.settings.home_temperature
+    if outside and hass.states.get(outside) is None:
+        outside = ""
 
     def name(eid: str) -> str:
         s = hass.states.get(eid)
         return s.name if s and s.name else eid
 
     return {
-        "weather": [weather, st.name if st and st.name else weather] if weather else [],
+        "weather": [HOME_WEATHER, name(weather or outside)] if weather or outside else [],
         "calendars": [[c, name(c)] for c in data.settings.idle_calendars],
         "times_only": data.settings.idle_times_only,
     }
@@ -1039,7 +1044,7 @@ def idle_page(hass: HomeAssistant, data: RoomTilesData) -> dict[str, Any]:
 
 # MIRRORED: frontend/src/idle-page.ts idleWeather - a change here must be made there too.
 def idle_weather(hass: HomeAssistant, data: RoomTilesData) -> str:
-    """The idle page's weather (the whole home's): the one picked while
+    """Home weather's forecast (the whole home's): the one picked while
     it's there, else the home's first by name; "" with none."""
     named = weather_entities(hass)
     picked = data.settings.idle_weather

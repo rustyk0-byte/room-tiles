@@ -101,6 +101,7 @@
     "names.pool_spa": "Piscina / Spa",
     "names.spa_mode": "Modalità spa",
     "names.area_lights": "Luci {area}",
+    "names.home_weather": "Meteo di casa",
     "names.area_lights_short": "Luci {area}",
     "names.area_lights_entity": "Luci {area} (Room Tiles)",
     "names.map_home": "Casa",

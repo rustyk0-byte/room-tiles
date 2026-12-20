@@ -101,6 +101,7 @@
     "names.pool_spa": "Pool / Whirlpool",
     "names.spa_mode": "Whirlpool-Modus",
     "names.area_lights": "{area} Licht",
+    "names.home_weather": "Wetter zu Hause",
     "names.area_lights_short": "{area} Raumlicht",
     "names.area_lights_entity": "{area} Raumlicht (Room Tiles)",
     "names.map_home": "Zuhause",

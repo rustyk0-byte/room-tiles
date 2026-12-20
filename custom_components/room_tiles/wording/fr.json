@@ -101,6 +101,7 @@
     "names.pool_spa": "Piscine / Spa",
     "names.spa_mode": "Mode spa",
     "names.area_lights": "Lumières {area}",
+    "names.home_weather": "Météo du foyer",
     "names.area_lights_short": "Lumières {area}",
     "names.area_lights_entity": "Lumières {area} (Room Tiles)",
     "names.map_home": "Maison",

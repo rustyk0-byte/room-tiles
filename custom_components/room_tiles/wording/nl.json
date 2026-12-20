@@ -101,6 +101,7 @@
     "names.pool_spa": "Zwembad / Spa",
     "names.spa_mode": "Spa-modus",
     "names.area_lights": "{area} verlichting",
+    "names.home_weather": "Weer thuis",
     "names.area_lights_short": "{area} verlichting",
     "names.area_lights_entity": "{area} verlichting (Room Tiles)",
     "names.map_home": "Thuis",

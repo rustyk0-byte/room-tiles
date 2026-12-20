@@ -227,3 +227,24 @@ describe("Hide groups", () => {
     expect(picker({ "light.a": lamp, "light.all": { attributes: { entity_id: ["light.a"] } } })._anyGroups()).toBe(true);
   });
 });
+
+describe("Home weather in the pickers", () => {
+  const hass = {
+    states: {
+      "weather.airport": { attributes: { friendly_name: "Airport" } },
+      "sensor.room_tiles_home_weather": { attributes: { friendly_name: "Room Tiles home weather" } },
+      "light.attic": { attributes: { friendly_name: "Attic" } },
+    },
+    entities: {
+      "sensor.room_tiles_home_weather": { entity_id: "sensor.room_tiles_home_weather", platform: "room_tiles", hidden: true },
+    },
+  } as unknown as HomeAssistant;
+  const doc = {
+    catalog: { entries: [{ entity: "sensor.room_tiles_home_weather", kind: "weather", short_name: "Home weather" }], hidden: [] },
+  } as unknown as RoomTilesDoc;
+
+  it("named in this display's language and listed first", () => {
+    expect(fullName(hass, "sensor.room_tiles_home_weather")).toBe("Home weather");
+    expect(candidatesIn(hass, doc, ALL_AREAS, "").map((c) => c.entity)).toEqual(["sensor.room_tiles_home_weather", "weather.airport", "light.attic"]);
+  });
+});

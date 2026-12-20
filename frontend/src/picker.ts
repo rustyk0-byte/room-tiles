@@ -9,6 +9,7 @@ import { feature } from "./host/host";
 import type { HomeAssistant, RoomTilesDoc } from "./types";
 import { dialogStyles, noSelectStyles, ScrollFades, typingStyles, TYPING_LINGER_MS } from "./ui";
 import { t } from "./i18n";
+import { HOME_WEATHER } from "./weather";
 
 export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script", "weather"]);
 
@@ -50,6 +51,7 @@ export function areaOf(hass: HomeAssistant | undefined, entity: string): string 
  *  Tiles' tile sensors sit on their appliance's / pool's / vacuum's device),
  *  so they're never taken apart here. */
 export function fullName(hass: HomeAssistant | undefined, id: string): string {
+  if (id === HOME_WEATHER) return t("weather.home_weather"); // (in this display's language)
   const st = hass?.states[id];
   const own = st?.attributes.own_name;
   if (typeof own === "string" && own && (hass?.entities?.[id] as { platform?: string } | undefined)?.platform === "room_tiles") return own;
@@ -141,7 +143,8 @@ export function canBeTile(
  *  follow the appliance `tile` contract, and anything in the catalog; never
  *  hidden or settings entities, nor what Room Tiles' own tiles are made of
  *  (profileSources). Filtered to `area` unless `all`; `query`
- *  matches full name, short name or entity id. Catalogued first, then by name. */
+ *  matches full name, short name or entity id. Home weather first, then the
+ *  catalogued, then by name. */
 export function entityCandidates(
   hass: HomeAssistant | undefined,
   doc: RoomTilesDoc | undefined,
@@ -162,7 +165,8 @@ export function entityCandidates(
     if (q && !(c.full.toLowerCase().includes(q) || id.includes(q) || (c.short ?? "").toLowerCase().includes(q))) continue;
     out.push(c);
   }
-  return out.sort((a, b) => Number(!a.short) - Number(!b.short) || a.full.localeCompare(b.full));
+  const home = (c: Candidate) => Number(c.entity !== HOME_WEATHER);
+  return out.sort((a, b) => home(a) - home(b) || Number(!a.short) - Number(!b.short) || a.full.localeCompare(b.full));
 }
 
 /** The area filter's values besides an area id. */

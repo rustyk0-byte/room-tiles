@@ -845,8 +845,9 @@ show and use what the integration holds; nothing about a house is compiled in.
   picked), **Screen** (Brightness when idle, Running appliances keep the
   tiles up, Screen off while the room's lights are off + its room); right
   **Clock** (Face, Second hand, Clock size, Weather, Calendar) and the
-  whole home's choices, read only ("Weather: Home", "Calendars: ...",
-  "Change these in Idle settings on the dashboard"). Every row always there; one that
+  whole home's choices, read only ("Home weather: Forecast Home",
+  "Calendars: ...", "Change these in Weather and calendars on the
+  dashboard"). Every row always there; one that
   doesn't apply is dimmed and takes no taps: Never - all but Go idle after
   and Show now; the Clock group unless Show is Clock; Second hand for a
   digital clock; Clock size until something is beside the clock; Face
@@ -885,17 +886,25 @@ show and use what the integration holds; nothing about a house is compiled in.
   clock.json says (theme; none said: centered, 70 above the middle) - read
   straight from HA's weather entity (its condition and `temperature`,
   rounded as weather.py does, night icons while sun.sun is below the
-  horizon). **The whole home's choices** (the dashboard menu's **Idle
-  settings**, in the Room Tiles group; Room Tiles settings via set_settings: `idle_weather`,
-  `idle_calendars`, `idle_times_only`): the weather (the one picked, else
-  the home's first by name - panels.py idle_weather, idle-page.ts
-  idleWeather), the calendars (their dots in the order picked), Times
-  only. The integration keeps the forecast sensor for that weather and the
-  events sensors for those calendars, tile or not (the days sensor stays
-  the calendar tile's). The panel payload's `idle` ({weather: [entity,
-  name] or [], calendars: [[entity, name]], times_only}; empty for the
-  round panel). Google homes: no weather; calendars as on their calendar
-  tiles.
+  horizon) - Home weather on the clock: its own `now` text instead (the
+  sensor outside's temperature; weather.ts clockWeather, MIRRORED with
+  idle_clock.cpp). **The whole home's choices** (the dashboard menu's
+  **Weather and calendars**, in the Room Tiles group; Room Tiles settings
+  via set_settings: `idle_weather`, `home_temperature`, `idle_calendars`,
+  `idle_times_only`): the idle page's weather is **Home weather** (see the
+  Weather tile) whenever the home has a forecast or a sensor outside
+  picked that's there (panels.py idle_page, idle-page.ts homeWeather), the
+  calendars (their dots in the order picked), Times only. The integration
+  keeps the events sensors for those calendars, tile or not (the days
+  sensor stays the calendar tile's). The panel payload's `idle` ({weather:
+  [sensor.room_tiles_home_weather, its forecast's name - else its sensor's]
+  or [], calendars: [[entity, name]], times_only}; empty for the round
+  panel). The dialog: Home weather (Forecast from - dimmed without weather;
+  Temperature from - The forecast or a temperature sensor, ones named like
+  outside first; a line on what it's for - without weather, why to add it
+  and, for an admin, Add weather: HA's own page for Met.no), then When idle
+  (Calendars, Times only); the menu row has a dot while HA has no weather.
+  Google homes: no weather; calendars as on their calendar tiles.
 - **Screen states** (screen_policy.cpp - plain C++, its rules tested on a
   PC: firmware/tests/screen_policy_test.cpp, GitHub's "Firmware tests"):
   one place decides what the screen shows - **lit**, **dimmed** (a board
@@ -935,8 +944,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   twin, with the same scenarios as tests): the panel's When idle page as a
   dialog (the same groups; Show now - beside Done, always in view - calls
   the idle element's showNow),
-  each browser's own (localStorage); the idle page's weather, calendars
-  and Times only (shared, in HA) are in the menu's **Idle settings**, with
+  each browser's own (localStorage); Home weather, the idle page's calendars
+  and Times only (shared, in HA) are in the menu's **Weather and calendars**, with
   the home's other settings. Both dialogs have an X and Done (both just
   close: every choice is saved as it's made) and scroll in a short window
   (the calendar list scrolls by itself too). A new browser: Go idle after **Never** - the
@@ -1331,6 +1340,20 @@ show and use what the integration holds; nothing about a house is compiled in.
   pictures where the sun is down. Nothing leaves the house: the weather comes
   from whatever weather integration HA has. 12 pictures (THEMES.md
   `weather_*`). Not in Google homes, and not a map marker.
+  **Home weather** (the Home weather tile - its entity is Room Tiles' own
+  `sensor.room_tiles_home_weather`, helper_entity of itself; the idle page;
+  next, the thermostats' outdoor temperature): the home's forecast
+  (`idle_weather`, else the home's first by name) with, when one is picked
+  and reads, a temperature sensor outside's temperature (`home_temperature`,
+  in the forecast's unit - else HA's) in place of the forecast's - so
+  today's high / low and the overnight low count it too; no forecast: the
+  sensor's temperature alone. Always there (sensor.HomeWeatherSensor -
+  `repoint` follows the settings and weather entities coming and going); it
+  joins the catalog once by itself, named in HA's language (if removed,
+  it stays out), and the pickers list it first, named in the display's
+  language. Each weather entity's own tile keeps that service's own
+  temperature. On the dashboard, Home weather with nothing to show says
+  Add weather (an admin's tap: Weather and calendars).
 - **Calendar tile** (kind `calendar`, no entity; `calendars`: up to six HA
   `calendar` entities, the order = the dots' colors; `show_names`: off -
   "Busy" for each event): the date, the day's holidays, the moon, sunrise and

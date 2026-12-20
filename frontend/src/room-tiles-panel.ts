@@ -52,8 +52,8 @@ import "./short-names";
 import "./report";
 import "./feedback";
 import "./backup";
-import { clockWeather, conditionWord, degrees, helperEntity, highLow, parseNow, weatherArt } from "./weather";
-import { calendarList, idlePageData, idleWeather, weatherList, type IdlePageData } from "./idle-page";
+import { clockWeather, conditionWord, degrees, helperEntity, highLow, HOME_WEATHER, parseNow, weatherArt } from "./weather";
+import { ADD_WEATHER_PATH, calendarList, homeWeather, idlePageData, idleWeather, outdoorSensors, weatherList, type IdlePageData } from "./idle-page";
 import type { RtIdle } from "./idle";
 import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
@@ -3324,7 +3324,7 @@ export class RoomTilesPanel extends LitElement {
   }
 
   /** The whole home's idle page choices (When idle > For the whole home). */
-  private _setHomeIdle(change: { idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean }): void {
+  private _setHomeIdle(change: { idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean; home_temperature?: string }): void {
     saveQuietly(shared().edit("set_settings", change));
   }
 
@@ -3349,13 +3349,13 @@ export class RoomTilesPanel extends LitElement {
     const show: "off" | "tiles" | "clock" = s.mode === "off" || s.mode === "tiles" ? s.mode : "clock";
     const page = this._idlePage();
     const layout = page.layout;
-    const weathers = weatherList(this.hass);
-    const beside = (s.weather === "beside" && weathers.length > 0) || s.calendar;
+    const hasWeather = !!homeWeather(this.hass, this._doc?.settings);
+    const beside = (s.weather === "beside" && hasWeather) || s.calendar;
     const clockOff = dim(show !== "clock");
     const secondsOff = dim(layout.face === "digital");
     const smallOff = dim(!beside);
     const faceOff = dim(layout.small);
-    const weatherOff = dim(!weathers.length);
+    const weatherOff = dim(!hasWeather);
     const animOff = dim(show === "tiles");
     const roomOff = dim(!s.lightsOff);
     const row = (d: ReturnType<typeof dim>, label: string, control: TemplateResult, extra = "") =>
@@ -3380,7 +3380,7 @@ export class RoomTilesPanel extends LitElement {
             ${row(faceOff, t("idle.face"), seg<ClockFaceName>([["digital", t("idle.digital")], ["analog", t("idle.analog")], ["theme", t("idle.theme")]], layout.small ? "digital" : s.face, (v) => this._setIdle({ face: v, mode: v }), t("idle.face")))}
             ${row(secondsOff, t("panel.idle_seconds"), toggle(s.seconds, (v) => this._setIdle({ seconds: v }), t("panel.idle_seconds"), this.theme))}
             ${row(smallOff, t("idle.clock_size"), seg<"big" | "small">([["big", t("idle.big")], ["small", t("idle.small")]], s.small && beside ? "small" : "big", (v) => this._setIdle({ small: v === "small" }), t("idle.clock_size")))}
-            ${row(weatherOff, t("idle.weather"), seg<IdleWeather>([["off", t("common.off")], ["clock", t("idle.on_clock")], ["beside", t("idle.beside")]], weathers.length ? s.weather : "off", (v) => this._setIdle({ weather: v }), t("idle.weather")), "idle-weather")}
+            ${row(weatherOff, t("idle.weather"), seg<IdleWeather>([["off", t("common.off")], ["clock", t("idle.on_clock")], ["beside", t("idle.beside")]], hasWeather ? s.weather : "off", (v) => this._setIdle({ weather: v }), t("idle.weather")), "idle-weather")}
             ${row(on, t("idle.calendar"), seg<"off" | "beside">([["off", t("common.off")], ["beside", t("idle.beside")]], s.calendar ? "beside" : "off", (v) => this._setIdle({ calendar: v === "beside" }), t("idle.calendar")), "idle-calendar")}
           </div>
           <div class="idle-group">${t("idle.screen")}</div>
@@ -3406,31 +3406,60 @@ export class RoomTilesPanel extends LitElement {
     `;
   }
 
-  /** The whole home's idle settings (menu: Idle settings): the weather and
-   *  calendars every panel and dashboard shows on its idle page. */
+  /** No weather in the home: Weather and calendars says so (the menu row's
+   *  dot) - only where the home has Home weather (Home Assistant homes). */
+  private _noWeather(): boolean {
+    return !!this.hass?.states[HOME_WEATHER] && !weatherList(this.hass).length;
+  }
+
+  // MIRRORED: firmware/components/room_tiles/board_edit.cpp open_idle_page_ (its read-out of these: Home weather, calendars).
+  /** The whole home's (menu: Weather and calendars): Home weather - its
+   *  forecast and a sensor outside's temperature, for the Home weather tile
+   *  and every panel's and dashboard's idle page - and the idle page's
+   *  calendars. Every row always there; Forecast from dimmed in a home
+   *  without weather (the note under it says so, with Add weather for an
+   *  admin - HA's own page for its weather service). */
   private _renderHomeIdle(): TemplateResult {
     const close = () => (this._dialog = undefined);
     const weathers = weatherList(this.hass);
+    const sensors = outdoorSensors(this.hass, this._doc);
     const calendars = calendarList(this.hass);
     const home = this._doc?.settings;
-    const homeWeather = idleWeather(this.hass, home);
+    const forecast = idleWeather(this.hass, home);
+    const outside = home?.home_temperature ?? "";
     const picked = home?.idle_calendars ?? [];
     const dim = (off: boolean) => ({ cls: off ? "off" : "", inert: off, aria: off ? "true" : "false" });
     const weatherOff = dim(!weathers.length);
+    const canAdd = !!this.hass?.user?.is_admin && !!host().openHaPage;
     return html`
       <div class="scrim" style="z-index:40"></div>
       <div class="notice idle-settings home-idle" style="z-index:41" role="dialog" aria-labelledby="home-idle-title">
         <div class="head"><div class="menu-title" id="home-idle-title">${t("menu.home_idle")}</div><button class="x" aria-label=${t("common.close")} title=${t("common.close")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button></div>
         <!-- the whole home's: every panel and dashboard shows these -->
-        <div class="idle-group">${t("idle.whole_home")}</div>
+        <div class="idle-group">${t("weather.home_weather")}</div>
         <div class="setting ${weatherOff.cls}" ?inert=${weatherOff.inert} aria-disabled=${weatherOff.aria}>
-          <span class="label">${t("idle.weather_from")}</span>
-          <select aria-label=${t("idle.weather_from")} @change=${(e: Event) => this._setHomeIdle({ idle_weather: (e.target as HTMLSelectElement).value })}>
+          <span class="label">${t("idle.forecast_from")}</span>
+          <select aria-label=${t("idle.forecast_from")} @change=${(e: Event) => this._setHomeIdle({ idle_weather: (e.target as HTMLSelectElement).value })}>
             ${weathers.length
-              ? weathers.map(([id, name]) => html`<option value=${id} ?selected=${homeWeather === id}>${name}</option>`)
+              ? weathers.map(([id, name]) => html`<option value=${id} ?selected=${forecast === id}>${name}</option>`)
               : html`<option value="">${t("panel.idle_weather_none")}</option>`}
           </select>
         </div>
+        <div class="setting" data-tip="home-temperature">
+          <span class="label">${t("idle.temperature_from")}</span>
+          <select class="home-temperature" aria-label=${t("idle.temperature_from")} @change=${(e: Event) => this._setHomeIdle({ home_temperature: (e.target as HTMLSelectElement).value })}>
+            <option value="" ?selected=${!outside}>${t("idle.the_forecast")}</option>
+            ${sensors.map(([id, label]) => html`<option value=${id} ?selected=${outside === id}>${label}</option>`)}
+            ${outside && !sensors.some(([id]) => id === outside) ? html`<option value=${outside} selected>${outside}</option>` : nothing}
+          </select>
+        </div>
+        <div class="home-weather-note">
+          ${weathers.length
+            ? t("idle.home_weather_note")
+            : html`<span>${t("idle.no_weather_note")}</span>
+                ${canAdd ? html`<button class="add-weather" @click=${() => host().openHaPage?.(ADD_WEATHER_PATH)}>${t("idle.add_weather")}</button>` : nothing}`}
+        </div>
+        <div class="idle-group">${t("panel.idle")}</div>
         <div class="setting idle-cals" data-tip="idle-calendars">
           <span class="label">${t("idle.calendars")}</span>
           <div class="cal-picks">
@@ -3504,7 +3533,7 @@ export class RoomTilesPanel extends LitElement {
           open(() => (this._dialog = "short-names")),
           this._shortNamesBadge(),
         )}
-        ${navRow("mdi:calendar-clock", t("menu.home_idle"), open(() => (this._dialog = "home-idle")))}
+        ${navRow("mdi:weather-partly-cloudy", t("menu.home_idle"), open(() => (this._dialog = "home-idle")), this._noWeather())}
         ${this._doc?.dev_build
           ? // (a developer build only - DEV_BUILD)
             navRow("mdi:bug-check-outline", t("report.test"), open(() => (this._dialog = "report-test")))
@@ -3773,14 +3802,21 @@ export class RoomTilesPanel extends LitElement {
     if (tile.kind === "weather") {
       // MIRRORED: firmware/components/room_tiles/board_weather.cpp build_weather_ - a change here must be made there too.
       // the weather now (its icon, temperature, word) and today's high / low
-      // from Room Tiles' sensor for it (weather.ts); a tap: the forecast
+      // from Room Tiles' sensor for it (weather.ts); a tap: the forecast.
+      // Home weather in a home without weather or a sensor outside: Add
+      // weather (an admin's tap: Weather and calendars, which says why)
       const now = parseNow(this.hass?.states[helperEntity(tile.entity ?? "")]?.attributes.now);
-      return html`<div class="tile kind-weather ${unavailable ? "unavailable" : ""}" title=${full}
-        @click=${() => tile.entity && (this._weather = { entity: tile.entity, name: full })}>
+      const add = tile.entity === HOME_WEATHER && !now.icon && !now.temp && this._noWeather();
+      const tap = () => {
+        if (add) {
+          if (this.hass?.user?.is_admin) this._dialog = "home-idle";
+        } else if (tile.entity) this._weather = { entity: tile.entity, name: full };
+      };
+      return html`<div class="tile kind-weather ${unavailable ? "unavailable" : ""}" title=${full} @click=${tap}>
         <div class="name">${name}</div>
         ${now.icon ? html`<img class="wx-icon" alt="" src=${this._art(weatherArt(now.icon))} />` : nothing}
-        <div class="wx-temp">${degrees(now.temp)}</div>
-        <div class="wx-cond">${conditionWord(now.icon)}</div>
+        <div class="wx-temp">${add ? nothing : degrees(now.temp)}</div>
+        <div class="wx-cond">${add ? t("idle.add_weather") : conditionWord(now.icon)}</div>
         <div class="wx-hl">${highLow(now)}</div>
         ${unavailable ? this._goneWord(stateObj) : nothing}
       </div>`;
@@ -4435,6 +4471,26 @@ export class RoomTilesPanel extends LitElement {
     }
     .idle-cals {
       align-items: flex-start;
+    }
+    /* Weather and calendars: what Home weather is for, or (no weather) why to add one */
+    .home-weather-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 2px 0 6px;
+      font-size: 0.9rem;
+      color: var(--rt-text-secondary);
+    }
+    .add-weather {
+      min-height: 40px;
+      padding: 6px 16px;
+      font: inherit;
+      color: var(--rt-text);
+      background: var(--rt-button);
+      border: 1px solid var(--rt-tile-border);
+      border-radius: 8px;
+      cursor: pointer;
     }
     .cal-picks {
       display: flex;

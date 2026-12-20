@@ -652,6 +652,8 @@ SET_SETTINGS_SCHEMA = vol.Schema(
         vol.Optional("idle_weather"): vol.Any("", cv.entity_domain("weather")),
         vol.Optional("idle_calendars"): vol.All(cv.ensure_list, [cv.entity_domain("calendar")]),
         vol.Optional("idle_times_only"): cv.boolean,
+        # Home weather's temperature: "" = the forecast's
+        vol.Optional("home_temperature"): vol.Any("", cv.entity_domain("sensor")),
     }
 )
 
@@ -663,6 +665,7 @@ async def _set_settings(call: ServiceCall) -> None:
         lambda w: ops.set_settings(
             w, d.get("auto_add_areas"), d.get("auto_update_panels"),
             d.get("idle_weather"), d.get("idle_calendars"), d.get("idle_times_only"),
+            d.get("home_temperature"),
         ),
     )
 

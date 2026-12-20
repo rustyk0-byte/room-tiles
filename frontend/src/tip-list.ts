@@ -147,7 +147,7 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "menu.areas", anchor: menuRow(root, "mdi:floor-plan") },
         { id: "menu.appliances", anchor: menuRow(root, "mdi:washing-machine") },
         { id: "menu.short_names", anchor: menuRow(root, "mdi:form-textbox") },
-        { id: "menu.home_idle", anchor: menuRow(root, "mdi:calendar-clock") },
+        { id: "menu.home_idle", anchor: menuRow(root, "mdi:weather-partly-cloudy") },
         // (the app's Homes row)
         { id: "menu.homes", anchor: menuRow(root, "mdi:home-group") },
         // (in the app it waits for Keep the screen on: the tip says so)
@@ -271,8 +271,12 @@ export function screenTips(screen: TipScreen, root: ParentNode): Tip[] {
         { id: "idle.weather", anchor: at(".idle-settings .idle-rest:not(.off) .idle-clock-group:not(.off) .idle-weather:not(.off)") },
       ];
     case "home-idle":
-      // (the whole home's calendars, when it has some)
-      return [{ id: "idle.calendars", anchor: at(".home-idle [data-tip=idle-calendars] .cal-pick") }];
+      return [
+        // (Home weather's temperature: a sensor outside)
+        { id: "idle.home_temperature", anchor: at(".home-idle [data-tip=home-temperature] select") },
+        // (the whole home's calendars, when it has some)
+        { id: "idle.calendars", anchor: at(".home-idle [data-tip=idle-calendars] .cal-pick") },
+      ];
     case "feedback":
       return [{ id: "feedback.devices", anchor: at("rt-feedback", ".devices:not(.off) [data-tip=feedback-devices]") }];
   }

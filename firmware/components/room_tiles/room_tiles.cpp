@@ -523,9 +523,10 @@ std::string RoomTiles::idle_weather() const {
 void RoomTiles::show_idle_now() { this->screen_.show_now(); }
 
 // MIRRORED: frontend/src/idle-page.ts idlePageData (what it reads) - a change here must be made there too.
-// What the idle page reads, watched ahead (ready when it comes up): the
-// weather entity (on the clock) or Room Tiles' forecast sensor for it
-// (beside), the home's calendars' events sensors (beside)
+// What the idle page reads, watched ahead (ready when it comes up): Home
+// weather's sensor (its `now` on the clock; its forecast beside - a weather
+// entity on the clock: its own state), the home's calendars' events sensors
+// (beside)
 void RoomTiles::watch_idle_page_() {
   const auto &home = this->model_.idle;
   std::string want;
@@ -537,7 +538,10 @@ void RoomTiles::watch_idle_page_() {
   if (want == this->page_watched_)
     return;
   this->page_watched_ = want;
-  if (!home.weather.empty() && this->idle_look_.weather == IDLE_WX_CLOCK) {
+  if (!home.weather.empty() && this->idle_look_.weather == IDLE_WX_CLOCK && home.weather.rfind("sensor.", 0) == 0) {
+    this->states_.watch(home.weather);
+    this->states_.watch(home.weather, "now");
+  } else if (!home.weather.empty() && this->idle_look_.weather == IDLE_WX_CLOCK) {
     this->states_.watch(home.weather);
     this->states_.watch(home.weather, "temperature");
     this->states_.watch("sun.sun");  // (night icons)

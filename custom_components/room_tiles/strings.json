@@ -341,8 +341,8 @@
           "description": "ESP32 panels install a newer Room Tiles firmware on their own, when nobody is using them."
         },
         "idle_weather": {
-          "name": "Idle page weather",
-          "description": "The weather the idle page shows on every panel and dashboard (empty: the home's first)."
+          "name": "Home weather forecast",
+          "description": "The forecast Home weather uses (empty: the home's first)."
         },
         "idle_calendars": {
           "name": "Idle page calendars",
@@ -351,6 +351,10 @@
         "idle_times_only": {
           "name": "Times only",
           "description": "The idle page shows events as Busy, without their names."
+        },
+        "home_temperature": {
+          "name": "Home weather temperature",
+          "description": "A temperature sensor outside for Home weather (empty: the forecast's temperature)."
         }
       }
     },

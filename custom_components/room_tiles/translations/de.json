@@ -389,8 +389,8 @@
           "description": "ESP32-Panels installieren eine neuere Room-Tiles-Firmware selbst, wenn niemand sie benutzt."
         },
         "idle_weather": {
-          "name": "Wetter der Ruheseite",
-          "description": "Das Wetter, das die Ruheseite auf jedem Panel und Dashboard zeigt (leer: das erste des Zuhauses)."
+          "name": "Vorhersage für Wetter zu Hause",
+          "description": "Die Vorhersage, die Wetter zu Hause nutzt (leer: die erste des Zuhauses)."
         },
         "idle_calendars": {
           "name": "Kalender der Ruheseite",
@@ -399,6 +399,10 @@
         "idle_times_only": {
           "name": "Nur Zeiten",
           "description": "Die Ruheseite zeigt Termine als Belegt, ohne ihre Namen."
+        },
+        "home_temperature": {
+          "name": "Temperatur für Wetter zu Hause",
+          "description": "Ein Temperatursensor im Freien für Wetter zu Hause (leer: die Temperatur der Vorhersage)."
         }
       }
     },

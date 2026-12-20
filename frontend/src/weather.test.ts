@@ -93,4 +93,12 @@ describe("the idle clock's weather", () => {
     expect(clockWeather(hass({}), "weather.home")).toBeNull();
     expect(clockWeather(hass({ "weather.home": w }), "")).toBeNull();
   });
+
+  it("reads Home weather's own text (the sensor outside's temperature, its night icons)", () => {
+    const hass = (states: Record<string, unknown>) => ({ states }) as unknown as Parameters<typeof clockWeather>[0];
+    const home = (now: string) => hass({ "sensor.room_tiles_home_weather": { state: "unknown", attributes: { now } } });
+    expect(clockWeather(home("clear_night|68|75|60|°F"), "sensor.room_tiles_home_weather")).toEqual({ icon: "clear_night", temp: "68" });
+    expect(clockWeather(home("|20|||°C"), "sensor.room_tiles_home_weather")).toEqual({ icon: "", temp: "20" });
+    expect(clockWeather(home("||||"), "sensor.room_tiles_home_weather")).toBeNull();
+  });
 });

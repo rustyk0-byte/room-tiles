@@ -1353,13 +1353,27 @@ async def test_the_idle_page_weather_is_the_one_picked_else_the_first(hass):
     assert idle_weather(hass, data) == "weather.zulu"  # (the first by name)
     data.settings.idle_weather = "weather.home"
     data.settings.idle_calendars = ["calendar.family", "calendar.gone"]
+    # (the panels show Home weather - named after its forecast)
     assert idle_page(hass, data) == {
-        "weather": ["weather.home", "Forecast Home"],
+        "weather": ["sensor.room_tiles_home_weather", "Forecast Home"],
         "calendars": [["calendar.family", "Family"], ["calendar.gone", "calendar.gone"]],
         "times_only": False,
     }
     data.settings.idle_weather = "weather.gone"  # (gone: the first again)
     assert idle_weather(hass, data) == "weather.zulu"
+
+
+async def test_home_weather_with_only_a_sensor_outside(hass):
+    """No weather entity: Home weather is there with a sensor outside picked
+    (named after it); a picked sensor that's gone - none."""
+    from custom_components.room_tiles.panels import idle_page
+
+    data = RoomTilesData()
+    assert idle_page(hass, data)["weather"] == []
+    data.settings.home_temperature = "sensor.air_temp"
+    assert idle_page(hass, data)["weather"] == []  # (not there)
+    hass.states.async_set("sensor.air_temp", "71", {"friendly_name": "Air Temp", "unit_of_measurement": "°F"})
+    assert idle_page(hass, data)["weather"] == ["sensor.room_tiles_home_weather", "Air Temp"]
 
 
 async def test_the_weathers_listed_are_the_shown_ones_by_name(hass):

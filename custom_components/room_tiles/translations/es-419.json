@@ -389,8 +389,8 @@
           "description": "Los paneles ESP32 instalan solos un firmware de Room Tiles más nuevo cuando nadie los está usando."
         },
         "idle_weather": {
-          "name": "Clima de la página en reposo",
-          "description": "El clima que muestra la página en reposo en cada panel y panel de control (vacío: el primero de la casa)."
+          "name": "Pronóstico de Clima en casa",
+          "description": "El pronóstico que usa Clima en casa (vacío: el primero de la casa)."
         },
         "idle_calendars": {
           "name": "Calendarios de la página en reposo",
@@ -399,6 +399,10 @@
         "idle_times_only": {
           "name": "Solo horas",
           "description": "La página en reposo muestra los eventos como Ocupado, sin sus nombres."
+        },
+        "home_temperature": {
+          "name": "Temperatura de Clima en casa",
+          "description": "Un sensor de temperatura exterior para Clima en casa (vacío: la temperatura del pronóstico)."
         }
       }
     },

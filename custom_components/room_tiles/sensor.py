@@ -13,6 +13,7 @@ import asyncio
 import logging
 import time
 from collections import deque
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -34,6 +35,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.sun import get_astral_event_date, is_up
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .source_device import appliance_source, link, pool_source, robot_source
 from .voice import is_new, own_defaults
@@ -51,7 +53,7 @@ from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
 from .pool_ha import PoolRuntime
-from .weather import from_twice_daily, helper_entity, summarize
+from .weather import HOME_WEATHER, from_twice_daily, helper_entity, summarize
 
 ICONS = {"dishwasher": "mdi:dishwasher", "washer": "mdi:washing-machine", "dryer": "mdi:tumble-dryer"}
 # MIRRORED: frontend/src/host/google-home.ts BASE (an app's appliance tiles) - a change here must be made there too.
@@ -180,28 +182,30 @@ async def async_setup_entry(
     store.robot_entities = robots  # the room queue's service reaches them here
     entry.async_on_unload(store.async_add_listener(sync_robots))
 
-    # weather tiles and the idle page: a sensor for each weather entity on a
-    # tile, and for the idle page's (the whole home's - the one picked, else
-    # the home's first) - its forecast as the panels' and the dashboard's
-    # texts (weather.py)
+    # weather tiles: a sensor for each weather entity on a tile - its forecast
+    # as the panels' and the dashboard's texts (weather.py); and Home weather
+    # (the Home weather tile, the idle page, the thermostats' outdoor
+    # temperature): always there - the home's forecast (the one picked, else
+    # the home's first) with a sensor outside's temperature when one is picked
     forecasts: dict[str, WeatherSensor] = {}
     first_sync = True
+    home_weather = HomeWeatherSensor(idle_weather(hass, store.data), store.data.settings.home_temperature)
+    async_add_entities([home_weather])
 
     @callback
     def sync_weather(sections: tuple[str, ...] | None = None) -> None:
-        # (a sensor only for the weather entities on a tile and the idle
-        # page's - none asks for a forecast nobody sees; placed again, it's made again)
+        # (a sensor only for the weather entities on a tile - none asks for a
+        # forecast nobody sees; placed again, it's made again)
         if sections is not None and SECTION_AREAS not in sections and SECTION_SETTINGS not in sections:
             return
+        home_weather.repoint(idle_weather(hass, store.data), store.data.settings.home_temperature)
         want = {
             t.entity
             for a in store.data.areas
             for grid in a.tiles.values()
             for t in grid
-            if t.kind == KIND_WEATHER and t.entity
+            if t.kind == KIND_WEATHER and t.entity and t.entity != HOME_WEATHER
         }
-        if idle := idle_weather(hass, store.data):
-            want.add(idle)
         nonlocal first_sync
         reg = er.async_get(hass)
         if first_sync:
@@ -1136,6 +1140,7 @@ class WeatherSensor(SensorEntity):
         self._asked: Any = None  # (when the forecast was last asked for)
         self._asking = False
         self._texts: dict[str, str] = {"now": "", "hours": "", "days": "", "credit": ""}
+        self._unlisten: Callable[[], None] | None = None
 
     @property
     def native_value(self) -> str | None:
@@ -1145,12 +1150,31 @@ class WeatherSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"weather": self.weather, **self._texts}
 
+    def _watched(self) -> list[str]:
+        """The entities whose changes update the texts."""
+        return [self.weather]
+
+    @callback
+    def _listen(self) -> None:
+        if self._unlisten is not None:
+            self._unlisten()
+            self._unlisten = None
+        if watched := [e for e in self._watched() if e]:
+            self._unlisten = async_track_state_change_event(self.hass, watched, self._weather_changed)
+
     async def async_added_to_hass(self) -> None:
-        self.async_on_remove(async_track_state_change_event(self.hass, [self.weather], self._weather_changed))
+        self._listen()
+        self.async_on_remove(self._stop_listening)
         self.async_on_remove(async_track_time_interval(self.hass, self._every, self.ASK_EVERY))
         self.async_on_remove(async_track_time_change(self.hass, self._hour, minute=0, second=5))
         self._update()
         self.hass.async_create_task(self._ask(), f"room_tiles weather {self.weather}")
+
+    @callback
+    def _stop_listening(self) -> None:
+        if self._unlisten is not None:
+            self._unlisten()
+            self._unlisten = None
 
     @callback
     def _weather_changed(self, _event: Event[EventStateChangedData]) -> None:
@@ -1204,9 +1228,13 @@ class WeatherSensor(SensorEntity):
             self._asking = False
         self._update()
 
+    def _source(self) -> tuple[str | None, dict[str, Any]]:
+        """The weather now: its state and attributes."""
+        st = self.hass.states.get(self.weather) if self.weather else None
+        return (st.state if st else None), (dict(st.attributes) if st else {})
+
     @callback
     def _update(self) -> None:
-        st = self.hass.states.get(self.weather)
         hass = self.hass
 
         def night(t: Any) -> bool:
@@ -1215,14 +1243,88 @@ class WeatherSensor(SensorEntity):
             except Exception:  # noqa: BLE001 - (no location: no night icons)
                 return False
 
-        texts = summarize(
-            st.state if st else None, dict(st.attributes) if st else {},
-            self._daily, self._hourly, dt_util.now(), night,
-        )
+        state, attrs = self._source()
+        texts = summarize(state, attrs, self._daily, self._hourly, dt_util.now(), night)
         if texts != self._texts:
             self._texts = texts
             if self.hass and self.entity_id:
                 self.async_write_ha_state()
+
+
+class HomeWeatherSensor(WeatherSensor):
+    """Home weather (weather.py HOME_WEATHER): the Home weather tile's and the
+    idle page's texts, and the thermostats' outdoor temperature - the home's
+    forecast (Settings.idle_weather, else the home's first weather) with the
+    temperature of a sensor outside when one is picked and reads
+    (Settings.home_temperature; in the forecast's unit). Always there; with
+    neither, its texts are empty. `repoint` moves it to another forecast or
+    sensor."""
+
+    _attr_unique_id = "home_weather"
+    _attr_name = "Room Tiles home weather"
+    _unrecorded_attributes = frozenset({"weather", "temperature_sensor", "now", "hours", "days", "credit"})
+
+    def __init__(self, weather: str, temperature: str) -> None:
+        super().__init__(weather)
+        self._attr_unique_id = "home_weather"
+        self.entity_id = HOME_WEATHER
+        self._attr_name = "Room Tiles home weather"
+        self.temperature = temperature
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"weather": self.weather, "temperature_sensor": self.temperature, **self._texts}
+
+    def _watched(self) -> list[str]:
+        return [self.weather, self.temperature]
+
+    @callback
+    def repoint(self, weather: str, temperature: str) -> None:
+        """Another forecast or sensor picked (or the home's first changed)."""
+        if (weather, temperature) == (self.weather, self.temperature):
+            return
+        moved = weather != self.weather
+        self.weather, self.temperature = weather, temperature
+        if moved:
+            self._daily = self._hourly = None
+            self._asked = None
+        if self.hass is None:
+            return
+        self._listen()
+        self._update()
+        self.async_write_ha_state()  # (the attributes name the new ones even when the texts stay)
+        if moved and weather:
+            self.hass.async_create_task(self._ask(), f"room_tiles weather {weather}")
+
+    @callback
+    def _weather_changed(self, event: Event[EventStateChangedData]) -> None:
+        if event.data["entity_id"] == self.temperature and event.data["entity_id"] != self.weather:
+            self._update()  # (the sensor outside: no new forecast needed)
+            return
+        super()._weather_changed(event)
+
+    def _source(self) -> tuple[str | None, dict[str, Any]]:
+        state, attrs = super()._source()
+        if (temp := self._outside(attrs.get("temperature_unit"))) is not None:
+            attrs["temperature"] = temp
+            attrs.setdefault("temperature_unit", self.hass.config.units.temperature_unit)
+        return state, attrs
+
+    def _outside(self, unit: str | None) -> float | None:
+        """The sensor outside's temperature in `unit` (else HA's); None when
+        none is picked or it doesn't read."""
+        st = self.hass.states.get(self.temperature) if self.temperature else None
+        if st is None:
+            return None
+        try:
+            value = float(st.state)
+        except ValueError:
+            return None
+        have = st.attributes.get("unit_of_measurement")
+        want = unit or self.hass.config.units.temperature_unit
+        if have and have != want and have in TemperatureConverter.VALID_UNITS and want in TemperatureConverter.VALID_UNITS:
+            value = TemperatureConverter.convert(value, have, want)
+        return value
 
 
 class CalendarDaysSensor(SensorEntity):

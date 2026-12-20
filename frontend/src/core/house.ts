@@ -1043,9 +1043,9 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     const [sections, left] = acceptShortNames(house, d.entities);
     return { sections, answer: { left } };
   },
-  // (the idle page's: the whole home's - "" weather = the home's first; calendars in order, each once)
+  // (the whole home's - "" weather = the home's first; "" temperature = the forecast's; calendars in order, each once)
   set_settings(house, data) {
-    const d = schema<{ auto_add_areas?: boolean; auto_update_panels?: boolean; idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean }>(
+    const d = schema<{ auto_add_areas?: boolean; auto_update_panels?: boolean; idle_weather?: string; idle_calendars?: string[]; idle_times_only?: boolean; home_temperature?: string }>(
       data,
       {},
       {
@@ -1054,6 +1054,7 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
         idle_weather: (v) => (v === "" ? v : vDomain("weather")(v)),
         idle_calendars: vList(vDomain("calendar")),
         idle_times_only: vBool,
+        home_temperature: (v) => (v === "" ? v : vDomain("sensor")(v)),
       },
     );
     if (d.auto_add_areas !== undefined) house.settings.auto_add_areas = d.auto_add_areas;
@@ -1061,6 +1062,7 @@ export const EDIT_RULES: Record<string, (house: House, data: Record<string, any>
     if (d.idle_weather !== undefined) house.settings.idle_weather = d.idle_weather;
     if (d.idle_calendars !== undefined) house.settings.idle_calendars = [...new Set(d.idle_calendars)];
     if (d.idle_times_only !== undefined) house.settings.idle_times_only = d.idle_times_only;
+    if (d.home_temperature !== undefined) house.settings.home_temperature = d.home_temperature;
     return { sections: ["settings"] };
   },
 

@@ -95,20 +95,56 @@ async def test_only_a_placed_one_has_a_sensor(hass: HomeAssistant, entry) -> Non
     assert hass.states.get(helper) is not None
 
 
-async def test_the_idle_page_weather_has_a_sensor_without_a_tile(hass: HomeAssistant, entry) -> None:
-    """The whole home's idle page weather (the one picked, else the first by
-    name) has a sensor, tile or not; another picked: that one's instead."""
-    airport = await _weather(hass, "airport", friendly_name="Airport")
-    home = await _weather(hass, "forecast_home", friendly_name="Forecast Home")
-    assert hass.states.get("sensor.room_tiles_weather_airport") is not None
-    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is None
-    await _call(hass, "set_settings", idle_weather=home)
+HOME = "sensor.room_tiles_home_weather"
+
+
+async def test_home_weather_follows_the_forecast_picked(hass: HomeAssistant, midday, entry) -> None:
+    """Home weather (always there, hidden in HA): the forecast picked, else
+    the first by name; no per-entity sensor for it without a tile."""
+    airport = await _weather(hass, "airport", friendly_name="Airport", temperature=60)
+    home = await _weather(hass, "forecast_home", friendly_name="Forecast Home", temperature=80)
+    st = hass.states.get(HOME)
+    assert st.attributes["weather"] == airport and st.attributes["now"] == "sunny|60|||°F"
     assert hass.states.get("sensor.room_tiles_weather_airport") is None
-    assert hass.states.get("sensor.room_tiles_weather_forecast_home") is not None
+    await _call(hass, "set_settings", idle_weather=home)
+    st = hass.states.get(HOME)
+    assert st.attributes["weather"] == home and st.attributes["now"] == "sunny|80|||°F"
     hass.states.async_remove(home)  # (gone: the first again)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.room_tiles_weather_airport") is not None
-    assert airport
+    assert hass.states.get(HOME).attributes["weather"] == airport
+    reg = er.async_get(hass).async_get(HOME)
+    assert reg is not None and reg.hidden_by is not None
+
+
+async def test_home_weather_takes_the_sensor_outside(hass: HomeAssistant, midday, entry) -> None:
+    """A sensor outside picked: its temperature (in the forecast's unit) on
+    Home weather, the forecast's icon; not reading - the forecast's own; no
+    weather entity at all - the sensor's alone."""
+    await _call(hass, "set_settings", home_temperature="sensor.air_temp")
+    assert hass.states.get(HOME).attributes["now"] == "||||"  # (neither yet)
+    hass.states.async_set("sensor.air_temp", "20", {"unit_of_measurement": "°C", "device_class": "temperature"})  # (the test home: metric)
+    await hass.async_block_till_done()
+    assert hass.states.get(HOME).attributes["now"] == "|20|||°C"  # (no weather: HA's unit)
+    await _weather(hass, "forecast_home", temperature=80)
+    assert hass.states.get(HOME).attributes["now"] == "sunny|68|||°F"
+    hass.states.async_set("sensor.air_temp", "25", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    await hass.async_block_till_done()
+    assert hass.states.get(HOME).attributes["now"] == "sunny|77|||°F"
+    hass.states.async_set("sensor.air_temp", "unavailable", {"unit_of_measurement": "°C"})
+    await hass.async_block_till_done()
+    assert hass.states.get(HOME).attributes["now"] == "sunny|80|||°F"
+    await _call(hass, "set_settings", home_temperature="")
+    assert hass.states.get(HOME).attributes["temperature_sensor"] == ""
+
+
+async def test_home_weather_joins_the_catalog_once(hass: HomeAssistant, entry) -> None:
+    """In the catalog by itself as a weather tile ("Home weather"); removed by
+    the user: stays out."""
+    data = entry.runtime_data.data
+    c = data.catalog.get(HOME)
+    assert c is not None and c.kind == "weather" and c.short_name == "Home weather" and c.auto
+    await _call(hass, "set_tile", area="kitchen", layout="5x2", slot=0, entity=HOME, kind="weather")
+    assert hass.states.get("sensor.room_tiles_weather_room_tiles_home_weather") is None
 
 
 async def test_one_already_in_ha_joins_at_the_start(hass: HomeAssistant) -> None:
@@ -138,7 +174,7 @@ async def test_the_forecast_is_asked_for(hass: HomeAssistant, midday, entry) -> 
         return {e: {"forecast": fc} for e in ([ids] if isinstance(ids, str) else ids)}
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
-    await _weather(hass, "airport", friendly_name="Airport")  # (the idle page's: no forecast service here)
+    await _weather(hass, "airport", friendly_name="Airport")  # (Home weather's: no forecast service here)
     eid = await _weather(hass, "forecast_home", supported_features=3)
     assert asked == []  # (not on a tile yet)
     await _place(hass, eid)
@@ -177,6 +213,7 @@ async def test_a_weather_entity_still_starting_is_asked_again_when_it_is_up(hass
         return {call.data["entity_id"]: {"forecast": fc}}
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    await _weather(hass, "airport", friendly_name="Airport")  # (Home weather's: no forecast service here)
     eid = await _weather(hass, "forecast_home", state="unavailable")
     await _place(hass, eid)
     assert asked == []  # (nothing to ask yet)
@@ -204,6 +241,7 @@ async def test_twice_daily_only_and_a_failing_kind(hass: HomeAssistant, entry) -
         return {call.data["entity_id"]: {"forecast": fc}}
 
     hass.services.async_register("weather", "get_forecasts", get_forecasts, supports_response=SupportsResponse.ONLY)
+    await _weather(hass, "airport", friendly_name="Airport")  # (Home weather's: no forecast service here)
     eid = await _weather(hass, "forecast_home", supported_features=2 | 4)
     await _place(hass, eid)
     assert sorted(asked) == ["hourly", "twice_daily"]

@@ -101,6 +101,7 @@
     "names.pool_spa": "Pool / Spa",
     "names.spa_mode": "Spa Mode",
     "names.area_lights": "{area} Lights",
+    "names.home_weather": "Home weather",
     "names.area_lights_short": "{area} Area Lights",
     "names.area_lights_entity": "{area} Area Lights (Room Tiles)",
     "names.map_home": "Home",

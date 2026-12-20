@@ -341,6 +341,11 @@ set_settings:
     idle_times_only:
       selector:
         boolean:
+    home_temperature:
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
 
 set_markers:
   fields:

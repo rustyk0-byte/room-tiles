@@ -88,6 +88,7 @@ export interface RoomTilesDoc {
     idle_weather?: string;
     idle_calendars?: string[];
     idle_times_only?: boolean;
+    home_temperature?: string;
   };
   /** the wall panels and their firmware (Panels page; integration: update.py firmware_rows) */
   panel_firmware?: { panels: PanelFirmwareRow[]; images: { board: string; label: string }[] };

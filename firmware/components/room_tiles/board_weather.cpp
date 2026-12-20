@@ -139,8 +139,11 @@ static lv_obj_t *text(lv_obj_t *parent, const std::string &s, const lv_font_t *f
   return l;
 }
 
-// weather.ts helperEntity (weather.py helper_entity)
+// weather.ts helperEntity / HOME_WEATHER (weather.py helper_entity) - Home
+// weather (its tile, the idle page) is its own sensor
 std::string Board::weather_helper_(const std::string &weather) {
+  if (weather == "sensor.room_tiles_home_weather")
+    return weather;
   const size_t dot = weather.find('.');
   return "sensor.room_tiles_weather_" + (dot == std::string::npos ? weather : weather.substr(dot + 1));
 }

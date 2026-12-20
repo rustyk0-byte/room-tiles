@@ -38,7 +38,8 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - A tile's switch turns it on and off; its roller sets brightness, position,
   speed or temperature; the rest of the tile opens Home Assistant's controls.
 - Tap the weather tile for the hours and days ahead, and a calendar tile for
-  the week.
+  the week. The **Home weather** tile shows your home's forecast, with the
+  temperature from a sensor outside if you pick one (Weather and calendars).
 - On the map, tap a marker to switch it; long-press it for its tile.
 - The **Photos** button (beside the map's) shows the room's photos: tap a
   marker on a lamp to switch it, swipe for the next photo, and tap a photo
@@ -79,9 +80,12 @@ Everything is in the settings menu (the gear):
   tablet's camera), then place markers on what's
   in them and links to other photos. A **Photo tile** puts a photo on a
   room's board.
-- **Idle settings** - the weather and the calendars the idle page shows on
-  every panel and dashboard in the home; **Times only** shows "Busy" for
-  each event instead of its name.
+- **Weather and calendars** - **Home weather**: which forecast it uses and,
+  for a truer temperature, a temperature sensor outside. Home weather is
+  what the idle page shows on every panel and dashboard, and what the Home
+  weather tile shows. Also the calendars the idle page shows; **Times only**
+  shows "Busy" for each event instead of its name. With no weather in Home
+  Assistant yet, it says so and an admin can add it from here.
 - **Panels** - your ESP32 panels and their updates (see below).
 - **Send feedback** - report a bug, suggest an idea or ask a question (see
   below).
@@ -235,10 +239,10 @@ room queue (with its **Cleaning** choice). Some things live in only one place
 - Change Wi-Fi and Restart panel
 
 **On both:** the Tile editor (on a panel: the room it shows), Theme,
-Language and **When idle** (the weather and calendar beside the clock: not
-on the round panel) - each device keeps its own choice. The idle page's
-weather and calendars (**Idle settings**) are picked on the dashboard
-and shared by every device.
+Language and **When idle** (Home weather and the calendar beside the clock:
+not on the round panel) - each device keeps its own choice. Home weather and
+the idle page's calendars (**Weather and calendars**) are picked on the
+dashboard and shared by every device.
 
 **In Home Assistant**, on a panel's device page: its update (Settings ›
 Updates), its Wi-Fi chip's version, and **Factory Reset**.
@@ -375,8 +379,9 @@ Tap the gear on the panel:
     whichever room it's showing - by that room's lights as set on the
     dashboard (see Room lights). The clock comes back when they're turned
     on. Under the switch, the panel names that room.
-  - The weather and calendars it shows are the whole home's, picked on the
-    dashboard (menu › **Idle settings**); the page names them.
+  - The weather it shows is Home weather and the calendars are the whole
+    home's, picked on the dashboard (menu › **Weather and calendars**); the
+    page names them.
   - The round panel has Show and the clock's face and second hand - no
     weather or calendar beside its clock.
 - **24-hour clock** - for the clock in the top bar and the digital idle

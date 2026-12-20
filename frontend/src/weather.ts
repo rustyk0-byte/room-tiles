@@ -16,11 +16,16 @@ import { staticBase } from "./host/host";
 import { t } from "./i18n";
 import type { HomeAssistant } from "./types";
 
-// MIRRORED: weather.py helper_entity / HELPER_PREFIX
+// MIRRORED: weather.py helper_entity / HELPER_PREFIX / HOME_WEATHER
 export const HELPER_PREFIX = "sensor.room_tiles_weather_";
+/** Home weather: the home's forecast with a sensor outside's temperature -
+ *  the Home weather tile's entity and its own texts (Home Assistant homes). */
+export const HOME_WEATHER = "sensor.room_tiles_home_weather";
 
-/** Room Tiles' own sensor for a weather entity: what its tile reads. */
+/** Room Tiles' own sensor for a weather entity: what its tile reads (Home
+ *  weather: its own sensor). */
 export function helperEntity(weather: string): string {
+  if (weather === HOME_WEATHER) return HOME_WEATHER;
   return HELPER_PREFIX + (weather.split(".", 2)[1] ?? weather);
 }
 
@@ -116,6 +121,11 @@ export interface ClockWeather {
  *  below the horizon). null: no such entity, or it's unavailable. */
 export function clockWeather(hass: HomeAssistant | undefined, entity: string): ClockWeather | null {
   const st = entity ? hass?.states[entity] : undefined;
+  if (st && entity === HOME_WEATHER) {
+    // (Home weather: its own text - the sensor outside's temperature, the night icons already in it)
+    const now = parseNow(st.attributes?.now);
+    return now.icon || now.temp ? { icon: now.icon, temp: now.temp } : null;
+  }
   if (!st || st.state === "unavailable" || st.state === "unknown") return null;
   const night = hass?.states["sun.sun"]?.state === "below_horizon";
   return { icon: conditionIcon(st.state, night), temp: wholeDegrees(st.attributes?.temperature) };

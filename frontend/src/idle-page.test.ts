@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "lit";
 import "./room-tiles-panel";
-import { agenda, idleLayout, idlePageData, idleWeather } from "./idle-page";
+import { agenda, homeWeather, idleLayout, idlePageData, idleWeather, outdoorSensors } from "./idle-page";
 import { defaults as defaultIdle, type IdleSettings } from "./idle-settings";
 import type { CalEvent } from "./calendar";
 import type { HomeAssistant } from "./types";
@@ -76,7 +76,7 @@ describe("the whole home's idle choices", () => {
   it("the page reads the helper sensors: weather beside, the picked calendars' events", () => {
     const h = hass({
       "weather.home": weather("Home", "sunny", 38),
-      "sensor.room_tiles_weather_home": { state: "ok", attributes: { now: "sunny|38|45|30|°F", hours: "15,sunny,40,0;16,cloudy,39,10" } },
+      "sensor.room_tiles_home_weather": { state: "ok", attributes: { now: "sunny|38|45|30|°F", hours: "15,sunny,40,0;16,cloudy,39,10" } },
       "calendar.family": { state: "off", attributes: { friendly_name: "Family" } },
       "sensor.room_tiles_calendar_family": { state: "1", attributes: { events: "2026-12-18T17:00|2026-12-18T18:00|Dinner" } },
     });
@@ -91,8 +91,31 @@ describe("the whole home's idle choices", () => {
     expect(idlePageData(h, {} as never, idle({ calendar: true }), () => null).events).toBeNull();
     // (on the clock: the clock's weather, no part)
     const c = idlePageData(h, settings, idle({ weather: "clock" }), (w) => ({ icon: w, temp: "38" }));
-    expect(c.clockWeather).toEqual({ icon: "weather.home", temp: "38" });
+    expect(c.clockWeather).toEqual({ icon: "sensor.room_tiles_home_weather", temp: "38" });
     expect(c.weather).toBeNull();
+  });
+
+  it("the idle page's weather is Home weather: with a forecast or a sensor outside that's there", () => {
+    const home = { "sensor.room_tiles_home_weather": { state: "unknown", attributes: {} } };
+    expect(homeWeather(hass(home), {} as never)).toBe("");
+    expect(homeWeather(hass({ ...home, "weather.home": weather("Home", "sunny", 38) }), {} as never)).toBe("sensor.room_tiles_home_weather");
+    const air = { "sensor.air_temp": { state: "71", attributes: { device_class: "temperature" } } };
+    expect(homeWeather(hass({ ...home, ...air }), { home_temperature: "sensor.air_temp" } as never)).toBe("sensor.room_tiles_home_weather");
+    expect(homeWeather(hass(home), { home_temperature: "sensor.air_temp" } as never)).toBe(""); // (not there)
+    // (a home without Home weather - Google homes: none)
+    expect(homeWeather(hass({ "weather.home": weather("Home", "sunny", 38) }), {} as never)).toBe("");
+  });
+
+  it("the sensors outside to pick: temperature ones, named like outside first, then by name", () => {
+    const t = (name: string) => ({ state: "70", attributes: { friendly_name: name, device_class: "temperature" } });
+    const h = hass({
+      "sensor.bedroom": t("Bedroom Temperature"),
+      "sensor.air_temp": t("Air Temp"),
+      "sensor.zone": t("Back Porch"),
+      "sensor.humidity": { state: "40", attributes: { friendly_name: "Humidity", device_class: "humidity" } },
+      "sensor.room_tiles_home_weather": t("Room Tiles home weather"),
+    });
+    expect(outdoorSensors(h).map(([e]) => e)).toEqual(["sensor.air_temp", "sensor.zone", "sensor.bedroom"]);
   });
 });
 
@@ -122,11 +145,14 @@ describe("the When idle dialog", () => {
   const on = (row: Element) => [...row.querySelectorAll(".segmented button.on")].map((b) => b.textContent);
 
   it("a home without weather: the weather rows dimmed, saying so", () => {
-    const { draw, drawHome } = setup({});
-    expect(rowOf(draw(), "Weather").classList.contains("off")).toBe(true);
+    const { draw, drawHome } = setup({ "sensor.room_tiles_home_weather": { state: "unknown", attributes: {} } });
+    expect(rowOf(draw(), "Home weather").classList.contains("off")).toBe(true);
     const home = drawHome();
-    expect(rowOf(home, "Weather from").classList.contains("off")).toBe(true);
-    expect(rowOf(home, "Weather from").querySelector("option")!.textContent).toBe("No weather in this home");
+    expect(rowOf(home, "Forecast from").classList.contains("off")).toBe(true);
+    expect(rowOf(home, "Forecast from").querySelector("option")!.textContent).toBe("No weather in this home");
+    expect(home.querySelector(".home-weather-note")!.textContent).toContain("Add weather to see the forecast");
+    // (Temperature from is there all the same)
+    expect(rowOf(home, "Temperature from").classList.contains("off")).toBe(false);
   });
 
   it("the Clock group dimmed unless Show is Clock", () => {
@@ -151,11 +177,11 @@ describe("the When idle dialog", () => {
     expect(on(rowOf(draw(), "Face"))).toEqual(["Analog"]);
   });
 
-  it("the home's weather and calendars are in Idle settings, not in When idle", () => {
+  it("the home's weather and calendars are in Weather and calendars, not in When idle", () => {
     const { draw, drawHome } = setup({ "calendar.family": { state: "off", attributes: { friendly_name: "Family" } } });
-    expect(rowOf(draw(), "Weather from")).toBeUndefined();
+    expect(rowOf(draw(), "Forecast from")).toBeUndefined();
     expect(draw().querySelector(".cal-pick")).toBeNull();
-    expect(drawHome().querySelector(".menu-title")!.textContent).toBe("Idle settings");
+    expect(drawHome().querySelector(".menu-title")!.textContent).toBe("Weather and calendars");
   });
 
   it("the home's weather by name; the calendars to pick", () => {
@@ -165,7 +191,9 @@ describe("the When idle dialog", () => {
       "calendar.family": { state: "off", attributes: { friendly_name: "Family" } },
     });
     const el = draw();
-    expect([...rowOf(el, "Weather from").querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Airport", "Forecast Home"]);
+    expect([...rowOf(el, "Forecast from").querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Airport", "Forecast Home"]);
+    expect([...rowOf(el, "Temperature from").querySelectorAll("option")].map((o) => o.textContent)).toEqual(["The forecast"]);
+    expect(el.querySelector(".home-weather-note")!.textContent).toContain("Shown on idle screens");
     expect([...el.querySelectorAll(".cal-pick")].map((p) => p.textContent!.trim())).toEqual(["Family"]);
   });
 });

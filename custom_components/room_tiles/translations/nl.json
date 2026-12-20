@@ -389,8 +389,8 @@
           "description": "ESP32-panelen installeren zelf nieuwere Room Tiles-firmware wanneer niemand ze gebruikt."
         },
         "idle_weather": {
-          "name": "Weer van de stand-bypagina",
-          "description": "Het weer dat de stand-bypagina op elk paneel en dashboard toont (leeg: het eerste van het huis)."
+          "name": "Verwachting voor Weer thuis",
+          "description": "De verwachting die Weer thuis gebruikt (leeg: de eerste van het huis)."
         },
         "idle_calendars": {
           "name": "Agenda's van de stand-bypagina",
@@ -399,6 +399,10 @@
         "idle_times_only": {
           "name": "Alleen tijden",
           "description": "De stand-bypagina toont afspraken als Bezet, zonder hun naam."
+        },
+        "home_temperature": {
+          "name": "Temperatuur voor Weer thuis",
+          "description": "Een temperatuursensor buiten voor Weer thuis (leeg: de temperatuur van de verwachting)."
         }
       }
     },

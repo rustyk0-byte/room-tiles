@@ -37,6 +37,7 @@ home's support updates this page in the same commit.
 | Scenes | ✓ | ✗ | Google doesn't give apps the scenes other services share with Google Home. |
 | Scripts and routines | ✓ | ✗ | Home Assistant's scripts. Google lets an app run only the routines that app made. |
 | Weather | ✓ | ✗ | Google Home doesn't share the weather with apps. |
+| Home weather | ✓ | ✗ | The home's forecast, with the temperature from a sensor outside if one is picked (Weather and calendars). |
 | Calendar | ✓ | ~ | Google Home: the date, the day's holidays (for the phone's region), the moon and the events of the calendars on the device (Google, Samsung, Outlook... - any account the device keeps a calendar for, once calendar access is allowed). No sunrise, sunset or tides: the app doesn't use a location. |
 | Photo tile, Map tile | ✓ | ✓ | |
 
@@ -88,7 +89,7 @@ home's support updates this page in the same commit.
 | Theme, Language, When idle | ✓ | ✓ | ✓ | ✓ |
 | The idle page: weather on or beside the clock | ✓ | ✓ in Home Assistant homes | ✓ | ✗ |
 | The idle page: calendar beside the clock | ✓ | ✓ | ✓ | ✗ |
-| Choosing the idle page's weather and calendars (for the whole home) | ✓ | ✓ | ✗ (shown) | ✗ |
+| Weather and calendars: Home weather's forecast and sensor outside, the idle page's calendars (for the whole home) | ✓ | ✓ | ✗ (shown) | ✗ |
 | Screen brightness, 24-hour clock, Change Wi-Fi, Restart | - | - | ✓ | ✓ |
 | Keep the screen on | - | ✓ | - | - |
 | The device's own calendars on calendar tiles | - | ✓ in Google homes | - | - |
