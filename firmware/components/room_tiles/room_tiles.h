@@ -26,6 +26,7 @@
 #include "model.h"
 #include "picker.h"
 #include "screen_policy.h"
+#include "remote_link.h"
 #include "screenshot.h"
 #include "states.h"
 #include "wifi_setup.h"
@@ -57,6 +58,7 @@ class RoomTiles : public Component {
     this->board_.set_strip(this->strip_);
     this->map_view_.attach(lv_obj_get_parent(root), root, this, &this->board_.fonts());
     guard_taps();
+    this->start_remote_();
   }
   /// The boot screen's language picker: an empty full-screen container on it
   /// (YAML, at boot, after attach_board) - filled here, shown while
@@ -75,6 +77,9 @@ class RoomTiles : public Component {
   /// button, tile and dialog alike.
   static constexpr int TAP_SLOP_PX = 16;
   static void guard_taps();
+  /// A developer build's remote control (remote_link.h): on, once the
+  /// touchscreen's input exists - nothing in any other build.
+  void start_remote_();
   /// The map screen: `map_id`, else the map of this area's floor.
   void open_map(const std::string &map_id);
   /// A vacuum tile's room queue: its map in queue mode (when it has one).
@@ -359,6 +364,9 @@ class RoomTiles : public Component {
   StateHub states_;
   ActionSender actions_;
   Screenshot screenshot_;
+#ifdef USE_ROOM_TILES_REMOTE
+  RemoteLink remote_;
+#endif
   PanelModel model_;
   Board board_;
   MapView map_view_;

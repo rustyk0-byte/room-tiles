@@ -76,6 +76,32 @@ bool answer_ok(const std::string &request_sig, int status, const uint8_t *body, 
   return diff == 0;
 }
 
+#ifdef USE_ROOM_TILES_REMOTE
+// (the HMAC of `msg`, hex, against `mac` - every byte compared: how much
+// matched never shows in the time taken)
+static bool mac_matches(const std::string &msg, const char *mac) {
+  if (mac == nullptr || strlen(mac) != 64)
+    return false;
+  std::array<uint8_t, 32> key;
+  if (!get_key(key))
+    return false;
+  uint8_t out[32];
+  if (mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), key.data(), key.size(),
+                      reinterpret_cast<const unsigned char *>(msg.data()), msg.size(), out) != 0)
+    return false;
+  char want[65];
+  hex(out, 32, want);
+  uint8_t diff = 0;
+  for (int i = 0; i < 64; i++)
+    diff |= (uint8_t) (want[i] ^ (char) tolower((unsigned char) mac[i]));
+  return diff == 0;
+}
+
+bool remote_line_ok(const std::string &request_sig, const std::string &text, const char *mac) {
+  return mac_matches("RT2-REMOTE\n" + request_sig + "\n" + text, mac);
+}
+#endif  // USE_ROOM_TILES_REMOTE
+
 bool seal_code(const std::string &service, const std::string &entity, const std::string &code, std::string &out) {
   std::array<uint8_t, 32> key;
   if (!get_key(key))

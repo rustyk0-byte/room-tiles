@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <string>
 
+#include "esphome/core/defines.h"
+
 namespace esphome::room_tiles {
 
 // MIRRORED: custom_components/room_tiles/panels.py PANEL_SCHEMA - a change here must be made there too.
@@ -35,6 +37,14 @@ inline SignResult sign_request(const char *method, const char *path, const std::
 /// "RT2-ANSWER\n<the request's sig>\n<status>\n<sha256 of the body, hex>"). Nothing HA
 /// answers (data, an update offer, a pack, an image) is taken without it.
 bool answer_ok(const std::string &request_sig, int status, const uint8_t *body, size_t size, const char *answer_sig);
+
+// MIRRORED: custom_components/room_tiles/remote.py remote_line_signature - a change here must be made there too.
+/// One line of remote control's input stream (a developer build's only -
+/// remote_link.h): `text` "<n> <ev> <x> <y>", `mac` (hex) = HMAC-SHA256(the
+/// panel's key, "RT2-REMOTE\n<the stream request's sig>\n<text>").
+#ifdef USE_ROOM_TILES_REMOTE
+bool remote_line_ok(const std::string &request_sig, const std::string &text, const char *mac);
+#endif
 
 // MIRRORED: custom_components/room_tiles/panels.py open_code - a change here must be made there too.
 /// A lock's code (the number pad's PIN), sealed for Room Tiles: AES-256-GCM with a key made from the

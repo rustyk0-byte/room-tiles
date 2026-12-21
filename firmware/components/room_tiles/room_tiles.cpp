@@ -747,6 +747,9 @@ void RoomTiles::dump_config() {
   if (app != nullptr)
     ESP_LOGCONFIG(TAG, "  Running from: %s (%" PRIu32 " KB slot)", app->label, (uint32_t) (app->size / 1024));
   ESP_LOGCONFIG(TAG, "  Image: %s build %s", this->image_tag_, this->build_.c_str());
+#ifdef USE_ROOM_TILES_REMOTE
+  ESP_LOGCONFIG(TAG, "  Remote control: on (a developer build) - %s", this->remote_.connected() ? "connected" : "not connected");
+#endif
 }
 
 void RoomTiles::set_revision(const std::string &revision) {
@@ -768,6 +771,15 @@ void RoomTiles::set_base_url(const std::string &url) {
   }
   this->actions_.set_base_url(this->base_url_);
   this->screenshot_.set_base_url(this->base_url_);
+#ifdef USE_ROOM_TILES_REMOTE
+  this->remote_.set_base_url(this->base_url_);
+#endif
+}
+
+void RoomTiles::start_remote_() {
+#ifdef USE_ROOM_TILES_REMOTE
+  this->remote_.start();
+#endif
 }
 
 void RoomTiles::mismatch_(int theirs) {

@@ -225,6 +225,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTilesConfigEntry) ->
 
         hass.http.register_view(ExportView(_running_store))
         hass.http.register_view(ImportView(_running_store))
+        if DEV_BUILD:
+            # (remote control of a panel from the dashboard: a developer
+            # build's only - remote.py)
+            from . import remote
+
+            remote.async_register(hass, _running_store)
 
     # short names to review: a notification when new ones come up (what's
     # waiting at startup doesn't notify again); older versions' repair goes

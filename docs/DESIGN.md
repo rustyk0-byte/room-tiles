@@ -790,7 +790,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   never a released install (the Marketplace copies only the integration). Decided once
   at startup and logged as a warning. Every development-only behavior
   checks it - search for `DEV_BUILD` to find them all. Today: packs rebuilt
-  on disk are served live, and the demo home on a panel (below).
+  on disk are served live, the demo home on a panel and remote control
+  of a panel (below).
 - **The demo home on a panel** (a developer build only; demo.py - the
   landing page's panel pictures): `tools/demo/make_demo.py` writes
   panel.json (the made-up home's areas, tiles, maps and states, as HA's
@@ -803,6 +804,24 @@ show and use what the integration holds; nothing about a house is compiled in.
   panel's side is built in only when a build is made by hand with
   `ROOM_TILES_DEMO=1` (never in a release's: a released panel can't be
   shown states that aren't HA's).
+- **Remote control of a panel** (a developer build only; remote.py,
+  remote_link.cpp - for trying builds from afar): a panel built by hand
+  with `ROOM_TILES_REMOTE=1` (never in a release's) keeps one signed GET
+  open to `/api/room_tiles/panel/remote`. Room Tiles answers 200 (signed
+  for an empty body) and then writes a line per touch the dashboard sends -
+  `<n> <ev> <x> <y> <mac>` (ev d press, m move, u lift; k every 15 s to say
+  the link is alive), numbered from 1 and each signed with the panel's key
+  for that request, so nothing on the network can add, change, reorder or
+  replay one; anything else ends the link. Each stream request is good
+  once, and a panel's newer stream ends its older one. The panel wraps its
+  touchscreen's read callback: a touch is read as a finger on the glass
+  (the tap guard, the map's drags and the dark screen's wake alike) - one
+  per read, so a tap's press and lift never share one, a run of moves read
+  as the latest, a press let go when the link ends or after 10 s without a
+  word (firmware/tests/remote_queue_test.cpp). An admin's dashboard sends
+  touches with `room_tiles/remote_input` (`panel`: its device id,
+  `events`: up to 64 `[ev, x, y]` in the panel's pixels) and lists the
+  connected panels with `room_tiles/remote_panels`.
 - **When idle** (every panel; idle_clock.cpp): after the sleep time
   untouched (a new or reset panel: 1 minute - the round one 30 s - then the
   digital clock at 40 %; one set up keeps its own), the screen goes dark, stays up dimmed as it is (Tiles:

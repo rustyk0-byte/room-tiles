@@ -18,3 +18,11 @@ GitHub runs it with every change to the panel's code
 
     g++ -std=gnu++20 -Wall -Werror -I../components/room_tiles -o screen_policy_test \
         screen_policy_test.cpp ../components/room_tiles/screen_policy.cpp && ./screen_policy_test
+
+`remote_queue_test.cpp` checks remote control's touches (a developer build's
+only - `components/room_tiles/remote_queue.cpp`) as the touchscreen reads
+them: a tap's press and lift on separate reads, a run of moves read as the
+latest, a lost lift let go, the stream's lines.
+
+    g++ -std=gnu++20 -Wall -Werror -DUSE_ROOM_TILES_REMOTE -I../components/room_tiles -o remote_queue_test \
+        remote_queue_test.cpp ../components/room_tiles/remote_queue.cpp && ./remote_queue_test

@@ -48,6 +48,14 @@ def _demo(release: str) -> bool:
     return os.environ.get("ROOM_TILES_DEMO", "").strip() == "1" and not release
 
 
+def _remote(release: str) -> bool:
+    """Remote control from the dashboard (remote_link.h - a developer's tool
+    for trying builds from afar): only in builds made by hand with
+    ROOM_TILES_REMOTE=1, never in a release's - a released panel takes no
+    touches but its own."""
+    return os.environ.get("ROOM_TILES_REMOTE", "").strip() == "1" and not release
+
+
 def _panel_schema() -> int:
     """signing.h PANEL_SCHEMA (the one place it's written on this side)."""
     text = (Path(__file__).parent / "signing.h").read_text(encoding="utf-8")
@@ -117,6 +125,8 @@ async def to_code(config):
     cg.add(var.set_image(tag, board, generic, release))
     if _demo(release):
         cg.add_define("USE_ROOM_TILES_DEMO")
+    if _remote(release):
+        cg.add_define("USE_ROOM_TILES_REMOTE")
     cg.add(var.set_shape(config[CONF_LAYOUT] == "strip", config[CONF_MAP]))
     for key in (CONF_ON_STATUS, CONF_ON_ASSETS):
         for conf in config.get(key, []):
