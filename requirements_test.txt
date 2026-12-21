@@ -1,1 +1,4 @@
 pytest-homeassistant-custom-component
+# habluetooth 10 dropped util.recover_adapter, which Home Assistant 2026.10's
+# Bluetooth test fixtures still patch: every test errors at setup
+habluetooth<10
