@@ -748,7 +748,8 @@ void RoomTiles::dump_config() {
     ESP_LOGCONFIG(TAG, "  Running from: %s (%" PRIu32 " KB slot)", app->label, (uint32_t) (app->size / 1024));
   ESP_LOGCONFIG(TAG, "  Image: %s build %s", this->image_tag_, this->build_.c_str());
 #ifdef USE_ROOM_TILES_REMOTE
-  ESP_LOGCONFIG(TAG, "  Remote control: on (a developer build) - %s", this->remote_.connected() ? "connected" : "not connected");
+  ESP_LOGCONFIG(TAG, "  Remote control: on (a developer build) - %s; the screen: %s",
+                this->remote_.connected() ? "connected" : "not connected", this->remote_.screen_as());
 #endif
 }
 

@@ -177,6 +177,8 @@ bool RemoteScreen::jpeg_ready_(int screen_w) {
     }
   }
   ESP_LOGW(TAG, "The JPEG encoder's colors didn't come back right: the screen goes uncompressed");
+#else
+  this->jpeg_ = -1;  // (no encoder on this chip)
 #endif
   return false;
 }

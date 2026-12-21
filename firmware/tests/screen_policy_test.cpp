@@ -187,6 +187,16 @@ int main() {
     expect("idle by itself: dark, the room's", t.wait(SLEEP + 2000), Screen::DARK);
     expect_true("the room's", t.p.why() == DarkWhy::ROOM);
   });
+  test("show now with a tile animating: what's chosen (a preview) - then the tiles again", [] {
+    Panel t;
+    t.f.animating = true;
+    t.touch();  // (the Show now tap)
+    t.p.show_now();
+    expect("the clock, not the tiles", t.wait(1000), Screen::CLOCK);
+    t.touch();
+    expect("used: lit", t.step(), Screen::LIT);
+    expect("idle by itself: the tiles, dimmed", t.wait(SLEEP + 2000), Screen::DIMMED);
+  });
   test("sleep time never: dark by choice still stays dark until touched", [] {
     Panel t;
     t.f.sleep_ms = 0;

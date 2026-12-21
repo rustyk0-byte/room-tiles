@@ -36,6 +36,13 @@ class RemoteScreen {
   /// LVGL's thread, every touchscreen read: starts or stops as wanted.
   void on_lvgl();
 
+  /// How the screen goes: "JPEG", "uncompressed" or "not sent yet" (the JPEG check: at the first frame).
+  const char *as() const {
+    return this->jpeg_ > 0 ? (this->reverse_ ? "JPEG (pixels reversed)" : "JPEG")
+           : this->jpeg_ < 0 ? "uncompressed"
+                             : "not sent yet";
+  }
+
  protected:
   static void on_flush_(lv_event_t *e);
   static void task_(void *arg);
@@ -54,7 +61,7 @@ class RemoteScreen {
   DirtyBlocks dirty_;
   char answer_sig_[80]{};
   // the JPEG encoder (the task's): 0 not tried yet, 1 on, -1 off (uncompressed)
-  int8_t jpeg_{0};
+  std::atomic<int8_t> jpeg_{0};  // (read by the status too)
   bool reverse_{false};  // (its pixel_reverse: whichever gave the right colors)
   void *enc_{nullptr};
   uint8_t *jin_{nullptr}, *jout_{nullptr};

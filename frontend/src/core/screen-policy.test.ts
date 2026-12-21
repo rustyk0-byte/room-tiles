@@ -136,6 +136,16 @@ describe("screen policy", () => {
     check("idle by itself: dark, the room's", t.wait(SLEEP + 2000), "dark");
     checkTrue("the room's", t.p.why() === "room");
   });
+  it("show now with a tile animating: what's chosen (a preview) - then the tiles again", () => {
+    const t = new Panel();
+    t.f.animating = true;
+    t.touch(); // (the Show now tap)
+    t.p.showNow();
+    check("the clock, not the tiles", t.wait(1000), "clock");
+    t.touch();
+    check("used: lit", t.step(), "lit");
+    check("idle by itself: the tiles, dimmed", t.wait(SLEEP + 2000), "dimmed");
+  });
   it("sleep time never: dark by choice still stays dark until touched", () => {
     const t = new Panel();
     t.f.sleepMs = 0;

@@ -33,6 +33,8 @@ class RemoteLink {
   /// the link's task.
   void start();
   bool connected() const { return this->connected_; }
+  /// How the screen goes: "JPEG", "uncompressed" or "not sent yet".
+  const char *screen_as() const { return this->screen_.as(); }
 
  protected:
   static void task_(void *arg);
