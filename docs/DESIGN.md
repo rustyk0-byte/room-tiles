@@ -828,18 +828,24 @@ show and use what the integration holds; nothing about a house is compiled in.
   watches). The panel (remote_screen.cpp) copies each part LVGL flushes
   into a copy of the screen in PSRAM and marks its 32 x 32 blocks changed;
   at most every 200 ms it POSTs the changed rows of blocks as strips to
-  `/api/room_tiles/panel/frame` (signed like any POST: "RTF1", width,
-  height, count, then each strip's x, y, w, h and its RGB565 rows); one
-  that doesn't get through sends the whole screen next time. Room Tiles
-  keeps each panel's whole picture, makes a JPEG of it in the executor and
+  `/api/room_tiles/panel/frame` (signed like any POST: "RTF2", width,
+  height, count, then each strip's x, y, w, h, kind, length and bytes); one
+  that doesn't get through sends the whole screen next time. On the P4
+  panels each strip of 4 KB or more goes as a JPEG from the chip's own
+  encoder (YUV422, quality 70) - once, at the first frame, a red and blue
+  test picture must come back right through the photo decoder (plain,
+  else with pixel_reverse; neither: uncompressed); the round panel (S3,
+  no encoder) and small strips go as RGB565 rows. Room Tiles pastes the
+  strips into each panel's whole picture (Pillow), makes a JPEG of it in the executor and
   sends it to the watching dashboards (base64, with the bytes the panel
   sent for it); a dashboard that starts watching gets the last one at
   once. The dashboard: ESP32 Panels > a panel's remote button (a developer
   build, admins) - the picture at its own shape, one pointer as a finger
   (moves at most every 50 ms, a held press said again every 3 s), the
   frames a second and KB/s, "Not connected" when the panel's link is gone.
-  Measured: a whole 1024 x 600 screen uploads in ~1.7-2.5 s (~520-750
-  KB/s); small changes in well under 0.1 s.
+  Measured (uncompressed): a whole 1024 x 600 screen uploads in ~1.7-2.5 s
+  (~520-750 KB/s); small changes in well under 0.1 s. As JPEG a whole
+  screen is ~60-90 KB.
 - **When idle** (every panel; idle_clock.cpp): after the sleep time
   untouched (a new or reset panel: 1 minute - the round one 30 s - then the
   digital clock at 40 %; one set up keeps its own), the screen goes dark, stays up dimmed as it is (Tiles:

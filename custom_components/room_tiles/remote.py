@@ -13,8 +13,8 @@ feeds them to its touchscreen's input, exactly as a finger would.
 
 The screen comes the other way: while a dashboard watches (TYPE_WATCH), the
 stream also says "s" (send the screen; "x": stop) and the panel POSTs what
-changed to FRAME_URL, at most a few times a second (parse_frame: strips of
-RGB565). Room Tiles keeps each panel's whole picture, makes a JPEG of it off
+changed to FRAME_URL, at most a few times a second (parse_frame: strips,
+each JPEG - the panel's own encoder - or RGB565). Room Tiles keeps each panel's whole picture, makes a JPEG of it off
 the event loop and sends it to the watching dashboards.
 
 The dashboard (an admin) sends touches with TYPE_INPUT and sees which panels
@@ -50,7 +50,8 @@ FRAME_URL = "/api/room_tiles/panel/frame"
 TYPE_PANELS = f"{DOMAIN}/remote_panels"
 TYPE_INPUT = f"{DOMAIN}/remote_input"
 TYPE_WATCH = f"{DOMAIN}/remote_watch"
-FRAME_MAGIC = b"RTF1"
+FRAME_MAGIC = b"RTF2"
+STRIP_RAW, STRIP_JPEG = 0, 1
 FRAME_MAX_BYTES = 1280 * 800 * 2 + 65536  # (the biggest panel screen, RGB565, and its strips' headers)
 JPEG_QUALITY = 80
 KEEPALIVE_S = 15  # (the panel gives up on a link silent for 40 s)
@@ -70,11 +71,12 @@ def remote_line_signature(key: bytes, request_sig: str, text: str) -> str:
 
 
 # MIRRORED: firmware/components/room_tiles/remote_screen.cpp send_ - a change here must be made there too.
-def parse_frame(body: bytes) -> tuple[int, int, list[tuple[int, int, int, int, int]]]:
-    """A panel's changed parts: "RTF1", the screen's width, height and the
-    strips' count (uint16, little-endian), then each strip's x, y, w, h and
-    its w * h RGB565 pixels, row by row. (w, h, [(x, y, w, h, where its
-    pixels start)]); ValueError: not one."""
+def parse_frame(body: bytes) -> tuple[int, int, list[tuple[int, int, int, int, int, int, int]]]:
+    """A panel's changed parts: "RTF2", the screen's width, height and the
+    strips' count (uint16, little-endian), then each strip: x, y, w, h
+    (uint16), its kind (uint8: STRIP_RAW - w * h RGB565 pixels, row by row -
+    or STRIP_JPEG), its length (uint32) and its bytes. (w, h, [(x, y, w, h,
+    kind, where its bytes start, length)]); ValueError: not one."""
     if len(body) < 10 or body[:4] != FRAME_MAGIC:
         raise ValueError("not a frame")
     w, h, count = struct.unpack_from("<HHH", body, 4)
@@ -82,40 +84,41 @@ def parse_frame(body: bytes) -> tuple[int, int, list[tuple[int, int, int, int, i
         raise ValueError("no size")
     at, rects = 10, []
     for _ in range(count):
-        if at + 8 > len(body):
+        if at + 13 > len(body):
             raise ValueError("cut short")
-        x, y, rw, rh = struct.unpack_from("<HHHH", body, at)
-        at += 8
-        if rw == 0 or rh == 0 or x + rw > w or y + rh > h or at + rw * rh * 2 > len(body):
+        x, y, rw, rh, kind, size = struct.unpack_from("<HHHHBI", body, at)
+        at += 13
+        if rw == 0 or rh == 0 or x + rw > w or y + rh > h or at + size > len(body):
             raise ValueError("a strip off the screen")
-        rects.append((x, y, rw, rh, at))
-        at += rw * rh * 2
+        if kind not in (STRIP_RAW, STRIP_JPEG) or (kind == STRIP_RAW and size != rw * rh * 2):
+            raise ValueError("not a strip")
+        rects.append((x, y, rw, rh, kind, at, size))
+        at += size
     if at != len(body):
         raise ValueError("more than its strips")
     return w, h, rects
 
 
-def apply_frame(fb: bytearray, w: int, body: bytes, rects: list[tuple[int, int, int, int, int]]) -> None:
-    """The strips into the whole picture (RGB565, `w` wide)."""
+def apply_frame(canvas: Any, body: bytes, rects: list[tuple[int, int, int, int, int, int, int]]) -> None:
+    """The strips into the whole picture (a Pillow RGB image). In the
+    executor. ValueError: a JPEG strip that isn't its strip's size."""
+    from PIL import Image
+
     src = memoryview(body)  # (slices without copies)
-    for x, y, rw, rh, at in rects:
-        row = rw * 2
-        for r in range(rh):
-            dst = ((y + r) * w + x) * 2
-            fb[dst:dst + row] = src[at + r * row:at + (r + 1) * row]
+    for x, y, rw, rh, kind, at, size in rects:
+        if kind == STRIP_RAW:
+            part = Image.frombuffer("RGB", (rw, rh), src[at:at + size], "raw", "BGR;16", 0, 1)
+        else:
+            part = Image.open(io.BytesIO(src[at:at + size])).convert("RGB")
+            if part.size != (rw, rh):
+                raise ValueError("a JPEG strip of another size")
+        canvas.paste(part, (x, y))
 
 
-def encode_picture(fb: bytes, w: int, h: int) -> tuple[str, str]:
+def encode_picture(canvas: Any) -> tuple[str, str]:
     """The picture for a browser: (mime type, base64). In the executor."""
-    try:
-        from PIL import Image
-    except ImportError:  # (no Pillow: a PNG - slower, still right)
-        from .screenshots import rgb565_to_png
-
-        return "image/png", base64.b64encode(rgb565_to_png(fb, w, h)).decode()
-    im = Image.frombuffer("RGB", (w, h), fb, "raw", "BGR;16", 0, 1)
     out = io.BytesIO()
-    im.save(out, "JPEG", quality=JPEG_QUALITY)
+    canvas.save(out, "JPEG", quality=JPEG_QUALITY)
     return "image/jpeg", base64.b64encode(out.getvalue()).decode()
 
 
@@ -123,13 +126,24 @@ class _Screen:
     """A panel's whole picture, as its frames have drawn it."""
 
     def __init__(self, w: int, h: int) -> None:
+        from PIL import Image
+
         self.w, self.h = w, h
-        self.fb = bytearray(w * h * 2)
+        self.canvas = Image.new("RGB", (w, h))
         self.seq = 0
-        self.received = 0  # (bytes since the last picture sent)
-        self.encoding = False
-        self.again = False
+        self.pending: list[tuple[bytes, list[tuple[int, int, int, int, int, int, int]]]] = []
+        self.working = False
         self.last: dict[str, Any] | None = None  # (the last picture sent)
+
+
+def _apply_and_encode(screen: _Screen, frames: list[tuple[bytes, list[tuple[int, int, int, int, int, int, int]]]]) -> tuple[str, str]:
+    """The frames into the picture, in order, then the picture. In the executor."""
+    for body, rects in frames:
+        try:
+            apply_frame(screen.canvas, body, rects)
+        except (ValueError, OSError) as err:  # (a strip Pillow can't read: the rest still drawn)
+            _LOGGER.debug("Remote control: a frame not drawn (%s)", err)
+    return encode_picture(screen.canvas)
 
 
 class _Link:
@@ -214,32 +228,28 @@ class RemoteHub:
 
     @callback
     def frame(self, hass: HomeAssistant, device_id: str, w: int, h: int, body: bytes,
-              rects: list[tuple[int, int, int, int, int]]) -> None:
-        """A panel's changed parts: into its picture, then to the viewers."""
+              rects: list[tuple[int, int, int, int, int, int, int]]) -> None:
+        """A panel's changed parts: into its picture (in order), then to the
+        viewers - the newest picture, made once the one before is done."""
         screen = self.screens.get(device_id)
         if screen is None or (screen.w, screen.h) != (w, h):
             screen = self.screens[device_id] = _Screen(w, h)
-        apply_frame(screen.fb, w, body, rects)
-        screen.received += len(body)
-        if screen.encoding:
-            screen.again = True  # (the newest is made once this one's done)
-            return
-        screen.encoding = True
-        hass.async_create_task(self._send_picture(hass, device_id, screen))
+        screen.pending.append((body, rects))
+        if not screen.working:
+            screen.working = True
+            hass.async_create_task(self._send_picture(hass, device_id, screen))
 
     async def _send_picture(self, hass: HomeAssistant, device_id: str, screen: _Screen) -> None:
         try:
-            while True:
-                screen.again = False
-                received, screen.received = screen.received, 0
-                mime, data = await hass.async_add_executor_job(encode_picture, bytes(screen.fb), screen.w, screen.h)
+            while screen.pending:
+                frames, screen.pending = screen.pending, []
+                received = sum(len(body) for body, _ in frames)
+                mime, data = await hass.async_add_executor_job(_apply_and_encode, screen, frames)
                 screen.seq += 1
                 screen.last = {"frame": data, "mime": mime, "w": screen.w, "h": screen.h, "seq": screen.seq, "bytes": received}
                 self._tell(device_id, screen.last)
-                if not screen.again:
-                    break
         finally:
-            screen.encoding = False
+            screen.working = False
 
     @callback
     def send(self, device_id: str, events: list[tuple[str, int, int]]) -> bool:

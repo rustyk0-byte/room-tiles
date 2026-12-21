@@ -122,37 +122,65 @@ async def test_a_release_install_has_none_of_it(hass: HomeAssistant, hass_client
     assert not msg["success"] and msg["error"]["code"] == "unknown_command"
 
 
-def _frame(w: int, h: int, strips: list[tuple[int, int, int, int, bytes]]) -> bytes:
+def _frame(w: int, h: int, strips: list[tuple]) -> bytes:
+    """RTF2: (x, y, w, h, raw RGB565) or (x, y, w, h, raw, "jpeg") strips."""
+    import io
     import struct
 
-    out = b"RTF1" + struct.pack("<HHH", w, h, len(strips))
-    for x, y, rw, rh, px in strips:
-        out += struct.pack("<HHHH", x, y, rw, rh) + px
+    from PIL import Image
+
+    out = b"RTF2" + struct.pack("<HHH", w, h, len(strips))
+    for x, y, rw, rh, px, *jpeg in strips:
+        kind = 0
+        if jpeg:
+            buf = io.BytesIO()
+            Image.frombuffer("RGB", (rw, rh), px, "raw", "BGR;16", 0, 1).save(buf, "JPEG", quality=90)
+            px, kind = buf.getvalue(), 1
+        out += struct.pack("<HHHHBI", x, y, rw, rh, kind, len(px)) + px
     return out
 
 
+def _pixels(canvas, x, y):
+    return canvas.getpixel((x, y))
+
+
 def test_a_frame_is_read_strip_by_strip():
+    from PIL import Image
+
     from custom_components.room_tiles.remote import apply_frame, parse_frame
 
-    red, blue = b"\x00\xf8", b"\x1f\x00"
-    body = _frame(4, 3, [(1, 0, 2, 2, red * 4), (0, 2, 4, 1, blue * 4)])
+    red, blue, green = b"\x00\xf8", b"\x1f\x00", b"\xe0\x07"
+    body = _frame(48, 48, [(16, 0, 16, 16, red * 256), (0, 32, 48, 16, blue * 768, "jpeg"), (0, 16, 16, 16, green * 256)])
     w, h, rects = parse_frame(body)
-    assert (w, h) == (4, 3) and [r[:4] for r in rects] == [(1, 0, 2, 2), (0, 2, 4, 1)]
-    fb = bytearray(4 * 3 * 2)
-    apply_frame(fb, w, body, rects)
-    black = b"\x00\x00"
-    assert bytes(fb) == black + red + red + black + black + red + red + black + blue * 4
+    assert (w, h) == (48, 48) and [r[:5] for r in rects] == [(16, 0, 16, 16, 0), (0, 32, 48, 16, 1), (0, 16, 16, 16, 0)]
+    canvas = Image.new("RGB", (w, h))
+    apply_frame(canvas, body, rects)
+    assert _pixels(canvas, 24, 8) == (255, 0, 0)
+    assert _pixels(canvas, 8, 8) == (0, 0, 0)  # (not sent: as it was)
+    assert _pixels(canvas, 8, 24) == (0, 255, 0)
+    assert all(abs(a - b) < 8 for a, b in zip(_pixels(canvas, 24, 40), (0, 0, 255)))  # (the JPEG strip)
     for bad in (
         b"",
-        b"RTF2" + body[4:],
+        b"RTF1" + body[4:],
         body[:-1],
         body + b"\x00",
-        _frame(4, 3, [(3, 0, 2, 1, red * 2)]),  # (off the screen)
-        _frame(4, 3, [(0, 0, 0, 1, b"")]),
+        _frame(48, 48, [(40, 0, 16, 1, red * 16)]),  # (off the screen)
+        _frame(48, 48, [(0, 0, 0, 1, b"")]),
         _frame(0, 3, []),
+        _frame(48, 48, [(0, 0, 2, 1, red * 3)]),  # (raw: not its size)
+        body[:10] + body[10:18] + b"\x07" + body[19:],  # (no such kind)
     ):
         with pytest.raises(ValueError):
             parse_frame(bad)
+    # a JPEG strip of another size than it says: not drawn
+    import io
+    import struct
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buf, "JPEG")
+    odd = b"RTF2" + struct.pack("<HHH", 48, 48, 1) + struct.pack("<HHHHBI", 0, 0, 16, 16, 1, len(buf.getvalue())) + buf.getvalue()
+    with pytest.raises(ValueError):
+        apply_frame(canvas, odd, parse_frame(odd)[2])
 
 
 def test_the_picture_has_the_panels_colors():
@@ -161,7 +189,7 @@ def test_the_picture_has_the_panels_colors():
 
     from PIL import Image
 
-    from custom_components.room_tiles.remote import encode_picture
+    from custom_components.room_tiles.remote import apply_frame, encode_picture, parse_frame
     from custom_components.room_tiles.screenshots import rgb565_to_png
 
     # four 16 x 16 blocks (a JPEG keeps flat color; checked away from the edges)
@@ -169,7 +197,11 @@ def test_the_picture_has_the_panels_colors():
     colors = [b"\x00\xf8", b"\xe0\x07", b"\x1f\x00", b"\x55\xad"]
     fb = b"".join(colors[(y // 16) * 2 + x // 16] for y in range(h) for x in range(w))
     want = Image.open(io.BytesIO(rgb565_to_png(fb, w, h))).convert("RGB")
-    mime, data = encode_picture(fb, w, h)
+    canvas = Image.new("RGB", (w, h))
+    body = _frame(w, h, [(0, 0, w, h, fb)])
+    apply_frame(canvas, body, parse_frame(body)[2])
+    assert canvas.tobytes() == want.tobytes()  # (raw strips: exactly the panel's)
+    mime, data = encode_picture(canvas)
     got = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
     assert mime == "image/jpeg" and got.size == (w, h)
     for at in ((8, 8), (24, 8), (8, 24), (24, 24)):
@@ -221,6 +253,12 @@ async def test_a_watched_panel_sends_its_screen(hass: HomeAssistant, hass_client
     ev = (await ws.receive_json())["event"]
     pic = Image.open(io.BytesIO(base64.b64decode(ev["frame"]))).convert("RGB")
     assert ev["seq"] == 2 and pic.getpixel((16, 4))[0] > 240 and pic.getpixel((16, 28))[2] > 240
+    # a JPEG strip (the panels' own encoder)
+    part = _frame(32, 32, [(0, 0, 32, 16, b"\xe0\x07" * 512, "jpeg")])
+    await client.post(FRAME_URL, params=signed("POST", FRAME_URL, now + 30, part), data=part)
+    ev = (await ws.receive_json())["event"]
+    pic = Image.open(io.BytesIO(base64.b64decode(ev["frame"]))).convert("RGB")
+    assert ev["seq"] == 3 and pic.getpixel((16, 4))[1] > 240 and pic.getpixel((16, 28))[2] > 240
     # a frame that isn't one
     bad = body[:-2]
     assert (await client.post(FRAME_URL, params=signed("POST", FRAME_URL, now + 4, bad), data=bad)).status == 400
@@ -241,7 +279,7 @@ async def test_a_watched_panel_sends_its_screen(hass: HomeAssistant, hass_client
     await ws2.send_json({"id": 1, "type": TYPE_WATCH, "panel": device_id})
     assert (await ws2.receive_json())["success"]
     assert (await ws2.receive_json())["event"] == {"connected": True}
-    assert (await ws2.receive_json())["event"]["seq"] == 2
+    assert (await ws2.receive_json())["event"]["seq"] == 3
     # the last one stops watching: the panel's told to stop
     await ws.send_json({"id": 2, "type": "unsubscribe_events", "subscription": 1})
     assert (await ws.receive_json())["success"]
