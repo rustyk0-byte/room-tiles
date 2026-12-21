@@ -421,8 +421,8 @@ void Board::open_weather_(const std::string &entity, const std::string &title) {
 
 // MIRRORED: frontend/src/idle-page.ts RtIdlePage _weather - a change here must be made there too.
 // The idle page's weather part: the weather now (picture, temperature, word,
-// high / low), the next hours and (where there's room) the next days in rows
-// of cells - in the middle of `box` (w x h).
+// high / low), the next hours (with their chance of rain / snow) and (where
+// there's room) the next days in rows of cells - in the middle of `box` (w x h).
 void Board::build_idle_weather(lv_obj_t *box, int w, int h, const std::string &weather, bool days) {
   static const int HOURS = 6, DAYS = 5;  // (idle-page.ts HOURS / DAYS)
   auto &st = this->rt_->states();
@@ -432,13 +432,16 @@ void Board::build_idle_weather(lv_obj_t *box, int w, int h, const std::string &w
   const auto now = split(st.get(helper, "now"), '|');
   auto at = [&now](size_t i) { return i < now.size() ? now[i] : std::string(); };
   struct Cell {
-    std::string label, icon, a, b;  // (b: a day's low)
+    std::string label, icon, a, b;  // (b: a day's low, an hour's chance of rain / snow)
   };
   std::vector<Cell> hours, day_cells;
+  bool chance = false;  // (an hour with a chance of rain / snow: a line more under the hours)
   for (const auto &e : split(st.get(helper, "hours"), ';')) {
     const auto f = split(e, ',');
-    if (f.size() >= 3 && is_number(f[0]) && (int) hours.size() < HOURS)
-      hours.push_back({this->weather_hour_(atoi(f[0].c_str())), f[1], f[2], ""});
+    if (f.size() >= 3 && is_number(f[0]) && (int) hours.size() < HOURS) {
+      hours.push_back({this->weather_hour_(atoi(f[0].c_str())), f[1], f[2], f.size() >= 4 ? f[3] : ""});
+      chance = chance || !hours.back().b.empty();
+    }
   }
   if (days)
     for (const auto &e : split(st.get(helper, "days"), ';')) {
@@ -446,8 +449,11 @@ void Board::build_idle_weather(lv_obj_t *box, int w, int h, const std::string &w
       if (f.size() >= 4 && f[0].size() == 1 && f[0][0] >= '0' && f[0][0] <= '6' && (int) day_cells.size() < DAYS)
         day_cells.push_back({this->weather_day_(f[0][0] - '0', day_cells.empty()), f[1], f[2], f[3]});
     }
-  const int now_h = 88, hours_h = hours.empty() ? 0 : 104, days_h = day_cells.empty() ? 0 : 126;
-  int y = std::max(0, (h - now_h - hours_h - days_h) / 2);
+  const int now_h = 88, hours_h = hours.empty() ? 0 : chance ? 122 : 104, days_h = day_cells.empty() ? 0 : 126;
+  // (in the middle; with the chances, into the part's padding where it's tight
+  // - the weather over the calendar - counting the hours' chance line as the end)
+  const int tail = chance && days_h == 0 ? 122 - 113 : 0;
+  int y = std::max(chance ? -12 : 0, (h - now_h - hours_h - days_h + tail) / 2);
   // the weather now
   const WeatherIcon *wi = weather_icon(at(0));
   if (const lv_image_dsc_t *img = wi != nullptr ? this->rt_->image(wi->big) : nullptr) {
@@ -499,6 +505,8 @@ void Board::build_idle_weather(lv_obj_t *box, int w, int h, const std::string &w
       centered(degrees(c.a), fg, y + 74, true);
       if (day)
         centered(degrees(c.b), dim, y + 96);
+      else if (!c.b.empty())  // (an hour: its chance of rain / snow)
+        centered(this->weather_chance_(c.b), dim, y + 94);
     }
     y += day ? days_h : hours_h;
   };

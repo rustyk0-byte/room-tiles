@@ -105,6 +105,24 @@ describe("the whole home's idle choices", () => {
     expect(c.weather).toBeNull();
   });
 
+  it("the hours show their chance of rain / snow where they have one", async () => {
+    const h = hass({
+      "weather.home": weather("Home", "rainy", 38),
+      "sensor.room_tiles_home_weather": { state: "ok", attributes: { now: "rainy|38|45|30|°F", hours: "15,rainy,40,60;16,cloudy,39," } },
+    });
+    const d = idlePageData(h, {} as never, idle({ weather: "beside" }), () => null, new Date("2026-12-18T14:30:00Z"));
+    const el = document.createElement("rt-idle-page") as HTMLElement & { data: () => unknown; updateComplete: Promise<boolean> };
+    el.data = () => d;
+    document.body.appendChild(el);
+    try {
+      await el.updateComplete;
+      const chances = [...el.shadowRoot!.querySelectorAll(".strip .cell")].map((c) => c.querySelector(".chance")?.textContent ?? "");
+      expect(chances.slice(0, 2)).toEqual(["60%", ""]);
+    } finally {
+      el.remove();
+    }
+  });
+
   it("the idle page's weather is Home weather: with a forecast or a sensor outside that's there", () => {
     const home = { "sensor.room_tiles_home_weather": { state: "unknown", attributes: {} } };
     expect(homeWeather(hass(home), {} as never)).toBe("");

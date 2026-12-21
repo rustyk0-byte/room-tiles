@@ -371,11 +371,12 @@ Tap the gear on the panel:
   - **Clock**: its **Face** (digital, analog or the theme's), **Second
     hand**, the **Weather** (off, **On the clock**: the weather and the
     temperature on it, or **Beside** it: the weather now, the next hours
-    and days) and the **Calendar** (**Beside** it: the rest of today, then
-    tomorrow). With something beside it, **Clock size** **Small** puts
-    the time and date on one line at the top, the weather and calendar
-    under it (a small clock is always digital). Putting both the weather
-    and the calendar beside it picks **Small**; **Big** can be picked again.
+    with any chance of rain or snow, and days) and the **Calendar**
+    (**Beside** it: the rest of today, then tomorrow). With something
+    beside it, **Clock size** **Small** puts the time and date on one line
+    at the top, the weather and calendar under it (a small clock is always
+    digital). Putting both the weather and the calendar beside it picks
+    **Small**; **Big** can be picked again.
   - **Screen**: **Brightness when idle**, **Running appliances keep the
     tiles up** (dimmed, while something on them is moving - a running
     washer, say) and **Screen off while the room's lights are off**: the

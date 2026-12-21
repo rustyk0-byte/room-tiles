@@ -11,7 +11,8 @@
 //   Small clock: a line on top (the time and the date), the part(s) under
 //                it - one full width, both side by side
 // Weather part: the weather now (icon, temperature, its word, high / low),
-// the next hours, and the days where there's room (not in the stacked one).
+// the next hours (with their chance of rain / snow), and the days where
+// there's room (not in the stacked one).
 // Calendar part: the rest of today (events going on marked Now), then
 // tomorrow - each with its calendar's dot, its time or All day, its name
 // ("Busy" with Times only); nothing left today: "Nothing more today".
@@ -294,12 +295,14 @@ export class RtIdlePage extends LitElement {
   private _weather(d: IdlePageData, days: boolean): TemplateResult {
     const w = d.weather;
     if (!w) return html`<div class="part weather"></div>`;
-    const cell = (label: string, icon: string, temp: string, low?: string) =>
+    // (`low`: a day's low; `chance`: an hour's chance of rain / snow)
+    const cell = (label: string, icon: string, temp: string, low?: string, chance = "") =>
       html`<div class="cell">
         <div class="label">${label}</div>
         ${icon ? html`<img alt="" src=${this._art(weatherArt(icon, true))} />` : html`<div class="noicon"></div>`}
         <div class="t">${degrees(temp)}</div>
         ${low !== undefined ? html`<div class="t low">${degrees(low)}</div>` : nothing}
+        ${chance ? html`<div class="chance">${t("weather.chance", { chance })}</div>` : nothing}
       </div>`;
     return html`<div class="part weather">
       <div class="now">
@@ -310,7 +313,7 @@ export class RtIdlePage extends LitElement {
           <div class="hl">${highLow(w.now)}</div>
         </div>
       </div>
-      ${w.hours.length ? html`<div class="strip">${w.hours.slice(0, HOURS).map((h) => cell(hourLabel(h.hour, this.hour12), h.icon, h.temp))}</div>` : nothing}
+      ${w.hours.length ? html`<div class="strip">${w.hours.slice(0, HOURS).map((h) => cell(hourLabel(h.hour, this.hour12), h.icon, h.temp, undefined, h.chance))}</div>` : nothing}
       ${days && w.days.length ? html`<div class="strip">${w.days.slice(0, DAYS).map((x, i) => cell(dayLabel(x.wday, i === 0), x.icon, x.high, x.low))}</div>` : nothing}
     </div>`;
   }
@@ -448,7 +451,8 @@ export class RtIdlePage extends LitElement {
       height: 40px;
     }
     .label,
-    .t.low {
+    .t.low,
+    .chance {
       font-size: 16px;
       color: var(--rt-text-secondary);
       white-space: nowrap;
