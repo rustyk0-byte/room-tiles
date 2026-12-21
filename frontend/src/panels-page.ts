@@ -5,7 +5,8 @@
 // default): they install it on their own when nobody's using them. Upload
 // firmware (admins): a panel image becomes its board's image (the
 // integration's update.py FirmwareUploadView). The list is the feed's
-// "panel_firmware" (update.py firmware_rows), live.
+// "panel_firmware" (update.py firmware_rows), live. A developer build (an
+// admin's): each panel's Remote control (remote-view.ts).
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { dialogStyles, groupStyles, noSelectStyles, rowStyles, toggle, ScrollFades, saveQuietly } from "./ui";
@@ -13,6 +14,7 @@ import { DEFAULT_THEME, type ThemeName } from "./theme";
 import type { HomeAssistant, PanelFirmwareRow, RoomTilesDoc } from "./types";
 import { t } from "./i18n";
 import { shared } from "./data/current";
+import "./remote-view";
 
 const UPLOAD_URL = "/api/room_tiles/firmware";
 
@@ -40,6 +42,7 @@ export class RtPanels extends LitElement {
     _message: { state: true },
     _error: { state: true },
     _more: { state: true },
+    _remote: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -49,6 +52,7 @@ export class RtPanels extends LitElement {
   private _message = "";
   private _error = "";
   private _more = false; // "More": Upload firmware shown (few need it)
+  private _remote?: PanelFirmwareRow; // (a developer build: the panel under remote control)
 
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -108,7 +112,15 @@ export class RtPanels extends LitElement {
         <span class="name">${p.name}</span>
         <span class="where">${[p.area, boardName(p.board)].filter(Boolean).join(" · ")}</span>
       </div>
-      <div class="fw">${this._status(p)}</div>
+      <div class="fw">
+        ${this._status(p)}
+        ${this.doc?.dev_build && this.hass?.user?.is_admin !== false
+          ? // (a developer build only - DEV_BUILD: remote.py)
+            html`<button class="remote-btn" title=${t("remote.title")} aria-label=${t("remote.title")} @click=${() => (this._remote = p)}>
+              <ha-icon icon="mdi:remote"></ha-icon>
+            </button>`
+          : nothing}
+      </div>
     </div>`;
   }
 
@@ -161,6 +173,17 @@ export class RtPanels extends LitElement {
           </div>
         </div>
       </div>
+      <div class="remote-host">${this._remote
+        ? html`<rt-remote
+            .hass=${this.hass}
+            .panel=${this._remote.device_id}
+            .name=${this._remote.name}
+            @close=${(e: Event) => {
+              e.stopPropagation(); // (only the remote view closes, not the panels)
+              this._remote = undefined;
+            }}
+          ></rt-remote>`
+        : nothing}</div>
     `;
   }
 
@@ -212,6 +235,16 @@ export class RtPanels extends LitElement {
       }
       .state.busy {
         color: var(--rt-accent);
+      }
+      .remote-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 1px solid var(--rt-tile-border);
+        background: var(--rt-button);
+        color: var(--rt-text);
+        cursor: pointer;
+        --mdc-icon-size: 20px;
       }
       .more {
         align-self: flex-start;

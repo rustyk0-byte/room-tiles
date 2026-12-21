@@ -822,6 +822,24 @@ show and use what the integration holds; nothing about a house is compiled in.
   touches with `room_tiles/remote_input` (`panel`: its device id,
   `events`: up to 64 `[ev, x, y]` in the panel's pixels) and lists the
   connected panels with `room_tiles/remote_panels`.
+  The screen goes the other way while a dashboard watches
+  (`room_tiles/remote_watch`): the stream says `s` (send the screen; `x`
+  stop - also when the link ends, or when a frame's answer says nobody
+  watches). The panel (remote_screen.cpp) copies each part LVGL flushes
+  into a copy of the screen in PSRAM and marks its 32 x 32 blocks changed;
+  at most every 200 ms it POSTs the changed rows of blocks as strips to
+  `/api/room_tiles/panel/frame` (signed like any POST: "RTF1", width,
+  height, count, then each strip's x, y, w, h and its RGB565 rows); one
+  that doesn't get through sends the whole screen next time. Room Tiles
+  keeps each panel's whole picture, makes a JPEG of it in the executor and
+  sends it to the watching dashboards (base64, with the bytes the panel
+  sent for it); a dashboard that starts watching gets the last one at
+  once. The dashboard: ESP32 Panels > a panel's remote button (a developer
+  build, admins) - the picture at its own shape, one pointer as a finger
+  (moves at most every 50 ms, a held press said again every 3 s), the
+  frames a second and KB/s, "Not connected" when the panel's link is gone.
+  Measured: a whole 1024 x 600 screen uploads in ~1.7-2.5 s (~520-750
+  KB/s); small changes in well under 0.1 s.
 - **When idle** (every panel; idle_clock.cpp): after the sleep time
   untouched (a new or reset panel: 1 minute - the round one 30 s - then the
   digital clock at 40 %; one set up keeps its own), the screen goes dark, stays up dimmed as it is (Tiles:

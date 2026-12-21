@@ -7,7 +7,8 @@
 // numbered (remote_line_ok) - anything else ends the link. The touches go into
 // the touchscreen's own input (its read callback wrapped): to everything on
 // the panel they're a finger on the glass - the tap guard, the map's drags,
-// the dark screen's wake alike.
+// the dark screen's wake alike. While a dashboard watches, the screen goes the
+// other way (remote_screen.h).
 #pragma once
 
 #include "esphome/core/defines.h"
@@ -20,6 +21,7 @@
 #include <lvgl.h>
 
 #include "remote_queue.h"
+#include "remote_screen.h"
 
 namespace esphome::room_tiles {
 
@@ -41,6 +43,7 @@ class RemoteLink {
   std::mutex lock_;  // (the base URL and the queue: the task and the loop)
   std::string base_url_;
   RemoteQueue queue_;
+  RemoteScreen screen_;  // (the screen, while a dashboard watches)
   lv_indev_read_cb_t glass_{nullptr};  // (the touchscreen's own read)
   bool started_{false};
   volatile bool connected_{false};

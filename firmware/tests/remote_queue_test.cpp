@@ -118,14 +118,40 @@ int main() {
     int x, y;
     EXPECT(parse_remote_line("1 d 10 20", n, ev, x, y) && n == 1 && ev == 'd' && x == 10 && y == 20);
     EXPECT(parse_remote_line("4294967295 k 0 0", n, ev, x, y) && n == 4294967295u && ev == 'k');
+    EXPECT(parse_remote_line("2 s 0 0", n, ev, x, y) && ev == 's');
+    EXPECT(parse_remote_line("3 x 0 0", n, ev, x, y) && ev == 'x');
     EXPECT(!parse_remote_line("0 d 1 1", n, ev, x, y));
-    EXPECT(!parse_remote_line("1 x 1 1", n, ev, x, y));
+    EXPECT(!parse_remote_line("1 q 1 1", n, ev, x, y));
     EXPECT(!parse_remote_line("1 d -1 1", n, ev, x, y));
     EXPECT(!parse_remote_line("1 d 1 4096", n, ev, x, y));
     EXPECT(!parse_remote_line("1 d 1", n, ev, x, y));
     EXPECT(!parse_remote_line("1 d 1 2 3", n, ev, x, y));
     EXPECT(!parse_remote_line("1 d 1 2 ", n, ev, x, y));
     EXPECT(!parse_remote_line("", n, ev, x, y));
+  }
+  {
+    // what changed, as strips: each row of blocks' runs, clipped to the screen
+    using esphome::room_tiles::DirtyBlocks;
+    DirtyBlocks d;
+    d.resize(100, 70);  // (4 x 3 blocks of 32; the last ones cut short)
+    EXPECT(!d.any() && d.take().empty());
+    d.mark(5, 5, 10, 10);  // (one block)
+    d.mark(70, 40, 99, 69);  // (the last column, two rows)
+    d.mark(33, 40, 40, 41);
+    EXPECT(d.any());
+    auto r = d.take();
+    EXPECT(r.size() == 3);
+    EXPECT(r.size() == 3 && r[0].x == 0 && r[0].y == 0 && r[0].w == 32 && r[0].h == 32);
+    EXPECT(r.size() == 3 && r[1].x == 32 && r[1].y == 32 && r[1].w == 68 && r[1].h == 32);  // (blocks 1-3 in a run)
+    EXPECT(r.size() == 3 && r[2].x == 64 && r[2].y == 64 && r[2].w == 36 && r[2].h == 6);
+    EXPECT(!d.any() && d.take().empty());
+    d.mark(-10, -10, 500, 500);  // (off the screen: clipped)
+    r = d.take();
+    EXPECT(r.size() == 3 && r[0].w == 100 && r[2].y == 64 && r[2].h == 6);
+    d.mark(50, 50, 40, 60);  // (empty)
+    EXPECT(!d.any());
+    d.mark_all();
+    EXPECT(d.take().size() == 3);
   }
   if (failures) {
     std::printf("%d failed\n", failures);

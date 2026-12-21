@@ -2,6 +2,7 @@
 
 #ifdef USE_ROOM_TILES_REMOTE
 
+#include <algorithm>
 #include <cstdio>
 
 namespace esphome::room_tiles {
@@ -61,13 +62,66 @@ RemoteQueue::Read RemoteQueue::next(uint32_t now_ms) {
   return Read{false, false, 0, 0};
 }
 
+void DirtyBlocks::resize(int w, int h) {
+  this->w_ = w;
+  this->h_ = h;
+  this->cols_ = (w + BLOCK - 1) / BLOCK;
+  this->rows_ = (h + BLOCK - 1) / BLOCK;
+  this->bits_.assign((size_t) this->cols_ * this->rows_, 0);
+  this->any_ = false;
+}
+
+void DirtyBlocks::mark(int x1, int y1, int x2, int y2) {
+  if (x1 < 0)
+    x1 = 0;
+  if (y1 < 0)
+    y1 = 0;
+  if (x2 >= this->w_)
+    x2 = this->w_ - 1;
+  if (y2 >= this->h_)
+    y2 = this->h_ - 1;
+  if (x1 > x2 || y1 > y2)
+    return;
+  for (int r = y1 / BLOCK; r <= y2 / BLOCK; r++)
+    for (int c = x1 / BLOCK; c <= x2 / BLOCK; c++)
+      this->bits_[(size_t) r * this->cols_ + c] = 1;
+  this->any_ = true;
+}
+
+void DirtyBlocks::mark_all() {
+  std::fill(this->bits_.begin(), this->bits_.end(), 1);
+  this->any_ = !this->bits_.empty();
+}
+
+std::vector<DirtyBlocks::Rect> DirtyBlocks::take() {
+  std::vector<Rect> out;
+  for (int r = 0; r < this->rows_; r++) {
+    const int y = r * BLOCK, h = std::min(BLOCK, this->h_ - y);
+    for (int c = 0; c < this->cols_;) {
+      if (!this->bits_[(size_t) r * this->cols_ + c]) {
+        c++;
+        continue;
+      }
+      int end = c;
+      while (end < this->cols_ && this->bits_[(size_t) r * this->cols_ + end])
+        end++;
+      const int x = c * BLOCK, w = std::min(end * BLOCK, this->w_) - x;
+      out.push_back(Rect{(uint16_t) x, (uint16_t) y, (uint16_t) w, (uint16_t) h});
+      c = end;
+    }
+  }
+  std::fill(this->bits_.begin(), this->bits_.end(), 0);
+  this->any_ = false;
+  return out;
+}
+
 bool parse_remote_line(const std::string &text, uint32_t &n, char &ev, int &x, int &y) {
   unsigned long nn = 0;
   char e = 0;
   int xx = 0, yy = 0, used = 0;
   if (std::sscanf(text.c_str(), "%lu %c %d %d%n", &nn, &e, &xx, &yy, &used) != 4 || (size_t) used != text.size())
     return false;
-  if ((e != 'd' && e != 'm' && e != 'u' && e != 'k') || xx < 0 || yy < 0 || xx > 4095 || yy > 4095 || nn == 0)
+  if ((e != 'd' && e != 'm' && e != 'u' && e != 'k' && e != 's' && e != 'x') || xx < 0 || yy < 0 || xx > 4095 || yy > 4095 || nn == 0)
     return false;
   n = (uint32_t) nn;
   ev = e;

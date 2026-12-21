@@ -11,6 +11,12 @@ key and tied to that request (remote_line_signature) and numbered from 1 - so
 nothing on the network can add, change, reorder or replay a touch. The panel
 feeds them to its touchscreen's input, exactly as a finger would.
 
+The screen comes the other way: while a dashboard watches (TYPE_WATCH), the
+stream also says "s" (send the screen; "x": stop) and the panel POSTs what
+changed to FRAME_URL, at most a few times a second (parse_frame: strips of
+RGB565). Room Tiles keeps each panel's whole picture, makes a JPEG of it off
+the event loop and sends it to the watching dashboards.
+
 The dashboard (an admin) sends touches with TYPE_INPUT and sees which panels
 are connected with TYPE_PANELS.
 """
@@ -18,11 +24,15 @@ are connected with TYPE_PANELS.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import hashlib
 import hmac
 import logging
+import io
+import struct
 import time
+from collections.abc import Callable
 from typing import Any
 
 import voluptuous as vol
@@ -36,8 +46,13 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 REMOTE_URL = "/api/room_tiles/panel/remote"
+FRAME_URL = "/api/room_tiles/panel/frame"
 TYPE_PANELS = f"{DOMAIN}/remote_panels"
 TYPE_INPUT = f"{DOMAIN}/remote_input"
+TYPE_WATCH = f"{DOMAIN}/remote_watch"
+FRAME_MAGIC = b"RTF1"
+FRAME_MAX_BYTES = 1280 * 800 * 2 + 65536  # (the biggest panel screen, RGB565, and its strips' headers)
+JPEG_QUALITY = 80
 KEEPALIVE_S = 15  # (the panel gives up on a link silent for 40 s)
 QUEUE_MAX = 256  # (touches waiting for one panel)
 EVENTS_MAX = 64  # (in one TYPE_INPUT)
@@ -52,6 +67,69 @@ def remote_line_signature(key: bytes, request_sig: str, text: str) -> str:
     panel's key and tied to the request that opened the stream (its sig)."""
     msg = f"RT2-REMOTE\n{request_sig.lower()}\n{text}"
     return hmac.new(key, msg.encode(), hashlib.sha256).hexdigest()
+
+
+# MIRRORED: firmware/components/room_tiles/remote_screen.cpp send_ - a change here must be made there too.
+def parse_frame(body: bytes) -> tuple[int, int, list[tuple[int, int, int, int, int]]]:
+    """A panel's changed parts: "RTF1", the screen's width, height and the
+    strips' count (uint16, little-endian), then each strip's x, y, w, h and
+    its w * h RGB565 pixels, row by row. (w, h, [(x, y, w, h, where its
+    pixels start)]); ValueError: not one."""
+    if len(body) < 10 or body[:4] != FRAME_MAGIC:
+        raise ValueError("not a frame")
+    w, h, count = struct.unpack_from("<HHH", body, 4)
+    if not (0 < w <= 4096 and 0 < h <= 4096):
+        raise ValueError("no size")
+    at, rects = 10, []
+    for _ in range(count):
+        if at + 8 > len(body):
+            raise ValueError("cut short")
+        x, y, rw, rh = struct.unpack_from("<HHHH", body, at)
+        at += 8
+        if rw == 0 or rh == 0 or x + rw > w or y + rh > h or at + rw * rh * 2 > len(body):
+            raise ValueError("a strip off the screen")
+        rects.append((x, y, rw, rh, at))
+        at += rw * rh * 2
+    if at != len(body):
+        raise ValueError("more than its strips")
+    return w, h, rects
+
+
+def apply_frame(fb: bytearray, w: int, body: bytes, rects: list[tuple[int, int, int, int, int]]) -> None:
+    """The strips into the whole picture (RGB565, `w` wide)."""
+    src = memoryview(body)  # (slices without copies)
+    for x, y, rw, rh, at in rects:
+        row = rw * 2
+        for r in range(rh):
+            dst = ((y + r) * w + x) * 2
+            fb[dst:dst + row] = src[at + r * row:at + (r + 1) * row]
+
+
+def encode_picture(fb: bytes, w: int, h: int) -> tuple[str, str]:
+    """The picture for a browser: (mime type, base64). In the executor."""
+    try:
+        from PIL import Image
+    except ImportError:  # (no Pillow: a PNG - slower, still right)
+        from .screenshots import rgb565_to_png
+
+        return "image/png", base64.b64encode(rgb565_to_png(fb, w, h)).decode()
+    im = Image.frombuffer("RGB", (w, h), fb, "raw", "BGR;16", 0, 1)
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=JPEG_QUALITY)
+    return "image/jpeg", base64.b64encode(out.getvalue()).decode()
+
+
+class _Screen:
+    """A panel's whole picture, as its frames have drawn it."""
+
+    def __init__(self, w: int, h: int) -> None:
+        self.w, self.h = w, h
+        self.fb = bytearray(w * h * 2)
+        self.seq = 0
+        self.received = 0  # (bytes since the last picture sent)
+        self.encoding = False
+        self.again = False
+        self.last: dict[str, Any] | None = None  # (the last picture sent)
 
 
 class _Link:
@@ -71,6 +149,8 @@ class RemoteHub:
 
     def __init__(self) -> None:
         self.links: dict[str, _Link] = {}
+        self.viewers: dict[str, set[Callable[[dict[str, Any]], None]]] = {}
+        self.screens: dict[str, _Screen] = {}
 
     @callback
     def connect(self, device_id: str) -> _Link:
@@ -79,12 +159,87 @@ class RemoteHub:
         if old is not None:
             old.close()
         link = self.links[device_id] = _Link()
+        if self.viewers.get(device_id):
+            self._tell_panel(link, "s")  # (watched already: the screen, at once)
+        self._tell(device_id, {"connected": True})
         return link
 
     @callback
     def closed(self, device_id: str, link: _Link) -> None:
         if self.links.get(device_id) is link:
             del self.links[device_id]
+            self._tell(device_id, {"connected": False})
+
+    @staticmethod
+    def _tell_panel(link: _Link, ev: str) -> None:
+        with contextlib.suppress(asyncio.QueueFull):
+            link.queue.put_nowait((ev, 0, 0))
+
+    @callback
+    def _tell(self, device_id: str, msg: dict[str, Any]) -> None:
+        for viewer in list(self.viewers.get(device_id, ())):
+            viewer(msg)
+
+    @callback
+    def watch(self, device_id: str, viewer: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        """A dashboard watching a panel: told whether it's connected and sent
+        its pictures; the panel sends its screen while anyone watches."""
+        first = not self.viewers.get(device_id)
+        self.viewers.setdefault(device_id, set()).add(viewer)
+        viewer({"connected": device_id in self.links})
+        screen = self.screens.get(device_id)
+        if screen is not None and screen.last is not None:
+            viewer(screen.last)
+        link = self.links.get(device_id)
+        if first and link is not None:
+            self._tell_panel(link, "s")
+
+        @callback
+        def stop() -> None:
+            viewers = self.viewers.get(device_id)
+            if viewers is None:
+                return
+            viewers.discard(viewer)
+            if not viewers:
+                del self.viewers[device_id]
+                link = self.links.get(device_id)
+                if link is not None:
+                    self._tell_panel(link, "x")
+
+        return stop
+
+    @callback
+    def watched(self, device_id: str) -> bool:
+        return bool(self.viewers.get(device_id))
+
+    @callback
+    def frame(self, hass: HomeAssistant, device_id: str, w: int, h: int, body: bytes,
+              rects: list[tuple[int, int, int, int, int]]) -> None:
+        """A panel's changed parts: into its picture, then to the viewers."""
+        screen = self.screens.get(device_id)
+        if screen is None or (screen.w, screen.h) != (w, h):
+            screen = self.screens[device_id] = _Screen(w, h)
+        apply_frame(screen.fb, w, body, rects)
+        screen.received += len(body)
+        if screen.encoding:
+            screen.again = True  # (the newest is made once this one's done)
+            return
+        screen.encoding = True
+        hass.async_create_task(self._send_picture(hass, device_id, screen))
+
+    async def _send_picture(self, hass: HomeAssistant, device_id: str, screen: _Screen) -> None:
+        try:
+            while True:
+                screen.again = False
+                received, screen.received = screen.received, 0
+                mime, data = await hass.async_add_executor_job(encode_picture, bytes(screen.fb), screen.w, screen.h)
+                screen.seq += 1
+                screen.last = {"frame": data, "mime": mime, "w": screen.w, "h": screen.h, "seq": screen.seq, "bytes": received}
+                self._tell(device_id, screen.last)
+                if not screen.again:
+                    break
+        finally:
+            screen.encoding = False
 
     @callback
     def send(self, device_id: str, events: list[tuple[str, int, int]]) -> bool:
@@ -104,7 +259,7 @@ class RemoteHub:
 
 def hub(hass: HomeAssistant) -> RemoteHub:
     if _HUB not in hass.data:
-        hass.data[_HUB] = RemoteHub()
+        hass.data[_HUB] = RemoteHub()  # (one per HA run: the views stay)
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, hass.data[_HUB].close_all)
     return hass.data[_HUB]
 
@@ -160,16 +315,44 @@ def _view_class() -> type:
                 _LOGGER.info("Remote control: %s disconnected", dev.name)
             return resp
 
-    return PanelRemoteView
+    class PanelFrameView(_PanelRequest):
+        """A panel's changed parts while it's watched (see the module doc)."""
+
+        url = FRAME_URL
+        name = "api:room_tiles:panel:frame"
+
+        async def post(self, request: web.Request) -> web.Response:
+            if request.content_length is None or request.content_length > FRAME_MAX_BYTES:
+                return web.Response(status=413)
+            raw = await request.read()
+            found = self._panel(request, raw)
+            if isinstance(found, web.Response):
+                return found
+            _store, _panel, dev = found
+            try:
+                w, h, rects = parse_frame(raw)
+            except ValueError as err:
+                return self._signed(request, dev, web.Response(status=400, text=str(err)))
+            hass: HomeAssistant = request.app["hass"]
+            remote = hub(hass)
+            watched = remote.watched(dev.device_id)
+            if watched:
+                remote.frame(hass, dev.device_id, w, h, raw, rects)
+            # (nobody watching - a lost "x": the panel stops)
+            return self._signed(request, dev, web.json_response({"watched": watched}))
+
+    return PanelRemoteView, PanelFrameView
 
 
 @callback
 def async_register(hass: HomeAssistant, store_of: Any) -> None:
     """The panels' stream and the dashboard's commands (DEV_BUILD only - the
     caller checks)."""
-    hass.http.register_view(_view_class()(store_of))
+    for view in _view_class():
+        hass.http.register_view(view(store_of))
     websocket_api.async_register_command(hass, ws_remote_panels)
     websocket_api.async_register_command(hass, ws_remote_input)
+    websocket_api.async_register_command(hass, ws_remote_watch)
 
 
 @websocket_api.require_admin
@@ -199,3 +382,19 @@ def ws_remote_input(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         connection.send_error(msg["id"], "not_connected", "That panel isn't connected for remote control")
         return
     connection.send_result(msg["id"], {"sent": len(events)})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): TYPE_WATCH, vol.Required("panel"): str})
+@callback
+def ws_remote_watch(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Watch a panel: {"connected": bool} as that changes, and each picture
+    ({"frame": base64, "mime", "w", "h", "seq", "bytes": what the panel sent
+    for it})."""
+
+    @callback
+    def send(event: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], event))
+
+    connection.send_result(msg["id"])
+    connection.subscriptions[msg["id"]] = hub(hass).watch(msg["panel"], send)

@@ -25,8 +25,11 @@ static const size_t MAX_LINE_BYTES = 160;
 static RemoteLink *the_link = nullptr;  // (the read callback's: one touchscreen)
 
 void RemoteLink::set_base_url(const std::string &url) {
-  std::lock_guard<std::mutex> g(this->lock_);
-  this->base_url_ = url;
+  {
+    std::lock_guard<std::mutex> g(this->lock_);
+    this->base_url_ = url;
+  }
+  this->screen_.set_base_url(url);
 }
 
 void RemoteLink::start() {
@@ -46,16 +49,19 @@ void RemoteLink::start() {
     ESP_LOGW(TAG, "No touchscreen: remote control is off");
     return;
   }
-  if (xTaskCreate(&RemoteLink::task_, "rt_remote", 6144, this, 2, nullptr) != pdPASS)
+  if (xTaskCreate(&RemoteLink::task_, "rt_remote", 6144, this, 2, nullptr) != pdPASS) {
     ESP_LOGW(TAG, "Couldn't start remote control");
-  else
-    ESP_LOGI(TAG, "Remote control is on (a developer build)");
+    return;
+  }
+  this->screen_.start();
+  ESP_LOGI(TAG, "Remote control is on (a developer build)");
 }
 
 // The touchscreen's read: the glass, then the dashboard's touch over it
 void RemoteLink::read_(lv_indev_t *in, lv_indev_data_t *data) {
   RemoteLink *self = the_link;
   self->glass_(in, data);
+  self->screen_.on_lvgl();  // (LVGL's thread: the screen's copy starts or stops here)
   RemoteQueue::Read r;
   {
     std::lock_guard<std::mutex> g(self->lock_);
@@ -138,6 +144,7 @@ void RemoteLink::run_once_() {
       line.clear();
     }
     this->connected_ = false;
+    this->screen_.want(false);  // (nobody can see it now)
     {
       std::lock_guard<std::mutex> g(this->lock_);
       this->queue_.lift();  // (a press still down is let go)
@@ -169,6 +176,10 @@ bool RemoteLink::line_(const std::string &request_sig, const std::string &line, 
   want++;
   if (ev == 'k')
     return true;  // (alive)
+  if (ev == 's' || ev == 'x') {
+    this->screen_.want(ev == 's');  // (a dashboard watches / nobody does)
+    return true;
+  }
   std::lock_guard<std::mutex> g(this->lock_);
   if (!this->queue_.push(ev, x, y, millis()))
     ESP_LOGW(TAG, "Touches coming faster than they're read: one dropped");

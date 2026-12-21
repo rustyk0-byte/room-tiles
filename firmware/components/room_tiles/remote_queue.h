@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <vector>
 
 namespace esphome::room_tiles {
 
@@ -52,8 +53,30 @@ class RemoteQueue {
   uint32_t last_ms_{0};
 };
 
+/// Which parts of the screen changed since they were last sent: blocks of
+/// BLOCK x BLOCK pixels; strips() gives each row of blocks' runs of changed
+/// ones as rectangles (clipped to the screen), top to bottom.
+class DirtyBlocks {
+ public:
+  static constexpr int BLOCK = 32;
+  struct Rect {
+    uint16_t x, y, w, h;
+  };
+  void resize(int w, int h);
+  void mark(int x1, int y1, int x2, int y2);  // (inclusive, as LVGL's areas)
+  void mark_all();
+  bool any() const { return this->any_; }
+  /// The changed parts, cleared.
+  std::vector<Rect> take();
+
+ protected:
+  int w_{0}, h_{0}, cols_{0}, rows_{0};
+  std::vector<uint8_t> bits_;
+  bool any_{false};
+};
+
 /// One line of the stream without its signature: "<n> <ev> <x> <y>" (ev: d m
-/// u k). False: not one.
+/// u - a touch; k alive; s send the screen, x stop). False: not one.
 bool parse_remote_line(const std::string &text, uint32_t &n, char &ev, int &x, int &y);
 
 }  // namespace esphome::room_tiles
