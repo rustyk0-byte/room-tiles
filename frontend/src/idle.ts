@@ -159,7 +159,8 @@ export class RtIdle extends LitElement {
       screen = this._policy.step(
         facts({
           now,
-          idleMs: this._holding || this.hold ? 0 : now - this._usedAt,
+          idleMs: this._holding ? 0 : now - this._usedAt,
+          held: this.hold,
           sleepMs: s.sleepS * 1000,
           board: this.connected,
           away: !this.connected,

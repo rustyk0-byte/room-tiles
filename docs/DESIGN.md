@@ -905,8 +905,10 @@ show and use what the integration holds; nothing about a house is compiled in.
   are off or a tile animates), over the open settings, until the next
   touch - which finds the settings again.
   While the When idle settings are open (the round panel: its Settings
-  page) the screen never goes idle under them - the idle time counts as 0
-  (board.h holds_idle; idle.ts hold - MIRRORED); only Show now shows it.
+  page) the screen never goes idle under them by itself - the policy's
+  `held` fact (board.h holds_idle; idle.ts hold - MIRRORED); only Show now
+  shows it. The idle time stays real, so the touch that ends Show now is
+  seen even then.
 - **The idle page** (idle_clock.cpp + board_weather.cpp build_idle_weather
   + board_calendar.cpp build_idle_agenda; idle-page.ts - MIRRORED): the
   clock with the weather and calendar beside it. Layouts: nothing beside -

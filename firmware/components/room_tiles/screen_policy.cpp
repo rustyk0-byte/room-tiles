@@ -65,7 +65,7 @@ Screen ScreenPolicy::step(const ScreenFacts &f) {
     return this->cur_;
   }
 
-  const bool idle = this->previewing_ || (f.sleep_ms > 0 && (this->idle_anyway_ || f.idle_ms > f.sleep_ms));
+  const bool idle = this->previewing_ || (!f.held && f.sleep_ms > 0 && (this->idle_anyway_ || f.idle_ms > f.sleep_ms));
   DarkWhy why;
   const Screen want = this->target_(f, idle, why);
 

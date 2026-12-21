@@ -28,6 +28,7 @@ struct ScreenFacts {
   uint32_t now{0};       // millis
   uint32_t idle_ms{0};   // since the last use (a touch, the knob)
   uint32_t sleep_ms{0};  // the sleep time (0 = never idle)
+  bool held{false};      // never idle by itself now (the When idle settings open) - Show now still shows it
   bool board{false};     // the board is up (not the boot screen)
   bool away{false};      // Home Assistant gone (the boot screen says so)
   uint32_t away_ms{0};   // since when

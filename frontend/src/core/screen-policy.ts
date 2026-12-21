@@ -32,6 +32,8 @@ export interface ScreenFacts {
   idleMs: number;
   /** the time before idle (0 = never idle) */
   sleepMs: number;
+  /** never idle by itself now (the When idle settings open) - Show now still shows it */
+  held: boolean;
   /** the board is up (not a connecting / setting-up screen) */
   board: boolean;
   /** the smart home gone (the page says it's connecting) */
@@ -49,7 +51,7 @@ export interface ScreenFacts {
 
 export function facts(f: Partial<ScreenFacts> = {}): ScreenFacts {
   return {
-    now: 0, idleMs: 0, sleepMs: 0, board: false, away: false, awayMs: 0,
+    now: 0, idleMs: 0, sleepMs: 0, held: false, board: false, away: false, awayMs: 0,
     room: "unknown", clock: false, tiles: false, animating: false, ...f,
   };
 }
@@ -122,7 +124,7 @@ export class ScreenPolicy {
       return this.cur;
     }
 
-    const idle = this.previewing || (f.sleepMs > 0 && (this.idleAnyway || f.idleMs > f.sleepMs));
+    const idle = this.previewing || (!f.held && f.sleepMs > 0 && (this.idleAnyway || f.idleMs > f.sleepMs));
     const [want, why] = this.target(f, idle);
 
     if (this.cur === "dark") {

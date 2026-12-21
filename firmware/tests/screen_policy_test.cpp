@@ -197,6 +197,19 @@ int main() {
     expect("used: lit", t.step(), Screen::LIT);
     expect("idle by itself: the tiles, dimmed", t.wait(SLEEP + 2000), Screen::DIMMED);
   });
+  test("the When idle settings open: never idle by itself - Show now over them, a touch back to them", [] {
+    Panel t;
+    t.f.held = true;
+    expect("held: lit", t.wait(SLEEP + 5000), Screen::LIT);
+    t.touch();  // (the Show now tap)
+    t.p.show_now();
+    expect("show now: the clock", t.wait(3000), Screen::CLOCK);
+    t.used_at = t.f.now;  // (a touch on the clock: LVGL sees it, nothing more)
+    expect("touched: the settings again", t.step(), Screen::LIT);
+    expect("and they stay", t.wait(SLEEP + 5000), Screen::LIT);
+    t.f.held = false;
+    expect("closed: idle as ever", t.wait(SLEEP + 2000), Screen::CLOCK);
+  });
   test("sleep time never: dark by choice still stays dark until touched", [] {
     Panel t;
     t.f.sleep_ms = 0;

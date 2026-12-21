@@ -146,6 +146,19 @@ describe("screen policy", () => {
     check("used: lit", t.step(), "lit");
     check("idle by itself: the tiles, dimmed", t.wait(SLEEP + 2000), "dimmed");
   });
+  it("the When idle settings open: never idle by itself - Show now over them, a touch back to them", () => {
+    const t = new Panel();
+    t.f.held = true;
+    check("held: lit", t.wait(SLEEP + 5000), "lit");
+    t.touch(); // (the Show now tap)
+    t.p.showNow();
+    check("show now: the clock", t.wait(3000), "clock");
+    t.usedAt = t.f.now; // (a touch on the clock: the idle time starts again, nothing more)
+    check("touched: the settings again", t.step(), "lit");
+    check("and they stay", t.wait(SLEEP + 5000), "lit");
+    t.f.held = false;
+    check("closed: idle as ever", t.wait(SLEEP + 2000), "clock");
+  });
   it("sleep time never: dark by choice still stays dark until touched", () => {
     const t = new Panel();
     t.f.sleepMs = 0;
