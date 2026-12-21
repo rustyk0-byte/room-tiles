@@ -297,6 +297,7 @@ export class RoomTilesPanel extends LitElement {
     _calendar: { state: true },
     _idle: { state: true },
     _idleOpen: { state: true },
+    _remoteOn: { state: true },
     _areaLightsFor: { state: true },
     _photoSettings: { state: true },
     _photoOpen: { state: true },
@@ -512,6 +513,8 @@ export class RoomTilesPanel extends LitElement {
   /** this device's idle settings (idle-settings.ts) and their dialog */
   private _idle: IdleSettings = loadIdle();
   private _idleOpen = false;
+  /** a panel's remote control is open (a developer build): never idle under it */
+  private _remoteOn = false;
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup" | "home-idle"; // Room Tiles settings dialogs
   private _weather?: { entity: string; name: string }; // a weather tile's forecast, open
   private _calendar?: { calendars: string[]; showNames: boolean; name: string }; // a calendar tile's week, open
@@ -3093,7 +3096,16 @@ export class RoomTilesPanel extends LitElement {
         : nothing}
       ${this._renderPin()}
       ${this._dialog === "panels"
-        ? html`<rt-panels .hass=${this.hass} .doc=${this._doc} .theme=${this.theme} @close=${() => (this._dialog = undefined)}></rt-panels>`
+        ? html`<rt-panels
+            .hass=${this.hass}
+            .doc=${this._doc}
+            .theme=${this.theme}
+            @close=${() => {
+              this._dialog = undefined;
+              this._remoteOn = false;
+            }}
+            @remote=${(e: CustomEvent<boolean>) => (this._remoteOn = e.detail)}
+          ></rt-panels>`
         : nothing}
       ${this._dialog === "appliances"
         ? html`<rt-appliances
@@ -3225,7 +3237,7 @@ export class RoomTilesPanel extends LitElement {
         .lights=${this._idleLights}
         .animating=${this._idleAnimating}
         .page=${this._idlePage}
-        .hold=${this._idleOpen}
+        .hold=${this._idleOpen || (this._remoteOn && this._dialog === "panels")}
       ></rt-idle>
       ${this._themeLinkHelp()}
     `;

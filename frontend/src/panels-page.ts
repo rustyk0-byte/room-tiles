@@ -54,6 +54,13 @@ export class RtPanels extends LitElement {
   private _more = false; // "More": Upload firmware shown (few need it)
   private _remote?: PanelFirmwareRow; // (a developer build: the panel under remote control)
 
+  /** Remote control open / closed: the dashboard never goes idle under it
+   *  (room-tiles-panel's idle hold) - "remote", detail true / false. */
+  private _setRemote(row: PanelFirmwareRow | undefined): void {
+    this._remote = row;
+    this.dispatchEvent(new CustomEvent("remote", { detail: !!row, bubbles: true, composed: true }));
+  }
+
   private _close(): void {
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
@@ -116,7 +123,7 @@ export class RtPanels extends LitElement {
         ${this._status(p)}
         ${this.doc?.dev_build && this.hass?.user?.is_admin !== false
           ? // (a developer build only - DEV_BUILD: remote.py)
-            html`<button class="remote-btn" title=${t("remote.title")} aria-label=${t("remote.title")} @click=${() => (this._remote = p)}>
+            html`<button class="remote-btn" title=${t("remote.title")} aria-label=${t("remote.title")} @click=${() => this._setRemote(p)}>
               <ha-icon icon="mdi:remote"></ha-icon>
             </button>`
           : nothing}
@@ -180,7 +187,7 @@ export class RtPanels extends LitElement {
             .name=${this._remote.name}
             @close=${(e: Event) => {
               e.stopPropagation(); // (only the remote view closes, not the panels)
-              this._remote = undefined;
+              this._setRemote(undefined);
             }}
           ></rt-remote>`
         : nothing}</div>

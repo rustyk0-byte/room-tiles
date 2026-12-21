@@ -46,7 +46,8 @@ export class RtIdle extends LitElement {
   lights: () => Lights = () => "unknown";
   /** a tile in view animates (Animations keep tiles visible) */
   animating: () => boolean = () => false;
-  /** the idle settings are open (When idle): never idle under them - only Show now shows it
+  /** the idle settings are open (When idle) or a panel's remote control (a
+   *  developer build): never idle under them - only Show now shows it
    *  MIRRORED: firmware board.h holds_idle - a change here must be made there too. */
   hold = false;
   /** the idle page's data now (idle-page.ts: the layout, the weather, the events) */

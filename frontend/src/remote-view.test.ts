@@ -37,9 +37,17 @@ describe("remote control (a developer build)", () => {
     expect(el.shadowRoot!.querySelector(".remote-btn")).toBeNull();
     el.doc = { settings: {}, dev_build: true, panel_firmware: { panels, images: [] } };
     await el.updateComplete;
+    const said: boolean[] = [];
+    el.addEventListener("remote", (e) => said.push((e as CustomEvent<boolean>).detail));
     el.shadowRoot!.querySelector<HTMLButtonElement>(".remote-btn")!.click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("rt-remote")).not.toBeNull();
+    const view = el.shadowRoot!.querySelector("rt-remote")!;
+    expect(view).not.toBeNull();
+    // (the dashboard never goes idle while it's open: room-tiles-panel holds it)
+    view.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("rt-remote")).toBeNull();
+    expect(said).toEqual([true, false]);
   });
 
   it("shows the screen and sends one pointer as a finger", async () => {
