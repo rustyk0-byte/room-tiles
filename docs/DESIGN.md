@@ -902,7 +902,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   it has - no weather or calendar beside its clock.
   **Show now**: idle at once (the screen policy's preview: whatever the
   sleep time, Never too, and what's chosen even while the room's lights
-  are off), until the next touch.
+  are off or a tile animates), over the open settings, until the next
+  touch - which finds the settings again.
   While the When idle settings are open (the round panel: its Settings
   page) the screen never goes idle under them - the idle time counts as 0
   (board.h holds_idle; idle.ts hold - MIRRORED); only Show now shows it.
@@ -983,7 +984,7 @@ show and use what the integration holds; nothing about a house is compiled in.
   for the same reason and idle until used - its room's lights coming on
   bring the clock. **Show now** (When idle): idle at once, whatever the
   sleep time (Never too) - the idle screen chosen, never dark for the
-  room's lights - until the next use.
+  room's lights nor the tiles for an animation - until the next use.
 - **When idle on the dashboard** (idle.ts, idle-page.ts, idle-clock.ts,
   idle-settings.ts; core/screen-policy.ts is screen_policy.cpp's MIRRORED
   twin, with the same scenarios as tests): the panel's When idle page as a

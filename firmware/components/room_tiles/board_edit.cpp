@@ -1048,7 +1048,9 @@ void Board::open_idle_page_() {
     if (released)
       lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);
   }, false);
-  // Show now: the idle screen at once (the next touch: back)
+  // MIRRORED: frontend/src/room-tiles-panel.ts .show-now - a change here must be made there too.
+  // Show now: the idle screen at once, over these settings (the next touch:
+  // back to them - they still hold idle off)
   {
     lv_obj_t *b = button(d, W, BH, btn);
     lv_obj_set_pos(b, L, 166);
@@ -1057,7 +1059,6 @@ void Board::open_idle_page_() {
         b,
         [](lv_event_t *e) {
           auto *self = static_cast<Board *>(lv_event_get_user_data(e));
-          self->close_dialog_();
           self->rt_->show_idle_now();
         },
         LV_EVENT_CLICKED, this);

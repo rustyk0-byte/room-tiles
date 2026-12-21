@@ -3410,6 +3410,7 @@ export class RoomTilesPanel extends LitElement {
           </div>
         </div>
         <!-- Show now beside Done: always in view, whatever the dialog's scroll -->
+        <!-- MIRRORED: firmware board_edit.cpp Show now - the idle screen over this dialog; the next touch: back to it -->
         <div class="actions">
           <button class="show-now" data-tip="idle-now" @click=${() => this.shadowRoot?.querySelector<RtIdle>("rt-idle")?.showNow()}>${t("idle.show_now")}</button>
           <button class="primary" @click=${close}>${t("common.done")}</button>
