@@ -895,7 +895,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   round panel's list keeps its five choices with the same words for what
   it has - no weather or calendar beside its clock.
   **Show now**: idle at once (the screen policy's preview: whatever the
-  sleep time, Never too), until the next touch.
+  sleep time, Never too, and what's chosen even while the room's lights
+  are off), until the next touch.
   While the When idle settings are open (the round panel: its Settings
   page) the screen never goes idle under them - the idle time counts as 0
   (board.h holds_idle; idle.ts hold - MIRRORED); only Show now shows it.
@@ -975,7 +976,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   dark stays dark and stores its reason ("RTQB"): the next start is dark
   for the same reason and idle until used - its room's lights coming on
   bring the clock. **Show now** (When idle): idle at once, whatever the
-  sleep time (Never too), until the next use.
+  sleep time (Never too) - the idle screen chosen, never dark for the
+  room's lights - until the next use.
 - **When idle on the dashboard** (idle.ts, idle-page.ts, idle-clock.ts,
   idle-settings.ts; core/screen-policy.ts is screen_policy.cpp's MIRRORED
   twin, with the same scenarios as tests): the panel's When idle page as a

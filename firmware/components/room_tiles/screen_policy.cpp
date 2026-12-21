@@ -5,7 +5,8 @@ namespace esphome::room_tiles {
 
 // Where the screen would be now, by the facts alone - and, for dark, why.
 //   used lately (or never idle)           lit
-//   the board, the room's lights off      dark (room)
+//   the board, the room's lights off      dark (room) - not for Show now: a preview
+//                                         shows what's chosen
 //   the board, a tile animating           dimmed
 //   the board, When idle: Tiles           dimmed
 //   the board, a clock set                the clock
@@ -18,7 +19,7 @@ Screen ScreenPolicy::target_(const ScreenFacts &f, bool idle, DarkWhy &why) cons
   if (!idle)
     return Screen::LIT;
   if (f.board) {
-    if (f.room == Lights::OFF) {
+    if (f.room == Lights::OFF && !this->previewing_) {
       why = DarkWhy::ROOM;
       return Screen::DARK;
     }

@@ -125,6 +125,17 @@ describe("screen policy", () => {
     checkTrue("a touch only wakes", t.touch());
     check("lit", t.step(), "lit");
   });
+  it("show now with the room's lights off: what's chosen (a preview) - then their rule again", () => {
+    const t = new Panel();
+    t.lights("off");
+    t.touch(); // (the Show now tap)
+    t.p.showNow();
+    check("the clock, not dark", t.wait(1000), "clock");
+    t.touch();
+    check("used: lit", t.step(), "lit");
+    check("idle by itself: dark, the room's", t.wait(SLEEP + 2000), "dark");
+    checkTrue("the room's", t.p.why() === "room");
+  });
   it("sleep time never: dark by choice still stays dark until touched", () => {
     const t = new Panel();
     t.f.sleepMs = 0;

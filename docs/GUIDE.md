@@ -363,7 +363,8 @@ Tap the gear on the panel:
   - **When**: **Go idle after** - how long untouched before it goes idle
     (1 minute on a new panel; **Never** keeps it bright - an automatic
     update then waits for 10 minutes untouched, see Updates). **Show now**
-    goes idle at once, to see how it looks; a touch brings the tiles back.
+    goes idle at once, to see how it looks (even with the room's lights
+    off); a touch brings the tiles back.
   - **Show**: **Screen off**, **Tiles, dimmed** (the tiles, the map or a
     photo, as they are) or a **Clock** (a new panel: the clock).
   - **Clock**: its **Face** (digital, analog or the theme's), **Second

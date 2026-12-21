@@ -74,7 +74,8 @@ export class ScreenPolicy {
 
   /** Where the screen would be now, by the facts alone - and, for dark, why.
    *    used lately (or never idle)                lit
-   *    the board, the room's lights off           dark (room)
+   *    the board, the room's lights off           dark (room) - not for Show now:
+   *                                               a preview shows what's chosen
    *    the board, a tile animating                dimmed
    *    the board, When idle: Tiles                dimmed
    *    the board, a clock set                     the clock
@@ -85,7 +86,7 @@ export class ScreenPolicy {
   protected target(f: ScreenFacts, idle: boolean): [Screen, DarkWhy] {
     if (!idle) return ["lit", "none"];
     if (f.board) {
-      if (f.room === "off") return ["dark", "room"];
+      if (f.room === "off" && !this.previewing) return ["dark", "room"];
       if (f.animating || f.tiles) return ["dimmed", "none"];
       if (f.clock) return ["clock", "none"];
       return ["dark", "idle"];

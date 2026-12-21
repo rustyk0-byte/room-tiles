@@ -176,6 +176,17 @@ int main() {
     expect_true("a touch only wakes", t.touch());
     expect("lit", t.step(), Screen::LIT);
   });
+  test("show now with the room's lights off: what's chosen (a preview) - then their rule again", [] {
+    Panel t;
+    t.lights(Lights::OFF);
+    t.touch();  // (the Show now tap)
+    t.p.show_now();
+    expect("the clock, not dark", t.wait(1000), Screen::CLOCK);
+    t.touch();
+    expect("used: lit", t.step(), Screen::LIT);
+    expect("idle by itself: dark, the room's", t.wait(SLEEP + 2000), Screen::DARK);
+    expect_true("the room's", t.p.why() == DarkWhy::ROOM);
+  });
   test("sleep time never: dark by choice still stays dark until touched", [] {
     Panel t;
     t.f.sleep_ms = 0;
