@@ -228,8 +228,8 @@ export class RtRemote extends LitElement {
       z-index: 60;
       display: flex;
       flex-direction: column;
-      background: rgba(0, 0, 0, 0.92);
-      color: #fff;
+      background: var(--rt-page);
+      color: var(--rt-text);
     }
     .bar {
       display: flex;
@@ -248,7 +248,7 @@ export class RtRemote extends LitElement {
       opacity: 0.8;
     }
     .status.off {
-      color: #ffb74d;
+      color: var(--rt-vac-attention);
       opacity: 1;
     }
     button.x {
