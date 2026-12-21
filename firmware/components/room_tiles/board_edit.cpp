@@ -952,6 +952,13 @@ void Board::open_idle_page_() {
             RoomTiles *r = self->rt_;
             const int code = (int) (intptr_t) lv_obj_get_user_data(lv_event_get_current_target_obj(e));
             const int v = code % 16;
+            // MIRRORED: frontend/src/idle-page.ts besideChange - a change here must be made there too.
+            // the second of Weather and Calendar going Beside: the clock Small (Big can be picked again after)
+            const bool has_wx = self->model_ != nullptr && !self->model_->idle.weather.empty();
+            const bool both_before = has_wx && r->idle_weather_mode() == RoomTiles::IDLE_WX_BESIDE && r->idle_calendar();
+            const auto small_if_both = [&](int wx, bool cal) {
+              return r->idle_small() || (!both_before && has_wx && wx == RoomTiles::IDLE_WX_BESIDE && cal);
+            };
             switch (code / 16) {
               case ROW_SHOW:
                 r->set_idle(v == 0 ? RoomTiles::IDLE_OFF : v == 1 ? RoomTiles::IDLE_TILES : r->idle_face(), r->idle_anim_keep(),
@@ -965,10 +972,10 @@ void Board::open_idle_page_() {
                 r->set_idle_look(r->idle_face(), v == 1, r->idle_weather_mode(), r->idle_calendar());
                 break;
               case ROW_WEATHER:
-                r->set_idle_look(r->idle_face(), r->idle_small(), v, r->idle_calendar());
+                r->set_idle_look(r->idle_face(), small_if_both(v, r->idle_calendar()), v, r->idle_calendar());
                 break;
               case ROW_CALENDAR:
-                r->set_idle_look(r->idle_face(), r->idle_small(), r->idle_weather_mode(), v == 1);
+                r->set_idle_look(r->idle_face(), small_if_both(r->idle_weather_mode(), v == 1), r->idle_weather_mode(), v == 1);
                 break;
             }
             lv_async_call([](void *p) { static_cast<Board *>(p)->open_idle_page_(); }, self);

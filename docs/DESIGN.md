@@ -897,7 +897,8 @@ show and use what the integration holds; nothing about a house is compiled in.
   while Small (it shows Digital; the face picked is kept for Big);
   Weather in a home without weather. A choice draws the page again. The
   face, Clock size, Weather (0 off, 1 on the clock, 2 beside) and Calendar
-  are their own record ("RTIP"; none yet: the face the clock had). The
+  (the second of them going beside also picks Small - besideChange /
+  board_edit.cpp, MIRRORED; Big can be picked again) are their own record ("RTIP"; none yet: the face the clock had). The
   round panel's list keeps its five choices with the same words for what
   it has - no weather or calendar beside its clock.
   **Show now**: idle at once (the screen policy's preview: whatever the

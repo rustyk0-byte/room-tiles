@@ -53,7 +53,7 @@ import "./report";
 import "./feedback";
 import "./backup";
 import { clockWeather, conditionWord, degrees, helperEntity, highLow, HOME_WEATHER, parseNow, weatherArt } from "./weather";
-import { ADD_WEATHER_PATH, calendarList, homeWeather, idlePageData, idleWeather, outdoorSensors, weatherList, type IdlePageData } from "./idle-page";
+import { ADD_WEATHER_PATH, besideChange, calendarList, homeWeather, idlePageData, idleWeather, outdoorSensors, weatherList, type IdlePageData } from "./idle-page";
 import type { RtIdle } from "./idle";
 import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
 import { watchErrors } from "./errors";
@@ -3392,8 +3392,8 @@ export class RoomTilesPanel extends LitElement {
             ${row(faceOff, t("idle.face"), seg<ClockFaceName>([["digital", t("idle.digital")], ["analog", t("idle.analog")], ["theme", t("idle.theme")]], layout.small ? "digital" : s.face, (v) => this._setIdle({ face: v, mode: v }), t("idle.face")))}
             ${row(secondsOff, t("panel.idle_seconds"), toggle(s.seconds, (v) => this._setIdle({ seconds: v }), t("panel.idle_seconds"), this.theme))}
             ${row(smallOff, t("idle.clock_size"), seg<"big" | "small">([["big", t("idle.big")], ["small", t("idle.small")]], s.small && beside ? "small" : "big", (v) => this._setIdle({ small: v === "small" }), t("idle.clock_size")))}
-            ${row(weatherOff, t("idle.weather"), seg<IdleWeather>([["off", t("common.off")], ["clock", t("idle.on_clock")], ["beside", t("idle.beside")]], hasWeather ? s.weather : "off", (v) => this._setIdle({ weather: v }), t("idle.weather")), "idle-weather")}
-            ${row(on, t("idle.calendar"), seg<"off" | "beside">([["off", t("common.off")], ["beside", t("idle.beside")]], s.calendar ? "beside" : "off", (v) => this._setIdle({ calendar: v === "beside" }), t("idle.calendar")), "idle-calendar")}
+            ${row(weatherOff, t("idle.weather"), seg<IdleWeather>([["off", t("common.off")], ["clock", t("idle.on_clock")], ["beside", t("idle.beside")]], hasWeather ? s.weather : "off", (v) => this._setIdle(besideChange(s, { weather: v }, hasWeather)), t("idle.weather")), "idle-weather")}
+            ${row(on, t("idle.calendar"), seg<"off" | "beside">([["off", t("common.off")], ["beside", t("idle.beside")]], s.calendar ? "beside" : "off", (v) => this._setIdle(besideChange(s, { calendar: v === "beside" }, hasWeather)), t("idle.calendar")), "idle-calendar")}
           </div>
           <div class="idle-group">${t("idle.screen")}</div>
           ${host().screen ? row(on, t("panel.brightness"), slider(s.brightness, 10, 100, (v) => this._setIdle({ brightness: v }), t("panel.brightness"))) : nothing}

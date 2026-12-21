@@ -76,6 +76,14 @@ export function idleLayout(s: IdleSettings, hasWeather: boolean): IdleLayout {
   return { face, small, weatherOnClock: s.weather === "clock" && hasWeather, parts };
 }
 
+// MIRRORED: firmware/components/room_tiles/board_edit.cpp ROW_WEATHER / ROW_CALENDAR - a change here must be made there too.
+/** A Weather or Calendar choice, plus Small when it makes both of them Beside
+ *  (Big can be picked again after). */
+export function besideChange(s: IdleSettings, change: Partial<IdleSettings>, hasWeather: boolean): Partial<IdleSettings> {
+  const both = (x: IdleSettings): boolean => x.calendar && hasWeather && x.weather === "beside";
+  return !both(s) && both({ ...s, ...change }) ? { ...change, small: true } : change;
+}
+
 // MIRRORED: custom_components/room_tiles/panels.py weather_entities - a change here must be made there too.
 /** The home's weather entities, by name: [[entity, name], ...] (hidden ones left out). */
 export function weatherList(hass: HomeAssistant | undefined): [string, string][] {

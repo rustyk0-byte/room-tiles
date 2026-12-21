@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "lit";
 import "./room-tiles-panel";
-import { agenda, homeWeather, idleLayout, idlePageData, idleWeather, outdoorSensors } from "./idle-page";
+import { agenda, besideChange, homeWeather, idleLayout, idlePageData, idleWeather, outdoorSensors } from "./idle-page";
 import { defaults as defaultIdle, type IdleSettings } from "./idle-settings";
 import type { CalEvent } from "./calendar";
 import type { HomeAssistant } from "./types";
@@ -26,6 +26,16 @@ describe("the idle page's layout", () => {
     expect(idleLayout(idle({ calendar: true }), true).parts).toEqual(["calendar"]);
   });
 
+  it("the second part going Beside makes the clock Small - Big can be picked again after", () => {
+    const s = idle({ weather: "beside" });
+    expect(besideChange(s, { calendar: true }, true)).toEqual({ calendar: true, small: true });
+    expect(besideChange(idle({ calendar: true }), { weather: "beside" }, true)).toEqual({ weather: "beside", small: true });
+    // (one Beside, both already, or no weather in the home: the size as it is)
+    expect(besideChange(idle(), { calendar: true }, true)).toEqual({ calendar: true });
+    expect(besideChange(idle({ weather: "beside", calendar: true }), { weather: "beside" }, true)).toEqual({ weather: "beside" });
+    expect(besideChange(s, { calendar: true }, false)).toEqual({ calendar: true });
+    expect(besideChange(idle({ weather: "beside", calendar: true, small: true }), { small: false }, true)).toEqual({ small: false });
+  });
   it("a small clock is the digital line, whatever face is kept for Big", () => {
     const l = idleLayout(idle({ mode: "theme", face: "theme", small: true, calendar: true }), false);
     expect(l).toEqual({ face: "digital", small: true, weatherOnClock: false, parts: ["calendar"] });
