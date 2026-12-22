@@ -46,24 +46,16 @@ dashboard's Panels page (each panel's firmware, Install, the switch,
 Upload firmware), one image per board in the folder.
 
 **Left, by phase:**
-- **A + B. CI** (`.github/workflows/firmware.yml`, written 2026-11-15; the
-  one-board build runs green, the all-boards / release run not tried yet).
-  Run by hand (free on the public repo; a build takes minutes): the device
-  files named (or "all") for a chip kind - each fails above 80% of a slot
-  (`tools/check_firmware_size.py`) - and on a pull request; "all" or a
-  release, every board's update + factory image (a release: attached to it), for
-  engineering-sample chips (v1.x) and production ones (v3.x) from the same
-  device file (`esphome -s engineering_sample false`; a production 10.1"
-  build compiles). The chip's revision is never the user's pick (it isn't
-  printed anywhere): the install page reads it from the chip, updates go by
-  what the panel reports. Production images take chips from v3.0 up
-  (`CONFIG_ESP32P4_REV_MIN_300` in the board file - ESP-IDF's default v3.1
-  would refuse a v3.0 board). Left: the production builds come with the
-  Marketplace pre-release test (E: a release builds every board for both chip
-  kinds); a production board booting one waits for a beta tester or the
-  first users. Unknown whether production boards are sold yet: boards
-  bought straight from Elecrow's store so far are engineering samples
-  (v1.x).
+- **A + B. CI - built.** `.github/workflows/firmware.yml` builds any
+  board by hand or on a pull request (each fails above 80% of a slot,
+  `tools/check_firmware_size.py`); every release builds each board's update
+  and factory images for engineering-sample chips (v1.x) and production
+  ones (v3.x) and attaches them. The chip's revision is never the user's
+  pick: the install page reads it from the chip, updates go by what the
+  panel reports; production images take chips from v3.0 up
+  (`CONFIG_ESP32P4_REV_MIN_300`). Left: a production board booting its
+  image - waits for a beta tester or the first users (boards bought from
+  Elecrow's store so far are engineering samples).
 - **C. The install page - drafted 2026-11-15** (`install/index.html`,
   `tools/make_install_site.py`, the firmware workflow's install-page job:
   GitHub Pages for each release, once the repo is public). ESP Web Tools'
@@ -72,8 +64,9 @@ Upload firmware), one image per board in the folder.
   the user only picks what's printed on the board. Improv over USB after
   flashing is on. Tried 2026-11-20: the install page flashed a 7" V1.0
   (engineering sample) from the browser, and it then updated itself
-  through Room Tiles. Left: board photos, production-chip builds, the other
-  boards from the browser.
+  through Room Tiles; the round panel installed the same way 2026-11-18.
+  Production-chip builds are built (A + B). Left: board photos, a 10.1"
+  from the browser.
 - **D. Setup screens on the panel - built and tried 2026-11-17** (DESIGN.md
   "Boot screen"): a Factory Reset (the panel's HA button) took a 7" V1.0
   back to new; the language picker, the hotspot's Wi-Fi page, "Add this
@@ -123,107 +116,58 @@ Upload firmware), one image per board in the folder.
   shared one. Dashboard and panel packs alike. Check memory on the
   ESP32-S3 (round panel) first: every extra sheet in its pack costs PSRAM
   and pack space, so measure a pack with a full separate set.
-- **Report scrubber** (DESIGN.md "Privacy: what reports send") - **the
-  scrubber is written 2026-11-17** (custom_components/room_tiles/report.py,
-  tests/test_report.py): the report layout as an allow-list (REPORT - kind,
-  versions, integration, device, kind / preset, states and recordings by
-  role, answers from fixed choices, checklist, outcome); every value typed;
-  strings checked for addresses, ids, hardware addresses, serials, entity
-  ids, times of day (full timestamps become deltas from the report's
-  earliest) and the home's own words (secrets_from_hass - the names
-  the user gave, ids, serials; never the integrations' own words); each
-  drop noted with why; summary() for the screen. **The flow is written
-  too** (DESIGN.md "Privacy" - report.ts, room_tiles/report_preview, the
-  wording in 7 languages; a developer build's gear > Test report). Left:
-  the reports that use it, on the Appliances page - unknown states ("Also
-  tell Room Tiles": **written 2026-11-17**, report.py build_unknown_state),
-  model reports ("Report how it went": checklist + works / partly /
-  broken - **written 2026-11-18**, model_report.py, model-report.ts),
-  and problems ("Report a problem" for appliances, pools and
-  robot vacuums: the user's words + a whole cycle / pump run / clean from
-  HA's history or recorded live, HA restarts marked - **written
-  2026-11-17**, cycles.py, DESIGN.md "Privacy"; it replaces "Record a
-  cycle"), and "Send feedback" in the settings menu (bug / idea / question;
-  appliance, pool and vacuum problems handed to their Report a problem;
-  issue forms with labels - **written 2026-11-18**, feedback.ts, DESIGN.md
-  "Privacy"). The labels the forms use exist (problem, model-report,
-  unknown-state, and GitHub's bug, enhancement, question).
-- **Reports: what's left** (after panel facts in panel bugs, the
-  dashboard's recent errors in dashboard bugs, and HA's Download
-  diagnostics - 2026-11-18):
-  - Later (the repo public, or a GitHub sign-in): send reports from inside
-    the app (device flow); show open issues for a model before a duplicate
-    goes out; tell the reporter when their fix is released; a QR code on
-    the panels that opens Send feedback with that panel filled in.
+- **Reports: what's left.** Built: Send feedback (bug / idea / question),
+  Report a problem (appliances, pools, robot vacuums, with a recorded
+  cycle), Report how this model works, Also tell Room Tiles (unknown
+  states) - each a prefilled GitHub issue form, labeled by kind, through the
+  report scrubber (DESIGN.md "Privacy: what reports send"); the user presses
+  Submit on GitHub. Left:
+  - Send from inside the app: "Sign in with GitHub" once (GitHub's device
+    flow - a Room Tiles OAuth app, the user types a code at
+    github.com/login/device); the integration files the issue as that user
+    and can show its replies. Without the user's own GitHub account it would
+    need a small relay server holding a token (a token can't ship in
+    open-source code) - hosting, spam and privacy to weigh first.
+  - Show open issues for a model before a duplicate goes out.
+  - Tell the reporter when their fix is released.
+  - A QR code on the panels that opens Send feedback with that panel filled
+    in.
+  - GitHub Actions sorting reports (labels by brand / model, a link to the
+    SUPPORTED.md row).
 - **Formal procedure to clear a beta flag**. Beta must only go away through
   a defined, recorded path - never by hand-waving:
-  1. **The user reports in the app** (done 2026-11-18 on the Appliances
-     page's set-up cards; setup's own beta notes still to link): every beta
-     note has "Report how it went" -> the Model report,
-     prefilled: brand, model / setup, integration + version, Room Tiles + HA
-     versions, preset, the features-by-model rows as a checklist (works /
-     partly / broken / not tried), plus a "works" or "has problems" choice.
-  2. **Evidence attached automatically** (done: a recent cycle / pump run /
-     clean or a pool's last hours, picked by default; shown before
-     sending): a recorded cycle (raw states over a real cycle - "record a
-     cycle") or, for pools / vacuums, a few hours of the raw entities'
-     states. No house details.
-  3. **Maintainer checklist** (an issue template + label "model-report"):
-     evidence replays through the preset as a CI test; each feature row
-     checked; then the PR adds the model to the preset's
-     `confirmed_models` (a robot: model_report.py CONFIRMED_ROBOTS; a pool
-     setup: CONFIRMED_POOLS) + SUPPORTED.md "Confirmed
-     models" + its ? marks -> ✓ / ✗, and links the report. Problems -> a
-     fix PR first, then the same checklist.
+  1. **The user reports in the app** (built): every beta note on the
+     Appliances page has "Report how it went" -> the model report,
+     prefilled (brand, model / setup, integration + version, Room Tiles + HA
+     versions, preset, the features-by-model rows as a checklist, works /
+     has problems).
+  2. **Evidence attached automatically** (built): a recent cycle / pump run
+     / clean or a pool's last hours, shown before sending. No house details.
+  3. **Maintainer checklist** (built: the "model-report" issue form and
+     label; `tools/report_to_test.py` replays the evidence and keeps it as a
+     test, CONTRIBUTING.md "Reports as tests"): each feature row checked;
+     then the PR adds the model to the preset's `confirmed_models` (a robot:
+     model_report.py CONFIRMED_ROBOTS; a pool setup: CONFIRMED_POOLS) +
+     SUPPORTED.md "Confirmed models" + its ? marks -> ✓ / ✗, and links the
+     report. Problems -> a fix PR first, then the same checklist.
   4. **Released:** the next version drops the beta note for that model;
      the reporter is told (issue closed with the release).
-  Bugs on verified models go the same way (Bug report) and can put a model
-  back to beta until fixed.
+  Left: write steps 3 and 4 into CONTRIBUTING.md as the maintainer's
+  checklist. Bugs on verified models go the same way (Bug report) and can
+  put a model back to beta until fixed.
 - **Make contributing hardware support easy**. Anyone can fork, fix and open
-  a pull request; lower the bar:
-  - `CONTRIBUTING.md` (the general flow is there) gets an "Add your brand /
-    model" guide; the pull-request template a checklist for it (preset,
-    finder, test, SUPPORTED.md row).
-  - Presets as DATA files (one per brand, e.g.
-    `presets/appliances/lg_thinq.yaml`) instead of Python, so a new brand is
-    a file, not code; finders stay code only where matching needs it.
-  - **Record a cycle:** an action / dashboard button that records an
-    appliance's raw state changes during a real cycle into a JSON file. It
-    doubles as the TEST for that model (CI replays it through the preset and
-    checks the phases), and as evidence for "Confirmed models".
+  a pull request. Built: brand presets are data
+  (`custom_components/room_tiles/appliance_presets.json`, shared with the
+  apps); recorded cycles from reports replay as tests (CONTRIBUTING.md
+  "Reports as tests"); CI runs tests, hassfest and the frontend on every
+  pull request; CONTRIBUTING.md has "Another touch panel". Left:
+  - CONTRIBUTING.md "Add your brand / model" (preset, finder, test,
+    SUPPORTED.md row) and the same as a pull-request checklist.
   - **No-code route:** the user's own answers for unknown states (overrides)
-    plus a dashboard "Share as a preset" that turns them + the recorded
-    cycle into a ready pull request / issue (through the same GitHub sign-in
-    as the feedback page) - people who don't code can still add support.
-  - CI on every pull request (already runs: tests, hassfest, frontend) plus
-    a check that SUPPORTED.md was updated when a preset changed.
-- **Feedback page** in the dashboard (settings menu "Send feedback", plus a
-  "Report" button next to every beta note in setup). Three kinds:
-  - **Model report:** a device works / partly works / is broken. Prefilled:
-    brand, model, integration + version, Room Tiles + HA versions, the
-    preset, that type's features-by-model rows as a checklist
-    (works / partly / broken / not tried), unknown raw states seen.
-  - **Bug report:** what happened, where, versions. (Done: Send feedback.)
-  - **Feature request.** (Done: Send feedback's idea and question.)
-  How - through GitHub, which delivers everything to the repo owner as
-  issues (notifications, labels, one place). Nothing is sent by itself: the
-  user sees exactly what goes out. No entity names / areas / house details
-  unless the user types them. Needs the public repo. Steps:
-  1. v1 (done): the page builds a prefilled GitHub issue (issue forms in
-     `.github/ISSUE_TEMPLATE/`, labeled by kind) and opens it; the user
-     presses Submit on GitHub (needs a GitHub account).
-  2. Fully in-app: "Sign in with GitHub" once (GitHub's device flow - a
-     Room Tiles OAuth app, the user types a code at github.com/login/device);
-     the integration then files the issue through GitHub's API as that user,
-     straight from the page, and can show its replies / status.
-  NOT possible without the user's own GitHub account through GitHub alone:
-  a project token can't ship inside open-source code (anyone could pull it
-  out and spam). A no-account route would need a small relay server holding
-  the token - hosting, spam and privacy to weigh first.
-  GitHub Actions can then sort reports automatically (labels by brand /
-  model, link to the SUPPORTED.md row).
-  Reports feed docs/SUPPORTED.md: a confirmed model moves to "Confirmed
-  models", its ? marks to ✓ / ✗.
+    plus a dashboard "Share as a preset" that turns them + a recorded cycle
+    into a ready pull request / issue (through the same GitHub sign-in as
+    sending reports) - people who don't code can still add support.
+  - A CI check that SUPPORTED.md was updated when a preset changed.
 - **Marketplace:** releases are stable only - no GitHub pre-releases (the
   Marketplace offers them only behind a per-repo switch, and takes the
   FIRST stable release in GitHub's list as the newest - keep the list in
@@ -289,8 +233,8 @@ settings). Nothing left.
   play / pause and skip (next track); off / idle: the player's name. Music
   Assistant's players first (any HA media_player should work the same);
   same on panels and the dashboard, a marker for it on maps / photos.
-- **Weather, later:** the clock with the weather on the idle screen (a
-  setting); a weather marker on maps / photos (outside, the yard).
+- **Weather, later:** a weather marker on maps / photos (outside, the
+  yard).
   - Animated weather on the tile: static icons stay as the first frame (for
     reduced motion, the round panel, map markers and the forecast rows);
     the tile's main icon animates through the appliance animations'
@@ -365,7 +309,9 @@ settings). Nothing left.
     goes quiet (never a wrong Repair). Test against a home where it
     happens.
 - A way to see a tile's full name (long-press / tooltip - not designed yet).
-- Shared C++ / TypeScript test vectors (tile behavior).
+- Shared test vectors for the firmware: Python and TypeScript already
+  pass the same cases (`tests/vectors/`); left: the panels' C++ against
+  them (tile behavior).
 
 ## 6. After the first release
 
