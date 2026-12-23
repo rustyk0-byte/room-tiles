@@ -199,9 +199,10 @@ void Board::paint_thermo_(TileView &tv) {
     }
     if (band) {
       char b[24];
-      snprintf(b, sizeof(b), "%g", lo);
+      // (whole degrees, like the dashboard's band: room-tiles-panel.ts Math.round)
+      snprintf(b, sizeof(b), "%ld", lroundf(lo));
       lv_label_set_text(tv.band_lo, b);
-      snprintf(b, sizeof(b), "%g", hi);
+      snprintf(b, sizeof(b), "%ld", lroundf(hi));
       lv_label_set_text(tv.band_hi, b);
       lv_obj_align_to(tv.band_lo, tv.roller, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
       lv_obj_align_to(tv.band_hi, tv.roller, LV_ALIGN_OUT_BOTTOM_RIGHT, 0, 0);

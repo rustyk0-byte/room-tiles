@@ -196,6 +196,7 @@
     "common.off": "Uit",
     "common.ok": "OK",
     "common.on": "Aan",
+    "common.percent": "{n}%",
     "common.remove": "Verwijderen",
     "common.save": "Opslaan",
     "common.save_changes": "Wijzigingen opslaan",

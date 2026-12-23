@@ -27,5 +27,8 @@ bool word_text(const std::string &json, const WordLookup &t, std::string &out);
 bool local_tile(const std::string &tile, const std::string &words, const WordLookup &t, std::string &out);
 /// Time left the language's way ("~45m" / "~1h 05m"; "" for none).
 std::string format_minutes(int minutes, const WordLookup &t);
+/// A whole percent the language's way ("45%" / "45 %": common.percent - the
+/// dashboard's i18n.ts pct, from the browser's number format).
+std::string format_percent(int n, const WordLookup &t);
 
 }  // namespace esphome::room_tiles

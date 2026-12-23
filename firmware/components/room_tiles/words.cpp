@@ -33,6 +33,15 @@ std::string format_minutes(int m, const WordLookup &t) {
   return text;
 }
 
+// MIRRORED: frontend/src/i18n.ts pct (common.percent holds what Intl writes) - a change here must be made there too.
+std::string format_percent(int n, const WordLookup &t) {
+  std::string text = t("common.percent");
+  if (text == "common.percent")
+    text = "{n}%";
+  replace_all(text, "{n}", std::to_string(n));
+  return text;
+}
+
 static std::string render(JsonVariantConst w, const WordLookup &t, int depth = 0) {
   if (depth > 8)
     return "";  // (no word goes this deep)

@@ -1,4 +1,5 @@
 #include "picker.h"
+#include "words.h"
 
 #include "board.h"
 
@@ -382,7 +383,7 @@ void ColorPicker::paint_() {
   if (this->bri_slider_ != nullptr && !lv_obj_has_state(this->bri_slider_, LV_STATE_PRESSED))
     lv_slider_set_value(this->bri_slider_, this->bri_, LV_ANIM_OFF);
   if (this->bri_val_ != nullptr)
-    lv_label_set_text(this->bri_val_, (std::to_string(this->bri_) + "%").c_str());
+    lv_label_set_text(this->bri_val_, format_percent(this->bri_, [this](const char *k) { return this->rt_->t(k); }).c_str());
 }
 
 // ---- input -----------------------------------------------------------------------

@@ -215,6 +215,7 @@ export function num(x: number, digits = 1, min = 0): string {
   }
 }
 
+// MIRRORED: firmware/components/room_tiles/words.cpp format_percent (common.percent: this, written down - i18n-forms.test.ts) - a change here must be made there too.
 /** A whole percent the language's way: "45%" / "45 %". */
 export function pct(n: number): string {
   try {

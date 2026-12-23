@@ -5,6 +5,7 @@
 // dots under the strip. The knob: a click = a snap step; its press = a tap on
 // the centered tile.
 #include "board.h"
+#include "words.h"
 
 #include <algorithm>
 
@@ -331,7 +332,7 @@ void Board::open_strip_settings_() {
     auto *self = static_cast<Board *>(lv_event_get_user_data(e));
     lv_obj_t *sl = lv_event_get_current_target_obj(e);
     const int pct = lv_slider_get_value(sl) * 5;
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
+    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), format_percent(pct, [self](const char *k) { return self->rt_->t(k); }).c_str());
     self->rt_->set_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
   });
   slider(this->rt_->t("panel.sleep"), 0, 18, this->rt_->sleep_seconds() / 5, [](lv_event_t *e) {
@@ -455,7 +456,7 @@ void Board::open_strip_settings_() {
       if (lv_slider_get_value(sl) > most)
         lv_slider_set_value(sl, most, LV_ANIM_OFF);  // (no brighter than the screen)
       const int pct = lv_slider_get_value(sl) * 5;
-      lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
+      lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), format_percent(pct, [self](const char *k) { return self->rt_->t(k); }).c_str());
       self->rt_->set_idle_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
     });
     // MIRRORED: board_edit.cpp open_idle_page_ (Screen off while the room's lights are off) - a change here must be made there too.

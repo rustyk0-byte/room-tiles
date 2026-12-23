@@ -196,6 +196,7 @@
     "common.off": "Não",
     "common.ok": "OK",
     "common.on": "Sim",
+    "common.percent": "{n}%",
     "common.remove": "Remover",
     "common.save": "Guardar",
     "common.save_changes": "Guardar alterações",

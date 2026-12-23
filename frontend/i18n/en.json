@@ -196,6 +196,7 @@
     "common.off": "Off",
     "common.ok": "OK",
     "common.on": "On",
+    "common.percent": "{n}%",
     "common.remove": "Remove",
     "common.save": "Save",
     "common.save_changes": "Save changes",

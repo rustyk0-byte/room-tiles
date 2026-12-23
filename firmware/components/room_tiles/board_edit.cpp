@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "board.h"
+#include "words.h"
 #include "drag_bar.h"
 #include "esphome/core/application.h"
 #include "esphome/core/hal.h"
@@ -525,7 +526,7 @@ void Board::open_settings_() {
     auto *self = static_cast<Board *>(lv_event_get_user_data(e));
     lv_obj_t *sl = lv_event_get_current_target_obj(e);
     const int pct = lv_slider_get_value(sl) * 5;
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
+    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), format_percent(pct, [self](const char *k) { return self->rt_->t(k); }).c_str());
     self->rt_->set_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
   });
   // (Go idle after: on the When idle page)
@@ -1085,7 +1086,7 @@ void Board::open_idle_page_() {
     if (lv_slider_get_value(sl) > most)
       lv_slider_set_value(sl, most, LV_ANIM_OFF);  // (no brighter than the screen)
     const int pct = lv_slider_get_value(sl) * 5;
-    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), (std::to_string(pct) + " %").c_str());
+    lv_label_set_text(static_cast<lv_obj_t *>(lv_obj_get_user_data(sl)), format_percent(pct, [self](const char *k) { return self->rt_->t(k); }).c_str());
     self->rt_->set_idle_brightness(pct, lv_event_get_code(e) == LV_EVENT_RELEASED);
   }, never);
   toggle(L, 420, "idle.appliances_keep", rt->idle_anim_keep(), [](lv_event_t *e) {
