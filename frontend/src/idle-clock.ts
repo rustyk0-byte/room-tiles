@@ -37,9 +37,10 @@ export function timeParts(timeZone?: string, date = new Date()): { h: number; m:
 // "Sunday,Monday,..." -> the n-th
 const nth = (list: string, n: number): string => list.split(",")[n] ?? "";
 
-/** "Sat 14" - the weekday's first three letters and the day (the dials') */
+// MIRRORED: firmware/components/room_tiles/idle_clock.cpp (the dials' date) - a change here must be made there too.
+/** "Sat 14" - the weekday's short name and the day (the dials') */
 export function shortDate(p: { wday: number; day: number }): string {
-  return `${[...nth(t("clock.weekdays"), p.wday)].slice(0, 3).join("")} ${p.day}`;
+  return `${nth(t("clock.weekdays_short"), p.wday)} ${p.day}`;
 }
 
 /** "Saturday, December 14" - the digital clock's */

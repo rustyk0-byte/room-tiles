@@ -235,22 +235,19 @@ std::string Board::weather_hour_(int hour) const {
   return buf;
 }
 
-// weather.ts dayLabel: "Today", else the weekday's first three letters
+// weather.ts dayLabel: "Today", else the weekday's short name
+// MIRRORED: frontend/src/weather.ts dayLabel - a change here must be made there too.
 std::string Board::weather_day_(int wday, bool first) const {
   if (first)
     return this->rt_->t("weather.today");
-  const auto names = split(this->rt_->t("clock.weekdays"), ',');
+  // (the language's own short names: "Thu", "Do", "Jue")
+  std::string list = this->rt_->t("clock.weekdays_short");
+  if (list == "clock.weekdays_short")
+    list = "Sun,Mon,Tue,Wed,Thu,Fri,Sat";
+  const auto names = split(list, ',');
   if (wday < 0 || wday >= (int) names.size())
     return "";
-  // (three letters, not bytes: "Sá" is three bytes)
-  const std::string &n = names[wday];
-  size_t end = 0;
-  for (int letters = 0; end < n.size() && letters < 3; letters++) {
-    end++;
-    while (end < n.size() && (((unsigned char) n[end]) & 0xC0) == 0x80)
-      end++;
-  }
-  return n.substr(0, end);
+  return names[wday];
 }
 
 // MIRRORED: frontend/src/weather.ts RtWeather (its layout) - a change here must be made there too.

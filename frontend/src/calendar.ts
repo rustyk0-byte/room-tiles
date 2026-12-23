@@ -260,10 +260,20 @@ export function nextTide(tides: Tide[], now: string): Tide | undefined {
   return tides.find((x) => x.at >= now);
 }
 
-/** "December 16" (clock.date without the weekday). */
+// MIRRORED: firmware/components/room_tiles/board_calendar.cpp month_day / day_date - a change here must be made there too.
+/** "December 16" / "16. Dezember" - the language's order (clock.month_day). */
 export function monthDay(day: string): string {
   const [, m, d] = day.split("-").map(Number);
-  return `${t("clock.months").split(",")[m - 1] ?? ""} ${d}`;
+  return t("clock.month_day").replace("{month}", t("clock.months").split(",")[m - 1] ?? "").replace("{day}", String(d));
+}
+
+/** "Wednesday, December 16" / "Mittwoch, 16. Dezember" - the language's order (clock.date). */
+export function dayDate(day: string): string {
+  const [, m, d] = day.split("-").map(Number);
+  return t("clock.date")
+    .replace("{weekday}", t("clock.weekdays").split(",")[weekdayOf(day)] ?? "")
+    .replace("{month}", t("clock.months").split(",")[m - 1] ?? "")
+    .replace("{day}", String(d));
 }
 
 /** Everything a calendar tile and its week view read. */
@@ -326,7 +336,7 @@ export class RtCalendar extends LitElement {
               <div class="top">
                 <div class="when">
                   <span class="word">${dayWord(d.date, v.today)}</span>
-                  <span class="date">${d.date === v.today || d.date === nextDay(v.today) ? `${t("clock.weekdays").split(",")[weekdayOf(d.date)]}, ` : ""}${monthDay(d.date)}</span>
+                  <span class="date">${d.date === v.today || d.date === nextDay(v.today) ? dayDate(d.date) : monthDay(d.date)}</span>
                 </div>
                 <div class="sky">
                   ${d.rise ? html`<img alt=${t("calendar.sunrise")} title=${t("calendar.sunrise")} src=${this._art("sunrise")} /><span>${timeLabel(d.rise, this.hour12)}</span>` : nothing}

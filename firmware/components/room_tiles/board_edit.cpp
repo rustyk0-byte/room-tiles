@@ -1007,7 +1007,8 @@ void Board::open_idle_page_() {
       lv_obj_update_layout(word);
       lv_obj_align_to(s, word, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 4);
       lv_obj_update_layout(s);
-      lv_obj_set_height(b, std::max(64, (int) (lv_obj_get_y2(s) - lv_obj_get_y(b)) + 10 + 1));
+      // (s's y2 is from the row's own top - a two-line word and its room line: taller)
+      lv_obj_set_height(b, std::max(64, (int) lv_obj_get_y2(s) + 10 + 1));
     }
     lv_obj_t *state = label(b, rt->t(v ? "common.on" : "common.off"), this->fonts_.name, accent);
     lv_obj_align(state, LV_ALIGN_RIGHT_MID, -16, 0);

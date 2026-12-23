@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { loadLanguage, setLanguage } from "./i18n";
+import { dayDate, monthDay } from "./calendar";
+import { shortDate } from "./idle-clock";
 import { clockWeather, conditionIcon, conditionWord, dayLabel, degrees, helperEntity, highLow, hourLabel, parseDays, parseHours, parseNow, weatherArt, wholeDegrees } from "./weather";
 
 describe("weather tile", () => {
@@ -45,6 +48,25 @@ describe("weather tile", () => {
     expect(dayLabel(2, true)).toBe("Today");
     expect(dayLabel(0, false)).toBe("Sun");
     expect(dayLabel(3, false)).toBe("Wed");
+  });
+
+  describe("in German", () => {
+    afterEach(() => void setLanguage("en"));
+    it("the language's own short weekdays and date order", async () => {
+      setLanguage("de");
+      await loadLanguage("de");
+      await Promise.resolve();
+      expect(dayLabel(4, false)).toBe("Do");
+      expect(shortDate({ wday: 3, day: 23 })).toBe("Mi 23");
+      expect(monthDay("2026-12-25")).toBe("25. Dezember");
+      expect(dayDate("2026-12-23")).toBe("Mittwoch, 23. Dezember");
+    });
+  });
+
+  it("dates in English", () => {
+    expect(shortDate({ wday: 6, day: 14 })).toBe("Sat 14");
+    expect(monthDay("2026-12-25")).toBe("December 25");
+    expect(dayDate("2026-12-23")).toBe("Wednesday, December 23");
   });
 
   it("has a word and a picture for every icon", () => {

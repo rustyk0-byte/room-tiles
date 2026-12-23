@@ -144,12 +144,13 @@ export function hourLabel(hour: number, hour12?: boolean): string {
   return `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? t("clock.am") : t("clock.pm")}`;
 }
 
-/** A day of the forecast: "Today", else its weekday's first three letters
- *  (the clock's short date: idle-clock.ts shortDate). */
+// MIRRORED: firmware/components/room_tiles/board_weather.cpp weather_day_ - a change here must be made there too.
+/** A day of the forecast: "Today", else its weekday's short name - the
+ *  language's own ("Thu", "Do", "Jue"; the clock's short date too:
+ *  idle-clock.ts shortDate). */
 export function dayLabel(wday: number, first: boolean): string {
   if (first) return t("weather.today");
-  const name = t("clock.weekdays").split(",")[wday] ?? "";
-  return [...name].slice(0, 3).join("");
+  return t("clock.weekdays_short").split(",")[wday] ?? "";
 }
 
 /** "H 74°  L 62°" (empty without both). */

@@ -32,18 +32,8 @@ static std::string nth(const std::string &list, int n) {
   return list.substr(from, to == std::string::npos ? std::string::npos : to - from);
 }
 
-// the first n letters (UTF-8: whole letters)
-static std::string letters(const std::string &s, int n) {
-  size_t i = 0;
-  for (int k = 0; k < n && i < s.size(); k++) {
-    i++;
-    while (i < s.size() && (static_cast<uint8_t>(s[i]) & 0xC0) == 0x80)
-      i++;
-  }
-  return s.substr(0, i);
-}
-
 static const char *const WEEKDAYS_EN = "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday";
+static const char *const WEEKDAYS_SHORT_EN = "Sun,Mon,Tue,Wed,Thu,Fri,Sat";
 
 void IdleClock::show(RoomTiles *rt, const Fonts &fonts, int face, bool seconds, int w, int h) {
   this->hide();
@@ -515,12 +505,13 @@ void IdleClock::tick() {
   this->paint_();
 }
 
-// "Sat 14" - the weekday's first three letters and the day (the dials')
+// MIRRORED: frontend/src/idle-clock.ts shortDate - a change here must be made there too.
+// "Sat 14" - the weekday's short name and the day (the dials')
 std::string IdleClock::short_date_() const {
   const time_t now = ::time(nullptr);
   struct tm t;
   localtime_r(&now, &t);
-  return letters(nth(tr(this->rt_, "clock.weekdays", WEEKDAYS_EN), t.tm_wday), 3) + " " + std::to_string(t.tm_mday);
+  return nth(tr(this->rt_, "clock.weekdays_short", WEEKDAYS_SHORT_EN), t.tm_wday) + " " + std::to_string(t.tm_mday);
 }
 
 void IdleClock::paint_() {

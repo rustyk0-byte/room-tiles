@@ -396,9 +396,17 @@ static std::string holiday_names(RoomTiles *rt, const CalDay *day) {
   return out;
 }
 
-// calendar.ts monthDay: "December 16"
-static std::string month_day(RoomTiles *rt, const std::string &day) {
-  return nth(rt, "clock.months", atoi(day.substr(5, 2).c_str()) - 1) + " " + std::to_string(atoi(day.substr(8, 2).c_str()));
+// MIRRORED: frontend/src/calendar.ts monthDay / dayDate - a change here must be made there too.
+// "December 16" / "16. Dezember" (clock.month_day: the language's order);
+// with the weekday: "Wednesday, December 16" (clock.date)
+static std::string month_day(RoomTiles *rt, const std::string &day, bool weekday = false) {
+  std::string s = rt->t(weekday ? "clock.date" : "clock.month_day");
+  if (s == "clock.date" || s == "clock.month_day")
+    s = weekday ? "{weekday}, {month} {day}" : "{month} {day}";
+  replace_all(s, "{weekday}", nth(rt, "clock.weekdays", weekday_of(day)));
+  replace_all(s, "{month}", nth(rt, "clock.months", atoi(day.substr(5, 2).c_str()) - 1));
+  replace_all(s, "{day}", std::to_string(atoi(day.substr(8, 2).c_str())));
+  return s;
 }
 
 static std::string events_sensor(const std::string &calendar) {
@@ -769,9 +777,7 @@ void Board::open_calendar_(const std::vector<std::string> &calendars, bool show_
     // the day: its word ("Today"), then its date
     lv_obj_t *word = label_at(day_word(rt, d.date, today), this->fonts_.roll_mid, fg, 0, y);
     lv_obj_update_layout(word);
-    std::string date = month_day(rt, d.date);
-    if (d.date == today || d.date == next_day(today))
-      date = nth(rt, "clock.weekdays", weekday_of(d.date)) + ", " + date;
+    const std::string date = month_day(rt, d.date, d.date == today || d.date == next_day(today));
     lv_obj_t *dl = label_at(date, this->fonts_.roll, dim, lv_obj_get_width(word) + 8, y + 4);
     if (round) {  // (no room beside it: under it)
       lv_obj_set_pos(dl, 0, y + 28);
