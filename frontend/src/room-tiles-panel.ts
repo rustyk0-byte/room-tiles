@@ -72,15 +72,19 @@ import { screenTips, type TipScreen } from "./tip-list";
 import { MarkerEditor, type EditSession } from "./marker-edit";
 import { TapGuard, keyIntent } from "./input";
 import {
-  CLIMATE_MAX_F,
   climateBand,
   climateCooling,
   climateRange,
+  isCelsius,
   rollerCall,
   rollerRow,
   rollerSpec,
+  scaleRow,
+  scaleValue,
   settleMs,
   switchCall,
+  tempScale,
+  waterRow,
   isPoolSensor,
   detailsEntity,
   vacuumStatus,
@@ -2876,7 +2880,7 @@ export class RoomTilesPanel extends LitElement {
    *  confirms it (or its settle window runs out), else HA's. `waiting`: still
    *  not confirmed after WAIT_SHOW_MS (the tile's stopwatch). */
   private _shown(tile: Tile, stateObj?: HassEntity): { row: number; on: boolean; waiting?: boolean } {
-    const ha = { row: rollerRow(tile.kind, stateObj), on: switchOn(tile.kind, stateObj) };
+    const ha = { row: rollerRow(tile.kind, stateObj, this._celsius), on: switchOn(tile.kind, stateObj) };
     const p = tile.entity ? this._pending[tile.entity] : undefined;
     const now = Date.now();
     if (!p || p.until <= now) return ha;
@@ -2897,7 +2901,8 @@ export class RoomTilesPanel extends LitElement {
 
   private _onRolling(tile: Tile, row: number): void {
     if (tile.kind !== "climate" || !tile.entity || !climateRange(this.hass?.states[tile.entity])) return;
-    this._bandPreview = { ...this._bandPreview, [tile.entity]: { mid: CLIMATE_MAX_F - row, until: Date.now() + 6000 } };
+    const s = tempScale(tile.kind, this.hass?.states[tile.entity], this._celsius);
+    if (s) this._bandPreview = { ...this._bandPreview, [tile.entity]: { mid: scaleValue(s, row), until: Date.now() + 6000 } };
   }
 
   /** The band an auto thermostat's tile shows: the one being rolled to,
@@ -2906,13 +2911,14 @@ export class RoomTilesPanel extends LitElement {
     const now = climateBand(stateObj);
     const p = this._bandPreview[entity];
     if (!now || !p || Date.now() > p.until) return now;
-    if (Math.round((now.low + now.high) / 2) === p.mid) return now; // HA has it
+    const s = tempScale("climate", stateObj, this._celsius)!;
+    if (scaleRow(s, (now.low + now.high) / 2) === scaleRow(s, p.mid)) return now; // HA has it
     return climateBand(stateObj, p.mid);
   }
 
   private _onRoller(tile: Tile, row: number): void {
     if (!tile.entity) return;
-    const spec = rollerSpec(tile.kind, this.hass?.states[tile.entity]);
+    const spec = rollerSpec(tile.kind, this.hass?.states[tile.entity], this._celsius);
     // the row decides on / off too (Off / Closed / Unlocked rows)
     const last = spec ? spec.options.length - 1 : 0;
     const on =
@@ -2924,7 +2930,7 @@ export class RoomTilesPanel extends LitElement {
             ? undefined
             : row !== last;
     this._hold(tile.entity, { row, ...(on === undefined ? {} : { on }) }, settleMs(tile.kind, true, row));
-    this._call(rollerCall(tile.kind, tile.entity, row, this.hass?.states[tile.entity]));
+    this._call(rollerCall(tile.kind, tile.entity, row, this.hass?.states[tile.entity], this._celsius));
   }
 
   private _areaLights(area: Area): string[] {
@@ -3847,7 +3853,7 @@ export class RoomTilesPanel extends LitElement {
 
     const shown = this._shown(tile, stateObj);
     const track = switchTrack(tile.kind, stateObj);
-    const spec = rollerSpec(tile.kind, stateObj);
+    const spec = rollerSpec(tile.kind, stateObj, this._celsius);
     const geo = ROLLER_GEOMETRY[tile.kind];
     const icon = tileIcon(tile.kind, tile.entity ?? undefined, this.hass);
     // water: Room Tiles' own pool / spa sensors are controlled; a hand-made
@@ -3889,7 +3895,7 @@ export class RoomTilesPanel extends LitElement {
                     const band = tile.kind === "climate" && climateRange(stateObj) ? this._bandShown(tile.entity!, stateObj) : undefined;
                     return band
                       ? html`<div class="band" style="--x:${geo.x};--rw:${geo.w}">
-                          <span>${Math.round(band.low)}</span><span>${Math.round(band.high)}</span>
+                          <span>${num(band.low, 1)}</span><span>${num(band.high, 1)}</span>
                         </div>`
                       : nothing;
                   })()
@@ -3898,7 +3904,7 @@ export class RoomTilesPanel extends LitElement {
                 class="roller"
                 style="--x:${geo.x};--rw:${geo.w};--rt-roller-selected-size:calc(${geo.font} * var(--u))"
                 .options=${spec.options}
-                .selected=${tile.kind === "water" ? this._waterRow(stateObj) : shown.row}
+                .selected=${tile.kind === "water" ? waterRow(stateObj, this._celsius) : shown.row}
                 .label=${`${name} ${spec.prefix}`}
                 ?disabled=${readOnly}
                 @change=${(e: CustomEvent) => this._onRoller(tile, e.detail.row)}
@@ -4052,9 +4058,9 @@ export class RoomTilesPanel extends LitElement {
       <div class="thermo-status">${status}</div>`;
   }
 
-  private _waterRow(stateObj?: HassEntity): number {
-    const target = Number(String(stateObj?.attributes.tile ?? "").split("|")[4]);
-    return Number.isFinite(target) && target > 0 ? Math.min(24, Math.max(0, 104 - Math.round(target))) : 6;
+  /** The home's temperatures are in Celsius (its unit system). */
+  private get _celsius(): boolean {
+    return isCelsius(this.hass);
   }
 
   // MIRRORED: firmware/components/room_tiles/board.cpp refresh_tile_ (gone word) - a change here must be made there too.

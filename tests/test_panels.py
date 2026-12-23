@@ -574,6 +574,13 @@ async def test_panel_fetches_its_payload(hass: HomeAssistant, hass_client_no_aut
     body = await r.json()
     assert body["panel"]["area"] == hall.id and body["panel"]["name"] == "Hall panel"
     assert body["packs"]["theme"]["id"].startswith("dark-")
+    # the temperature rollers follow HA's unit system
+    from homeassistant.util.unit_system import METRIC_SYSTEM, US_CUSTOMARY_SYSTEM
+
+    hass.config.units = METRIC_SYSTEM
+    assert (await (await client.get(URL, params=signed("GET", URL, ts))).json())["panel"]["celsius"] is True
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    assert (await (await client.get(URL, params=signed("GET", URL, ts))).json())["panel"]["celsius"] is False
 
     # its packs, signed the same way
     qp = signed("GET", PACK_URL, ts, pack="theme")

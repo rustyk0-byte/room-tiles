@@ -1824,6 +1824,7 @@ void RoomTiles::finish_payload_() {
       m.layout = root["panel"]["layout"] | "5x2";
       m.theme = root["panel"]["theme"] | "";
       m.language = root["panel"]["language"] | "";
+      m.celsius = root["panel"]["celsius"] | false;
       m.room = root["panel"]["room"] | "";
       for (JsonVariant l : root["panel"]["room_lights"].as<JsonArray>()) {
         const char *id = l | "";

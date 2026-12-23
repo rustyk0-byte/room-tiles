@@ -37,6 +37,9 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - The **lights button** at the top switches the room's lights.
 - A tile's switch turns it on and off; its roller sets brightness, position,
   speed or temperature; the rest of the tile opens Home Assistant's controls.
+  Temperatures follow your home's unit (Home Assistant's unit system):
+  Fahrenheit in whole degrees, Celsius in half degrees where the thermostat
+  takes them.
 - Tap the weather tile for the hours and days ahead, and a calendar tile for
   the week. The **Home weather** tile shows your home's forecast, with the
   temperature from a sensor outside if you pick one (Weather and calendars).

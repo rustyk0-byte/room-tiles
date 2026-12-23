@@ -138,8 +138,6 @@ static const int BRI_OFF_ROW = 20;
 static const int COV_OPEN_ROW = 0, COV_CLOSED_ROW = 10;
 static const int LOCK_LOCKED_ROW = 1;
 static const int COVER_SET_POSITION = 4;
-static const int CLIMATE_MAX_F = 80, CLIMATE_MIN_F = 65;
-static const int WATER_MAX_F = 104, WATER_MIN_F = 80;
 
 struct RollerGeo {
   int x, w;
@@ -171,6 +169,32 @@ static int as_int(const std::string &s, int fallback) {
   return end == s.c_str() ? fallback : (int) v;
 }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// MIRRORED: frontend/src/rules.ts TempScale / tempScale / scaleValue / scaleRow / scaleRows - a change here must be made there too.
+// A temperature roller's rows: from `max` (row 0) down to `min` in `step`s,
+// in the home's unit (HA's unit system: PanelModel::celsius). A Celsius
+// thermostat goes in half degrees unless it only takes whole ones.
+struct TempScale {
+  float max, min, step;
+};
+static const TempScale CLIMATE_F{80, 65, 1}, CLIMATE_C{27, 17, 0.5f}, WATER_F{104, 80, 1}, WATER_C{40, 27, 1};
+// (where a roller starts with no target known)
+static const float CLIMATE_START_F = 73, CLIMATE_START_C = 22, WATER_START_F = 98, WATER_START_C = 37;
+static float scale_value(const TempScale &s, int row) { return roundf((s.max - row * s.step) * 100) / 100; }
+static int scale_rows(const TempScale &s) { return (int) lroundf((s.max - s.min) / s.step) + 1; }
+static int scale_row(const TempScale &s, float v) {
+  return clampi((int) lroundf((s.max - v) / s.step), 0, scale_rows(s) - 1);
+}
+static TempScale temp_scale(const std::string &kind, bool celsius, const std::string &step_s) {
+  if (kind == "water")
+    return celsius ? WATER_C : WATER_F;
+  if (!celsius)
+    return CLIMATE_F;
+  TempScale s = CLIMATE_C;
+  if (!step_s.empty() && atof(step_s.c_str()) >= 1)
+    s.step = 1;
+  return s;
+}
 
 // MIRRORED: frontend/src/rules.ts fanSpeeds - a change here must be made there too.
 // A fan's speeds as HA serves them (its percentage_step: 100 / step), 1 to
@@ -903,13 +927,12 @@ void Board::build_roller_(TileView &tv) {
     add(this->rt_->t("roller.unlocked"));
     add(this->rt_->t("roller.locked"));
     prefix = this->rt_->t("roller.doors");
-  } else if (tv.kind == "climate") {
-    // (no word beside it: the temperature and status take that place)
-    for (int v = CLIMATE_MAX_F; v >= CLIMATE_MIN_F; v--)
-      add(std::to_string(v));
   } else {
-    for (int v = WATER_MAX_F; v >= WATER_MIN_F; v--)
-      add(std::to_string(v));
+    // a thermostat / the pool: temperatures in the home's unit (no word
+    // beside them: the temperature and status take that place)
+    const TempScale s = temp_scale(tv.kind, this->rt_->model().celsius, this->rt_->states().get(tv.entity, "target_temp_step"));
+    for (int row = 0; row < scale_rows(s); row++)
+      add(this->temp_text_(scale_value(s, row)));
   }
   const float k = tv.big ? 1.0f : 0.68f;
   auto px = [k](int v) { return (int) (v * k + 0.5f); };
@@ -1031,18 +1054,20 @@ int Board::ha_row_(const TileView &tv) const {
     return state == "locked" ? LOCK_LOCKED_ROW : 0;
   if (tv.kind == "climate") {
     float lo, hi;
-    int t = -1000;
+    float t = this->rt_->model().celsius ? CLIMATE_START_C : CLIMATE_START_F;
     if (this->climate_band_(tv, -1000, lo, hi))
-      t = (int) lroundf((lo + hi) / 2);
+      t = (lo + hi) / 2;
     else if (!st.get(tv.entity, "temperature").empty() && st.get(tv.entity, "temperature") != "None")
-      t = (int) lroundf(atof(st.get(tv.entity, "temperature").c_str()));
-    return t == -1000 ? 7 : clampi(CLIMATE_MAX_F - t, 0, CLIMATE_MAX_F - CLIMATE_MIN_F);
+      t = atof(st.get(tv.entity, "temperature").c_str());
+    return this->temp_row_(tv, t);
   }
   if (tv.kind == "water") {
     if (st.get(tv.entity, "has_heater") == "off" || this->busy_(tv))
       return -1;  // no heater for this body / switching: nothing to set now
-    const int target = as_int(field_(st.get(tv.entity, "tile"), 4), 0);
-    return target > 0 ? clampi(WATER_MAX_F - target, 0, WATER_MAX_F - WATER_MIN_F) : 6;
+    // MIRRORED: frontend/src/rules.ts waterRow - a change here must be made there too.
+    const std::string target = field_(st.get(tv.entity, "tile"), 4);
+    const float v = atof(target.c_str());
+    return this->temp_row_(tv, v > 0 ? v : this->rt_->model().celsius ? WATER_START_C : WATER_START_F);
   }
   return -1;
 }
@@ -1123,15 +1148,17 @@ void Board::roller_picked_(TileView &tv, int row) {
     // auto: the whole band moves, its width kept (rules.ts climateBand)
     float lo, hi;
     char buf[80];
-    if (this->climate_band_(tv, CLIMATE_MAX_F - row, lo, hi))
+    if (this->climate_band_(tv, this->temp_value_(tv, row), lo, hi))
       snprintf(buf, sizeof(buf), "{\"target_temp_low\":%.2f,\"target_temp_high\":%.2f}", lo, hi);
     else
-      snprintf(buf, sizeof(buf), "{\"temperature\":%d}", CLIMATE_MAX_F - row);
+      snprintf(buf, sizeof(buf), "{\"temperature\":%g}", this->temp_value_(tv, row));
     act.call("climate.set_temperature", e, buf);
     this->paint_(tv);
     return;  // (a temperature: the switch stays as it is)
   } else if (tv.kind == "water") {
-    act.call("room_tiles.pool_set_target", e, "{\"temperature\":" + std::to_string(WATER_MAX_F - row) + "}");
+    char buf[48];
+    snprintf(buf, sizeof(buf), "{\"temperature\":%g}", this->temp_value_(tv, row));
+    act.call("room_tiles.pool_set_target", e, buf);
     this->paint_(tv);
     return;
   }
@@ -1707,6 +1734,38 @@ void Board::tick_(TileView &tv, uint32_t now) {
     if (repaint)
       this->paint_(tv);
   }
+}
+
+
+// ---- temperatures in the home's unit (rules.ts tempScale) ----
+
+float Board::temp_value_(const TileView &tv, int row) const {
+  return scale_value(temp_scale(tv.kind, this->rt_->model().celsius, this->rt_->states().get(tv.entity, "target_temp_step")),
+                     row);
+}
+
+int Board::temp_row_(const TileView &tv, float v) const {
+  return scale_row(temp_scale(tv.kind, this->rt_->model().celsius, this->rt_->states().get(tv.entity, "target_temp_step")),
+                   v);
+}
+
+// MIRRORED: frontend/src/i18n.ts num (one decimal at most) - a change here must be made there too.
+std::string Board::temp_text_(float v) const {
+  char b[16];
+  const float r = roundf(v * 10) / 10;
+  if (fabsf(r - roundf(r)) < 0.05f) {
+    snprintf(b, sizeof(b), "%ld", lroundf(r));
+    return b;
+  }
+  snprintf(b, sizeof(b), "%.1f", r);
+  std::string s = b;
+  std::string mark = this->rt_->t("common.decimal");
+  if (mark == "common.decimal")
+    mark = ".";
+  const size_t dot = s.find('.');
+  if (dot != std::string::npos)
+    s.replace(dot, 1, mark);
+  return s;
 }
 
 }  // namespace esphome::room_tiles

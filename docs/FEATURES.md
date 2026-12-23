@@ -33,7 +33,7 @@ home's support updates this page in the same commit.
 | Fans | ✓ | ✓ | |
 | Blinds and shades | ✓ | ✓ | Home Assistant: garage doors too. |
 | Locks | ✓ | ✓ | Home Assistant: a lock set up to need a PIN asks for it to lock, to unlock or both. Google Home: a lock that needs Google's PIN asks for it to unlock. |
-| Thermostats | ✓ | ✓ | |
+| Thermostats | ✓ | ✓ | °F or °C: Home Assistant's unit system; Google Home: the phone's region. |
 | Scenes | ✓ | ✗ | Google doesn't give apps the scenes other services share with Google Home. |
 | Scripts and routines | ✓ | ✗ | Home Assistant's scripts. Google lets an app run only the routines that app made. |
 | Weather | ✓ | ✗ | Google Home doesn't share the weather with apps. |

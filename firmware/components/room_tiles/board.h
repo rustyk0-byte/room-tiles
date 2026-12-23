@@ -367,7 +367,13 @@ class Board {
   bool water_on_(const TileView &tv) const;
   int water_switch_(const TileView &tv) const;  // 0 none, 1 the body, 2 the heater
   int climate_tone_(const TileView &tv) const;  // 0 neutral, 1 heat, 2 cool
-  bool climate_band_(const TileView &tv, int mid, float &lo, float &hi) const;
+  bool climate_band_(const TileView &tv, float mid, float &lo, float &hi) const;
+  // a thermostat / pool roller's temperature on `row`, and its row for a
+  // temperature (the home's unit: TempScale in board.cpp)
+  float temp_value_(const TileView &tv, int row) const;
+  int temp_row_(const TileView &tv, float v) const;
+  // a temperature's words: "72" / "21,5" (the language's decimal mark)
+  std::string temp_text_(float v) const;
   static void on_heater_(lv_event_t *e);
   static void on_unit_(lv_event_t *e);
 

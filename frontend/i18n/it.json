@@ -175,6 +175,7 @@
     "common.discard": "Scarta",
     "common.done": "Fatto",
     "common.continue": "Continua",
+    "common.decimal": ",",
     "common.earlier": "Prima",
     "common.edit": "Modifica",
     "common.edit_name": "Modifica {name}",

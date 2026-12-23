@@ -3,7 +3,7 @@
 // Keep the two in step; shared test vectors will check them later.
 
 import type { HassEntity, HomeAssistant, TileKind } from "./types";
-import { t } from "./i18n";
+import { num, t } from "./i18n";
 import { formatMinutes, localTile } from "./words";
 
 export interface RollerSpec {
@@ -19,8 +19,46 @@ const range = (from: number, to: number, step: number) => {
   return out;
 };
 
-export const CLIMATE_MIN_F = 65;
-export const CLIMATE_MAX_F = 80;
+// MIRRORED: firmware/components/room_tiles/board.cpp TempScale / temp_scale - a change here must be made there too.
+/** A temperature roller's rows: from `max` (row 0) down to `min` in `step`s,
+ *  in the home's unit - Fahrenheit or Celsius (HA's unit system; a Google
+ *  home: the phone's region). A Celsius thermostat goes in half degrees
+ *  unless it only takes whole ones (its target_temp_step). */
+export interface TempScale {
+  max: number;
+  min: number;
+  step: number;
+}
+export const CLIMATE_F: TempScale = { max: 80, min: 65, step: 1 };
+export const CLIMATE_C: TempScale = { max: 27, min: 17, step: 0.5 };
+export const WATER_F: TempScale = { max: 104, min: 80, step: 1 };
+export const WATER_C: TempScale = { max: 40, min: 27, step: 1 };
+/** Where a roller starts with no target known: 73 °F / 22 °C, the water 98 °F / 37 °C. */
+const CLIMATE_START = { f: 73, c: 22 };
+const WATER_START = { f: 98, c: 37 };
+
+/** The home's temperatures are in Celsius (HA's unit system: "°C"). */
+export function isCelsius(hass?: { config?: { unit_system?: { temperature?: string } } }): boolean {
+  return hass?.config?.unit_system?.temperature === "°C";
+}
+
+export function tempScale(kind: TileKind, stateObj: HassEntity | undefined, celsius: boolean): TempScale | undefined {
+  if (kind === "water") return celsius ? WATER_C : WATER_F;
+  if (kind !== "climate") return undefined;
+  if (!celsius) return CLIMATE_F;
+  const step = Number(stateObj?.attributes?.target_temp_step);
+  return step >= 1 ? { ...CLIMATE_C, step: 1 } : CLIMATE_C;
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+/** The temperature on a row. */
+export const scaleValue = (s: TempScale, row: number): number => round2(s.max - row * s.step);
+/** How many rows. */
+export const scaleRows = (s: TempScale): number => Math.round((s.max - s.min) / s.step) + 1;
+/** The row nearest a temperature (kept on the roller). */
+export const scaleRow = (s: TempScale, v: number): number => clamp(Math.round((s.max - v) / s.step), 0, scaleRows(s) - 1);
+/** The rows' words: "72" / "21,5" (the language's decimal mark). */
+const scaleOptions = (s: TempScale): string[] => Array.from({ length: scaleRows(s) }, (_, i) => num(scaleValue(s, i), 1));
 export const FAN_SPEEDS = 6; // (a fan that doesn't say its speeds: the old panels' six)
 export const FAN_MAX_SPEEDS = 10; // (a fan set by the percent: ten steps of 10%)
 
@@ -41,7 +79,7 @@ export const COVER_SET_POSITION = 4;
 
 // MIRRORED: firmware/components/room_tiles/board.cpp (rollers) - a change here must be made there too.
 /** The roller a kind shows (panel tile.yaml `options`), or undefined. */
-export function rollerSpec(kind: TileKind, stateObj?: HassEntity): RollerSpec | undefined {
+export function rollerSpec(kind: TileKind, stateObj?: HassEntity, celsius = false): RollerSpec | undefined {
   switch (kind) {
     case "dimmable_light":
     case "color_light":
@@ -62,16 +100,25 @@ export function rollerSpec(kind: TileKind, stateObj?: HassEntity): RollerSpec | 
       // low and high. The colour follows the mode (climateTone).
       const tone = climateTone(stateObj);
       const color = tone === "heat" ? "heatStrong" : tone === "cool" ? "coolStrong" : "text";
-      if (climateRange(stateObj)) return { options: range(CLIMATE_MAX_F, CLIMATE_MIN_F, -1), prefix: t("roller.auto"), color };
-      return { options: range(CLIMATE_MAX_F, CLIMATE_MIN_F, -1), prefix: tone === "cool" ? t("roller.cool") : t("roller.heat"), color };
+      const options = scaleOptions(tempScale(kind, stateObj, celsius)!);
+      if (climateRange(stateObj)) return { options, prefix: t("roller.auto"), color };
+      return { options, prefix: tone === "cool" ? t("roller.cool") : t("roller.heat"), color };
     }
     case "water":
       // no heater set up for this body: nothing to set, no roller
       if (stateObj?.attributes.has_heater === false) return undefined;
-      return { options: range(104, 80, -1), prefix: t("roller.heat"), color: "heatStrong" };
+      return { options: scaleOptions(tempScale(kind, stateObj, celsius)!), prefix: t("roller.heat"), color: "heatStrong" };
     default:
       return undefined;
   }
+}
+
+/** The pool / spa roller's row: the body's target (its tile text's 5th
+ *  field), else where the roller starts. */
+export function waterRow(stateObj: HassEntity | undefined, celsius = false): number {
+  const target = Number(String(stateObj?.attributes.tile ?? "").split("|")[4]);
+  const s = celsius ? WATER_C : WATER_F;
+  return scaleRow(s, Number.isFinite(target) && target > 0 ? target : celsius ? WATER_START.c : WATER_START.f);
 }
 
 /** A thermostat holding a low / high range (auto) rather than one target. */
@@ -123,7 +170,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 // MIRRORED: firmware/components/room_tiles/board.cpp (roller row) - a change here must be made there too.
 /** The row a tile's roller should show for an entity's HA state (roller_row). */
-export function rollerRow(kind: TileKind, stateObj?: HassEntity): number {
+export function rollerRow(kind: TileKind, stateObj?: HassEntity, celsius = false): number {
   const a = stateObj?.attributes ?? {};
   const on = stateObj ? !["off", "closed", "unavailable", "unknown", "locked"].includes(stateObj.state) : false;
   switch (kind) {
@@ -150,9 +197,10 @@ export function rollerRow(kind: TileKind, stateObj?: HassEntity): number {
     case "lock":
       return stateObj?.state === "locked" ? LOCK_LOCKED_ROW : 0;
     case "climate": {
+      const s = tempScale(kind, stateObj, celsius)!;
       const band = climateRange(stateObj) ? climateBand(stateObj) : undefined;
-      const t = band ? Math.round((band.low + band.high) / 2) : typeof a.temperature === "number" ? Math.round(a.temperature) : NaN;
-      return Number.isNaN(t) ? 7 : clamp(CLIMATE_MAX_F - t, 0, CLIMATE_MAX_F - CLIMATE_MIN_F);
+      const t = band ? (band.low + band.high) / 2 : typeof a.temperature === "number" ? a.temperature : NaN;
+      return scaleRow(s, Number.isNaN(t) ? (celsius ? CLIMATE_START.c : CLIMATE_START.f) : t);
     }
     default:
       return 0;
@@ -167,7 +215,7 @@ export interface Call {
 
 // MIRRORED: firmware/components/room_tiles/board.cpp (roller call) - a change here must be made there too.
 /** What a roller row sends to HA (roller_action + row_* in panel_logic.h). */
-export function rollerCall(kind: TileKind, entity: string, row: number, stateObj?: HassEntity): Call | undefined {
+export function rollerCall(kind: TileKind, entity: string, row: number, stateObj?: HassEntity, celsius = false): Call | undefined {
   const t = { entity_id: entity };
   switch (kind) {
     case "dimmable_light":
@@ -190,12 +238,13 @@ export function rollerCall(kind: TileKind, entity: string, row: number, stateObj
       return { domain: "lock", service: row === LOCK_LOCKED_ROW ? "lock" : "unlock", data: t };
     case "climate": {
       // auto: the band moves, its width kept
-      const band = climateRange(stateObj) ? climateBand(stateObj, CLIMATE_MAX_F - row) : undefined;
+      const v = scaleValue(tempScale(kind, stateObj, celsius)!, row);
+      const band = climateRange(stateObj) ? climateBand(stateObj, v) : undefined;
       if (band) return { domain: "climate", service: "set_temperature", data: { ...t, target_temp_low: band.low, target_temp_high: band.high } };
-      return { domain: "climate", service: "set_temperature", data: { ...t, temperature: CLIMATE_MAX_F - row } };
+      return { domain: "climate", service: "set_temperature", data: { ...t, temperature: v } };
     }
     case "water":
-      return { domain: "room_tiles", service: "pool_set_target", data: { entity, temperature: 104 - row } };
+      return { domain: "room_tiles", service: "pool_set_target", data: { entity, temperature: scaleValue(tempScale(kind, stateObj, celsius)!, row) } };
     default:
       return undefined;
   }

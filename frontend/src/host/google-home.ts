@@ -647,7 +647,7 @@ export async function googleHass(
     user: { is_admin: true },
     language: opt.language ?? "en",
     locale: { language: opt.language ?? "en", time_format: "language", time_zone: "local" },
-    config: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, location_name: home.structure.name },
+    config: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, location_name: home.structure.name, unit_system: { temperature: f ? "°F" : "°C" } },
     async callService(domain, service, data, target) {
       if (domain === "room_tiles") return opt.roomTiles?.(service, data ?? {});
       const { entity_id: _, ...rest } = data ?? {};

@@ -20,6 +20,13 @@ describe("each language's own forms", () => {
     }
   });
 
+  it("common.decimal is the language's decimal mark (the panels' half degrees: 21,5)", () => {
+    for (const [lang, s] of LANGS) {
+      const intl = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(21.5);
+      expect([lang, `21${s["common.decimal"]}5`]).toEqual([lang, intl]);
+    }
+  });
+
   it("seven short weekdays, seven weekdays, twelve months; dates with their parts", () => {
     for (const [lang, s] of LANGS) {
       expect([lang, s["clock.weekdays_short"]?.split(",").length]).toEqual([lang, 7]);

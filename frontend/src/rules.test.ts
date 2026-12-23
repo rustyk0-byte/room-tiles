@@ -236,3 +236,65 @@ describe("a fan's speeds: as HA serves them", () => {
     expect(rollerCall("fan", "fan.x", 3, three)).toEqual({ domain: "fan", service: "turn_off", data: { entity_id: "fan.x" } });
   });
 });
+
+describe("temperature rollers in the home's unit", () => {
+  const th = (state: string, attributes: Record<string, unknown>) => ({ entity_id: "climate.x", state, attributes }) as never;
+  const pool = (target: number) => ({ entity_id: "sensor.room_tiles_pool", state: "on", attributes: { pool: "p", tile: `on|Heating|80|on|${target}` } }) as never;
+
+  it("Fahrenheit: 80 to 65 and 104 to 80, whole degrees (as before)", async () => {
+    const { isCelsius, waterRow } = await import("./rules");
+    expect(isCelsius({ config: { unit_system: { temperature: "°F" } } })).toBe(false);
+    expect(isCelsius(undefined)).toBe(false);
+    const spec = rollerSpec("climate", th("heat", { temperature: 72 }))!;
+    expect([spec.options[0], spec.options.at(-1), spec.options.length]).toEqual(["80", "65", 16]);
+    expect(rollerRow("climate", th("heat", { temperature: 72 }))).toBe(8);
+    expect(rollerCall("climate", "climate.x", 8, th("heat", { temperature: 72 }))?.data.temperature).toBe(72);
+    expect(rollerSpec("water", pool(98))!.options.length).toBe(25);
+    expect(waterRow(pool(98))).toBe(6);
+  });
+
+  it("Celsius: 27 to 17 in half degrees, whole when the thermostat only takes whole ones", async () => {
+    const { isCelsius } = await import("./rules");
+    expect(isCelsius({ config: { unit_system: { temperature: "°C" } } })).toBe(true);
+    const half = th("heat", { temperature: 21.5, target_temp_step: 0.5 });
+    const spec = rollerSpec("climate", half, true)!;
+    expect([spec.options[0], spec.options[1], spec.options.at(-1), spec.options.length]).toEqual(["27", "26.5", "17", 21]);
+    expect(rollerRow("climate", half, true)).toBe(11);
+    expect(rollerCall("climate", "climate.x", 11, half, true)?.data.temperature).toBe(21.5);
+    // (no step said: half degrees; a whole-degree thermostat: 11 rows)
+    expect(rollerSpec("climate", th("heat", { temperature: 21 }), true)!.options.length).toBe(21);
+    const whole = th("heat", { temperature: 21, target_temp_step: 1 });
+    expect(rollerSpec("climate", whole, true)!.options.length).toBe(11);
+    expect(rollerCall("climate", "climate.x", rollerRow("climate", whole, true), whole, true)?.data.temperature).toBe(21);
+    // (no target: starts at 22)
+    expect(rollerRow("climate", th("heat", {}), true)).toBe(10);
+  });
+
+  it("Celsius auto: the band moves on half degrees, its width kept", () => {
+    const auto = th("heat_cool", { target_temp_low: 20, target_temp_high: 24, target_temp_step: 0.5, min_temp: 7, max_temp: 35 });
+    expect(rollerRow("climate", auto, true)).toBe(10); // (its middle: 22)
+    const call = rollerCall("climate", "climate.x", 9, auto, true); // 22.5
+    expect(call?.data).toMatchObject({ target_temp_low: 20.5, target_temp_high: 24.5 });
+  });
+
+  it("Celsius pool / spa: 40 to 27, whole degrees", async () => {
+    const { waterRow } = await import("./rules");
+    const spec = rollerSpec("water", pool(38), true)!;
+    expect([spec.options[0], spec.options.at(-1), spec.options.length]).toEqual(["40", "27", 14]);
+    expect(waterRow(pool(38), true)).toBe(2);
+    expect(waterRow(pool(0), true)).toBe(3); // (no target: 37)
+    expect(rollerCall("water", "sensor.room_tiles_pool", 2, pool(38), true)?.data.temperature).toBe(38);
+  });
+
+  it("half degrees in the language's way", async () => {
+    const { loadLanguage, setLanguage } = await import("./i18n");
+    setLanguage("de");
+    await loadLanguage("de");
+    await Promise.resolve();
+    try {
+      expect(rollerSpec("climate", th("heat", { temperature: 21.5 }), true)!.options.slice(0, 2)).toEqual(["27", "26,5"]);
+    } finally {
+      setLanguage("en");
+    }
+  });
+});

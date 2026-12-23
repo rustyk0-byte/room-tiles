@@ -634,6 +634,17 @@ the test in the same change.
   choosing "Follow device setting" again re-arms the notice.
 - Panel controls (roller, switch + knob, colour picker) are rebuilt as web
   components with the same artwork. Animations honour "reduce motion".
+- **Temperature rollers in the home's unit** (rules.ts tempScale, board.cpp
+  temp_scale - MIRRORED): HA's unit system (`hass.config.unit_system`; the
+  panels: `celsius` in their settings), a Google home the phone's region.
+  Fahrenheit: thermostats 80 to 65, the pool / spa 104 to 80, whole degrees.
+  Celsius: thermostats 27 to 17 in half degrees (whole when the thermostat's
+  `target_temp_step` is 1 or more), the pool / spa 40 to 27 whole. A row's
+  value is what's sent (the thermostat and the auto band in HA's unit); half
+  degrees and the band's ends show one decimal in the language's mark
+  (`common.decimal`, "21,5" - kept equal to the browser's by
+  i18n-forms.test.ts). "26,5" fits the roller's selected font on both tile
+  sizes (55 of 68 px, 41 of 46 px).
 - **Themes: Dark, Light, Christmas, Holly & Ivy.** All but Light are drawn
   for a dark background (Holly & Ivy: the grown-up Christmas - candles,
   holly, ivy, brass, poinsettias; its art drawn as SVG in

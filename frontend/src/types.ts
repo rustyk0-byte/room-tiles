@@ -312,7 +312,8 @@ export interface HomeAssistant {
     /** "local" (the browser's) | "server" (HA's) */
     time_zone?: string;
   };
-  config?: { time_zone?: string; location_name?: string };
+  /** unit_system.temperature: "°C" / "°F" (HA's unit system; a Google home: the phone's region) */
+  config?: { time_zone?: string; location_name?: string; unit_system?: { temperature?: string } };
   user?: { is_admin?: boolean };
   /** HA's own wording for a state ("On", "Ein", "Unavailable"...) */
   formatEntityState?: (stateObj: HassEntity, state?: string) => string;

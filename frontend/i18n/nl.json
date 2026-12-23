@@ -175,6 +175,7 @@
     "common.discard": "Weggooien",
     "common.done": "Klaar",
     "common.continue": "Doorgaan",
+    "common.decimal": ",",
     "common.earlier": "Eerder",
     "common.edit": "Bewerken",
     "common.edit_name": "{name} bewerken",

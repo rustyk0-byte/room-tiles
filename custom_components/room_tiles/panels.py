@@ -53,6 +53,7 @@ from typing import Any
 import voluptuous as vol
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -907,6 +908,7 @@ def payload(
     photos: bool = False,
     calendars: list[list[str]] | None = None,
     idle: dict[str, Any] | None = None,
+    celsius: bool = False,
 ) -> dict[str, Any]:
     """Everything the panel shows (milestone 2: its settings, the shown areas
     with their boards, and the names / kinds of the entities on them).
@@ -939,6 +941,7 @@ def payload(
     off = set(disabled or []) | need
     settings = resolve(data, panel, dev, ha_language)
     settings["round"] = round_panel  # (its theme pack: the round one)
+    settings["celsius"] = celsius  # (HA's unit system: the temperature rollers' rows)
     # the room it's in (its HA device's area): its area lights entity, for
     # "Screen off when the following area lights are off" - whatever area it shows
     settings["room_lights"] = list(room or [])
@@ -1212,6 +1215,7 @@ def build_payload(
         photos and not is_round(store, dev.device_id),
         calendar_entities(hass),
         idle_page(hass, store.data),
+        hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS,
     )
 
 

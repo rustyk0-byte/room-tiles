@@ -50,7 +50,7 @@ int Board::climate_tone_(const TileView &tv) const {
 // MIRRORED: frontend/src/rules.ts climateBand - a change here must be made there too.
 // Auto's band: low / high now (mid = -1000), or with its MIDDLE at mid - the
 // width kept, within the thermostat's limits, on its step (rules.ts climateBand)
-bool Board::climate_band_(const TileView &tv, int mid, float &lo, float &hi) const {
+bool Board::climate_band_(const TileView &tv, float mid, float &lo, float &hi) const {
   auto &st = this->rt_->states();
   const std::string &l = st.get(tv.entity, "target_temp_low"), &h = st.get(tv.entity, "target_temp_high");
   if (none(l) || none(h))
@@ -190,7 +190,7 @@ void Board::paint_thermo_(TileView &tv) {
   if (tv.band_lo != nullptr) {
     // the band being rolled to while held, else HA's
     float lo, hi;
-    const bool band = this->climate_band_(tv, tv.held_row >= 0 ? 80 - tv.held_row : -1000, lo, hi);
+    const bool band = this->climate_band_(tv, tv.held_row >= 0 ? this->temp_value_(tv, tv.held_row) : -1000, lo, hi);
     for (lv_obj_t *l : {tv.band_lo, tv.band_hi}) {
       if (band)
         lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
@@ -198,12 +198,9 @@ void Board::paint_thermo_(TileView &tv) {
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
     }
     if (band) {
-      char b[24];
-      // (whole degrees, like the dashboard's band: room-tiles-panel.ts Math.round)
-      snprintf(b, sizeof(b), "%ld", lroundf(lo));
-      lv_label_set_text(tv.band_lo, b);
-      snprintf(b, sizeof(b), "%ld", lroundf(hi));
-      lv_label_set_text(tv.band_hi, b);
+      // (one decimal at most, like the dashboard's band: num)
+      lv_label_set_text(tv.band_lo, this->temp_text_(lo).c_str());
+      lv_label_set_text(tv.band_hi, this->temp_text_(hi).c_str());
       lv_obj_align_to(tv.band_lo, tv.roller, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
       lv_obj_align_to(tv.band_hi, tv.roller, LV_ALIGN_OUT_BOTTOM_RIGHT, 0, 0);
     }

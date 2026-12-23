@@ -175,6 +175,7 @@
     "common.discard": "Abandonner",
     "common.done": "Terminé",
     "common.continue": "Continuer",
+    "common.decimal": ",",
     "common.earlier": "Plus tôt",
     "common.edit": "Modifier",
     "common.edit_name": "Modifier {name}",

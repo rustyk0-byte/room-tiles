@@ -148,6 +148,7 @@ struct PanelModel {
   std::string layout;  // "5x2" / "6x3"
   std::string theme;
   std::string language;
+  bool celsius{false};  // (HA's unit system: the temperature rollers in Celsius)
   /// The room the panel is IN (its HA device's area - not the area it
   /// shows): its area lights entity (or its lights) - "Screen off when the
   /// lights are off". None: no such room.
