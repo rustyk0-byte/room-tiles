@@ -3,7 +3,8 @@
 // pixels times --u (set by the tile: 198 design px = the tile's width), so a
 // tile keeps the panel's proportions at any size. Colours only from --rt-*.
 
-import { LitElement, css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { SWITCH_WORD, switchWordSize, switchWordText } from "./rules";
 
 const ROW_U = 32; // roller row height, design px (3 rows visible)
 const SETTLE_SCROLL_MS = 140; // scroll considered finished after this quiet time
@@ -18,6 +19,10 @@ export class RtSwitch extends LitElement {
     knob: { attribute: false },
     w: { type: Number },
     label: { type: String },
+    offWord: { type: String },
+    onWord: { type: String },
+    tone: { type: String },
+    _sizes: { state: true },
   };
 
   checked = false;
@@ -27,6 +32,41 @@ export class RtSwitch extends LitElement {
   knob = "";
   w = 75;
   label = "";
+  /** the words written on the track (translated): off / on */
+  offWord = "";
+  onWord = "";
+  /** the theme colour of the word on the "on" track: switchText<Tone> (else switchText) */
+  tone = "";
+  private _sizes: [number, number] = [SWITCH_WORD.sizes[0], SWITCH_WORD.sizes[0]];
+
+  private static _canvas?: CanvasRenderingContext2D | null;
+
+  protected updated(changed: PropertyValues): void {
+    if (changed.has("offWord") || changed.has("onWord") || changed.has("w")) this._fit();
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // (measured before the page's font arrived: again once it has)
+    document.fonts?.ready.then(() => this._fit());
+  }
+
+  /** The words' size: smaller until both fit beside the knob (a language's
+   *  long "Unlocked"). MIRRORED: firmware/components/room_tiles/board.cpp
+   *  switch_word_font_ (the panels step the font down the same way). */
+  private _fit(): void {
+    const ctx = (RtSwitch._canvas ??= document.createElement("canvas").getContext("2d"));
+    const word = this.renderRoot.querySelector<HTMLElement>(".word");
+    if (!ctx || !word) return;
+    const family = getComputedStyle(word).fontFamily || "Roboto, sans-serif";
+    const measure = (text: string, px: number) => {
+      ctx.font = `700 ${px}px ${family}`;
+      return ctx.measureText(text).width;
+    };
+    // (both words at one size: the word doesn't change size as it flips)
+    const px = Math.min(switchWordSize(this.offWord, this.w, measure), switchWordSize(this.onWord, this.w, measure));
+    if (px !== this._sizes[0] || px !== this._sizes[1]) this._sizes = [px, px];
+  }
 
   private _toggle(e: Event): void {
     e.stopPropagation();
@@ -46,6 +86,17 @@ export class RtSwitch extends LitElement {
     >
       <img class="track off" alt="" src=${this.trackOff} />
       <img class="track on" alt="" src=${this.trackOn} />
+      ${this.offWord
+        ? html`<span class="word off" aria-hidden="true" style="--fs:${this._sizes[0]}">${switchWordText(this.offWord)}</span>`
+        : nothing}
+      ${this.onWord
+        ? html`<span
+            class="word on"
+            aria-hidden="true"
+            style="--fs:${this._sizes[1]};${this.tone ? `--tone:var(--rt-switch-text-${this.tone})` : ""}"
+            >${switchWordText(this.onWord)}</span
+          >`
+        : nothing}
       <img class="knob" alt="" src=${this.knob} />
     </button>`;
   }
@@ -67,6 +118,8 @@ export class RtSwitch extends LitElement {
       margin: calc(-8 * var(--u, 1px));
       border: calc(8 * var(--u, 1px)) solid transparent;
       box-sizing: content-box;
+      /* the page's font for the words (a button has the browser's own) */
+      font: inherit;
     }
     button:disabled {
       cursor: default;
@@ -86,6 +139,39 @@ export class RtSwitch extends LitElement {
     :host([checked]) .track.on {
       opacity: 1;
     }
+    /* the word: in the part the knob leaves free (rules.ts SWITCH_WORD) */
+    .word {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: calc((var(--w) - 44) * var(--u, 1px));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: calc(var(--fs) * var(--u, 1px));
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .word.off {
+      left: calc(36 * var(--u, 1px));
+      color: var(--rt-switch-text-off);
+    }
+    .word.on {
+      left: calc(8 * var(--u, 1px));
+      color: var(--tone, var(--rt-switch-text));
+      opacity: 0;
+    }
+    :host([checked]) .word.off {
+      opacity: 0;
+    }
+    :host([checked]) .word.on {
+      opacity: 1;
+    }
     .knob {
       position: absolute;
       top: calc(1 * var(--u, 1px));
@@ -99,7 +185,8 @@ export class RtSwitch extends LitElement {
     }
     @media (prefers-reduced-motion: reduce) {
       .knob,
-      .track {
+      .track,
+      .word {
         transition: none;
       }
     }

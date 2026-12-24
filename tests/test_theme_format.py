@@ -33,7 +33,9 @@ def test_bundled_themes_keep_to_the_format():
     assert {"dark", "light", "christmas"} <= set(ids)
     for theme in ids:
         assert theme_format.check_pictures(theme_format.THEME_ART / theme, scaled_ok=False) == []
-        assert set(theme_format.colours(theme)) == set(theme_format.colours("dark"))
+        # (a kind's own switch word colour - switchTextLight ... - is optional)
+        own = re.compile(r"switchText(Light|Switch|Fan|Cover|Lock|Heat|Cool)")
+        assert {k for k in theme_format.colours(theme) if not own.fullmatch(k)} == set(theme_format.colours("dark"))
         assert theme_format.name(theme, "en")
 
 

@@ -308,6 +308,8 @@ export function toggle(
     .trackOff=${art("track_switch_off")}
     .trackOn=${art("track_switch_on_blue")}
     .knob=${art("knob_switch")}
+    .offWord=${t("switch.off")}
+    .onWord=${t("switch.on")}
     .checked=${checked}
     .label=${label}
     @change=${(e: CustomEvent) => onChange(e.detail.checked)}

@@ -67,29 +67,45 @@ static AssetId icon_for(const std::string &kind, bool big, const std::string &hi
 }
 
 // MIRRORED: frontend/src/rules.ts switchTrack - a change here must be made there too.
-// The switch per kind (rules.ts switchTrack): its off / on track, big + small.
+// The switch per kind (rules.ts switchTrack): its off / on track, big + small,
+// the words on it (wording keys) and the theme colour of the "on" word
+// (switchText<Tone>, else switchText).
 struct Track {
   AssetId off, on, off_s, on_s;
+  const char *off_word, *on_word, *tone;
 };
 static bool track_for(const std::string &kind, Track &t) {
   if (kind == "onoff_light" || kind == "dimmable_light" || kind == "color_light")
-    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_S};
+    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_S, "switch.off", "switch.on",
+         "Light"};
   else if (kind == "switch")
-    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_RASPBERRY, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_RASPBERRY_S};
+    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_RASPBERRY, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_RASPBERRY_S,
+         "switch.off", "switch.on", "Switch"};
   else if (kind == "fan")
-    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_CYAN, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_CYAN_S};
+    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_CYAN, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_CYAN_S, "switch.off",
+         "switch.on", "Fan"};
   else if (kind == "cover")
-    t = {IMG_TRACK_SWITCH_CLOSED, IMG_TRACK_SWITCH_OPEN_GREEN, IMG_TRACK_SWITCH_CLOSED_S, IMG_TRACK_SWITCH_OPEN_GREEN_S};
+    t = {IMG_TRACK_SWITCH_CLOSED, IMG_TRACK_SWITCH_OPEN_GREEN, IMG_TRACK_SWITCH_CLOSED_S, IMG_TRACK_SWITCH_OPEN_GREEN_S,
+         "switch.closed", "switch.open", "Cover"};
   else if (kind == "lock")
     t = {IMG_TRACK_SWITCH_UNLOCKED, IMG_TRACK_SWITCH_LOCKED_PURPLE, IMG_TRACK_SWITCH_UNLOCKED_S,
-         IMG_TRACK_SWITCH_LOCKED_PURPLE_S};
+         IMG_TRACK_SWITCH_LOCKED_PURPLE_S, "switch.unlocked", "switch.locked", "Lock"};
   else if (kind == "climate" || kind == "water")
-    // (a thermostat's ON track follows its mode - paint_ picks it)
-    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_RED, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_RED_S};
+    // (a thermostat's ON track follows its mode - paint_ picks it, and the tone)
+    t = {IMG_TRACK_SWITCH_OFF, IMG_TRACK_SWITCH_ON_RED, IMG_TRACK_SWITCH_OFF_S, IMG_TRACK_SWITCH_ON_RED_S, "switch.off",
+         "switch.on", "Heat"};
   else
     return false;
   return true;
 }
+// MIRRORED: frontend/src/rules.ts SWITCH_WORD - a change here must be made there too.
+// The word on a switch: in the part of the track the knob leaves free - from
+// the knob (30 px + 6) to the track's round end (8 px in), centred
+static const int SWITCH_WORD_INSET_KNOB = 36, SWITCH_WORD_INSET_END = 8;
+// (6x3 tiles, their own pixels: a smaller knob, the words already at the
+// smallest size - closer to the knob and the end)
+static const int SWITCH_WORD_INSET_KNOB_S = 23, SWITCH_WORD_INSET_END_S = 4;
+
 static bool has_switch(const std::string &kind) {
   Track t;
   return track_for(kind, t);
@@ -117,6 +133,55 @@ static std::string switch_service(const std::string &kind, const std::string &do
   return domain + (on ? ".turn_on" : ".turn_off");
 }
 static bool is_run(const std::string &kind) { return kind == "scene" || kind == "script"; }
+
+// MIRRORED: frontend/src/controls.ts RtSwitch._fit - a change here must be made there too.
+// The words on a switch's track (track_w: the track picture's width): in
+// capitals, centred in the part the knob leaves free, both a size down until
+// both fit (5x2: 16 / 13 / 11 px, 6x3: 11 / 9 px - the same steps at the small
+// tiles' scale) - one size: the word doesn't change size as it flips
+void Board::switch_words_(TileView &tv, const char *off_key, const char *on_key, int track_w) {
+  const bool big = tv.big;
+  const int knob_in = big ? SWITCH_WORD_INSET_KNOB : SWITCH_WORD_INSET_KNOB_S;
+  const int end_in = big ? SWITCH_WORD_INSET_END : SWITCH_WORD_INSET_END_S;
+  const std::string off = upper(this->rt_->t(off_key)), on = upper(this->rt_->t(on_key));
+  const int room = track_w - knob_in - end_in;
+  const lv_font_t *big_steps[] = {this->fonts_.roll_mid_s, this->fonts_.sw13, this->fonts_.sw11};
+  const lv_font_t *small_steps[] = {this->fonts_.sw11, this->fonts_.sw9};
+  const lv_font_t *const *steps = big ? big_steps : small_steps;
+  const int n = big ? 3 : 2;
+  const lv_font_t *font = nullptr;
+  for (int i = 0; i < n; i++) {
+    if (steps[i] == nullptr)
+      continue;
+    font = steps[i];
+    lv_point_t a, b;
+    lv_text_get_size(&a, off.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&b, on.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (std::max(a.x, b.x) <= room)
+      break;
+  }
+  auto word = [&](const std::string &text, int x) {
+    lv_obj_t *l = lv_label_create(tv.track);
+    if (font != nullptr)
+      lv_obj_set_style_text_font(l, font, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(l, room);
+    lv_label_set_text(l, text.c_str());
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, x, 0);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+    return l;
+  };
+  tv.word_off = word(off, knob_in);
+  tv.word_on = word(on, end_in);
+}
+
+// The word on a switch's "on" track: the theme's colour for that kind
+// (switchTextLight ...), else switchText
+uint32_t Board::switch_text_color_(const char *tone) const {
+  const uint32_t all = this->color_("switchText", 0xFFFFFF);
+  return tone == nullptr || tone[0] == '\0' ? all : this->color_((std::string("switchText") + tone).c_str(), all);
+}
 
 // MIRRORED: frontend/src/theme.ts themeName - a change here must be made there too.
 std::string Board::theme_name_(const std::string &id) const {
@@ -695,6 +760,10 @@ void Board::build_tile_(TileView &tv, int x, int y, int w, int h, lv_obj_t *pare
       lv_obj_set_ext_click_area(tv.track, std::max(px(15), 16));
       lv_obj_add_flag(tv.track, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_add_event_cb(tv.track, &Board::on_tap_, LV_EVENT_CLICKED, &tv);
+      // the words (under the knob): the one for the state shows (paint_)
+      this->switch_words_(tv, tr.off_word, tr.on_word, off->header.w);
+      lv_obj_set_style_text_color(tv.word_off, lv_color_hex(this->color_("switchTextOff", 0x878A8F)), 0);
+      lv_obj_set_style_text_color(tv.word_on, lv_color_hex(this->switch_text_color_(tr.tone)), 0);
       tv.knob = lv_image_create(tv.track);
       if (const lv_image_dsc_t *knob = this->rt_->image(tv.big ? IMG_KNOB_SWITCH : IMG_KNOB_SWITCH_S))
         lv_image_set_src(tv.knob, knob);
@@ -1330,6 +1399,13 @@ void Board::paint_(TileView &tv) {
       const int tone = this->climate_tone_(tv);
       tr.on = tone == 1 ? IMG_TRACK_SWITCH_ON_RED : tone == 2 ? IMG_TRACK_SWITCH_ON_BLUE : IMG_TRACK_SWITCH_ON_SLATE;
       tr.on_s = tone == 1 ? IMG_TRACK_SWITCH_ON_RED_S : tone == 2 ? IMG_TRACK_SWITCH_ON_BLUE_S : IMG_TRACK_SWITCH_ON_SLATE_S;
+      tr.tone = tone == 1 ? "Heat" : tone == 2 ? "Cool" : "";
+      if (tv.word_on != nullptr)
+        lv_obj_set_style_text_color(tv.word_on, lv_color_hex(this->switch_text_color_(tr.tone)), 0);
+    }
+    if (tv.word_off != nullptr && tv.word_on != nullptr) {
+      lv_obj_set_flag(tv.word_off, LV_OBJ_FLAG_HIDDEN, on);
+      lv_obj_set_flag(tv.word_on, LV_OBJ_FLAG_HIDDEN, !on);
     }
     const lv_image_dsc_t *track = this->rt_->image(on ? (tv.big ? tr.on : tr.on_s) : (tv.big ? tr.off : tr.off_s));
     if (track != nullptr) {

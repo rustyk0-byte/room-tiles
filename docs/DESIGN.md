@@ -634,6 +634,16 @@ the test in the same change.
   choosing "Follow device setting" again re-arms the notice.
 - Panel controls (roller, switch + knob, colour picker) are rebuilt as web
   components with the same artwork. Animations honour "reduce motion".
+- **Words on the switches** (rules.ts switchTrack / SWITCH_WORD, controls.ts
+  RtSwitch, board.cpp switch_words_ - MIRRORED): the track pictures have no
+  words; each display writes its own (`switch.on` / `off` / `open` / `closed`
+  / `locked` / `unlocked`) in capitals, centred in the part the knob leaves
+  free (the knob + 6 px to 8 px from the round end; a 6x3 tile's own 23 / 4
+  px). Both words of a switch share one size, the first that fits both: 16,
+  13, 11 px (6x3 tiles: 11, 9). Colors: `switchTextOff`, and `switchText`
+  or a kind's own (`switchTextLight` ...). Languages without a short word
+  that fits a small tile's on / off switch use On / Off;
+  tools/check_panel_text.py checks every language fits.
 - **Temperature rollers in the home's unit** (rules.ts tempScale, board.cpp
   temp_scale - MIRRORED): HA's unit system (`hass.config.unit_system`; the
   panels: `celsius` in their settings), a Google home the phone's region.

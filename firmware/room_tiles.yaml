@@ -35,6 +35,9 @@ esphome:
             f.roll_mid_s = lv_obj_get_style_text_font(id(ref_rt_font_roll_mid_s), LV_PART_MAIN);
             f.prefix = lv_obj_get_style_text_font(id(ref_rt_font_prefix), LV_PART_MAIN);
             f.prefix_s = lv_obj_get_style_text_font(id(ref_rt_font_prefix_s), LV_PART_MAIN);
+            f.sw13 = lv_obj_get_style_text_font(id(ref_rt_font_sw13), LV_PART_MAIN);
+            f.sw11 = lv_obj_get_style_text_font(id(ref_rt_font_sw11), LV_PART_MAIN);
+            f.sw9 = lv_obj_get_style_text_font(id(ref_rt_font_sw9), LV_PART_MAIN);
             f.thermo = lv_obj_get_style_text_font(id(ref_rt_font_thermo), LV_PART_MAIN);
             f.thermo_s = lv_obj_get_style_text_font(id(ref_rt_font_thermo_s), LV_PART_MAIN);
             f.glyph = lv_obj_get_style_text_font(id(ref_rt_icon_glyph), LV_PART_MAIN);
@@ -242,6 +245,23 @@ font:
     bpp: 4
     glyphsets: [GF_Latin_Core]
     ignore_missing_glyphs: true
+  # the words on a tile's switch, a size down when too long (16 px:
+  # rt_font_roll_mid_s): capitals only (board.h upper())
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw13
+    size: 13
+    bpp: 4
+    glyphs: &switch_glyphs " .,'-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞ"
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw11
+    size: 11
+    bpp: 4
+    glyphs: *switch_glyphs
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw9
+    size: 9
+    bpp: 4
+    glyphs: *switch_glyphs
   # the idle clock's date ("Sat 14": the analog dial's, a theme clock's
   # "large" date)
   - file: "gfonts://Roboto@400"
@@ -557,6 +577,21 @@ lvgl:
             hidden: true
             text: " "
             text_font: rt_font_prefix_s
+        - label:
+            id: ref_rt_font_sw13
+            hidden: true
+            text: " "
+            text_font: rt_font_sw13
+        - label:
+            id: ref_rt_font_sw11
+            hidden: true
+            text: " "
+            text_font: rt_font_sw11
+        - label:
+            id: ref_rt_font_sw9
+            hidden: true
+            text: " "
+            text_font: rt_font_sw9
         - label:
             id: ref_rt_font_clock
             hidden: true

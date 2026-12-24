@@ -68,6 +68,8 @@ Set any of these; the rest come from the default theme.
 | `onAccent` | text on an `accent` fill |
 | `onBright` | text on a bright fill (the Done button) |
 | `rollerText` | a roller's rows above and below the chosen one |
+| `switchText`, `switchTextOff` | the word on a switch (On, Off, Open...) when it's on and when it's off |
+| `switchTextLight`, `switchTextSwitch`, `switchTextFan`, `switchTextCover`, `switchTextLock`, `switchTextHeat`, `switchTextCool` | optional: one kind's "on" word, when its switch is a color `switchText` doesn't read well on |
 
 | Accents and meanings | |
 |---|---|
@@ -164,6 +166,8 @@ with a little room around the picture if you want it to look smaller.
 Switch tracks, knobs, sliders and padlocks (`track_*`, `knob_*`,
 `lock_padlock_*`, `temp_track`, `hue_ring`, `swatch_ring`) can be replaced
 too - same names and sizes as the default art (`custom_components/room_tiles/themes/masters/ui/`).
+Draw switch tracks without words: Room Tiles writes the word for the state
+on them, in each display's own language.
 
 ### Appliances - appliances/
 

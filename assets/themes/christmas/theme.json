@@ -37,6 +37,8 @@
     "heatStrong": "#FF2F26",
     "coolStrong": "#2B78F1",
     "rollerText": "#7E9284",
+    "switchText": "#FFFFFF",
+    "switchTextOff": "#878A8F",
     "off": "#A9B5AC",
     "mapBg": "#0A1A12",
     "mapFloor": "#F7F1E6",

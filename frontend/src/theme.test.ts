@@ -8,9 +8,11 @@ const art = (theme: string, name: string) =>
 
 describe("themes", () => {
   it("every theme has its colours, its lists and the same tokens", () => {
-    const keys = Object.keys(THEMES.dark).sort();
+    // (a kind's own switch word colour - switchTextLight ... - is optional)
+    const own = (k: string) => !/^switchText(Light|Switch|Fan|Cover|Lock|Heat|Cool)$/.test(k);
+    const keys = Object.keys(THEMES.dark).filter(own).sort();
     for (const name of THEME_NAMES) {
-      expect(Object.keys(THEMES[name]).sort()).toEqual(keys);
+      expect(Object.keys(THEMES[name]).filter(own).sort()).toEqual(keys);
       expect(OFF_ART[name]).toBeDefined();
       expect(BUTTON_ART[name]).toBeDefined();
     }

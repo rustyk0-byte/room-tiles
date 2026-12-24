@@ -3880,6 +3880,9 @@ export class RoomTilesPanel extends LitElement {
               .trackOff=${this._art(track.off)}
               .trackOn=${this._art(track.on)}
               .knob=${this._art("knob_switch")}
+              .offWord=${t(track.offWord)}
+              .onWord=${t(track.onWord)}
+              .tone=${track.tone}
               .checked=${shown.on}
               .label=${t("panel.on_off", { name })}
               ?disabled=${readOnly}

@@ -430,33 +430,68 @@ export function settleMs(kind: TileKind, roller: boolean, row: number): number {
 }
 
 // MIRRORED: firmware/components/room_tiles/board.cpp (switch tracks) - a change here must be made there too.
-/** Panel switch geometry: track width (design px) and its images. */
-export function switchTrack(kind: TileKind, stateObj?: HassEntity): { w: number; off: string; on: string } | undefined {
+/** A tile's switch: its track's width (design px), its pictures, the words
+ *  written on it (wording keys: off / on) and the theme colour that words on
+ *  the "on" track use (switchText<Tone>, else switchText). */
+export interface SwitchTrack {
+  w: number;
+  off: string;
+  on: string;
+  offWord: string;
+  onWord: string;
+  tone: string;
+}
+
+export function switchTrack(kind: TileKind, stateObj?: HassEntity): SwitchTrack | undefined {
+  const onOff = { offWord: "switch.off", onWord: "switch.on" };
   switch (kind) {
     case "onoff_light":
     case "dimmable_light":
     case "color_light":
+      return { w: 75, off: "track_switch_off", on: "track_switch_on", ...onOff, tone: "light" };
     case "switch":
-      return { w: 75, off: "track_switch_off", on: kind === "switch" ? "track_switch_on_raspberry" : "track_switch_on" };
+      return { w: 75, off: "track_switch_off", on: "track_switch_on_raspberry", ...onOff, tone: "switch" };
     case "fan":
-      return { w: 75, off: "track_switch_off", on: "track_switch_on_cyan" };
+      return { w: 75, off: "track_switch_off", on: "track_switch_on_cyan", ...onOff, tone: "fan" };
     case "cover":
-      return { w: 100, off: "track_switch_closed", on: "track_switch_open_green" };
+      return { w: 100, off: "track_switch_closed", on: "track_switch_open_green", offWord: "switch.closed", onWord: "switch.open", tone: "cover" };
     case "lock":
-      return { w: 120, off: "track_switch_unlocked", on: "track_switch_locked_purple" };
-    case "climate":
+      return { w: 120, off: "track_switch_unlocked", on: "track_switch_locked_purple", offWord: "switch.unlocked", onWord: "switch.locked", tone: "lock" };
+    case "climate": {
+      const tone = climateTone(stateObj);
       return {
         w: 75,
         off: "track_switch_off",
-        on: { heat: "track_switch_on_red", cool: "track_switch_on_blue", neutral: "track_switch_on_slate" }[climateTone(stateObj)],
+        on: { heat: "track_switch_on_red", cool: "track_switch_on_blue", neutral: "track_switch_on_slate" }[tone],
+        ...onOff,
+        tone: tone === "neutral" ? "" : tone,
       };
+    }
     case "water":
       // a pool / spa sensor whose body has nothing to switch: no switch
       if (isPoolSensor(stateObj) && !waterSwitch(stateObj!)) return undefined;
-      return { w: 75, off: "track_switch_off", on: "track_switch_on_red" };
+      return { w: 75, off: "track_switch_off", on: "track_switch_on_red", ...onOff, tone: "heat" };
     default:
       return undefined;
   }
+}
+
+// MIRRORED: firmware/components/room_tiles/board.cpp SWITCH_WORD_* - a change here must be made there too.
+/** The word on a switch: in the part of the track the knob leaves free -
+ *  from the knob (30 px + 6) to the track's round end (8 px in), centred. */
+export const SWITCH_WORD = { insetKnob: 36, insetEnd: 8, sizes: [16, 13, 11] } as const;
+
+/** The word as drawn: capitals (firmware board.h upper()). */
+export function switchWordText(word: string): string {
+  return word.toUpperCase();
+}
+
+/** The word's size (design px): the first of SWITCH_WORD.sizes it fits at
+ *  (`measure`: its width at a size, design px), else the smallest. */
+export function switchWordSize(word: string, w: number, measure: (text: string, px: number) => number): number {
+  const room = w - SWITCH_WORD.insetKnob - SWITCH_WORD.insetEnd;
+  const text = switchWordText(word);
+  return SWITCH_WORD.sizes.find((px) => measure(text, px) <= room) ?? SWITCH_WORD.sizes[SWITCH_WORD.sizes.length - 1];
 }
 
 /** A robot vacuum's icon: Matic's own for Matic robots (by the device's

@@ -38,6 +38,11 @@ struct Fonts {
   const lv_font_t *roll_mid_s{nullptr};
   const lv_font_t *prefix{nullptr};
   const lv_font_t *prefix_s{nullptr};
+  // the words on a tile's switch, a size down when too long (16 px: roll_mid_s;
+  // capitals only)
+  const lv_font_t *sw13{nullptr};
+  const lv_font_t *sw11{nullptr};
+  const lv_font_t *sw9{nullptr};
   // thermostat / pool: the current temperature, big (5x2 / 6x3)
   const lv_font_t *thermo{nullptr};
   const lv_font_t *thermo_s{nullptr};
@@ -202,6 +207,8 @@ class Board {
     lv_obj_t *icon{nullptr};
     lv_obj_t *track{nullptr};
     lv_obj_t *knob{nullptr};
+    lv_obj_t *word_off{nullptr};  // the words on the switch (the knob leaves one free)
+    lv_obj_t *word_on{nullptr};
     lv_obj_t *play{nullptr};
     lv_obj_t *roller{nullptr};
     lv_obj_t *swatch{nullptr};  // a colour light: the ring (tap = picker)
@@ -471,6 +478,9 @@ class Board {
   uint32_t color_(const char *token, uint32_t fallback) const;
   /// A theme's name in the panel's language: Room Tiles' (the payload), else the wording's "theme.<id>".
   std::string theme_name_(const std::string &id) const;
+  // the words on a tile's switch (board.cpp) and the theme colour of an "on" word
+  void switch_words_(TileView &tv, const char *off_key, const char *on_key, int track_w);
+  uint32_t switch_text_color_(const char *tone) const;
 
   static void on_tap_(lv_event_t *e);
   static void on_layout_(lv_event_t *e);

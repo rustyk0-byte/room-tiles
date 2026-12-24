@@ -39,7 +39,7 @@ SHY = "­"
 FONT = {
     "bar": (700, 24), "name": (400, 22), "name_s": (400, 16), "roll": (400, 16), "roll_s": (400, 12),
     "roll_sel": (700, 28), "roll_sel_s": (700, 21), "roll_mid": (700, 22), "roll_mid_s": (700, 16),
-    "prefix": (300, 16), "prefix_s": (300, 12),
+    "prefix": (300, 16), "prefix_s": (300, 12), "sw13": (700, 13), "sw11": (700, 11), "sw9": (700, 9),
 }
 
 
@@ -210,6 +210,13 @@ for kind, (gx, w, mid, keys, word) in ROLLERS.items():
          ("prefix_s", 162 - 2 - px(w) - px(6) - 2))
 slot("colour light word", ["roller.color_brightness"], "line", ("prefix", (196 - 60) // 2 + 44 - 6 - 2),
      ("prefix_s", 162 - 12 - 41 - px(6) - 2))
+# the words on a tile's switch (board.cpp switch_words_): in capitals, a size down
+# until they fit beside the knob (the track less 36 + 8; 6x3: its own 23 + 4)
+SWITCHES = {"on / off": (75, ["switch.on", "switch.off"]), "open / closed": (100, ["switch.open", "switch.closed"]),
+            "locked / unlocked": (120, ["switch.locked", "switch.unlocked"])}
+for what, (w, keys) in SWITCHES.items():
+    slot(f"switch words ({what})", keys, "caps",
+         (["roll_mid_s", "sw13", "sw11"], w - 36 - 8), (["sw11", "sw9"], int(w * 0.68 + 0.5) - 23 - 4))
 # tile status lines (board_kinds.cpp): broken to fit, at most this many lines
 STEP_KEYS = [k for k in WORD["en"] if k.startswith(("step.", "appliance."))]
 slot("appliance step", STEP_KEYS, "fit", ("roll", 74, 2), ("roll_s", px(74), 2))
@@ -325,6 +332,14 @@ def check() -> tuple[list, list, list]:
                                         "too wide even at the smallest size"))
                     elif chosen != steps[0]:
                         smaller.append((what, layout, lang, chosen, words))
+                    continue
+                if mode == "caps":  # (as "steps", in capitals - board.h upper())
+                    steps, room = spec
+                    for key in keys:
+                        t = text_of(lang, key)
+                        if t is not None and min(width(f, t.upper()) for f in steps) > room:
+                            misfits.append((what, layout, lang, key, t.upper(), width(steps[-1], t.upper()), room,
+                                            "too wide even at the smallest size"))
                     continue
                 if mode == "steps":  # (the first font that fits; none: too wide)
                     steps, room = spec

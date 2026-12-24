@@ -118,6 +118,8 @@ export interface ThemeTokens {
   heatStrong: string; // thermostat / pool roller values
   coolStrong: string;
   rollerText: string; // roller rows above / below the selected one
+  switchText: string; // the word on a switch's "on" track (switchText<Tone>: one kind's own, e.g. switchTextLight)
+  switchTextOff: string; // the word on a switch's "off" track
   off: string; // off icons
   // the map (panel firmware map_view.h)
   mapBg: string; // ground outside the house
