@@ -271,7 +271,7 @@ void ColorPicker::build_() {
     lv_obj_t *l = text(d, rt->t("color.saturation"), this->fonts_->prefix, soft);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 20, y + 2);
     this->sat_slider_ = slider(d, 0, 100, accent);
-    lv_obj_align(this->sat_slider_, LV_ALIGN_TOP_RIGHT, -24, y);
+    lv_obj_align(this->sat_slider_, LV_ALIGN_TOP_RIGHT, -40, y);  // (in line with the brightness)
     lv_obj_add_event_cb(this->sat_slider_, &ColorPicker::on_sat_, LV_EVENT_VALUE_CHANGED, this);
     y += 56;
   } else {

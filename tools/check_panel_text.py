@@ -212,13 +212,13 @@ for kind, (gx, w, mid, keys, word) in ROLLERS.items():
 slot("colour light word", ["roller.color_brightness"], "line", ("prefix", (196 - 60) // 2 + 44 - 6 - 2),
      ("prefix_s", 162 - 12 - 41 - px(6) - 2))
 # the words on a tile's switch (board.cpp switch_words_): in capitals, a size down
-# until they fit beside the knob (the track less 36 + 8; 6x3: its own 23 + 4)
+# until they fit beside the knob (the track less 36 + 8; 6x3: its own 22 + 5)
 SWITCHES = {"on / off": (75, ["switch.on", "switch.off"]), "open / closed": (100, ["switch.open", "switch.closed"]),
             "locked / unlocked": (120, ["switch.locked", "switch.unlocked"])}
 for what, (w, keys) in SWITCHES.items():
     slot(f"switch words ({what})", keys, "caps",
          (["roll_mid_s", "sw15", "sw14", "sw13", "sw12", "sw11"], w - 36 - 8),
-         (["sw11", "sw10", "sw9"], int(w * 0.68 + 0.5) - 23 - 4))
+         (["sw11", "sw10", "sw9"], int(w * 0.68 + 0.5) - 22 - 5))
 # tile status lines (board_kinds.cpp): broken to fit, at most this many lines
 STEP_KEYS = [k for k in WORD["en"] if k.startswith(("step.", "appliance."))]
 slot("appliance step", STEP_KEYS, "fit", ("roll", 74, 2), ("roll_s", px(74), 2))
@@ -274,7 +274,7 @@ slot("tile picker: Remove", ["common.remove"], "line", ("name", 200 - 24))
 slot("tile picker: Cancel / Assign", ["common.cancel", "panel.assign"], "line", ("name", 160 - 24))
 slot("colour picker tabs", ["color.tab_color", "color.tab_white"], "line", ("prefix", 150 - 12))
 slot("colour picker slider names", ["color.saturation", "color.brightness"], "line",
-     ("prefix", 360 - 20 - 24 - 176 - 8))
+     ("prefix", 360 - 20 - 40 - 176 - 8))
 # the map (map_queue.cpp, map_markers.cpp)
 slot("queue: Start / Resume", ["queue.start", "queue.resume"], "line", ("name", 160 - 50 - 12))
 slot("queue: status", ["robot.idle", "robot.docked", "robot.returning", "robot.paused"], "line", ("name", 240))

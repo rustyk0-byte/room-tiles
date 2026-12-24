@@ -104,7 +104,7 @@ static bool track_for(const std::string &kind, Track &t) {
 static const int SWITCH_WORD_INSET_KNOB = 36, SWITCH_WORD_INSET_END = 8;
 // (6x3 tiles, their own pixels: a smaller knob, the words already at the
 // smallest size - closer to the knob and the end)
-static const int SWITCH_WORD_INSET_KNOB_S = 23, SWITCH_WORD_INSET_END_S = 4;
+static const int SWITCH_WORD_INSET_KNOB_S = 22, SWITCH_WORD_INSET_END_S = 5;
 
 static bool has_switch(const std::string &kind) {
   Track t;
@@ -159,7 +159,8 @@ void Board::switch_words_(TileView &tv, const char *off_key, const char *on_key,
     lv_point_t a, b;
     lv_text_get_size(&a, off.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_text_get_size(&b, on.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    if (std::max(a.x, b.x) <= room)
+    // (6x3: a pixel of air either side - only the smallest size may fill the room)
+    if (std::max(a.x, b.x) <= room - (big || i == n - 1 ? 0 : 2))
       break;
   }
   auto word = [&](const std::string &text, int x) {

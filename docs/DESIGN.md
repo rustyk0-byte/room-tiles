@@ -638,7 +638,7 @@ the test in the same change.
   RtSwitch, board.cpp switch_words_ - MIRRORED): the track pictures have no
   words; each display writes its own (`switch.on` / `off` / `open` / `closed`
   / `locked` / `unlocked`) in capitals, centred in the part the knob leaves
-  free (the knob + 6 px to 8 px from the round end; a 6x3 tile's own 23 / 4
+  free (the knob + 6 px to 8 px from the round end; a 6x3 tile's own 22 / 5
   px). Both words of a switch share one size, the first that fits both,
   16 down to 11 px a pixel at a time (6x3 tiles: 11 down to 9). Colors: `switchTextOff`, and `switchText`
   or a kind's own (`switchTextLight` ...). Languages without a short word
