@@ -137,18 +137,20 @@ static bool is_run(const std::string &kind) { return kind == "scene" || kind == 
 // MIRRORED: frontend/src/controls.ts RtSwitch._fit - a change here must be made there too.
 // The words on a switch's track (track_w: the track picture's width): in
 // capitals, centred in the part the knob leaves free, both a size down until
-// both fit (5x2: 16 / 13 / 11 px, 6x3: 11 / 9 px - the same steps at the small
-// tiles' scale) - one size: the word doesn't change size as it flips
+// both fit (5x2: 16 down to 11 px, 6x3: 11 down to 9 px - a pixel at a time,
+// each word as big as it can be) - one size: the word doesn't change size as
+// it flips
 void Board::switch_words_(TileView &tv, const char *off_key, const char *on_key, int track_w) {
   const bool big = tv.big;
   const int knob_in = big ? SWITCH_WORD_INSET_KNOB : SWITCH_WORD_INSET_KNOB_S;
   const int end_in = big ? SWITCH_WORD_INSET_END : SWITCH_WORD_INSET_END_S;
   const std::string off = upper(this->rt_->t(off_key)), on = upper(this->rt_->t(on_key));
   const int room = track_w - knob_in - end_in;
-  const lv_font_t *big_steps[] = {this->fonts_.roll_mid_s, this->fonts_.sw13, this->fonts_.sw11};
-  const lv_font_t *small_steps[] = {this->fonts_.sw11, this->fonts_.sw9};
+  const lv_font_t *big_steps[] = {this->fonts_.roll_mid_s, this->fonts_.sw15, this->fonts_.sw14,
+                                  this->fonts_.sw13,       this->fonts_.sw12, this->fonts_.sw11};
+  const lv_font_t *small_steps[] = {this->fonts_.sw11, this->fonts_.sw10, this->fonts_.sw9};
   const lv_font_t *const *steps = big ? big_steps : small_steps;
-  const int n = big ? 3 : 2;
+  const int n = big ? 6 : 3;
   const lv_font_t *font = nullptr;
   for (int i = 0; i < n; i++) {
     if (steps[i] == nullptr)

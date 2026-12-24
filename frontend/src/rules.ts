@@ -479,7 +479,7 @@ export function switchTrack(kind: TileKind, stateObj?: HassEntity): SwitchTrack 
 // MIRRORED: firmware/components/room_tiles/board.cpp SWITCH_WORD_* - a change here must be made there too.
 /** The word on a switch: in the part of the track the knob leaves free -
  *  from the knob (30 px + 6) to the track's round end (8 px in), centred. */
-export const SWITCH_WORD = { insetKnob: 36, insetEnd: 8, sizes: [16, 13, 11] } as const;
+export const SWITCH_WORD = { insetKnob: 36, insetEnd: 8, sizes: [16, 15, 14, 13, 12, 11] } as const;
 
 /** The word as drawn: capitals (firmware board.h upper()). */
 export function switchWordText(word: string): string {

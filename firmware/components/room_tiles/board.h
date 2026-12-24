@@ -40,8 +40,12 @@ struct Fonts {
   const lv_font_t *prefix_s{nullptr};
   // the words on a tile's switch, a size down when too long (16 px: roll_mid_s;
   // capitals only)
+  const lv_font_t *sw15{nullptr};
+  const lv_font_t *sw14{nullptr};
   const lv_font_t *sw13{nullptr};
+  const lv_font_t *sw12{nullptr};
   const lv_font_t *sw11{nullptr};
+  const lv_font_t *sw10{nullptr};
   const lv_font_t *sw9{nullptr};
   // thermostat / pool: the current temperature, big (5x2 / 6x3)
   const lv_font_t *thermo{nullptr};

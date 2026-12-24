@@ -639,8 +639,8 @@ the test in the same change.
   words; each display writes its own (`switch.on` / `off` / `open` / `closed`
   / `locked` / `unlocked`) in capitals, centred in the part the knob leaves
   free (the knob + 6 px to 8 px from the round end; a 6x3 tile's own 23 / 4
-  px). Both words of a switch share one size, the first that fits both: 16,
-  13, 11 px (6x3 tiles: 11, 9). Colors: `switchTextOff`, and `switchText`
+  px). Both words of a switch share one size, the first that fits both,
+  16 down to 11 px a pixel at a time (6x3 tiles: 11 down to 9). Colors: `switchTextOff`, and `switchText`
   or a kind's own (`switchTextLight` ...). Languages without a short word
   that fits a small tile's on / off switch use On / Off;
   tools/check_panel_text.py checks every language fits.

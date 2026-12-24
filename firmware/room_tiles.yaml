@@ -35,8 +35,12 @@ esphome:
             f.roll_mid_s = lv_obj_get_style_text_font(id(ref_rt_font_roll_mid_s), LV_PART_MAIN);
             f.prefix = lv_obj_get_style_text_font(id(ref_rt_font_prefix), LV_PART_MAIN);
             f.prefix_s = lv_obj_get_style_text_font(id(ref_rt_font_prefix_s), LV_PART_MAIN);
+            f.sw15 = lv_obj_get_style_text_font(id(ref_rt_font_sw15), LV_PART_MAIN);
+            f.sw14 = lv_obj_get_style_text_font(id(ref_rt_font_sw14), LV_PART_MAIN);
             f.sw13 = lv_obj_get_style_text_font(id(ref_rt_font_sw13), LV_PART_MAIN);
+            f.sw12 = lv_obj_get_style_text_font(id(ref_rt_font_sw12), LV_PART_MAIN);
             f.sw11 = lv_obj_get_style_text_font(id(ref_rt_font_sw11), LV_PART_MAIN);
+            f.sw10 = lv_obj_get_style_text_font(id(ref_rt_font_sw10), LV_PART_MAIN);
             f.sw9 = lv_obj_get_style_text_font(id(ref_rt_font_sw9), LV_PART_MAIN);
             f.thermo = lv_obj_get_style_text_font(id(ref_rt_font_thermo), LV_PART_MAIN);
             f.thermo_s = lv_obj_get_style_text_font(id(ref_rt_font_thermo_s), LV_PART_MAIN);
@@ -248,13 +252,33 @@ font:
   # the words on a tile's switch, a size down when too long (16 px:
   # rt_font_roll_mid_s): capitals only (board.h upper())
   - file: "gfonts://Roboto@700"
-    id: rt_font_sw13
-    size: 13
+    id: rt_font_sw15
+    size: 15
     bpp: 4
     glyphs: &switch_glyphs " .,'-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞ"
   - file: "gfonts://Roboto@700"
+    id: rt_font_sw14
+    size: 14
+    bpp: 4
+    glyphs: *switch_glyphs
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw13
+    size: 13
+    bpp: 4
+    glyphs: *switch_glyphs
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw12
+    size: 12
+    bpp: 4
+    glyphs: *switch_glyphs
+  - file: "gfonts://Roboto@700"
     id: rt_font_sw11
     size: 11
+    bpp: 4
+    glyphs: *switch_glyphs
+  - file: "gfonts://Roboto@700"
+    id: rt_font_sw10
+    size: 10
     bpp: 4
     glyphs: *switch_glyphs
   - file: "gfonts://Roboto@700"
@@ -578,15 +602,35 @@ lvgl:
             text: " "
             text_font: rt_font_prefix_s
         - label:
+            id: ref_rt_font_sw15
+            hidden: true
+            text: " "
+            text_font: rt_font_sw15
+        - label:
+            id: ref_rt_font_sw14
+            hidden: true
+            text: " "
+            text_font: rt_font_sw14
+        - label:
             id: ref_rt_font_sw13
             hidden: true
             text: " "
             text_font: rt_font_sw13
         - label:
+            id: ref_rt_font_sw12
+            hidden: true
+            text: " "
+            text_font: rt_font_sw12
+        - label:
             id: ref_rt_font_sw11
             hidden: true
             text: " "
             text_font: rt_font_sw11
+        - label:
+            id: ref_rt_font_sw10
+            hidden: true
+            text: " "
+            text_font: rt_font_sw10
         - label:
             id: ref_rt_font_sw9
             hidden: true

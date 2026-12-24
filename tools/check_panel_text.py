@@ -39,7 +39,8 @@ SHY = "­"
 FONT = {
     "bar": (700, 24), "name": (400, 22), "name_s": (400, 16), "roll": (400, 16), "roll_s": (400, 12),
     "roll_sel": (700, 28), "roll_sel_s": (700, 21), "roll_mid": (700, 22), "roll_mid_s": (700, 16),
-    "prefix": (300, 16), "prefix_s": (300, 12), "sw13": (700, 13), "sw11": (700, 11), "sw9": (700, 9),
+    "prefix": (300, 16), "prefix_s": (300, 12), "sw15": (700, 15), "sw14": (700, 14), "sw13": (700, 13), "sw12": (700, 12),
+    "sw11": (700, 11), "sw10": (700, 10), "sw9": (700, 9),
 }
 
 
@@ -216,7 +217,8 @@ SWITCHES = {"on / off": (75, ["switch.on", "switch.off"]), "open / closed": (100
             "locked / unlocked": (120, ["switch.locked", "switch.unlocked"])}
 for what, (w, keys) in SWITCHES.items():
     slot(f"switch words ({what})", keys, "caps",
-         (["roll_mid_s", "sw13", "sw11"], w - 36 - 8), (["sw11", "sw9"], int(w * 0.68 + 0.5) - 23 - 4))
+         (["roll_mid_s", "sw15", "sw14", "sw13", "sw12", "sw11"], w - 36 - 8),
+         (["sw11", "sw10", "sw9"], int(w * 0.68 + 0.5) - 23 - 4))
 # tile status lines (board_kinds.cpp): broken to fit, at most this many lines
 STEP_KEYS = [k for k in WORD["en"] if k.startswith(("step.", "appliance."))]
 slot("appliance step", STEP_KEYS, "fit", ("roll", 74, 2), ("roll_s", px(74), 2))

@@ -315,8 +315,8 @@ describe("the words on a switch", () => {
     expect(switchWordText("Déverr.")).toBe("DÉVERR.");
     const measure = (text: string, px: number) => text.length * px * 0.7; // (a stand-in font)
     expect(switchWordSize("On", 75, measure)).toBe(16); // room 31: 2 x 16 x 0.7 = 22.4
-    expect(switchWordSize("Off", 75, measure)).toBe(13); // 16: 33.6, 13: 27.3
-    expect(switchWordSize("Desl.", 75, measure)).toBe(SWITCH_WORD.sizes[2]); // 13: 45.5, 11: 38.5 - the smallest
+    expect(switchWordSize("Off", 75, measure)).toBe(14); // 16: 33.6, 15: 31.5, 14: 29.4
+    expect(switchWordSize("Desl.", 75, measure)).toBe(SWITCH_WORD.sizes[SWITCH_WORD.sizes.length - 1]); // 11: 38.5 - the smallest
     expect(switchWordSize("Open", 100, measure)).toBe(16); // room 56: 44.8
   });
 });
