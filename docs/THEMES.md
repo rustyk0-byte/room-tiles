@@ -166,6 +166,8 @@ with a little room around the picture if you want it to look smaller.
 Switch tracks, knobs, sliders and padlocks (`track_*`, `knob_*`,
 `lock_padlock_*`, `temp_track`, `hue_ring`, `swatch_ring`) can be replaced
 too - same names and sizes as the default art (`custom_components/room_tiles/themes/masters/ui/`).
+In `hue_ring`, keep red at the top and yellow to its left: the panels read the
+color from the place on the ring.
 Draw switch tracks without words: Room Tiles writes the word for the state
 on them, in each display's own language.
 

@@ -137,6 +137,11 @@ void ColorPicker::from_ha_() {
     this->kelvin_ = atoi(k.c_str());
 }
 
+// The arc counts clockwise from the right; the ring art (hue_ring) has red at
+// the top and runs counterclockwise (yellow on the left of it). One sum turns
+// a hue into the arc's value and the arc's value back into a hue.
+static int ring_turn(int degrees) { return ((270 - degrees) % 360 + 360) % 360; }
+
 static lv_obj_t *text(lv_obj_t *parent, const std::string &s, const lv_font_t *font, uint32_t colour) {
   lv_obj_t *l = lv_label_create(parent);
   lv_label_set_text(l, s.c_str());
@@ -361,7 +366,7 @@ void ColorPicker::paint_() {
   if (this->dialog_ == nullptr)
     return;
   if (this->arc_ != nullptr && !lv_obj_has_state(this->arc_, LV_STATE_PRESSED))
-    lv_arc_set_value(this->arc_, (int) lroundf(this->hue_) % 360);
+    lv_arc_set_value(this->arc_, ring_turn((int) lroundf(this->hue_)));
   if (this->preview_ != nullptr)
     lv_obj_set_style_bg_color(this->preview_, lv_color_hex(hs_rgb(this->hue_, this->sat_)), 0);
   if (this->sat_slider_ != nullptr) {
@@ -413,7 +418,7 @@ void ColorPicker::on_tab_(lv_event_t *e) {
 
 void ColorPicker::on_arc_(lv_event_t *e) {
   auto *self = static_cast<ColorPicker *>(lv_event_get_user_data(e));
-  self->hue_ = (float) lv_arc_get_value(self->arc_);
+  self->hue_ = (float) ring_turn(lv_arc_get_value(self->arc_));
   self->changed_(true);
 }
 
