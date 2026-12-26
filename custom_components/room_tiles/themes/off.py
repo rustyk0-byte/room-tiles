@@ -31,6 +31,7 @@ TOKEN = {
     "icon_spa": "mapWater",
     "icon_scene": "scene",
     "icon_script": "script",
+    "icon_music": "music",
 }
 OUTLINE = 1.2  # px, at the icon's own size
 K = 8  # (drawn at K x, for smooth edges)

@@ -11,7 +11,7 @@ import { dialogStyles, noSelectStyles, ScrollFades, typingStyles, TYPING_LINGER_
 import { t } from "./i18n";
 import { HOME_WEATHER } from "./weather";
 
-export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script", "weather"]);
+export const PICKABLE_DOMAINS = new Set(["light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "vacuum", "scene", "script", "weather", "media_player"]);
 
 /** Why an entity's tile can't be used - "Disabled" (in HA), "Needs input" (a
  *  script one tap can't run) - or undefined: it can. Its tile is a dimmed
@@ -130,7 +130,7 @@ export function canBeTile(
   // never a tile on a board
   if (ours && id.startsWith("light.") && !forMap) return false;
   const domain = id.split(".")[0];
-  if (forMap && domain === "weather") return false; // (a weather tile has no map marker yet)
+  if (forMap && (domain === "weather" || domain === "media_player")) return false; // (no map marker yet)
   if (PICKABLE_DOMAINS.has(domain)) return true;
   if (domain !== "sensor") return false;
   // a pool's / an appliance's tile: only where this smart home has them (host.ts feature)
@@ -144,7 +144,8 @@ export function canBeTile(
  *  hidden or settings entities, nor what Room Tiles' own tiles are made of
  *  (profileSources). Filtered to `area` unless `all`; `query`
  *  matches full name, short name or entity id. Home weather first, then the
- *  catalogued, then by name. */
+ *  catalogued, then by name - and the media players last, Music Assistant's
+ *  before the others (one speaker is often there several times). */
 export function entityCandidates(
   hass: HomeAssistant | undefined,
   doc: RoomTilesDoc | undefined,
@@ -166,7 +167,9 @@ export function entityCandidates(
     out.push(c);
   }
   const home = (c: Candidate) => Number(c.entity !== HOME_WEATHER);
-  return out.sort((a, b) => home(a) - home(b) || Number(!a.short) - Number(!b.short) || a.full.localeCompare(b.full));
+  const player = (c: Candidate) =>
+    c.short || !c.entity.startsWith("media_player.") ? 0 : hass.entities?.[c.entity]?.platform === "music_assistant" ? 1 : 2;
+  return out.sort((a, b) => home(a) - home(b) || Number(!a.short) - Number(!b.short) || player(a) - player(b) || a.full.localeCompare(b.full));
 }
 
 /** The area filter's values besides an area id. */
@@ -224,12 +227,14 @@ export function areaFilter(
 }
 
 /** Entities in `list` whose name (full or short) another entry also shows -
- *  those get a telling-apart line (where they come from, their entity id). */
+ *  those get a telling-apart line (where they come from, their entity id).
+ *  Media players always: the same speaker is often there several times, from
+ *  different integrations. */
 export function sameNamed(list: Candidate[]): Set<string> {
   const count = new Map<string, number>();
   const keys = (c: Candidate) => [...new Set([c.full, c.short].filter(Boolean).map((n) => n!.trim().toLowerCase()))];
   for (const c of list) for (const k of keys(c)) count.set(k, (count.get(k) ?? 0) + 1);
-  return new Set(list.filter((c) => keys(c).some((k) => (count.get(k) ?? 0) > 1)).map((c) => c.entity));
+  return new Set(list.filter((c) => c.entity.startsWith("media_player.") || keys(c).some((k) => (count.get(k) ?? 0) > 1)).map((c) => c.entity));
 }
 
 // integration names (proper names; HA shows them the same in every language)

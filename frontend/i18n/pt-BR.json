@@ -645,6 +645,9 @@
     "help.tile_controls.scene_script.touch": "Toque no botão de play",
     "help.tile_controls.scene_script.what": "Cena, script",
     "help.tile_controls.scene_script.mouse": "Clique no botão de play",
+    "help.tile_controls.music.what": "Música",
+    "help.tile_controls.music.touch": "Reproduza, pause ou pule com os botões; toque no bloco para o volume",
+    "help.tile_controls.music.mouse": "Clique nos botões; clique no bloco para o volume",
     "help.tile_edit.change_a_tile.touch": "Toque no bloco, depois escolha o que o bloco mostra, ou deixe o bloco vazio",
     "help.tile_edit.change_a_tile.what": "Mudar um bloco",
     "help.tile_edit.change_a_tile.mouse": "Clique no bloco",
@@ -1459,6 +1462,7 @@
     "tips.tiles.color": "Toque no círculo de cor para mudar a cor e o brilho da luz.",
     "tips.tiles.vacuum": "Toque no mapa do robô aspirador para escolher os cômodos que o robô limpa.",
     "tips.tiles.weather": "Toque no bloco do clima para ver a previsão das próximas horas e dos próximos dias.",
+    "tips.tiles.music": "Toque no bloco de música para ajustar o volume e ver o título completo.",
     "tips.tiles.calendar": "Toque no bloco do calendário para ver a semana: eventos, feriados, a lua e o sol.",
     "tips.menu.tile_editor": "Mude quais blocos cada cômodo mostra.",
     "tips.menu.map_editor": "Desenhe a planta da sua casa: cômodos, paredes, portas e janelas.",
@@ -1661,6 +1665,14 @@
     "tile_editor.no_matching_calendars": "Nenhum calendário corresponde.",
     "appliances.report_all": "Relatar todas as minhas respostas",
     "appliances.answers.one": "1 resposta",
-    "appliances.answers.other": "{n} respostas"
+    "appliances.answers.other": "{n} respostas",
+    "music.playing": "Reproduzindo",
+    "music.nothing": "Nada tocando",
+    "music.play": "Reproduzir",
+    "music.pause": "Pausar",
+    "music.stop": "Parar",
+    "music.next": "Próxima faixa",
+    "music.previous": "Faixa anterior",
+    "music.volume": "Volume"
   }
 }

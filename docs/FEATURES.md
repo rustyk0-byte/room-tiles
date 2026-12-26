@@ -39,6 +39,7 @@ home's support updates this page in the same commit.
 | Scripts and routines | ✓ | ✗ | Home Assistant's scripts. Google lets an app run only the routines that app made. |
 | Weather | ✓ | ✗ | Google Home doesn't share the weather with apps. |
 | Home weather | ✓ | ✗ | The home's forecast, with the temperature from a sensor outside if one is picked (Weather and calendars). |
+| Music | ✓ | ✗ | Any media player; best with Music Assistant's. |
 | Calendar | ✓ | ~ | Google Home: the date, the day's holidays (for the phone's region), the moon and the events of the calendars on the device (Google, Samsung, Outlook... - any account the device keeps a calendar for, once calendar access is allowed). No sunrise, sunset or tides: the app doesn't use a location. |
 | Photo tile, Map tile | ✓ | ✓ | |
 
@@ -80,6 +81,7 @@ home's support updates this page in the same commit.
 | Smart homes | Home Assistant | Home Assistant, Google Home | Home Assistant | Home Assistant |
 | A room's tiles | ✓ | ✓ | ✓ | ~ one strip: turn the knob |
 | Weather forecast, the calendar's week | ✓ | ✓ | ✓ | ✓ as a page |
+| Music tile: what's playing, play, skip and volume | ✓ | ✓ in Home Assistant homes | ✗ (its name) | ✗ (its name) |
 | Map, room photos | ✓ | ✓ | ✓ | ✗ |
 | Robot vacuum's room queue | ✓ | ✓ | ✓ | ✗ |
 | The queue's cleaning choice (vacuum, mop, both, vacuum then mop) | ✓ | ✓ | ✓ | ✗ |

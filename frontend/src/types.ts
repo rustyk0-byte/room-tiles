@@ -30,6 +30,7 @@ export type TileKind =
   | "scene"
   | "script"
   | "weather"
+  | "music"
   | "calendar";
 
 export interface Tile {

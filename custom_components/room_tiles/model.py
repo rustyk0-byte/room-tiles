@@ -132,7 +132,7 @@ class Tile:
             return cls()
         kind = _req(d, "kind", str)
         if kind not in TILE_KINDS:
-            raise ModelError(f"unknown tile kind '{kind}'")
+            return cls()  # (a newer Room Tiles': an empty slot - DESIGN.md "Storage compatibility")
         entity = d.get("entity")
         if kind not in NO_ENTITY_KINDS and not entity:
             raise ModelError(f"a '{kind}' tile needs an entity")
@@ -768,7 +768,8 @@ class Catalog:
     def from_dict(cls, d: dict[str, Any] | None) -> Catalog:
         d = d or {}
         return cls(
-            entries=[CatalogEntry.from_dict(e) for e in d.get("entries") or []],
+            # (a kind only a newer Room Tiles knows: left out)
+            entries=[CatalogEntry.from_dict(e) for e in d.get("entries") or [] if _req(e, "kind", str) in TILE_KINDS],
             hidden=[str(h) for h in d.get("hidden") or []],
         )
 

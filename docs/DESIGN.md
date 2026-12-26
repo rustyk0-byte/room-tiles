@@ -1410,6 +1410,26 @@ show and use what the integration holds; nothing about a house is compiled in.
   pictures where the sun is down. Nothing leaves the house: the weather comes
   from whatever weather integration HA has. 12 pictures (THEMES.md
   `weather_*`). Not in Google homes, and not a map marker.
+- **Music tile** (kind `music`, any HA `media_player`): the title and artist
+  (else the station, or a show's episode and series), play / pause - stop
+  where the player can't pause - and skip; a tap elsewhere opens its dialog
+  (`rt-music`): the whole title, previous / play / skip and the volume, in
+  Home Assistant also a button for HA's own card. No cover art. What the
+  buttons can do is read from `supported_features` each time (some players
+  change it while they play); a button the player doesn't have is dimmed.
+  Off or idle: "Nothing playing", whatever was on last.
+  - **Lines that don't fit scroll** while it plays and animations are on:
+    2 s still, then 40 px/s, the text coming round again after 48 px; both
+    lines start together, the shorter waits. Else they end in "...". The
+    dashboard moves them with transforms only, and starts over only for a new
+    text or width, not on every state change (music.ts `scrollPlan`,
+    `rt-now-playing`).
+  - A home can have dozens of media players, one speaker several times:
+    never placed by Auto configure nor added to the catalog by themselves;
+    in the picker last, Music Assistant's first among them, each with where
+    it comes from.
+  - Not on the panels yet (they show the name, and their picker leaves media
+    players out), not a map marker, not in Google homes.
   **Home weather** (the Home weather tile - its entity is Room Tiles' own
   `sensor.room_tiles_home_weather`, helper_entity of itself; the idle page;
   next, the thermostats' outdoor temperature): the home's forecast
@@ -1886,6 +1906,9 @@ lamp, a tap switches it - like a map's marker, on the real thing.
 2. **A minor version bump is additive only:** new optional fields; nothing
    renamed, removed or newly required. Older Room Tiles can then still read
    newer data (the model ignores fields it doesn't know); CI checks this.
+   A new tile kind needs no version bump: a Room Tiles that doesn't know it
+   (after 0.2.3) loads that tile as an empty slot and leaves its catalog
+   entry out. Up to 0.2.3 an unknown kind stops the data from loading.
 3. **Anything else is a major version bump.** Home Assistant won't let older
    code load it, so before every migration the old-format data is saved to
    `room_tiles_backups/before-migration-v<old>-<time>.json` (as HA stores

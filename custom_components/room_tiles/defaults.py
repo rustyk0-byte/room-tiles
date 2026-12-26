@@ -189,7 +189,10 @@ def owned_devices(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any
 
 
 # MIRRORED: frontend/src/picker.ts PICKABLE_DOMAINS - a change here must be made there too.
-PICKABLE_DOMAINS = TILE_DOMAINS | {"scene", "script", "weather"}
+# (media players: only ever picked by hand - a home can have dozens, the same
+# speaker several times - so never on an automatic board nor added to the
+# catalog by themselves)
+PICKABLE_DOMAINS = TILE_DOMAINS | {"scene", "script", "weather", "media_player"}
 
 
 def picker_sources(hass: HomeAssistant, data: RoomTilesData, found: dict[str, Any]) -> set[str]:

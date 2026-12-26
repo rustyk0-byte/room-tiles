@@ -2,6 +2,7 @@
 // panel_logic.h (roller rows, what a row sends to HA, settle windows).
 // Keep the two in step; shared test vectors will check them later.
 
+import { musicPlaying } from "./music-state";
 import type { HassEntity, HomeAssistant, TileKind } from "./types";
 import { language, num, t } from "./i18n";
 import { formatMinutes, localTile, token } from "./words";
@@ -308,6 +309,8 @@ export function switchOn(kind: TileKind, stateObj?: HassEntity): boolean {
       return stateObj.state !== "off";
     case "water":
       return waterOn(stateObj);
+    case "music":
+      return musicPlaying(stateObj);
     default:
       return stateObj.state === "on";
   }
@@ -597,6 +600,8 @@ export function tileIcon(kind: TileKind, entity?: string, hass?: HomeAssistant):
       return "icon_scene";
     case "script":
       return "icon_script";
+    case "music":
+      return "icon_music";
     default:
       return undefined;
   }

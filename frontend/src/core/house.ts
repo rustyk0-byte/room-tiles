@@ -29,7 +29,7 @@ export { HouseError };
 
 // const.py TILE_KINDS minus NO_ENTITY_KINDS: what a catalog entry can be
 const ENTITY_KINDS: ReadonlySet<string> = new Set([
-  "onoff_light", "dimmable_light", "color_light", "switch", "fan", "cover", "lock", "climate", "appliance", "vacuum", "water", "scene", "script", "weather",
+  "onoff_light", "dimmable_light", "color_light", "switch", "fan", "cover", "lock", "climate", "appliance", "vacuum", "water", "scene", "script", "weather", "music",
 ]);
 
 // MIRRORED: defaults.py HOME_KINDS - kinds for the whole home, not a room's

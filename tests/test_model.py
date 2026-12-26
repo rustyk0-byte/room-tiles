@@ -109,10 +109,6 @@ def test_empty_document():
             "needs an entity",
         ),
         (
-            lambda d: d["areas"][0]["tiles"]["5x2"].append({"kind": "toaster", "entity": "x.y"}),
-            "unknown tile kind",
-        ),
-        (
             lambda d: d["maps"][0]["shapes"].append({"style": "lava", "points": [[0, 0], [1, 0], [0, 1]]}),
             "unknown shape style",
         ),
@@ -123,6 +119,22 @@ def test_validation_errors(mutate, message):
     mutate(doc)
     with pytest.raises(ModelError, match=message):
         RoomTilesData.from_dict(doc)
+
+
+def test_a_newer_versions_tile_kind_loads_as_an_empty_slot():
+    # going back to an older Room Tiles, or its backup restored: everything
+    # else stays, only the tile it can't show is empty
+    doc = _doc()
+    tiles = doc["areas"][0]["tiles"]["5x2"]
+    tiles[0] = {"kind": "toaster", "entity": "toaster.kitchen"}
+    rest = tiles[1:]
+    doc["catalog"]["entries"].append({"entity": "toaster.kitchen", "kind": "toaster", "short_name": "Toaster"})
+    data = RoomTilesData.from_dict(doc)
+    grid = data.areas[0].tiles["5x2"]
+    assert grid[0].kind == "blank" and grid[0].entity is None
+    assert [t.as_dict() for t in grid[1 : len(rest) + 1]] == [Tile.from_dict(t).as_dict() for t in rest]
+    assert data.catalog.get("toaster.kitchen") is None
+    assert len(data.catalog.entries) == len(doc["catalog"]["entries"]) - 1
 
 
 def test_area_defaults():

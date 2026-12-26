@@ -645,6 +645,9 @@
     "help.tile_controls.scene_script.touch": "Auf die Wiedergabetaste tippen",
     "help.tile_controls.scene_script.what": "Szene, Skript",
     "help.tile_controls.scene_script.mouse": "Auf die Wiedergabetaste klicken",
+    "help.tile_controls.music.what": "Musik",
+    "help.tile_controls.music.touch": "Mit den Tasten abspielen, pausieren oder weiterspringen; die Kachel antippen für die Lautstärke",
+    "help.tile_controls.music.mouse": "Die Tasten anklicken; die Kachel anklicken für die Lautstärke",
     "help.tile_edit.change_a_tile.touch": "Die Kachel antippen, dann wählen, was die Kachel zeigt, oder die Kachel leer lassen",
     "help.tile_edit.change_a_tile.what": "Eine Kachel ändern",
     "help.tile_edit.change_a_tile.mouse": "Die Kachel anklicken",
@@ -1459,6 +1462,7 @@
     "tips.tiles.color": "Auf den Farbkreis tippen, um Farbe und Helligkeit des Lichts zu ändern.",
     "tips.tiles.vacuum": "Auf die Karte des Saugroboters tippen, um die Räume zu wählen, die der Saugroboter reinigt.",
     "tips.tiles.weather": "Auf die Wetter-Kachel tippen, um die Vorhersage für die nächsten Stunden und Tage zu sehen.",
+    "tips.tiles.music": "Auf die Musik-Kachel tippen, um die Lautstärke einzustellen und den ganzen Titel zu sehen.",
     "tips.tiles.calendar": "Auf die Kalender-Kachel tippen, um die kommende Woche zu sehen: Termine, Feiertage, Mond und Sonne.",
     "tips.menu.tile_editor": "Ändern, welche Kacheln jeder Raum zeigt.",
     "tips.menu.map_editor": "Einen Grundriss Ihres Hauses zeichnen: Räume, Wände, Türen und Fenster.",
@@ -1661,6 +1665,14 @@
     "tile_editor.no_matching_calendars": "Keine passenden Kalender.",
     "appliances.report_all": "Alle meine Antworten melden",
     "appliances.answers.one": "1 Antwort",
-    "appliances.answers.other": "{n} Antworten"
+    "appliances.answers.other": "{n} Antworten",
+    "music.playing": "Wiedergabe läuft",
+    "music.nothing": "Keine Wiedergabe",
+    "music.play": "Wiedergabe",
+    "music.pause": "Pause",
+    "music.stop": "Stopp",
+    "music.next": "Nächster Titel",
+    "music.previous": "Vorheriger Titel",
+    "music.volume": "Lautstärke"
   }
 }

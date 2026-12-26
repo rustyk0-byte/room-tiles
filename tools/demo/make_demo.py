@@ -240,6 +240,25 @@ async def _weather(hass: HomeAssistant) -> None:
     await _place(hass, WEATHER_TILES, entity=WEATHER, kind="weather")
 
 
+PLAYER = "media_player.kitchen_speaker"
+MUSIC_TILES = [("kitchen", "5x2", None), ("kitchen", "6x3", None), ("living_room", "6x3", None)]
+
+
+async def _music(hass: HomeAssistant) -> None:
+    """A speaker playing a made-up song (demo-hass.ts has more, for
+    skipping), and its tiles."""
+    src = MockConfigEntry(domain="demo_music", title="Demo")
+    src.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "media_player", "demo", "kitchen_speaker", suggested_object_id="kitchen_speaker", config_entry=src)
+    hass.states.async_set(PLAYER, "playing", {
+        "friendly_name": "Kitchen Speaker", "media_title": "Midnight Train to the Edge of the World",
+        "media_artist": "The Paper Lanterns & Friends", "volume_level": 0.35,
+        "supported_features": 1 | 4 | 16 | 32 | 4096 | 16384})  # pause, volume, previous, next, stop, play
+    await hass.async_block_till_done()
+    await _place(hass, MUSIC_TILES, entity=PLAYER, kind="music")
+
+
 # Two made-up calendars, their events around the day the demo is made
 # (demo-hass.ts moveTimes moves them to the day it's looked at): (calendar,
 # name, [(day from today, start "HH:MM" or "" all day, length - minutes, or
@@ -474,6 +493,7 @@ async def test_make_demo(hass: HomeAssistant, hass_ws_client) -> None:
     await _photos(hass, entry)
     await _weather(hass)  # (after the photos: the Kitchen's Photo tile has its slot)
     await _calendar(hass)
+    await _music(hass)
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "room_tiles/subscribe"})

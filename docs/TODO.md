@@ -199,11 +199,10 @@ settings). Nothing left.
   prefer it; a reported estimate that's missing, 0, already past, or far off
   (more than a few times ours) while the room still runs counts as none.
   Check what the Matic actually sends first.
-- **Music tile (Music Assistant):** a media player's tile showing what's
-  playing (title, artist; the cover art if it fits the panels) with
-  play / pause and skip (next track); off / idle: the player's name. Music
-  Assistant's players first (any HA media_player should work the same);
-  same on panels and the dashboard, a marker for it on maps / photos.
+- **Music tile, next** (the dashboard's is built - DESIGN.md "Music tile"):
+  the panels' (tile, dialog; then offered in their picker); choosing music in
+  the dialog (playlists, radio stations, albums - what the player lists); a
+  marker for it on maps / photos.
 - **Weather, later:** a weather marker on maps / photos (outside, the
   yard).
   - Animated weather on the tile: static icons stay as the first frame (for

@@ -645,6 +645,9 @@
     "help.tile_controls.scene_script.touch": "Toque no botão de reprodução",
     "help.tile_controls.scene_script.what": "Cena, script",
     "help.tile_controls.scene_script.mouse": "Clique no botão de reprodução",
+    "help.tile_controls.music.what": "Música",
+    "help.tile_controls.music.touch": "Reproduza, pause ou avance com os botões; toque no mosaico para o volume",
+    "help.tile_controls.music.mouse": "Clique nos botões; clique no mosaico para o volume",
     "help.tile_edit.change_a_tile.touch": "Toque no mosaico e depois escolha o que o mosaico mostra ou deixe o mosaico vazio",
     "help.tile_edit.change_a_tile.what": "Alterar um mosaico",
     "help.tile_edit.change_a_tile.mouse": "Clique no mosaico",
@@ -1459,6 +1462,7 @@
     "tips.tiles.color": "Toque no círculo de cor para alterar a cor e o brilho da luz.",
     "tips.tiles.vacuum": "Toque no mapa do robô aspirador para escolher as divisões que o robô limpa.",
     "tips.tiles.weather": "Toque no mosaico do tempo para ver a previsão das próximas horas e dos próximos dias.",
+    "tips.tiles.music": "Toque no mosaico da música para ajustar o volume e ver o título completo.",
     "tips.tiles.calendar": "Toque no mosaico do calendário para ver a semana: eventos, feriados, a lua e o sol.",
     "tips.menu.tile_editor": "Altere os mosaicos que cada divisão mostra.",
     "tips.menu.map_editor": "Desenhe a planta da sua casa: divisões, paredes, portas e janelas.",
@@ -1661,6 +1665,14 @@
     "tile_editor.no_matching_calendars": "Nenhum calendário corresponde.",
     "appliances.report_all": "Reportar todas as minhas respostas",
     "appliances.answers.one": "1 resposta",
-    "appliances.answers.other": "{n} respostas"
+    "appliances.answers.other": "{n} respostas",
+    "music.playing": "A reproduzir",
+    "music.nothing": "Nada a reproduzir",
+    "music.play": "Reproduzir",
+    "music.pause": "Pausar",
+    "music.stop": "Parar",
+    "music.next": "Faixa seguinte",
+    "music.previous": "Faixa anterior",
+    "music.volume": "Volume"
   }
 }

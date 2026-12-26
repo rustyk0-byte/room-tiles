@@ -62,6 +62,7 @@ const TILE_CONTROLS: [string, string, string][] = [
   ["help.tile_controls.appliance.what", "help.tile_controls.appliance.touch", "help.tile_controls.appliance.mouse"],
   ["help.tile_controls.robot_vacuum.what", "help.tile_controls.robot_vacuum.touch", "help.tile_controls.robot_vacuum.mouse"],
   ["help.tile_controls.scene_script.what", "help.tile_controls.scene_script.touch", "help.tile_controls.scene_script.mouse"],
+  ["help.tile_controls.music.what", "help.tile_controls.music.touch", "help.tile_controls.music.mouse"],
   ["help.tile_controls.photo.what", "help.tile_controls.photo.touch", "help.tile_controls.photo.mouse"],
 ];
 

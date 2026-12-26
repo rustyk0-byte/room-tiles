@@ -74,7 +74,8 @@ Set any of these; the rest come from the default theme.
 | Accents and meanings | |
 |---|---|
 | `accent`, `accentSoft` | action buttons, selection |
-| `light`, `switch`, `fan`, `cover`, `lock`, `scene`, `script` | each kind of tile's "on" color - also its map marker and off-picture outline |
+| `light`, `switch`, `fan`, `cover`, `lock`, `scene`, `script`, `music` | each kind of tile's "on" color - also its map marker and off-picture outline |
+| `onMusic` | the pause sign on the lit `music` button |
 | `heat`, `cool`, `heatStrong`, `coolStrong` | heating and cooling |
 | `off` | off icons |
 
@@ -111,7 +112,7 @@ only.
 
 | Name | Size | |
 |---|---|---|
-| `icon_light`, `icon_switch`, `icon_fan`, `icon_blind`, `icon_garage`, `icon_key`, `icon_ac`, `icon_dishwasher`, `icon_laundry`, `icon_robot_vacuum`, `icon_matic`, `icon_pool`, `icon_spa`, `icon_scene`, `icon_script` | 60×60 | tiles, map markers, lists |
+| `icon_light`, `icon_switch`, `icon_fan`, `icon_blind`, `icon_garage`, `icon_key`, `icon_ac`, `icon_dishwasher`, `icon_laundry`, `icon_robot_vacuum`, `icon_matic`, `icon_pool`, `icon_spa`, `icon_scene`, `icon_script`, `icon_music` | 60×60 | tiles, map markers, lists |
 | `<icon>_off` | 60×60 | the same icon while its device is off (optional) |
 | `icon_settings` | any (see [Top bar](#top-bar)) | the gear |
 | `icon_grid_6x3` | 36×36 | the "more tiles" button |

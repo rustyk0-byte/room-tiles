@@ -293,6 +293,18 @@ async def test_the_panel_picker_leaves_out_disabled_entities(hass: HomeAssistant
     assert [c["entity"] for c in catalog] == [on]
 
 
+async def test_media_players_are_only_ever_picked_by_hand(hass: HomeAssistant) -> None:
+    """A tile the dashboard's picker offers, never placed or listed by
+    itself (a home can have dozens); the panels don't show it yet."""
+    from custom_components.room_tiles.defaults import HOME_KINDS, RUN_KINDS, TILE_DOMAINS, picker_kind, picker_sources
+
+    hass.states.async_set("media_player.kitchen", "playing", {"friendly_name": "Kitchen Speaker"})
+    data = RoomTilesData()
+    assert picker_kind(hass, data, "media_player.kitchen", picker_sources(hass, data, {})) == "music"
+    assert "media_player" not in TILE_DOMAINS and "music" not in RUN_KINDS | HOME_KINDS
+    assert panels_mod.picker_extras(hass, data)[0] == []
+
+
 async def test_the_panel_picker_offers_what_the_dashboards_does(hass: HomeAssistant) -> None:
     """Not only the catalog: any room's devices, hidden rooms and no room
     too (their HA name) - never settings entities or other domains."""

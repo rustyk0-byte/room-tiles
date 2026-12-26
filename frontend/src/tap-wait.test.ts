@@ -57,6 +57,44 @@ describe("a tap waiting for the device", () => {
   });
 });
 
+// Skipping starts a paused player: the pause pressed just before, which HA
+// has, must not be waited for again.
+describe("a music tile's buttons", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("pause, then skip: playing, no stopwatch; a tap on the tile opens its volume", () => {
+    vi.useFakeTimers();
+    const panel = document.createElement("room-tiles-panel") as HTMLElement & Record<string, any>;
+    const calls: unknown[][] = [];
+    const now = (state: string) =>
+      (panel.hass = {
+        states: { "media_player.a": { entity_id: "media_player.a", state, attributes: { friendly_name: "Kitchen", media_title: "Slow Tide", supported_features: 1 | 32 | 16384 } } },
+        callService: async (...a: unknown[]) => void calls.push(a),
+        connection: { subscribeMessage: async () => async () => {} },
+      } as unknown as HomeAssistant);
+    now("playing");
+    panel._doc = { areas: [], catalog: { entries: [], hidden: [] } };
+    const draw = () => {
+      const el = document.createElement("div");
+      render(panel._renderTile({ kind: "music", entity: "media_player.a" }), el);
+      return el;
+    };
+    const button = () => draw().querySelector<HTMLElement>(".mus.main")!;
+    button().click();
+    expect(button().dataset.music).toBe("play"); // (at once)
+    now("paused");
+    draw().querySelector<HTMLElement>(".mus.side")!.click();
+    now("playing");
+    vi.advanceTimersByTime(1000);
+    expect(button().dataset.music).toBe("pause");
+    expect(draw().querySelector(".tile-wait")).toBeNull();
+    expect(calls.map((c) => c[1])).toEqual(["media_pause", "media_next_track"]);
+    expect(panel._music).toBeUndefined();
+    draw().querySelector<HTMLElement>(".tile")!.click();
+    expect(panel._music).toEqual({ entity: "media_player.a", name: "Kitchen" });
+  });
+});
+
 // A vacuum queue command (add a room, start...) shows when the robot sensor
 // changes; past a usual answer, the queue bar and the tapped room show the
 // stopwatch until the queue or the vacuum changes.

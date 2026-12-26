@@ -125,7 +125,7 @@ opens the Play Store for it.
 ## Everyday devices: any brand
 
 Lights, switches, fans, covers (blinds, shades, garage doors), locks,
-thermostats, scenes, scripts, the weather and calendars use Home Assistant's own standard entities. **Any brand works**
+thermostats, scenes, scripts, the weather, media players and calendars use Home Assistant's own standard entities. **Any brand works**
 as long as its integration creates these entities.
 
 | Device | Home Assistant entity | Notes |
@@ -139,6 +139,7 @@ as long as its integration creates these entities.
 | Scenes | `scene` | One tap turns the scene on. |
 | Scripts | `script` | One tap runs it; lit while it runs. Scripts that ask for inputs can't be tiles. |
 | Weather | `weather` | The weather now, today's high and the overnight low; a tap shows the next 12 hours (with the chance of rain or snow, where the weather service gives it) and 7 days. Any weather integration with a forecast works, such as Home Assistant's default (Met.no). The **Home weather** tile and the idle page show the home's forecast, with the temperature from any temperature sensor outside if one is picked. The idle page can show it on the clock, or beside it with the next hours and days. Not in Google homes. |
+| Speakers and media players | `media_player` | The title and artist, play / pause and skip; a tap on the tile: the volume. The buttons a player has depend on its integration; one it doesn't have is dimmed. [Music Assistant](https://www.home-assistant.io/integrations/music_assistant/)'s players give the most and are listed first. Not on ESP32 panels yet, and not in Google homes. |
 | Calendars | `calendar` | A calendar tile shows up to six calendars, a color each: the date, the day's holidays, the moon, sunrise and sunset, the next event and the rest of today's; a tap shows the week. Any calendar integration works, such as Google Calendar, CalDAV (iCloud, Nextcloud), Local Calendar and Remote Calendar. Holidays for the country set in Home Assistant: Argentina, Australia, Austria, Belgium, Brazil, Canada, France, Germany, Ireland, Italy, Mexico, the Netherlands, New Zealand, Portugal, Spain, Switzerland, the UK and the US. The next tide too, from a NOAA Tides or WorldTides sensor. In Google homes (the Android app): the date, holidays, the moon and the events of the calendars on the device - Google, Samsung, Outlook or any other account the device keeps a calendar for. The idle page can show the rest of today and tomorrow beside the clock. |
 
 ## Washers, dryers and dishwashers

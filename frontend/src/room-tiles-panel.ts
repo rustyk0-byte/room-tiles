@@ -53,6 +53,8 @@ import "./report";
 import "./feedback";
 import "./backup";
 import { clockWeather, conditionWord, degrees, helperEntity, highLow, HOME_WEATHER, parseNow, weatherArt } from "./weather";
+import { MUSIC_SERVICE, musicButton, musicView, type MusicButton } from "./music";
+import { musicPlaying } from "./music-state";
 import { ADD_WEATHER_PATH, besideChange, calendarList, homeWeather, idlePageData, idleWeather, outdoorSensors, weatherList, type IdlePageData } from "./idle-page";
 import type { RtIdle } from "./idle";
 import { CALENDAR_COLORS, calendarView, eventName, extraTime, holidayNames, moonArt, moonWord, nextTide, tileEvents, timeLabel, weekdayOf, whenText } from "./calendar";
@@ -300,6 +302,7 @@ export class RoomTilesPanel extends LitElement {
     _restarting: { state: true },
     _dialog: { state: true },
     _weather: { state: true },
+    _music: { state: true },
     _calendar: { state: true },
     _idle: { state: true },
     _idleOpen: { state: true },
@@ -523,6 +526,7 @@ export class RoomTilesPanel extends LitElement {
   private _remoteOn = false;
   private _dialog?: "areas" | "short-names" | "appliances" | "panels" | "report-test" | "feedback" | "backup" | "home-idle"; // Room Tiles settings dialogs
   private _weather?: { entity: string; name: string }; // a weather tile's forecast, open
+  private _music?: { entity: string; name: string }; // a music tile's volume, open
   private _calendar?: { calendars: string[]; showNames: boolean; name: string }; // a calendar tile's week, open
   private _areaLightsFor?: string; // area whose lights settings are open
   /** the Photo Editor: on an area (its photos: the arrows, the title's
@@ -2935,6 +2939,18 @@ export class RoomTilesPanel extends LitElement {
     this._call(rollerCall(tile.kind, tile.entity, row, this.hass?.states[tile.entity], this._celsius));
   }
 
+  /** A music button (the tile's, the dialog's): sent, and play / pause shown
+   *  at once until HA has it. */
+  private _musicPress(entity: string, what: MusicButton): void {
+    if (what === "play" || what === "pause" || what === "stop") this._hold(entity, { on: what === "play" }, settleMs("music", false, 0));
+    // (skipping starts a paused player: a pause HA already has isn't waited for again)
+    else if (this._pending[entity]?.on === musicPlaying(this.hass?.states[entity])) {
+      const { [entity]: _done, ...rest } = this._pending;
+      this._pending = rest;
+    }
+    this._call({ domain: "media_player", service: MUSIC_SERVICE[what], data: { entity_id: entity } });
+  }
+
   private _areaLights(area: Area): string[] {
     return this._doc?.area_lights?.[area.id] ?? [];
   }
@@ -3139,6 +3155,16 @@ export class RoomTilesPanel extends LitElement {
             .hour12=${this._hour12()}
             @close=${() => (this._weather = undefined)}
           ></rt-weather>`
+        : nothing}
+      ${this._music
+        ? html`<rt-music
+            .hass=${this.hass}
+            .entity=${this._music.entity}
+            .name=${this._music.name}
+            .playing=${this._shown({ kind: "music", entity: this._music.entity }, this.hass?.states[this._music.entity]).on}
+            @music=${(e: CustomEvent) => this._musicPress(this._music!.entity, e.detail.what)}
+            @close=${() => (this._music = undefined)}
+          ></rt-music>`
         : nothing}
       ${this._calendar
         ? html`<rt-calendar
@@ -3844,6 +3870,7 @@ export class RoomTilesPanel extends LitElement {
       </div>`;
     }
     if (tile.kind === "calendar") return this._renderCalendar(tile, name);
+    if (tile.kind === "music") return this._renderMusic(tile, stateObj, name, full, unavailable);
     if (tile.kind === "map") {
       return html`<div class="tile kind-map" title=${t("help.title.view")} @click=${() => this._openMap("tile")}>
         <div class="name">${name}</div>
@@ -3940,6 +3967,33 @@ export class RoomTilesPanel extends LitElement {
         ${shown.waiting ? html`<span class="tile-wait">${stopwatch(t("common.waiting"))}</span>` : nothing}
       </div>
     `;
+  }
+
+  /** A media player: its title and artist (scrolling when they don't fit),
+   *  play / pause and skip; a tap elsewhere: its volume (music.ts). */
+  // MIRRORED: firmware/components/room_tiles/board_music.cpp build_music_ - a change here must be made there too.
+  private _renderMusic(tile: Tile, stateObj: HassEntity | undefined, name: string, full: string, unavailable: boolean): TemplateResult {
+    const entity = tile.entity ?? "";
+    const shown = this._shown(tile, stateObj);
+    const v = musicView(stateObj, !unavailable && shown.on);
+    const press = (what: MusicButton) => this._musicPress(entity, what);
+    return html`<div
+      class="tile kind-music ${v.playing ? "on" : ""} ${unavailable ? "unavailable" : ""}"
+      title=${[full, v.title, v.artist].filter(Boolean).join(" · ")}
+      @click=${() => entity && stateObj && (this._music = { entity, name: full })}
+    >
+      <div class="name">${name}</div>
+      ${v.title
+        ? html`<rt-now-playing class="mus-text" .song=${v.title} .by=${v.artist} .moving=${v.playing && this._motionOn}></rt-now-playing>`
+        : unavailable
+          ? nothing
+          : html`<div class="mus-none">${t("music.nothing")}</div>`}
+      <img class="icon ${v.playing ? "lit" : ""}" alt="" src=${this._art(iconArt("icon_music", v.playing, this.theme))} />
+      ${musicButton(v.button, name, !unavailable && v.canPress, "main", press)}
+      ${musicButton("next", name, !unavailable && v.canNext, "side", press)}
+      ${unavailable ? this._goneWord(stateObj) : nothing}
+      ${shown.waiting ? html`<span class="tile-wait">${stopwatch(t("common.waiting"))}</span>` : nothing}
+    </div>`;
   }
 
   /** Scene / script: one big play button - a tap turns the scene on / runs
@@ -5752,6 +5806,57 @@ export class RoomTilesPanel extends LitElement {
     }
     .cal-sun {
       top: calc(214 * var(--u));
+    }
+    /* MIRRORED: firmware board_music (build_music_: its places) */
+    .mus-text {
+      position: absolute;
+      top: calc(60 * var(--u));
+      left: calc(12 * var(--u));
+      right: calc(12 * var(--u));
+    }
+    .mus-none {
+      position: absolute;
+      top: calc(74 * var(--u));
+      left: calc(8 * var(--u));
+      right: calc(8 * var(--u));
+      text-align: center;
+      font-size: calc(19 * var(--u));
+      line-height: calc(24 * var(--u));
+      color: var(--rt-text-secondary);
+    }
+    .mus {
+      position: absolute;
+      right: calc(8 * var(--u));
+      bottom: calc(18 * var(--u));
+      width: calc(52 * var(--u));
+      height: calc(52 * var(--u));
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: var(--rt-button);
+      color: var(--rt-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      --mdc-icon-size: calc(30 * var(--u));
+    }
+    .mus.main {
+      right: calc(67 * var(--u));
+      bottom: calc(10 * var(--u));
+      width: calc(68 * var(--u));
+      height: calc(68 * var(--u));
+      border: calc(3 * var(--u)) solid var(--rt-music);
+      color: var(--rt-music);
+      --mdc-icon-size: calc(40 * var(--u));
+    }
+    .on .mus.main {
+      background: var(--rt-music);
+      color: var(--rt-on-music);
+    }
+    .mus:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
     /* MIRRORED: firmware board_weather (build_weather_: its places) */
     .wx-icon {

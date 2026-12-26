@@ -43,6 +43,10 @@ settings menu (the gear) under **Appliances** - set each one up there.
 - Tap the weather tile for the hours and days ahead, and a calendar tile for
   the week. The **Home weather** tile shows your home's forecast, with the
   temperature from a sensor outside if you pick one (Weather and calendars).
+- A music tile shows what a speaker is playing, with play / pause and skip;
+  tap the rest of the tile for the volume and the whole title. If a speaker is
+  in the list more than once, each line says where it comes from - Music
+  Assistant's is usually the best one to pick.
 - On the map, tap a marker to switch it; long-press it for its tile.
 - The **Photos** button (beside the map's) shows the room's photos: tap a
   marker on a lamp to switch it, swipe for the next photo, and tap a photo
@@ -230,6 +234,7 @@ room queue (with its **Cleaning** choice). Some things live in only one place
 (every screen and smart home side by side: [docs/FEATURES.md](FEATURES.md)):
 
 **Only on the dashboard** (phone, tablet or computer):
+- Music tiles (a panel shows only the tile's name)
 - Map editor and Layer editor (and each map's **Backups**, in Map settings)
 - Photo editor - adding room photos, their markers and links
 - Rooms (with each room's **Room lights**) and Short names

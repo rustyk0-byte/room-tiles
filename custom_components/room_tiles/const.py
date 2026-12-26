@@ -74,6 +74,7 @@ KIND_MAP = "map"
 KIND_SCENE = "scene"  # one tap: the scene turns on
 KIND_SCRIPT = "script"  # one tap: the script runs (lit while it runs)
 KIND_WEATHER = "weather"  # the weather now, today's high / low; a tap: the forecast
+KIND_MUSIC = "music"  # a media player: what's playing, play / pause, skip; a tap: its volume
 KIND_CALENDAR = "calendar"  # the date, moon, sun, holiday, tide - and the next event of its calendars; a tap: the week
 
 TILE_KINDS: tuple[str, ...] = (
@@ -93,6 +94,7 @@ TILE_KINDS: tuple[str, ...] = (
     KIND_SCENE,
     KIND_SCRIPT,
     KIND_WEATHER,
+    KIND_MUSIC,
     KIND_CALENDAR,
 )
 

@@ -649,6 +649,9 @@
     "help.tile_controls.scene_script.touch": "Tap the play button",
     "help.tile_controls.scene_script.what": "Scene, script",
     "help.tile_controls.scene_script.mouse": "Click the play button",
+    "help.tile_controls.music.what": "Music",
+    "help.tile_controls.music.touch": "Play, pause or skip with the buttons; tap the tile for the volume",
+    "help.tile_controls.music.mouse": "Click the buttons; click the tile for the volume",
     "help.tile_edit.change_a_tile.touch": "Tap the tile, then choose what the tile shows, or leave the tile empty",
     "help.tile_edit.change_a_tile.what": "Change a tile",
     "help.tile_edit.change_a_tile.mouse": "Click the tile",
@@ -1465,6 +1468,7 @@
     "tips.tiles.color": "Tap the color circle to change the light's color and brightness.",
     "tips.tiles.vacuum": "Tap the vacuum's map to choose the rooms the vacuum cleans.",
     "tips.tiles.weather": "Tap the weather tile to see the forecast for the next hours and days.",
+    "tips.tiles.music": "Tap the music tile to set the volume and see the whole title.",
     "tips.tiles.calendar": "Tap the calendar tile to see the week ahead: events, holidays, the moon and the sun.",
     "tips.menu.tile_editor": "Change which tiles each room shows.",
     "tips.menu.map_editor": "Draw a floor plan map of your house: rooms, walls, doors and windows.",
@@ -1667,6 +1671,14 @@
     "tile_editor.no_matching_calendars": "No matching calendars.",
     "appliances.report_all": "Report all my answers",
     "appliances.answers.one": "1 answer",
-    "appliances.answers.other": "{n} answers"
+    "appliances.answers.other": "{n} answers",
+    "music.playing": "Playing",
+    "music.nothing": "Nothing playing",
+    "music.play": "Play",
+    "music.pause": "Pause",
+    "music.stop": "Stop",
+    "music.next": "Next track",
+    "music.previous": "Previous track",
+    "music.volume": "Volume"
   }
 }

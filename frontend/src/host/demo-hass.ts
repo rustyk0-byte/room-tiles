@@ -88,6 +88,13 @@ function targets(data?: Attrs, target?: Attrs): string[] {
   return Array.isArray(ids) ? ids : ids ? [ids] : [];
 }
 
+/** The demo's made-up songs, for skipping (the first is make_demo.py's). */
+const SONGS: [title: string, artist: string][] = [
+  ["Midnight Train to the Edge of the World", "The Paper Lanterns & Friends"],
+  ["Slow Tide", "Harbor Lights"],
+  ["Lemon Trees in December", "Ada Finch"],
+];
+
 /** An entity's new state after `domain.service` - null: nothing to change. */
 function apply(s: HassEntity, domain: string, service: string, data: Attrs): HassEntity | null {
   const a = { ...s.attributes };
@@ -147,6 +154,16 @@ function apply(s: HassEntity, domain: string, service: string, data: Attrs): Has
         if (data.hvac_mode) state = data.hvac_mode;
       } else if (service === "set_hvac_mode") state = data.hvac_mode;
       else return null;
+      break;
+    case "media_player":
+      if (service === "media_play") state = "playing";
+      else if (service === "media_pause") state = "paused";
+      else if (service === "volume_set") a.volume_level = Number(data.volume_level) || 0;
+      else if (service === "media_next_track" || service === "media_previous_track") {
+        const i = SONGS.findIndex(([title]) => title === a.media_title);
+        [a.media_title, a.media_artist] = SONGS[(i + (service === "media_next_track" ? 1 : SONGS.length - 1)) % SONGS.length];
+        state = "playing";
+      } else return null;
       break;
     default:
       return null;

@@ -646,6 +646,9 @@
     "help.tile_controls.scene_script.touch": "Toque el botón de reproducir",
     "help.tile_controls.scene_script.what": "Escena, script",
     "help.tile_controls.scene_script.mouse": "Haga clic en el botón de reproducir",
+    "help.tile_controls.music.what": "Música",
+    "help.tile_controls.music.touch": "Reproduzca, pause o salte con los botones; toque el mosaico para el volumen",
+    "help.tile_controls.music.mouse": "Haga clic en los botones; haga clic en el mosaico para el volumen",
     "help.tile_edit.change_a_tile.touch": "Toque el mosaico y elija qué muestra el mosaico, o deje el mosaico vacío",
     "help.tile_edit.change_a_tile.what": "Cambiar un mosaico",
     "help.tile_edit.change_a_tile.mouse": "Haga clic en el mosaico",
@@ -1460,6 +1463,7 @@
     "tips.tiles.color": "Toque el círculo de color para cambiar el color y el brillo de la luz.",
     "tips.tiles.vacuum": "Toque el mapa del robot aspiradora para elegir las habitaciones que limpia el robot.",
     "tips.tiles.weather": "Toque el mosaico del clima para ver el pronóstico de las próximas horas y días.",
+    "tips.tiles.music": "Toque el mosaico de música para ajustar el volumen y ver el título completo.",
     "tips.tiles.calendar": "Toque el mosaico del calendario para ver la semana: eventos, festivos, la luna y el sol.",
     "tips.menu.tile_editor": "Cambie qué mosaicos muestra cada habitación.",
     "tips.menu.map_editor": "Dibuje el plano de su casa: habitaciones, paredes, puertas y ventanas.",
@@ -1662,6 +1666,14 @@
     "tile_editor.no_matching_calendars": "No hay calendarios que coincidan.",
     "appliances.report_all": "Reportar todas mis respuestas",
     "appliances.answers.one": "1 respuesta",
-    "appliances.answers.other": "{n} respuestas"
+    "appliances.answers.other": "{n} respuestas",
+    "music.playing": "Reproduciendo",
+    "music.nothing": "Sin reproducción",
+    "music.play": "Reproducir",
+    "music.pause": "Pausa",
+    "music.stop": "Detener",
+    "music.next": "Pista siguiente",
+    "music.previous": "Pista anterior",
+    "music.volume": "Volumen"
   }
 }

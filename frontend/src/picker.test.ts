@@ -15,6 +15,11 @@ describe("telling same-named entries apart", () => {
     expect([...sameNamed(list)].sort()).toEqual(["sensor.laundry_tile", "sensor.room_tiles_laundry"]);
   });
 
+  it("flags every media player: a speaker is often there more than once", () => {
+    const list = [c("media_player.kitchen", "Kitchen Speaker"), c("light.lamp", "Lamp")];
+    expect([...sameNamed(list)]).toEqual(["media_player.kitchen"]);
+  });
+
   it("says where it comes from and its entity id", () => {
     const hass = {
       entities: {
@@ -104,6 +109,38 @@ describe("found and ignored devices' entities aren't offered either", () => {
 
   it("waiting to be set up, or ignored: left out", () => {
     expect(candidatesIn(hass, doc, ALL_AREAS, "").map((c) => c.entity)).toEqual(["switch.lamp"]);
+  });
+});
+
+describe("media players in the lists", () => {
+  const st = (friendly_name: string) => ({ attributes: { friendly_name } });
+  const hass = {
+    states: {
+      "media_player.a_echo": st("A Echo"),
+      "media_player.kitchen": st("Kitchen Speaker"),
+      "media_player.kitchen_2": st("Kitchen Speaker"),
+      "switch.lamp": st("Lamp"),
+    },
+    entities: {
+      "media_player.a_echo": { entity_id: "media_player.a_echo", platform: "alexa_devices" },
+      "media_player.kitchen": { entity_id: "media_player.kitchen", platform: "cast" },
+      "media_player.kitchen_2": { entity_id: "media_player.kitchen_2", platform: "music_assistant" },
+    },
+  } as unknown as HomeAssistant;
+  const doc = { areas: [], catalog: { entries: [], hidden: [] } } as unknown as RoomTilesDoc;
+
+  it("last, Music Assistant's before the others", () => {
+    expect(candidatesIn(hass, doc, ALL_AREAS, "").map((c) => c.entity)).toEqual([
+      "switch.lamp",
+      "media_player.kitchen_2",
+      "media_player.a_echo",
+      "media_player.kitchen",
+    ]);
+  });
+
+  it("a tile, not yet a marker", () => {
+    expect(canBeTile(hass, doc, "media_player.kitchen")).toBe(true);
+    expect(canBeTile(hass, doc, "media_player.kitchen", undefined, true)).toBe(false);
   });
 });
 

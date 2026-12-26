@@ -113,6 +113,8 @@ export interface ThemeTokens {
   switch: string;
   scene: string; // teal: a scene tile's button
   script: string; // orange: a script tile's button
+  music: string; // lime: a music tile's play button and icon while it plays
+  onMusic: string; // the pause sign on it
   heat: string;
   cool: string;
   heatStrong: string; // thermostat / pool roller values

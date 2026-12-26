@@ -95,6 +95,7 @@ OFF_BRIGHTNESS = {
     "icon_spa": 0.88,
     "icon_scene": 0.95,
     "icon_script": 0.73,
+    "icon_music": 0.86,
 }
 
 # The top bars' Room Tiles icon (the firmware's own, firmware/images/): a theme

@@ -32,6 +32,8 @@
     "switch": "#F0506E",
     "scene": "#2EC4B6",
     "script": "#E39A4B",
+    "music": "#D3DF5A",
+    "onMusic": "#1B1F00",
     "heat": "#FF5A4F",
     "cool": "#4F9BFF",
     "heatStrong": "#FF2F26",

@@ -646,6 +646,9 @@
     "help.tile_controls.scene_script.touch": "Toccare il pulsante play",
     "help.tile_controls.scene_script.what": "Scena, script",
     "help.tile_controls.scene_script.mouse": "Fare clic sul pulsante play",
+    "help.tile_controls.music.what": "Musica",
+    "help.tile_controls.music.touch": "Riprodurre, mettere in pausa o saltare con i pulsanti; toccare il riquadro per il volume",
+    "help.tile_controls.music.mouse": "Fare clic sui pulsanti; fare clic sul riquadro per il volume",
     "help.tile_edit.change_a_tile.touch": "Toccare il riquadro, poi scegliere cosa mostra il riquadro, o lasciare vuoto il riquadro",
     "help.tile_edit.change_a_tile.what": "Cambia un riquadro",
     "help.tile_edit.change_a_tile.mouse": "Fare clic sul riquadro",
@@ -1460,6 +1463,7 @@
     "tips.tiles.color": "Toccare il cerchio del colore per cambiare il colore e la luminosità della luce.",
     "tips.tiles.vacuum": "Toccare la mappa del robot aspirapolvere per scegliere le stanze che il robot pulisce.",
     "tips.tiles.weather": "Toccare il riquadro del meteo per vedere le previsioni delle prossime ore e dei prossimi giorni.",
+    "tips.tiles.music": "Toccare il riquadro della musica per regolare il volume e vedere il titolo intero.",
     "tips.tiles.calendar": "Toccare il riquadro del calendario per vedere la settimana: eventi, festività, la luna e il sole.",
     "tips.menu.tile_editor": "Cambiare quali riquadri mostra ogni stanza.",
     "tips.menu.map_editor": "Disegnare la pianta della casa: stanze, muri, porte e finestre.",
@@ -1662,6 +1666,14 @@
     "tile_editor.no_matching_calendars": "Nessun calendario corrispondente.",
     "appliances.report_all": "Segnala tutte le mie risposte",
     "appliances.answers.one": "1 risposta",
-    "appliances.answers.other": "{n} risposte"
+    "appliances.answers.other": "{n} risposte",
+    "music.playing": "In riproduzione",
+    "music.nothing": "Nessuna riproduzione",
+    "music.play": "Riproduci",
+    "music.pause": "Pausa",
+    "music.stop": "Interrompi",
+    "music.next": "Brano successivo",
+    "music.previous": "Brano precedente",
+    "music.volume": "Volume"
   }
 }

@@ -27,7 +27,7 @@
 ["sensor.a",{"tile":"appliance"},"appliance"],
 ["sensor.a",{"unit_of_measurement":"W"},null],
 ["binary_sensor.a",{},null],
-["media_player.a",{},null],
+["media_player.a",{},"music"],
 ["camera.a",{},null]
 ],
 "short_names": [

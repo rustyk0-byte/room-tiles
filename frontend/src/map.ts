@@ -344,6 +344,7 @@ const OFF_BRIGHTNESS: Record<string, number> = {
   icon_spa: 0.88,
   icon_scene: 0.95,
   icon_script: 0.73,
+  icon_music: 0.86,
 };
 
 // theme token per kind for the "on" fill
@@ -363,6 +364,7 @@ const ON_TOKEN: Partial<Record<TileKind, string>> = {
   vacuum: "accent",
   scene: "scene",
   script: "script",
+  music: "music",
 };
 
 /** A vacuum marker's colour by its status (the tile's / queue's colours):
@@ -389,7 +391,7 @@ export function kindFor(entity: string, doc?: RoomTilesDoc): TileKind {
   if (entry) return entry.kind;
   const domain = entity.split(".")[0];
   return (
-    ({ light: "dimmable_light", switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script", weather: "weather" } as Record<string, TileKind>)[domain] ??
+    ({ light: "dimmable_light", switch: "switch", input_boolean: "switch", fan: "fan", cover: "cover", lock: "lock", climate: "climate", vacuum: "vacuum", scene: "scene", script: "script", weather: "weather", media_player: "music" } as Record<string, TileKind>)[domain] ??
     "appliance"
   );
 }

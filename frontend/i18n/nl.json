@@ -645,6 +645,9 @@
     "help.tile_controls.scene_script.touch": "Tik op de afspeelknop",
     "help.tile_controls.scene_script.what": "Scène, script",
     "help.tile_controls.scene_script.mouse": "Klik op de afspeelknop",
+    "help.tile_controls.music.what": "Muziek",
+    "help.tile_controls.music.touch": "Speel af, pauzeer of sla over met de knoppen; tik op de tegel voor het volume",
+    "help.tile_controls.music.mouse": "Klik op de knoppen; klik op de tegel voor het volume",
     "help.tile_edit.change_a_tile.touch": "Tik op de tegel en kies dan wat de tegel toont, of laat de tegel leeg",
     "help.tile_edit.change_a_tile.what": "Een tegel wijzigen",
     "help.tile_edit.change_a_tile.mouse": "Klik op de tegel",
@@ -1459,6 +1462,7 @@
     "tips.tiles.color": "Tik op de kleurcirkel om de kleur en helderheid van de lamp te wijzigen.",
     "tips.tiles.vacuum": "Tik op de kaart van de robotstofzuiger om de kamers te kiezen die de robotstofzuiger schoonmaakt.",
     "tips.tiles.weather": "Tik op de weertegel om de verwachting voor de komende uren en dagen te zien.",
+    "tips.tiles.music": "Tik op de muziektegel om het volume in te stellen en de hele titel te zien.",
     "tips.tiles.calendar": "Tik op de agendategel om de komende week te zien: afspraken, feestdagen, de maan en de zon.",
     "tips.menu.tile_editor": "Wijzig welke tegels elke kamer toont.",
     "tips.menu.map_editor": "Teken de plattegrond van uw huis: kamers, muren, deuren en ramen.",
@@ -1661,6 +1665,14 @@
     "tile_editor.no_matching_calendars": "Geen passende agenda's.",
     "appliances.report_all": "Al mijn antwoorden melden",
     "appliances.answers.one": "1 antwoord",
-    "appliances.answers.other": "{n} antwoorden"
+    "appliances.answers.other": "{n} antwoorden",
+    "music.playing": "Speelt af",
+    "music.nothing": "Er speelt niets",
+    "music.play": "Afspelen",
+    "music.pause": "Pauze",
+    "music.stop": "Stoppen",
+    "music.next": "Volgend nummer",
+    "music.previous": "Vorig nummer",
+    "music.volume": "Volume"
   }
 }

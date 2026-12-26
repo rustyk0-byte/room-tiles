@@ -12,6 +12,7 @@ from .const import (
     KIND_DIMMABLE_LIGHT,
     KIND_FAN,
     KIND_LOCK,
+    KIND_MUSIC,
     KIND_ONOFF_LIGHT,
     KIND_SCENE,
     KIND_SCRIPT,
@@ -53,5 +54,6 @@ def infer_kind(entity_id: str, attrs: dict[str, Any] | None) -> str | None:
         "scene": KIND_SCENE,
         "script": KIND_SCRIPT,
         "weather": KIND_WEATHER,
+        "media_player": KIND_MUSIC,
         "sensor": KIND_APPLIANCE if "tile" in attrs else None,
     }.get(domain)

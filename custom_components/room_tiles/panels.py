@@ -58,7 +58,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
+from .const import DOMAIN, KIND_MUSIC, KIND_PHOTO, LAYOUTS, NO_ENTITY_KINDS, PANEL_SCHEMA
 from .ha_device import device_attr, parent_id
 from .model import Panel, RoomTilesData
 from .packs import Pack, header as pack_header, pack_file
@@ -441,6 +441,9 @@ SERVICES: dict[str, set[str]] = {
     "climate": {"set_temperature", "set_hvac_mode", "turn_on", "turn_off"},
     "scene": {"turn_on"},
     "script": {"turn_on"},
+    "media_player": {
+        "media_play", "media_pause", "media_stop", "media_next_track", "media_previous_track", "volume_set",
+    },
 }
 TARGET_KEYS = {"entity_id", "device_id", "area_id", "floor_id", "label_id"}  # never from a panel
 # Room Tiles' own services a panel may call on a tile's entity (its pool /
@@ -595,7 +598,7 @@ def picker_extras(
     catalog = []
     for st in hass.states.async_all():
         kind = picker_kind(hass, data, st.entity_id, sources)
-        if kind is None:
+        if kind is None or kind == KIND_MUSIC:  # (the panels don't show music tiles yet)
             continue
         reg = ents.async_get(st.entity_id)
         area = reg.area_id if reg else None
