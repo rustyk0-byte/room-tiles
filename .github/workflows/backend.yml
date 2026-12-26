@@ -1,12 +1,13 @@
 name: Backend
 
-# Only when the integration or its tests change (or run by hand). One Python
-# on push; both supported versions when run by hand (before a release).
+# Only when the integration, its tests or the supported devices page change
+# (or run by hand). One Python on push; both supported versions when run by hand (before a release).
 on:
   push:
     paths:
       - "custom_components/**"
       - "tests/**"
+      - "docs/SUPPORTED.md"
       - "requirements_test.txt"
       - ".github/workflows/backend.yml"
   # (a contributor's pull request: the same checks, before it's reviewed)
@@ -14,6 +15,7 @@ on:
     paths:
       - "custom_components/**"
       - "tests/**"
+      - "docs/SUPPORTED.md"
       - "requirements_test.txt"
       - ".github/workflows/backend.yml"
   workflow_dispatch:

@@ -310,7 +310,7 @@ and tile. Room Tiles must do all of this itself, behind the scenes:
   (integration source, docs, owner reports) but no Room Tiles user with that
   model has confirmed it; presets carry `confirmed_models` and setup notes
   "beta" for any other model. A model leaves beta ONLY through the formal
-  report procedure (TODO.md "Formal procedure to clear a beta flag"): an
+  report procedure (CONTRIBUTING.md "From Beta to Verified"): an
   in-app report with evidence -> a replay test in CI + feature rows checked
   -> confirmed_models / SUPPORTED.md updated in a release.
   Every preset, finder or capability change updates it in the same commit.

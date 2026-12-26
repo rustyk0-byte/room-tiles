@@ -134,40 +134,11 @@ Upload firmware), one image per board in the folder.
     in.
   - GitHub Actions sorting reports (labels by brand / model, a link to the
     SUPPORTED.md row).
-- **Formal procedure to clear a beta flag**. Beta must only go away through
-  a defined, recorded path - never by hand-waving:
-  1. **The user reports in the app** (built): every beta note on the
-     Appliances page has "Report how it went" -> the model report,
-     prefilled (brand, model / setup, integration + version, Room Tiles + HA
-     versions, preset, the features-by-model rows as a checklist, works /
-     has problems).
-  2. **Evidence attached automatically** (built): a recent cycle / pump run
-     / clean or a pool's last hours, shown before sending. No house details.
-  3. **Maintainer checklist** (built: the "model-report" issue form and
-     label; `tools/report_to_test.py` replays the evidence and keeps it as a
-     test, CONTRIBUTING.md "Reports as tests"): each feature row checked;
-     then the PR adds the model to the preset's `confirmed_models` (a robot:
-     model_report.py CONFIRMED_ROBOTS; a pool setup: CONFIRMED_POOLS) +
-     SUPPORTED.md "Confirmed models" + its ? marks -> ✓ / ✗, and links the
-     report. Problems -> a fix PR first, then the same checklist.
-  4. **Released:** the next version drops the beta note for that model;
-     the reporter is told (issue closed with the release).
-  Left: write steps 3 and 4 into CONTRIBUTING.md as the maintainer's
-  checklist. Bugs on verified models go the same way (Bug report) and can
-  put a model back to beta until fixed.
-- **Make contributing hardware support easy**. Anyone can fork, fix and open
-  a pull request. Built: brand presets are data
-  (`custom_components/room_tiles/appliance_presets.json`, shared with the
-  apps); recorded cycles from reports replay as tests (CONTRIBUTING.md
-  "Reports as tests"); CI runs tests, hassfest and the frontend on every
-  pull request; CONTRIBUTING.md has "Another touch panel". Left:
-  - CONTRIBUTING.md "Add your brand / model" (preset, finder, test,
-    SUPPORTED.md row) and the same as a pull-request checklist.
-  - **No-code route:** the user's own answers for unknown states (overrides)
-    plus a dashboard "Share as a preset" that turns them + a recorded cycle
-    into a ready pull request / issue (through the same GitHub sign-in as
-    sending reports) - people who don't code can still add support.
-  - A CI check that SUPPORTED.md was updated when a preset changed.
+- **Contributing hardware support without code:** the user's own answers for
+  unknown states (overrides) plus a dashboard "Share as a preset" that turns
+  them + a recorded cycle into a ready pull request / issue (through the same
+  GitHub sign-in as sending reports) - people who don't code can still add
+  support. (With code: CONTRIBUTING.md "Add a brand or model".)
 - **Marketplace:** releases are stable only - no GitHub pre-releases (the
   Marketplace offers them only behind a per-repo switch, and takes the
   FIRST stable release in GitHub's list as the newest - keep the list in

@@ -1,8 +1,7 @@
 """Brand presets for appliance profiles: appliance_presets.json (shared with
 the apps - each brand's notes are there; the fields are appliance.Preset's).
 Adding a brand = a preset there + its finder in appliance_detect.py + its row
-in docs/SUPPORTED.md (keep that page in step: status, tested models, its
-column in the features-by-model table).
+in docs/SUPPORTED.md - step by step: CONTRIBUTING.md "Add a brand or model".
 """
 
 from __future__ import annotations

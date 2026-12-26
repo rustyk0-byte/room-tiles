@@ -1,6 +1,9 @@
 """Finding supported appliances among HA's entities (appliance_detect.py)."""
 
+import pytest
+from brand_samples import SAMPLES
 from custom_components.room_tiles.appliance_detect import Dev, Ent, find_appliances, redetect
+from custom_components.room_tiles.appliance_presets import PRESETS
 
 LG_DEVS = {
     "w": Dev("w", "Washer", "LGE", "F3P2CYUBE__ (DEVICE_WASHER)"),
@@ -247,3 +250,19 @@ def test_matter_washer_dryer_dishwasher_never_the_robot():
     assert presets == ["matter_dishwasher", "matter_dryer", "matter_washer"]
     laundry = next(s for s in found if s["id"] == "laundry")
     assert laundry["units"][1]["time"] == "sensor.w_end"
+
+
+# ---- every brand preset --------------------------------------------------------
+
+
+@pytest.mark.parametrize("preset", SAMPLES)
+def test_each_brand_preset_is_found(preset):
+    dev, ents = SAMPLES[preset]
+    [s] = find_appliances(ents, {dev.id: dev}, set())
+    assert [(u["preset"], u["appliance"], u["status"]) for u in s["units"]] == [(preset, PRESETS[preset].appliance, "sensor.a")]
+
+
+def test_every_brand_preset_has_a_sample():
+    # (a smart plug isn't found by itself: it's added by hand)
+    want = {pid for pid, p in PRESETS.items() if not p.power}
+    assert set(SAMPLES) == want, "add an example of each new preset to tests/brand_samples.py"

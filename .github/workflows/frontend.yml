@@ -1,18 +1,33 @@
 name: Frontend
 
-# Only when the dashboard or its art changes (or run by hand). Pushes are
+# Only when the dashboard, its art or the rules its tests share with the
+# integration change (or run by hand). Pushes are
 # batched, and a newer push cancels a run still going - Actions minutes cost.
 on:
   push:
     paths:
       - "frontend/**"
       - "assets/**"
+      # (what its tests read: the rules shared with the integration)
+      - "custom_components/room_tiles/appliance_presets.json"
+      - "custom_components/room_tiles/holidays.json"
+      - "custom_components/room_tiles/shortening/**"
+      - "custom_components/room_tiles/wording/**"
+      - "tests/vectors/**"
+      - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/frontend.yml"
   # (a contributor's pull request: the same checks, before it's reviewed)
   pull_request:
     paths:
       - "frontend/**"
       - "assets/**"
+      # (what its tests read: the rules shared with the integration)
+      - "custom_components/room_tiles/appliance_presets.json"
+      - "custom_components/room_tiles/holidays.json"
+      - "custom_components/room_tiles/shortening/**"
+      - "custom_components/room_tiles/wording/**"
+      - "tests/vectors/**"
+      - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/frontend.yml"
   workflow_dispatch:
   # (release.yml: the bundle for the release's HACS zip)

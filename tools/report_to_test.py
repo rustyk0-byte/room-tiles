@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A report becomes a test case (docs/TODO.md "Formal procedure to clear a
-beta flag", step 3): the recorded cycle in a model report's or problem
+"""A report becomes a test case (CONTRIBUTING.md "From Beta to
+Verified"): the recorded cycle in a model report's or problem
 report's GitHub issue, replayed through Room Tiles' logic, saved with what
 the tile shows step by step - tests/test_reports.py replays every case on
 every change, so the preset keeps doing what the report showed.
