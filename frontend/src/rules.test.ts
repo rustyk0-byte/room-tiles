@@ -320,3 +320,31 @@ describe("the words on a switch", () => {
     expect(switchWordSize("Open", 100, measure)).toBe(16); // room 56: 44.8
   });
 });
+
+describe("a thermostat's status", () => {
+  const now = 1_800_000_000_000;
+  const at = (minutes: number) => ({ entity_id: "sensor.room_tiles_thermostat_hall", state: "x", attributes: { until: now / 1000 + minutes * 60 } }) as any;
+  const cooling = { entity_id: "climate.hall", state: "cool", attributes: { hvac_action: "cooling" } } as any;
+
+  it("shows what it's doing and the time left, to the nearest 5 minutes", async () => {
+    const { thermostatStatus, thermostatLeft } = await import("./rules");
+    expect(thermostatStatus(cooling, at(21), now)).toBe("Cooling\n~20m");
+    expect(thermostatStatus(cooling, at(75), now)).toBe("Cooling\n~1h 15m");
+    expect([1, 7, 8, 12, 13, 57.5, 58].map((m) => thermostatLeft(cooling, at(m), now))).toEqual([5, 5, 10, 10, 15, 60, 60]);
+  });
+
+  it("shows no time without an estimate, once it's past, or while not running", async () => {
+    const { thermostatStatus } = await import("./rules");
+    expect(thermostatStatus(cooling, undefined, now)).toBe("Cooling");
+    expect(thermostatStatus(cooling, { attributes: { until: "" } } as any, now)).toBe("Cooling");
+    expect(thermostatStatus(cooling, at(0), now)).toBe("Cooling");
+    expect(thermostatStatus({ ...cooling, attributes: { hvac_action: "idle" } }, at(20), now)).toBe("Idle");
+  });
+
+  it("without an action its mode; one it has no word for as it is", async () => {
+    const { thermostatStatus, thermostatSensor } = await import("./rules");
+    expect(thermostatStatus({ entity_id: "climate.a", state: "heat_cool", attributes: {} } as any)).toBe("Auto");
+    expect(thermostatStatus({ entity_id: "climate.a", state: "eco_plus", attributes: {} } as any)).toBe("eco plus");
+    expect(thermostatSensor("climate.hall")).toBe("sensor.room_tiles_thermostat_hall");
+  });
+});

@@ -126,6 +126,18 @@ Room lights are set on the dashboard only. ESP32 panels use what's set
 there - for their lights button, and for **Screen off when the following
 room lights are off** (see Panel settings).
 
+### A thermostat's time left
+
+While it heats or cools, a thermostat's tile shows about how long it needs to
+reach the temperature you set (**Cooling ~20m**). Room Tiles learns this from
+the thermostat's earlier runs - the ones Home Assistant's history still has,
+then every new one. Runs in about the same weather count first: pick a
+sensor outside for **Home weather** (Weather and calendars) for the best
+match.
+
+A time shows when a run starts 2 °F (1 °C) or more away from the set
+temperature, once there are three earlier runs like that.
+
 ### The vacuum's room queue
 
 A tap on a vacuum's tile opens its room queue on the map. Tap the rooms to

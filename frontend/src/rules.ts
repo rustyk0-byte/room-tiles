@@ -3,8 +3,8 @@
 // Keep the two in step; shared test vectors will check them later.
 
 import type { HassEntity, HomeAssistant, TileKind } from "./types";
-import { num, t } from "./i18n";
-import { formatMinutes, localTile } from "./words";
+import { language, num, t } from "./i18n";
+import { formatMinutes, localTile, token } from "./words";
 
 export interface RollerSpec {
   options: string[];
@@ -164,6 +164,51 @@ export function climateCooling(stateObj?: HassEntity): boolean {
   const mode = stateObj?.state;
   const action = stateObj?.attributes.hvac_action;
   return mode === "cool" || action === "cooling";
+}
+
+// MIRRORED: custom_components/room_tiles/thermostat_time.py helper_entity and firmware board_kinds.cpp thermostat_sensor - a change here must be made there too.
+/** Room Tiles' own sensor for a thermostat: `until`, when the set
+ *  temperature should be reached (Home Assistant homes). */
+export function thermostatSensor(climate: string): string {
+  return `sensor.room_tiles_thermostat_${climate.slice(climate.indexOf(".") + 1)}`;
+}
+
+// MIRRORED: firmware/components/room_tiles/board_kinds.cpp thermostat_left - a change here must be made there too.
+/** Minutes until the set temperature, to the nearest 5 (it's an estimate);
+ *  0 without one, once it's past, or while neither heating nor cooling. */
+export function thermostatLeft(stateObj?: HassEntity, sensor?: HassEntity, now = Date.now()): number {
+  const until = Number(sensor?.attributes.until);
+  if (!["heating", "cooling"].includes(String(stateObj?.attributes.hvac_action)) || !(until > 0)) return 0;
+  const m = Math.ceil((until * 1000 - now) / 60000);
+  return m > 0 ? Math.max(5, Math.floor((m + 2) / 5) * 5) : 0;
+}
+
+// MIRRORED: firmware/components/room_tiles/board_kinds.cpp thermostat_word - a change here must be made there too.
+const CLIMATE_WORDS: Record<string, string> = {
+  heating: "climate.heating",
+  cooling: "climate.cooling",
+  idle: "climate.idle",
+  fan: "climate.fan",
+  drying: "climate.drying",
+  preheating: "climate.preheating",
+  defrosting: "climate.defrosting",
+  off: "climate.off",
+  heat: "climate.heat",
+  cool: "climate.cool",
+  auto: "climate.auto",
+  heat_cool: "climate.auto",
+  dry: "climate.dry",
+  fan_only: "climate.fan",
+};
+
+// MIRRORED: firmware/components/room_tiles/board_kinds.cpp thermostat_status - a change here must be made there too.
+/** A thermostat tile's status: what it's doing (else its mode), in this
+ *  device's language - and under it the time left, "~20m". */
+export function thermostatStatus(stateObj?: HassEntity, sensor?: HassEntity, now = Date.now()): string {
+  const doing = String(stateObj?.attributes.hvac_action ?? stateObj?.state ?? "");
+  const word = CLIMATE_WORDS[doing] ? token(CLIMATE_WORDS[doing], language()) : doing.replace(/_/g, " ");
+  const left = thermostatLeft(stateObj, sensor, now);
+  return left ? `${word}\n${formatMinutes(left)}` : word;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

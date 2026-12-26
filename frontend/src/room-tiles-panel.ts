@@ -87,6 +87,8 @@ import {
   waterRow,
   isPoolSensor,
   detailsEntity,
+  thermostatSensor,
+  thermostatStatus,
   vacuumStatus,
   vacuumLeft,
   vacuumQueueMinutes,
@@ -4053,12 +4055,15 @@ export class RoomTilesPanel extends LitElement {
     } else {
       temp = stateObj?.attributes.current_temperature;
       const action = String(stateObj?.attributes.hvac_action ?? stateObj?.state ?? "");
-      status = action.replace(/_/g, " ");
+      status = thermostatStatus(stateObj, this.hass?.states[thermostatSensor(tile.entity ?? "")]);
       tone = action === "heating" ? "heat" : action === "cooling" || climateCooling(stateObj) ? "cool" : "";
     }
     const t = temp === undefined || temp === null || temp === "" ? "--" : `${Math.round(Number(temp))}°`;
-    return html`<div class="thermo-temp ${tone}">${t}</div>
-      <div class="thermo-status">${status}</div>`;
+    // MIRRORED: firmware/components/room_tiles/board_kinds.cpp paint_thermo_ (timed) - a change here must be made there too.
+    // a thermostat's time left is a second line: both move up, clear of the thermometer
+    const timed = tile.kind === "climate" && status.includes("\n") ? "timed" : "";
+    return html`<div class="thermo-temp ${tone} ${timed}">${t}</div>
+      <div class="thermo-status ${timed}">${status}</div>`;
   }
 
   /** The home's temperatures are in Celsius (its unit system). */
@@ -5467,7 +5472,6 @@ export class RoomTilesPanel extends LitElement {
       left: calc(12 * var(--u));
       right: calc(12 * var(--u));
       width: auto;
-      text-transform: none;
     }
     .name {
       position: absolute;
@@ -5815,7 +5819,16 @@ export class RoomTilesPanel extends LitElement {
       font-size: calc(16 * var(--u));
       line-height: calc(20 * var(--u));
       color: var(--rt-text-secondary);
-      text-transform: capitalize;
+      white-space: pre-line; /* (the time left: a line of its own) */
+    }
+    .thermo-temp.timed {
+      top: calc(84 * var(--u));
+    }
+    .thermo-status.timed {
+      top: calc(134 * var(--u));
+    }
+    .thermo-status::first-letter {
+      text-transform: uppercase;
     }
     .arrange {
       display: flex;
@@ -6139,6 +6152,10 @@ export class RoomTilesPanel extends LitElement {
       .band {
         display: none;
       }
+      .thermo-temp,
+      .thermo-status {
+        left: calc(8 * var(--u)); /* (its larger words: clear of the roller) */
+      }
       .thermo-status,
       .state-center {
         font-size: calc(19 * var(--u));
@@ -6162,6 +6179,10 @@ export class RoomTilesPanel extends LitElement {
       .state-center {
         font-size: calc(22 * var(--u));
         line-height: calc(26 * var(--u));
+      }
+      .thermo-status.timed {
+        top: calc(130 * var(--u));
+        line-height: calc(24 * var(--u));
       }
       .vac-line {
         font-size: calc(21 * var(--u));

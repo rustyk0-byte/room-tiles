@@ -1605,6 +1605,24 @@ show and use what the integration holds; nothing about a house is compiled in.
   have vacuum zones); no vacuum = no vacuum button, nothing vacuum-related
   shown. Brand-specific things (Matic's queue add-on, its icon) are keyed on
   the device's manufacturer, never on an entity id.
+- **A thermostat's time left** (thermostat_time.py; Home Assistant homes):
+  each thermostat on a tile, a map or a photo has Room Tiles' own hidden
+  sensor (sensor.ThermostatTimeSensor, `sensor.room_tiles_thermostat_<name>`,
+  removed with its last placement): its state = when the set temperature
+  should be reached, `until` = the same in unix seconds. The tiles count down
+  to it by themselves, to the nearest 5 minutes (rules.ts thermostatStatus,
+  MIRRORED board_kinds.cpp). A run = heating or cooling without a break
+  toward one set temperature; only runs that start 2 °F / 1 °C or more away
+  are learned from or shown (a one-degree run's pace says little about a
+  bigger one). The pace is the median minutes per degree of the last 10 runs
+  alike: the same action, about the same temperature outside (Home weather),
+  a small or a large gap - a heat pump's auxiliary heat falls into its own
+  group that way. Fewer than three alike: the outside temperature, then the
+  gap, are left out; fewer than three at all: no time. The run's own pace
+  joins in after a degree and is used alone from two. Runs are kept with the
+  sensor (`runs`, restored after a restart); a new sensor first reads the ones
+  in HA's history (in the recorder's executor). Google Home doesn't report
+  whether a thermostat is running: none there.
 - **The queue's time estimates** (robot.py RoomTimes, MIRRORED core/robot.ts):
   most vacuums (the Matic among them) don't say which room they're in or how
   long is left, so the queue times each room it sends, per clean mode - from

@@ -228,6 +228,9 @@ slot("vacuum status", [k for k in WORD["en"] if k.startswith("robot.") and not k
      "fit", ("roll", 198 - 24, 2), ("roll_s", 164 - 2 * px(12), 2))
 slot("pool status", [k for k in WORD["en"] if k.startswith("pool.short.")], "fit", ("roll", 92, 2),
      ("roll_s", 94, 2))
+# (+ the time left, a line of its own: board_kinds.cpp thermostat_status)
+slot("thermostat status", [k for k in WORD["en"] if k.startswith("climate.")], "fit", ("roll", 92, 2), ("roll_s", 94, 2))
+slot("thermostat status over its time left", ["climate.heating", "climate.cooling", "time.hours", "time.minutes"], "line", ("roll", 92), ("roll_s", 94))
 # a tile disabled in HA: "Disabled" under its name (board.cpp build_tile_), the tile less 2 x 12
 slot("disabled tile", ["common.disabled", "common.needs_input"], "line", ("name", 198 - 24), ("name_s", 164 - 2 * px(12)))
 # the board's bar, edit mode, settings (board.cpp, board_edit.cpp)

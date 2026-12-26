@@ -14,12 +14,12 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.const import EVENT_CALL_SERVICE, UnitOfTemperature
 from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -44,15 +44,16 @@ from .repairs import async_update_appliance_questions
 from .appliance_presets import PRESETS
 from .appliance_unit import UnitLogic, power_raw
 from .model import Appliance, ApplianceUnit
-from .const import KIND_CALENDAR, KIND_WEATHER
+from .const import KIND_CALENDAR, KIND_CLIMATE, KIND_WEATHER
 from . import calendar_tile
-from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_POOLS, SECTION_ROBOTS, SECTION_SETTINGS
+from .ops import SECTION_APPLIANCES, SECTION_AREAS, SECTION_MARKERS, SECTION_PHOTOS, SECTION_POOLS, SECTION_ROBOTS, SECTION_SETTINGS
 from .panels import LINK_ENTITY, idle_weather
 from .robot import CLEAN_AREA, CLEAN_MODES, OURS_S, QueueStep, clean_modes, RoomQueue, RoomTimes, idle_is_a_stop, unknown_code, alert_of, mode_option, tile_text, tile_words_of, view as robot_view
 from .wording import minutes, tile_words, word_json
 from .wording import t as words
 from .pool import tile_name
 from .pool_ha import PoolRuntime
+from . import thermostat_time
 from .weather import HOME_WEATHER, from_twice_daily, helper_entity, summarize
 
 ICONS = {"dishwasher": "mdi:dishwasher", "washer": "mdi:washing-machine", "dryer": "mdi:tumble-dryer"}
@@ -237,6 +238,42 @@ async def async_setup_entry(
 
     entry.async_on_unload(async_track_state_added_domain(hass, "weather", weather_came_or_went))
     entry.async_on_unload(async_track_state_removed_domain(hass, "weather", weather_came_or_went))
+
+    # thermostats on a tile, the map or a photo: a sensor each - when the set
+    # temperature should be reached (thermostat_time.py)
+    thermostats: dict[str, ThermostatTimeSensor] = {}
+    thermostats_first = True
+
+    @callback
+    def sync_thermostats(sections: tuple[str, ...] | None = None) -> None:
+        if sections is not None and not {SECTION_AREAS, SECTION_MARKERS, SECTION_PHOTOS} & set(sections):
+            return
+        want = {t.entity for a in store.data.areas for grid in a.tiles.values() for t in grid if t.kind == KIND_CLIMATE and t.entity}
+        markers = [*store.data.markers, *(m for p in store.data.photos for m in p.markers)]  # (their pop-up tiles)
+        want |= {m.entity for m in markers if m.entity.startswith("climate.")}
+        nonlocal thermostats_first
+        reg = er.async_get(hass)
+        if thermostats_first:
+            # (one left from before - its last tile went while HA was down)
+            thermostats_first = False
+            for e in er.async_entries_for_config_entry(reg, entry.entry_id):
+                climate = e.unique_id.removeprefix("thermostat_") if e.domain == "sensor" else ""
+                if climate.startswith("climate.") and climate not in want:
+                    reg.async_remove(e.entity_id)
+        for eid in [c for c in thermostats if c not in want]:
+            ent = thermostats.pop(eid)
+            if ent.entity_id and reg.async_get(ent.entity_id):
+                reg.async_remove(ent.entity_id)
+            elif ent.hass:
+                hass.async_create_task(ent.async_remove())
+        new = [ThermostatTimeSensor(eid) for eid in sorted(want) if eid not in thermostats]
+        for ent in new:
+            thermostats[ent.climate] = ent
+        if new:
+            async_add_entities(new)
+
+    sync_thermostats()
+    entry.async_on_unload(store.async_add_listener(sync_thermostats))
 
     # calendar tiles: one sensor for the days (date, moon, sun, holidays,
     # tides - calendar_tile.py) and one for each calendar on a tile (its
@@ -1325,6 +1362,107 @@ class HomeWeatherSensor(WeatherSensor):
         if have and have != want and have in TemperatureConverter.VALID_UNITS and want in TemperatureConverter.VALID_UNITS:
             value = TemperatureConverter.convert(value, have, want)
         return value
+
+
+class ThermostatTimeSensor(SensorEntity, RestoreEntity):
+    """A thermostat's time to the set temperature (thermostat_time.py): state =
+    when it should be there (none without an estimate), `until` = the same in
+    unix seconds, for the tiles to count down to. The runs it learned from are
+    kept across restarts (`runs`); a new sensor reads the ones in Home
+    Assistant's history first."""
+
+    _attr_entity_registry_visible_default = False  # Room Tiles' own: hidden in HA
+    _attr_should_poll = False
+    _attr_icon = "mdi:thermostat"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _unrecorded_attributes = frozenset({"climate", "until", "runs", "unit"})  # (the state is what history needs)
+
+    HISTORY = timedelta(days=60)  # (as far back as HA keeps it)
+
+    def __init__(self, climate: str) -> None:
+        self.climate = climate
+        self._attr_unique_id = f"thermostat_{climate}"
+        self.entity_id = thermostat_time.helper_entity(climate)
+        self._attr_name = f"Room Tiles {climate.split('.', 1)[-1].replace('_', ' ')} time to temperature"
+        self._logic = thermostat_time.ThermostatTime()
+        self._until: int | None = None
+
+    @property
+    def native_value(self) -> datetime | None:
+        return dt_util.utc_from_timestamp(self._until) if self._until else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "climate": self.climate,
+            "until": self._until or "",
+            "unit": self.hass.config.units.temperature_unit,
+            "runs": self._logic.as_list(),
+        }
+
+    async def async_added_to_hass(self) -> None:
+        celsius = self.hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS
+        self._logic.scale = thermostat_time.CELSIUS if celsius else thermostat_time.FAHRENHEIT
+        last = await self.async_get_last_state()
+        # (its runs are in the unit HA had then)
+        known = last is not None and last.attributes.get("unit") == self.hass.config.units.temperature_unit
+        if known:
+            self._logic.runs = self._logic.runs_from(last.attributes.get("runs"))
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.climate], self._changed))
+        self._feed(self.hass.states.get(self.climate))
+        self._until = self._logic.until()
+        if not known and "recorder" in self.hass.config.components:
+            self.hass.async_create_background_task(self._read_history(), f"room_tiles history {self.climate}")
+
+    async def _read_history(self) -> None:
+        """The runs in HA's history (a new sensor, once)."""
+        from homeassistant.components.recorder import get_instance, history
+
+        end = dt_util.utcnow()
+
+        def read() -> list[thermostat_time.Run]:
+            states = history.get_significant_states(
+                self.hass, end - self.HISTORY, end, [self.climate], include_start_time_state=False, significant_changes_only=False
+            ).get(self.climate, [])
+            return thermostat_time.replay(
+                self._logic.scale, [(s.last_updated_timestamp, s.state, dict(s.attributes)) for s in states]
+            )
+
+        try:
+            past = await get_instance(self.hass).async_add_executor_job(read)
+        except Exception:  # noqa: BLE001 - (no history: it learns from now on)
+            _LOGGER.debug("%s: its history couldn't be read", self.climate, exc_info=True)
+            return
+        self._logic.runs = past + self._logic.runs  # (a run that ended meanwhile: after them)
+        self._logic.trim()
+        self._until = self._logic.until()
+        self.async_write_ha_state()
+
+    def _outside(self) -> float | None:
+        """Home weather's temperature, in HA's unit."""
+        st = self.hass.states.get(HOME_WEATHER)
+        now = str(st.attributes.get("now") or "").split("|") if st else []
+        temp = thermostat_time.number(now[1]) if len(now) > 4 else None
+        want = self.hass.config.units.temperature_unit
+        if temp is None or now[4] == want or now[4] not in TemperatureConverter.VALID_UNITS:
+            return temp
+        return round(TemperatureConverter.convert(temp, now[4], want), 1)
+
+    @callback
+    def _feed(self, st: State | None) -> None:
+        if st is None:
+            self._logic.lost(dt_util.utcnow().timestamp())
+        else:
+            thermostat_time.feed(self._logic, st.last_updated_timestamp, st.state, dict(st.attributes), self._outside())
+
+    @callback
+    def _changed(self, event: Event[EventStateChangedData]) -> None:
+        kept = len(self._logic.runs), self._logic.runs[-1:]
+        self._feed(event.data["new_state"])
+        until = self._logic.until()
+        if until != self._until or kept != (len(self._logic.runs), self._logic.runs[-1:]):
+            self._until = until
+            self.async_write_ha_state()
 
 
 class CalendarDaysSensor(SensorEntity):

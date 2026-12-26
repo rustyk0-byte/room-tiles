@@ -135,7 +135,7 @@ as long as its integration creates these entities.
 | Fans | `fan` | |
 | Covers | `cover` | Blinds, shades, garage doors. |
 | Locks | `lock` | A lock set up to need a PIN asks for it - to lock, to unlock or both, depending on the lock's settings. |
-| Thermostats | `climate` | |
+| Thermostats | `climate` | The time left to the set temperature shows for any thermostat that reports what it's doing (`hvac_action`) and the temperature. Not in Google homes. |
 | Scenes | `scene` | One tap turns the scene on. |
 | Scripts | `script` | One tap runs it; lit while it runs. Scripts that ask for inputs can't be tiles. |
 | Weather | `weather` | The weather now, today's high and the overnight low; a tap shows the next 12 hours (with the chance of rain or snow, where the weather service gives it) and 7 days. Any weather integration with a forecast works, such as Home Assistant's default (Met.no). The **Home weather** tile and the idle page show the home's forecast, with the temperature from any temperature sensor outside if one is picked. The idle page can show it on the clock, or beside it with the next hours and days. Not in Google homes. |
